@@ -42,16 +42,63 @@ func (a *App) view(c *ui.Context) {
 				if !a.sidebarOpen {
 					leftGap = 8
 				}
-				ui.Box(c).Grow(1).Padding(0, 8, 8, leftGap).Background(p.Chrome).Children(func() {
-					ui.Box(c).Fill().Radius(16).Clip().Background(p.Ground).Children(func() {
-						a.main(c)
+				if a.dockVisible() && a.dock.Fullscreen {
+					ui.Box(c).Grow(1).Padding(0, 8, 8, leftGap).Background(p.Chrome).Children(func() {
+						ui.Box(c).Fill().Radius(16).Clip().Children(func() {
+							a.rightDock(c)
+						})
 					})
-				})
+					return
+				}
+				if a.dockVisible() {
+					ui.Split(c, &a.dock.Width, func() {
+						a.mainArea(c, p, leftGap, true)
+					}, func() {
+						ui.Box(c).Fill().Padding(0, 8, 8, 0).Background(p.Chrome).Children(func() {
+							ui.Box(c).Fill().Radius(16).Clip().Children(func() {
+								a.rightDock(c)
+							})
+						})
+					}).SplitGap(8).SplitSecond().SplitLimits(ui.SplitLimits{
+						FirstMin:  dockMainMinWidth,
+						SecondMin: dockMinWidth,
+						SecondMax: dockMaxWidth,
+					}).Fill()
+					return
+				}
+				if a.settingsDockVisible() {
+					ui.Split(c, &a.dock.Width, func() {
+						a.mainArea(c, p, leftGap, true)
+					}, func() {
+						ui.Box(c).Fill().Padding(0, 8, 8, 0).Background(p.Chrome).Children(func() {
+							a.skillDocumentPane(c)
+						})
+					}).SplitGap(8).SplitSecond().SplitLimits(ui.SplitLimits{
+						FirstMin:  dockMainMinWidth,
+						SecondMin: dockMinWidth,
+						SecondMax: dockMaxWidth,
+					}).Fill()
+					return
+				}
+				a.mainArea(c, p, leftGap, false)
 			})
 		})
 		a.commandPalette(c)
 		a.dialogs(c)
 		a.applyPending()
+	})
+}
+
+func (a *App) mainArea(c *ui.Context, p *palette, leftGap float32, docked bool) {
+	rightGap := float32(8)
+	if docked {
+		// The split's 8 DIP gap already separates the two cards.
+		rightGap = 0
+	}
+	ui.Box(c).Grow(1).Padding(0, rightGap, 8, leftGap).Background(p.Chrome).Children(func() {
+		ui.Box(c).Fill().Radius(16).Clip().Background(p.Ground).Children(func() {
+			a.main(c)
+		})
 	})
 }
 
@@ -209,8 +256,14 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 		a.sidebarList.Header = func(i int) bool { return a.sidebarItems[i].kind == "header" }
 		a.sidebarList.SelectionColor = p.SidebarAccent
 		a.sidebarList.SelectionTextColor = p.Text
-		a.sidebarSelected = a.currentSidebarIndex()
-		a.sidebarList.Selected = &a.sidebarSelected
+		if a.sidebarRoute != path {
+			// Follow navigation that came from somewhere else (menu,
+			// command palette, a new thread, a nav row). A click on the list
+			// leaves the route alone for this frame, so its own choice
+			// survives until the next one.
+			a.sidebarRoute = path
+			a.sidebarSelected = a.currentSidebarIndex()
+		}
 		items := a.sidebarItems
 		list := ui.List(c, &a.sidebarList, len(items)).Grow(1).Padding(0, 8).Gap(2).
 			Rows(func(row ui.ListRow) {
@@ -302,7 +355,7 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 				it := items[a.sidebarSelected]
 				switch it.kind {
 				case "thread":
-					a.OpenThread(it.id, true)
+					a.OpenThread(strings.TrimPrefix(it.id, "/threads/"), true)
 				case "panel":
 					a.router.Push(it.id)
 				case "more":
@@ -619,9 +672,11 @@ func (a *App) conversation(c *ui.Context) {
 				}
 			}).Height(28).Radius(8).Padding(0, 6).FontSize(14).MaxWidth(420)
 			ui.Spacer(c)
-			a.pIconButton(c, "sidebar", "代码审查", 28, false, func() {
-				a.router.Push("/review")
-			})
+			label := "打开辅助面板"
+			if a.dockVisible() {
+				label = "收起辅助面板"
+			}
+			a.pIconButton(c, "panel-right", label, 28, a.dockVisible(), a.toggleDock)
 		})
 		if a.thread.Archived {
 			ui.Row(c).Padding(4, 24, 6, 24).Gap(8).Children(func() {
@@ -833,6 +888,11 @@ func (a *App) toolRow(c *ui.Context, call domain.ToolCall) {
 				ui.Text(c, fmt.Sprintf("%dms", call.DurationMS)).FontSize(11).
 					TextColor(p.TextSubtle)
 			}
+			if call.Name == "agent_task" {
+				a.pIconButton(c, "message-square", "查看子代理", 22, false, func() {
+					a.openSubagentTab(call.ID)
+				})
+			}
 			ui.Text(c, toolStatusLabel(call.Status)).FontSize(11).TextColor(statusColor)
 			if open {
 				ui.Text(c, "−").FontSize(12).TextColor(p.TextSubtle)
@@ -866,8 +926,15 @@ func (a *App) composerDock(c *ui.Context, live agent.Snapshot, hasLive bool) {
 	ui.Column(c).FillWidth().Padding(6, 24, 18, 24).Gap(6).Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(contentWidth).Margin(0, ui.Auto).
 			Gap(6).Children(func() {
+			if live.Question != nil {
+				a.questionPanel(c, live.Question)
+				return
+			}
 			if live.Pending != nil {
 				a.approvalCard(c, *live.Pending)
+			}
+			if live.Plan != nil {
+				a.planPanel(c, live.Plan)
 			}
 			if queued := a.engine.Queued(a.threadID); len(queued) > 0 {
 				ui.Text(c, fmt.Sprintf("%d 条消息已排队", len(queued))).

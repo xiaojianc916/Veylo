@@ -22,6 +22,9 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
   `packages/design-system/src/tokens`）。
 - **对话主线**：线程列表（按项目分组）、流式 Markdown、思考折叠、工具调用抽屉、
   审批卡片、排队/插话、停止、重试、分支、重命名、置顶、归档、删除、导出 Markdown。
+- **右侧辅助面板**（与旧版同构）：560px 可拖拽卡片、40px 标签条、启动器、全屏；
+  面板为辅助对话、文件树、文件预览、审查、终端、内置浏览器、**子代理**；设置页
+  另有**技能文档**面板。辅助对话是隐藏的 `side=1` 线程，不进侧栏；标签按对话保存。
 - **Agent 运行时**（ZCode 风格）：
   - 五种协作姿态：**Plan / Build / Edit / YOLO / Guarded**；
   - 工具契约：`readOnly`、`destructive`、`sideEffect`、`permission`、`risk`、
@@ -29,7 +32,8 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
   - 上下文预算与 microcompact（旧工具输出降级、丢弃最老轮次）；
   - steer（插话进当前 turn）与 follow-up 队列；
   - PreToolUse / PostToolUse hooks（由运行时插件提供）；
-  - 只读子代理 `agent_task`；
+  - 只读子代理 `agent_task`，带独立转录、状态与停止，并作为右侧「子代理」标签组展示；
+  - `submit_plan` 计划待批准（批准/修改/否决）与 `ask_user` 结构化提问面板；
   - 大工具输出落到 artifact 文件，模型只拿预览；
   - provider 瞬时错误重试。
 - **模型提供商**：OpenAI-compatible（OpenAI、DeepSeek、OpenRouter、Ollama…）、
@@ -39,6 +43,8 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 - **自动化**：按间隔或每天在指定项目里新建对话并执行提示词，可启停、立即运行、查看上次/下次时间。
 - **本地数据**：SQLite（线程、消息、run、审批、用量、provider、插件状态、自动化）。
 - **工作区工具页**：git 状态与 diff 审查、非交互命令运行器、用量统计。
+- **设置**：通用/外观/模型/模型角色/智能体/记忆/个性化/插件/技能/MCP/电脑控制/
+  反向代理/用量/已归档/授权管理/存储/关于，分组、行高与控件度量照旧版。
 - **界面**：按 Poietica 的深/浅色令牌、36px chrome、280px 侧栏、浮动圆角主卡、
   16px 对话正文与分组式设置页复刻；主界面文案为中文。
 
@@ -75,7 +81,9 @@ internal/plugins            goja 运行时、manifest、权限、面板、热重
 internal/store              SQLite 仓储与迁移
 internal/domain             实体与不变量
 internal/platform           数据目录、日志
-docs/ARCHITECTURE.md        分层、数据归属、插件系统、agent 设计
+docs/ARCHITECTURE.md        分层、数据归属、插件系统、UI 组成
+docs/AGENT.md               ZCode 风格 query loop、权限、上下文、子代理
+docs/UI.md                  Native UI 架构、右侧面板、首页、设置页
 docs/UI-PARITY.md           视觉令牌、几何与旧项目源码的对应表
 docs/PLUGINS.md             运行时插件作者指南
 ```
@@ -92,7 +100,8 @@ go test ./... -count=1
 
 测试覆盖：SQLite 仓储、搜索/分支/回滚、权限决策表、审批允许/拒绝、Plan 模式拒绝写入、
 steer/follow-up、上下文压缩、子代理、插件生命周期/权限/热重载/面板 schema、Native UI
-真实视图渲染与离线 Demo 对话。
+真实视图渲染与离线 Demo 对话、侧栏导航、右侧面板（文件树/预览/终端键盘输入/辅助对话/子代理/
+按对话保存）、计划与提问面板、技能文档面板，以及全部设置页。
 
 ## 运行时插件
 

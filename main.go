@@ -41,6 +41,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	a.ApplyTheme()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	a.StartBackground(ctx)
 

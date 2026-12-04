@@ -83,6 +83,7 @@ type App struct {
 	sidebarList     ui.ListState
 	sidebarItems    []navItem
 	sidebarSelected int
+	sidebarRoute    string
 	search          string
 	showArchived    bool
 	pendingAction   *rowAction
@@ -132,12 +133,38 @@ type App struct {
 
 	steerNext bool
 
+	planID       string
+	planDetails  bool
+	planRevising bool
+	planFeedback string
+
+	questionID    string
+	questionPage  int
+	questionPicks map[string]map[string]bool
+	questionOther map[string]*string
+	questionNote  string
+	questionSkip  map[string]bool
+
 	pluginInputs  map[string]string
 	pluginMessage string
 	pluginError   string
 
+	skillQuery      string
+	skillMessage    string
+	skillDoc        *skillDocument
+	mcpQuery        string
+	mcpMessage      string
+	proxyMessage    string
+	proxyAddress    string
+	proxyAddrLoad   bool
+	memoryNotes     string
+	memoryNotesLoad bool
+
 	usage       domain.UsageSummary
 	usageLoaded bool
+
+	grants       []domain.Approval
+	grantsLoaded bool
 
 	automations         []domain.Automation
 	automationLoaded    bool
@@ -167,6 +194,9 @@ type App struct {
 	terminalOut     string
 	terminalCmd     string
 	terminalRunning bool
+	terminalFocus   bool
+
+	dock dockState
 
 	commands []command.Item
 	palette  command.State
@@ -199,6 +229,9 @@ func New(opts Options) (*App, error) {
 		expandedTools:      map[string]bool{},
 		expandedReasoning:  map[string]bool{},
 		pluginInputs:       map[string]string{},
+		questionPicks:      map[string]map[string]bool{},
+		questionOther:      map[string]*string{},
+		questionSkip:       map[string]bool{},
 		automationRunning:  map[string]bool{},
 		expandedGroups:     map[string]bool{},
 		automationDaily:    "09:00",
@@ -208,7 +241,13 @@ func New(opts Options) (*App, error) {
 		homeMode:           domain.ModeChat,
 		homeApproval:       domain.ApprovalBuild,
 		md:                 markdown.Options{},
+		dock:               newDockState(),
 	}
+	// The sidebar list writes its choice through this pointer. It must stay
+	// stable: reassigning it every frame resets the user's click before
+	// Changed can be read.
+	a.sidebarSelected = -1
+	a.sidebarList.Selected = &a.sidebarSelected
 	a.md.OnLink = func(url string) {
 		if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") || strings.HasPrefix(url, "mailto:") {
 			_ = mygo.Shell.OpenExternal(url)
@@ -259,6 +298,7 @@ func (a *App) seedSettings() error {
 		agent.SettingContextBudget: "96000",
 		agent.SettingSystemExtra:   "",
 		"ui.show_archived":         "false",
+		"appearance.theme":         "system",
 	}
 	for k, v := range defaults {
 		if _, ok := a.store.GetSetting(k); !ok {
@@ -269,6 +309,11 @@ func (a *App) seedSettings() error {
 	}
 	return nil
 }
+
+// ApplyTheme hands the saved appearance to MyGo. Call it before App.Run;
+// package tests that never run the app must not call it, because MyGo's
+// theme module needs a running main loop.
+func (a *App) ApplyTheme() { a.applyTheme() }
 
 // Store returns the app's store.
 func (a *App) Store() *store.Store { return a.store }
@@ -451,19 +496,34 @@ func (a *App) updateThread(fn func(*domain.Thread)) {
 	if a.threadID == "" {
 		return
 	}
-	t := a.thread
+	a.updateThreadByID(a.threadID, fn)
+}
+
+// updateThreadByID applies fn to any thread, including a dock-local side
+// thread that is not the one open in the main pane.
+func (a *App) updateThreadByID(id string, fn func(*domain.Thread)) {
+	if id == "" {
+		return
+	}
+	t, err := a.store.GetThread(id)
+	if err != nil {
+		a.logger.Warn("load thread", "id", id, "err", err)
+		return
+	}
 	fn(&t)
 	if err := a.store.UpdateThread(t); err != nil {
 		a.logger.Warn("update thread", "err", err)
 		return
 	}
-	a.thread = t
+	if a.threadID == t.ID {
+		a.thread = t
+		a.setTitle()
+	}
 	for i := range a.threads {
 		if a.threads[i].ID == t.ID {
 			a.threads[i] = t
 		}
 	}
-	a.setTitle()
 }
 
 // --- actions ----------------------------------------------------------------
@@ -731,6 +791,7 @@ func (a *App) onEngineEvent(threadID string) {
 	if !a.engine.Active(threadID) {
 		a.win.Update(func() {
 			a.ReloadThreads()
+			a.reloadSideChat(threadID)
 			if a.threadID == threadID {
 				a.ReloadThread()
 			}
@@ -738,8 +799,8 @@ func (a *App) onEngineEvent(threadID string) {
 				// completion may change the usage page
 				a.refreshUsage()
 			}
-			if a.settingBool("notify.on_complete", true) && a.win != nil && !a.win.IsFocused() &&
-				mygo.NotificationsSupported() {
+			if a.threadID == threadID && a.settingBool("notify.on_complete", true) && a.win != nil &&
+				!a.win.IsFocused() && mygo.NotificationsSupported() {
 				_ = mygo.NewNotification(mygo.NotificationOptions{
 					Title: "对话已完成",
 					Body:  a.thread.Title,
@@ -754,6 +815,9 @@ func (a *App) onEngineEvent(threadID string) {
 			"threadID": threadID, "status": status,
 		})
 		return
+	}
+	if a.threadID == threadID {
+		a.autoOpenSubagents(threadID)
 	}
 	a.win.Invalidate()
 	if a.syncScheduled.CompareAndSwap(false, true) {

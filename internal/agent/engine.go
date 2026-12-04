@@ -66,6 +66,60 @@ type ToolHooks interface {
 	AfterTool(ctx context.Context, info HookInfo, result string, err error)
 }
 
+// PlanRequest is a plan waiting for the user's approval.
+type PlanRequest struct {
+	ID       string
+	Title    string
+	Markdown string
+	Path     string
+}
+
+// PlanResolution is the user's answer to a plan.
+type PlanResolution struct {
+	Decision string // approve, revise, reject
+	Feedback string
+}
+
+// QuestionOption is one choice in a question.
+type QuestionOption struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// QuestionItem is one question of a group.
+type QuestionItem struct {
+	ID          string           `json:"id"`
+	Header      string           `json:"header,omitempty"`
+	Prompt      string           `json:"question"`
+	Body        string           `json:"body,omitempty"`
+	Options     []QuestionOption `json:"options"`
+	MultiSelect bool             `json:"multiSelect,omitempty"`
+	AllowOther  bool             `json:"allowOther,omitempty"`
+	OtherLabel  string           `json:"otherLabel,omitempty"`
+}
+
+// QuestionRequest is a group of questions waiting for the user.
+type QuestionRequest struct {
+	ID        string
+	Header    string
+	Questions []QuestionItem
+}
+
+// QuestionAnswer is one answer in a response.
+type QuestionAnswer struct {
+	Picked  []string `json:"picked,omitempty"`
+	Written string   `json:"written,omitempty"`
+	Skipped bool     `json:"skipped,omitempty"`
+}
+
+// QuestionResponse is the user's answer to a group.
+type QuestionResponse struct {
+	ID      string                    `json:"id"`
+	Answers map[string]QuestionAnswer `json:"answers"`
+	Note    string                    `json:"note,omitempty"`
+}
+
 // Snapshot is an immutable view of a live run.
 type Snapshot struct {
 	RunID     string
@@ -73,6 +127,8 @@ type Snapshot struct {
 	Error     string
 	Assistant *domain.Message
 	Pending   *domain.Approval
+	Plan      *PlanRequest
+	Question  *QuestionRequest
 	Usage     domain.Usage
 	StartedAt time.Time
 }
@@ -85,12 +141,14 @@ type Engine struct {
 	hooks         ToolHooks
 	clientFactory func(domain.Profile) (providers.Client, error)
 
-	wg        sync.WaitGroup
-	mu        sync.Mutex
-	runs      map[string]*liveRun
-	queue     map[string][]queuedMessage
-	listeners map[int]func(threadID string)
-	nextID    int
+	wg            sync.WaitGroup
+	mu            sync.Mutex
+	runs          map[string]*liveRun
+	queue         map[string][]queuedMessage
+	subagents     map[string]*SubagentSession
+	subagentOrder []string
+	listeners     map[int]func(threadID string)
+	nextID        int
 }
 
 type queuedMessage struct {
@@ -105,12 +163,16 @@ type liveRun struct {
 	status   domain.RunStatus
 	errMsg   string
 
-	assistant *domain.Message
-	pending   *domain.Approval
-	approveCh chan domain.ApprovalStatus
-	usage     domain.Usage
-	startedAt time.Time
-	steer     bool
+	assistant  *domain.Message
+	pending    *domain.Approval
+	approveCh  chan domain.ApprovalStatus
+	plan       *PlanRequest
+	planCh     chan PlanResolution
+	question   *QuestionRequest
+	questionCh chan QuestionResponse
+	usage      domain.Usage
+	startedAt  time.Time
+	steer      bool
 
 	cancel context.CancelFunc
 }
@@ -122,9 +184,12 @@ func New(st *store.Store, registry *tools.Registry) *Engine {
 		tools:     registry,
 		runs:      map[string]*liveRun{},
 		queue:     map[string][]queuedMessage{},
+		subagents: map[string]*SubagentSession{},
 		listeners: map[int]func(string){},
 	}
 	registry.Add(e.taskTool())
+	registry.Add(e.planTool())
+	registry.Add(e.askTool())
 	return e
 }
 
@@ -207,6 +272,14 @@ func (e *Engine) Snapshot(threadID string) (Snapshot, bool) {
 	if lr.pending != nil {
 		a := *lr.pending
 		s.Pending = &a
+	}
+	if lr.plan != nil {
+		p := *lr.plan
+		s.Plan = &p
+	}
+	if lr.question != nil {
+		q := *lr.question
+		s.Question = &q
 	}
 	return s, true
 }

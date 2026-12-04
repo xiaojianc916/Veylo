@@ -24,6 +24,9 @@ type Env struct {
 	ProfileID string
 	// RunID is the current turn, for usage records and hooks.
 	RunID string
+	// CallID identifies the tool call that is running, for sessions that need
+	// a stable id (subagents).
+	CallID string
 	// Depth is 0 for the main agent and grows for subagents.
 	Depth int
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"os"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -23,11 +24,21 @@ var settingsGroups = [][]settingsSection{
 	},
 	{
 		{"providers", "模型", "sparkles"},
+		{"roles", "模型角色", "cpu"},
 		{"agent", "智能体", "terminal"},
+		{"memory", "记忆", "brain"},
+		{"persona", "个性化", "wand"},
 		{"plugins", "插件", "plugins"},
+		{"skills", "技能", "package"},
+		{"mcp", "MCP", "plug"},
+		{"capabilities", "电脑控制", "monitor"},
+		{"proxy", "反向代理", "component"},
 	},
 	{
 		{"usage", "用量", "chart"},
+		{"archived", "已归档", "archive"},
+		{"grants", "授权管理", "shield-check"},
+		{"storage", "存储", "folder"},
 		{"about", "关于", "message"},
 	},
 }
@@ -145,6 +156,26 @@ func (a *App) settings(c *ui.Context, section string) {
 			ui.Text(c, "记录在本机最近 30 天的 token 用量").FontSize(12).TextColor(a.style(c).TextMuted)
 			a.usageBody(c)
 		})
+	case "archived":
+		a.archivedPage(c)
+	case "grants":
+		a.grantsPage(c)
+	case "storage":
+		a.storagePage(c)
+	case "roles":
+		a.modelRolesPage(c)
+	case "memory":
+		a.memoryPage(c)
+	case "persona":
+		a.personaPage(c)
+	case "skills":
+		a.skillsPage(c)
+	case "mcp":
+		a.mcpPage(c)
+	case "capabilities":
+		a.capabilitiesPage(c)
+	case "proxy":
+		a.proxyPage(c)
 	case "about":
 		a.aboutPage(c)
 	case "appearance":
@@ -237,14 +268,14 @@ func (a *App) generalPage(c *ui.Context) {
 
 func (a *App) appearancePage(c *ui.Context) {
 	p := a.style(c)
+	resolved := "浅色"
+	if p.Dark {
+		resolved = "深色"
+	}
 	a.settingsPage(c, "外观", func() {
-		theme := "浅色"
-		if p.Dark {
-			theme = "深色"
-		}
 		a.settingsGroup(c, "主题",
-			settingsRowSpec{label: "跟随系统", desc: "当前解析为" + theme, control: func() {
-				pBadge(c, theme, p.TextMuted)
+			settingsRowSpec{label: "颜色模式", desc: "浅色、深色或跟随系统；当前显示为" + resolved, control: func() {
+				a.themePicker(c)
 			}},
 			settingsRowSpec{label: "强调色", desc: "跟随系统强调色", control: func() {
 				pBadge(c, "系统", p.TextMuted)
@@ -259,6 +290,45 @@ func (a *App) appearancePage(c *ui.Context) {
 			}},
 		)
 	})
+}
+
+// themePicker is the color-mode select: system, light, or dark. The choice
+// is persisted and applied through MyGo's ThemeModule, so the whole window
+// follows it without a restart.
+func (a *App) themePicker(c *ui.Context) {
+	value, _ := a.store.GetSetting("appearance.theme")
+	label := map[string]string{"light": "浅色", "dark": "深色", "system": "跟随系统"}[value]
+	if label == "" {
+		label = "跟随系统"
+	}
+	a.pMenuChip(c, label, func(m *ui.Menu) {
+		for _, option := range []struct{ value, label string }{
+			{"light", "浅色"},
+			{"dark", "深色"},
+			{"system", "跟随系统"},
+		} {
+			option := option
+			if m.Item(option.label).Radio(value == option.value).Chosen() {
+				_ = a.store.SetSetting("appearance.theme", option.value)
+				a.applyTheme()
+				a.invalidate()
+			}
+		}
+	}).Width(190)
+}
+
+// applyTheme resolves appearance.theme and hands it to MyGo. It is safe
+// before App.Run.
+func (a *App) applyTheme() {
+	value, _ := a.store.GetSetting("appearance.theme")
+	source := mygo.ThemeSystem
+	switch value {
+	case "light":
+		source = mygo.ThemeLight
+	case "dark":
+		source = mygo.ThemeDark
+	}
+	mygo.Theme.SetSource(source)
 }
 
 func (a *App) providersPage(c *ui.Context) {
@@ -417,6 +487,178 @@ func (a *App) agentPage(c *ui.Context) {
 	})
 }
 
+func (a *App) archivedPage(c *ui.Context) {
+	p := a.style(c)
+	a.settingsPage(c, "已归档", func() {
+		var archived []domain.Thread
+		for _, thread := range a.threads {
+			if thread.Archived {
+				archived = append(archived, thread)
+			}
+		}
+		if len(archived) == 0 {
+			a.pCard(c, 16, func() {
+				ui.Text(c, "没有已归档的对话").FontSize(14).FontWeight(500).TextColor(p.Text)
+				ui.Text(c, "在侧栏的对话菜单里选择「归档」，它就会出现在这里。").
+					FontSize(12).TextColor(p.TextMuted)
+			})
+			return
+		}
+		ui.Column(c).Background(p.Card).Radius(10).Border(1, p.CardBorder).Children(func() {
+			for i, thread := range archived {
+				thread := thread
+				if i > 0 {
+					ui.Box(c).Height(1).FillWidth().Background(settingsDivider(p)).Margin(0, 14)
+				}
+				ui.Row(c).Padding(11, 14).Gap(10).AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).Gap(2).Children(func() {
+						ui.Text(c, thread.Title).FontSize(13).FontWeight(500).TextColor(p.Text).SingleLine()
+						detail := relativeTime(thread.UpdatedAt)
+						if thread.Workspace != "" {
+							detail = shortPath(thread.Workspace) + " · " + detail
+						}
+						ui.Text(c, detail).FontSize(11).TextColor(p.TextMuted).SingleLine()
+					})
+					pButton(c, "打开", "", buttonGhost, func() { a.OpenThread(thread.ID, true) })
+					pButton(c, "恢复", "", buttonSecondary, func() {
+						a.SetThreadArchived(thread.ID, false)
+					})
+					a.pIconButton(c, "trash", "删除对话", 28, false, func() {
+						a.requestAction("delete", thread.ID, 0)
+					})
+				})
+			}
+		})
+	})
+}
+
+func (a *App) grantsPage(c *ui.Context) {
+	p := a.style(c)
+	if !a.grantsLoaded {
+		a.grants, _ = a.store.RecentApprovals(100)
+		a.grantsLoaded = true
+	}
+	a.settingsPage(c, "授权管理", func() {
+		a.settingsGroup(c, "策略",
+			settingsRowSpec{
+				label: "权限来自工具契约",
+				desc:  "每个工具声明只读、副作用、风险与是否总是询问；批准方式只决定哪些声明需要人工确认",
+				control: func() {
+					pBadge(c, "allow / ask / deny", p.TextMuted)
+				},
+			},
+			settingsRowSpec{
+				label: "批准记录",
+				desc:  "最近 100 次允许、拒绝与过期的工具调用",
+				control: func() {
+					pButton(c, "刷新", "refresh", buttonGhost, func() {
+						a.grants, _ = a.store.RecentApprovals(100)
+						a.grantsLoaded = true
+					})
+				},
+			},
+		)
+		if len(a.grants) == 0 {
+			a.pCard(c, 16, func() {
+				ui.Text(c, "还没有授权记录").FontSize(14).FontWeight(500).TextColor(p.Text)
+				ui.Text(c, "当 agent 请求一个需要确认的工具时，决定会记录在这里。").
+					FontSize(12).TextColor(p.TextMuted)
+			})
+			return
+		}
+		ui.Column(c).Background(p.Card).Radius(10).Border(1, p.CardBorder).Children(func() {
+			for i, approval := range a.grants {
+				approval := approval
+				if i > 0 {
+					ui.Box(c).Height(1).FillWidth().Background(settingsDivider(p)).Margin(0, 14)
+				}
+				ui.Row(c).Padding(9, 14).Gap(10).AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).Gap(1).Children(func() {
+						ui.Text(c, approval.ToolName).Font("Consolas").FontSize(12).TextColor(p.Text)
+						ui.Text(c, shortPath(approval.Arguments)).FontSize(10).
+							TextColor(p.TextSubtle).SingleLine()
+					})
+					pBadge(c, string(approval.Safety), p.TextMuted)
+					statusColor := p.TextMuted
+					switch approval.Status {
+					case domain.ApprovalApproved:
+						statusColor = p.Success
+					case domain.ApprovalDenied:
+						statusColor = p.Danger
+					case domain.ApprovalPending:
+						statusColor = p.Warning
+					}
+					ui.Text(c, string(approval.Status)).FontSize(11).TextColor(statusColor).Width(64)
+					ui.Text(c, relativeTime(approval.CreatedAt)).FontSize(10).
+						TextColor(p.TextSubtle).Width(54).TextAlign(ui.End)
+				})
+			}
+		})
+	})
+}
+
+func (a *App) storagePage(c *ui.Context) {
+	p := a.style(c)
+	var dbSize int64
+	if info, err := os.Stat(a.paths.Database); err == nil {
+		dbSize = info.Size()
+	}
+	a.settingsPage(c, "存储", func() {
+		a.settingsGroup(c, "本机数据",
+			settingsRowSpec{
+				label: "数据库",
+				desc:  shortPath(a.paths.Database),
+				control: func() {
+					pBadge(c, humanBytes(dbSize), p.TextMuted)
+				},
+			},
+			settingsRowSpec{
+				label: "数据目录",
+				desc:  shortPath(a.paths.Dir),
+				control: func() {
+					pButton(c, "打开", "folder", buttonGhost, a.OpenDataFolder)
+				},
+			},
+			settingsRowSpec{
+				label: "插件目录",
+				desc:  shortPath(a.paths.Plugins),
+				control: func() {
+					pButton(c, "打开", "folder", buttonGhost, a.OpenPluginsFolder)
+				},
+			},
+			settingsRowSpec{
+				label: "工具输出归档",
+				desc:  "超过上限的工具结果落成文件，模型只拿到预览",
+				control: func() {
+					pButton(c, "查看", "folder", buttonGhost, func() {
+						_ = mygo.Shell.OpenPath(a.paths.Artifacts)
+					})
+				},
+			},
+		)
+		a.settingsGroup(c, "说明",
+			settingsRowSpec{
+				label:   "全部数据都在本机",
+				desc:    "对话、消息、运行、授权、用量、设置与插件状态都写入同一个 SQLite 文件；没有远端账户",
+				control: nil,
+			},
+		)
+	})
+}
+
+func humanBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for value := n / unit; value >= unit; value /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
 func (a *App) aboutPage(c *ui.Context) {
 	p := a.style(c)
 	a.settingsPage(c, "关于", func() {
@@ -472,6 +714,7 @@ func (a *App) resetSettings() {
 		"notify.on_complete":      "true",
 		"confirm.delete":          "true",
 		"ui.show_archived":        "false",
+		"appearance.theme":        "system",
 		agentSettingMaxSteps:      "0",
 		agentSettingMaxTokens:     "0",
 		agentSettingToolTimeout:   "120",
@@ -480,6 +723,9 @@ func (a *App) resetSettings() {
 	}
 	for key, value := range defaults {
 		_ = a.store.SetSetting(key, value)
+	}
+	if a.win != nil {
+		a.applyTheme()
 	}
 	a.agentLoaded = false
 	a.homeApproval = domain.ApprovalBuild

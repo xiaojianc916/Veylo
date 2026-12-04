@@ -40,7 +40,7 @@ copied module boundaries.
 ┌──────────────────────── Poietica (single Go process) ────────────────────────┐
 │                                                                              │
 │  ui (Native UI views)                                                        │
-│    shell · thread sidebar · timeline · composer · settings · plugins         │
+│    shell · sidebar · timeline · composer · settings · right dock · plugins   │
 │        │ state reads / actions                                                │
 │        ▼                                                                      │
 │  app (application state + composition root)                                  │
@@ -85,7 +85,8 @@ persisted by the store.
 ```
 main.go
   └─ internal/app
-       ├─ internal/ui/*        (Native UI view code, components)
+       ├─ internal/app        (Native UI: shell, home, conversation, dock,
+       │                       settings, plugins, tools pages, design tokens)
        ├─ internal/agent
        │    ├─ internal/agent/providers
        │    ├─ internal/tools
@@ -110,12 +111,43 @@ main.go
   panel schema. Depends on `domain`, `store` and narrow ports for agent/app
   actions.
 - `internal/app` — composition root, navigation, settings, window lifecycle,
-  and the Native UI shell; it wires everything else. Nothing depends on it.
-- `internal/ui` — reusable view components (message row, tool card, approval
-  card, markdown options) that have no knowledge of stores or engines.
+  and the Native UI; it wires everything else. Nothing depends on it. View
+  code is split by surface (`view.go`, `dock.go`, `settings.go`,
+  `plugins_view.go`, `tools_pages.go`, `automations.go`) and shares one design
+  token table (`design.go`). There is no generic `internal/ui` layer yet: MyGo's
+  widgets are the component library, and the composition helpers in
+  `design.go` are the only reusable visual layer.
 
 There are no build-time generated assembly files. Wiring is visible in
 `internal/app/app.go`.
+
+### 3.1 Persistence and migrations
+
+One SQLite file (`<data>/poietica.db`, WAL, foreign keys on, one connection)
+owns every durable fact. `store.Open` applies numbered migrations in order and
+records the version in `PRAGMA user_version`:
+
+| Version | Schema |
+| --- | --- |
+| 1 | `threads`, `messages`, `profiles`, `runs`, `approvals`, `usage`, `settings`, `plugin_state`, `plugin_records` |
+| 2 | `automations` |
+| 3 | `threads.side` + `threads_side` index (dock-local side conversations) |
+
+| Table | Key columns | Invariants |
+| --- | --- | --- |
+| `threads` | `id`, `workspace`, `profile_id`, `approval_mode`, `mode`, `pinned`, `archived`, `side`, `parent_id`, `updated_at` | `side = 1` rows never enter a normal listing; side rows are deleted with their `parent_id`; fork copies messages and leaves the source untouched |
+| `messages` | `thread_id`, `seq`, `role`, `parts` (JSON), `status`, `model`, token counts | `seq` is unique per thread and monotonic; parts carry text, reasoning, tool calls, tool results and errors |
+| `runs` | `thread_id`, `status`, `steps`, tokens, `started_at`, `ended_at` | one row per user turn; the last completed run supplies the turn duration |
+| `approvals` | `thread_id`, `tool_call_id`, `tool_name`, `safety`, `status` | a pending row is the UI's live request; resolution writes `approved`/`denied`/`expired` |
+| `usage` | `thread_id`, `run_id`, `profile_id`, `model`, tokens | append-only; the usage page aggregates 30 days |
+| `profiles` | `kind`, `base_url`, `model`, `api_key`, `max_tokens`, `temperature` | exactly one active profile is the default for new threads |
+| `settings` | `key`, `value` | user-facing preferences and agent limits; bootstrap config stays in `config.json` |
+| `plugin_state` / `plugin_records` | `plugin_id`, `key` / `enabled` | plugin key/value survives reloads; records hold enablement |
+| `automations` | schedule, prompt, workspace, profile, next run | the scheduler claims due rows and creates a thread per run |
+
+Repositories take and return `domain` structs; no SQL leaks into `app` or
+`agent`. A write that spans tables (append message + update thread summary,
+fork, delete side threads) runs in one transaction.
 
 ---
 
@@ -179,6 +211,9 @@ workflows, not arbitrary Go rendering.
 
 ## 5. Agent runtime (ZCode-inspired)
 
+See `docs/AGENT.md` for the full loop, permission matrix, context
+management, hooks, subagents, and the ZCode mapping.
+
 The agent core follows [ZCode](https://github.com/zai-org/ZCode)'s query loop
 and permission model, reimplemented in Go instead of TypeScript:
 
@@ -232,6 +267,9 @@ and permission model, reimplemented in Go instead of TypeScript:
 
 ## 6. Native UI composition (Poietica visual parity)
 
+See `docs/UI.md` for the shell, right dock, home, conversation and settings
+composition, and `docs/UI-PARITY.md` for the source-to-rewrite token map.
+
 The rewrite keeps Poietica's appearance rather than adopting MyGo's default
 look:
 
@@ -261,6 +299,13 @@ look:
   720 DIP centered column of 19 px titles, 11 px group labels and grouped
   10-radius row surfaces with hairline dividers, per
   `packages/design-system/src/settings.css`.
+- **Right auxiliary dock**: a 560 DIP card (320–800 resizable), a 40 DIP tab
+  strip with 24 DIP tabs and the active surface fixed at `#262626`, a
+  plus-menu of pane offers, a fullscreen toggle, and a centered launcher when
+  no tab is open. Dock state is kept per thread, as the original keeps it per
+  owner. Panes: 辅助对话, 文件, 文件预览, 审查, 终端, 浏览器, 子代理; Settings
+  adds the settings-only 技能文档 pane. The list is in `docs/UI.md`;
+  implementation is `internal/app/dock.go`.
 - **Routes**: `/`, `/threads/{id}`, `/settings/{section}`, `/automations`,
   `/plugins`, `/plugins/panel/{plugin}/{panel}`, `/review`, `/usage`,
   `/terminal`. Settings swaps the sidebar into settings navigation, as the
@@ -297,11 +342,13 @@ Markdown, reasoning display, tool calls and approvals, five ZCode postures,
 steer/follow-up queueing, stop, retry, fork, export, search, pin/archive/delete,
 provider profiles, usage, scheduled automations, workspace review (git),
 non-interactive command runner, runtime plugins
-(tools/commands/events/panels/hooks), settings, and the Native UI shell.
+(tools/commands/events/panels/hooks), settings, and the right auxiliary dock
+with files/preview/review/terminal/browser/side-chat/subagent panes, a
+settings-only skill document pane, and plan/question interaction panels.
 
-Not ported in this pass: Electron-specific surfaces (auto-update UI, embedded
-Chromium browser, PTY-backed interactive terminal, bundled Python runtime,
-MCP/skills registry, OS credential vault). These are product features, not
-architectural requirements; the runtime plugin system and tool registry are
-the intended extension points for them. The old repository remains untouched
+Not ported in this pass: Electron-specific surfaces (auto-update UI, PTY-backed
+interactive terminal, bundled Python runtime, remote MCP client, OS credential
+vault). Skills are the runtime plugin roster; the MCP settings page exists, but
+remote servers still enter through the tool registry. These are product
+features, not architectural requirements. The old repository remains untouched
 and can be consulted for those designs.

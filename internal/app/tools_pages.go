@@ -9,9 +9,11 @@ import (
 	"runtime"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 // --- usage ------------------------------------------------------------------
@@ -367,6 +369,14 @@ func (a *App) runTerminal(ws string) {
 		}
 		cmd.Dir = ws
 		out, err := cmd.CombinedOutput()
+		if runtime.GOOS == "windows" && !utf8.Valid(out) {
+			// cmd writes its builtins and most legacy tools in the OEM code
+			// page (GBK on a Chinese Windows). Decode that instead of showing
+			// replacement characters in the terminal pane.
+			if decoded, decodeErr := simplifiedchinese.GBK.NewDecoder().Bytes(out); decodeErr == nil {
+				out = decoded
+			}
+		}
 		a.dispatch(func() {
 			a.terminalOut += limitString(string(out), 200_000)
 			if err != nil {

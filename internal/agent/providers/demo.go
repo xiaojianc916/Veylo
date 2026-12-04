@@ -34,6 +34,51 @@ func (d *demoClient) Stream(ctx context.Context, req Request) (<-chan Event, err
 			strings.Contains(lower, "list the files") ||
 			strings.Contains(lastUser, "列出文件") ||
 			strings.Contains(lastUser, "看看文件")
+		wantsPlan := hasTool(req.Tools, "submit_plan") &&
+			(strings.Contains(lower, "plan") || strings.Contains(lastUser, "计划"))
+		wantsAsk := hasTool(req.Tools, "ask_user") &&
+			(strings.Contains(lower, "ask me") || strings.Contains(lastUser, "问我") || strings.Contains(lastUser, "提问"))
+		wantsDelegate := hasTool(req.Tools, "agent_task") &&
+			(strings.Contains(lower, "delegate") || strings.Contains(lastUser, "子代理") || strings.Contains(lastUser, "派一个"))
+
+		if wantsDelegate && toolResult == "" {
+			sleepCtx(ctx, 180*time.Millisecond)
+			sendToolCall(ctx, ch, "agent_task", `{"prompt":"Survey the workspace and report which files define the shell and the dock."}`)
+			finishUsage(ctx, ch, 40, 18)
+			send(ctx, ch, Event{Type: EventDone})
+			return
+		}
+		if wantsDelegate && toolResult != "" {
+			reply := "子代理报告：\n\n" + limitForDemo(toolResult, 4000)
+			streamWords(ctx, ch, reply)
+			finishUsage(ctx, ch, len(lastUser)/4+10, len(reply)/4)
+			send(ctx, ch, Event{Type: EventDone})
+			return
+		}
+		if wantsPlan && toolResult == "" {
+			sleepCtx(ctx, 180*time.Millisecond)
+			sendToolCall(ctx, ch, "submit_plan", `{"title":"把工作区拆成可审阅的步骤","markdown":"1. Read the workspace structure.\n2. Add the missing settings page.\n3. Run the tests.\n4. Report the diff.","path":"plan.md"}`)
+			finishUsage(ctx, ch, 40, 24)
+			send(ctx, ch, Event{Type: EventDone})
+			return
+		}
+		if wantsAsk && toolResult == "" {
+			sleepCtx(ctx, 180*time.Millisecond)
+			sendToolCall(ctx, ch, "ask_user", `{"header":"需要你决定","questions":[{"id":"scope","question":"这次先改哪一块？","options":[{"id":"ui","label":"界面"},{"id":"agent","label":"Agent"},{"id":"both","label":"两者都改"}],"allowOther":true,"otherLabel":"其他"},{"id":"tests","question":"要补测试吗？","options":[{"id":"yes","label":"要"},{"id":"no","label":"不用"}]}]}`)
+			finishUsage(ctx, ch, 40, 30)
+			send(ctx, ch, Event{Type: EventDone})
+			return
+		}
+		if (wantsPlan || wantsAsk) && toolResult != "" {
+			reply := "收到你的答复，我按这个继续。\n\n```json\n" + toolResult + "\n```"
+			if wantsPlan && strings.Contains(strings.ToLower(toolResult), "approve") {
+				reply = "计划已批准，我开始执行。"
+			}
+			streamWords(ctx, ch, reply)
+			finishUsage(ctx, ch, len(lastUser)/4+10, len(reply)/4)
+			send(ctx, ch, Event{Type: EventDone})
+			return
+		}
 
 		if wantsListing && toolResult == "" {
 			sleepCtx(ctx, 250*time.Millisecond)
@@ -106,4 +151,27 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	case <-t.C:
 		return true
 	}
+}
+
+func hasTool(specs []ToolSpec, name string) bool {
+	for _, spec := range specs {
+		if spec.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func sendToolCall(ctx context.Context, ch chan<- Event, name, args string) {
+	id := fmt.Sprintf("call_demo_%d", time.Now().UnixNano())
+	send(ctx, ch, Event{Type: EventToolCallStart, Index: 0, ID: id, Name: name})
+	send(ctx, ch, Event{Type: EventToolCallDelta, Index: 0, ArgumentsDelta: args})
+	send(ctx, ch, Event{Type: EventToolCallEnd, Index: 0, ID: id, Name: name, ArgumentsDelta: args})
+}
+
+func limitForDemo(text string, max int) string {
+	if len(text) <= max {
+		return text
+	}
+	return text[:max] + "\n…"
 }

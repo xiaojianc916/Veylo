@@ -10,19 +10,20 @@ import (
 )
 
 const threadColumns = `id, title, workspace, profile_id, approval_mode, mode, goal,
-	pinned, archived, parent_id, created_at, updated_at, message_count, preview`
+	pinned, archived, side, parent_id, created_at, updated_at, message_count, preview`
 
 func scanThread(row interface{ Scan(...any) error }) (domain.Thread, error) {
 	var t domain.Thread
-	var pinned, archived int
+	var pinned, archived, side int
 	var created, updated int64
 	err := row.Scan(&t.ID, &t.Title, &t.Workspace, &t.ProfileID, &t.ApprovalMode, &t.Mode, &t.Goal,
-		&pinned, &archived, &t.ParentID, &created, &updated, &t.MessageCount, &t.Preview)
+		&pinned, &archived, &side, &t.ParentID, &created, &updated, &t.MessageCount, &t.Preview)
 	if err != nil {
 		return domain.Thread{}, err
 	}
 	t.Pinned = pinned != 0
 	t.Archived = archived != 0
+	t.Side = side != 0
 	t.CreatedAt = fromMillis(created)
 	t.UpdatedAt = fromMillis(updated)
 	return t, nil
@@ -50,10 +51,11 @@ func (s *Store) CreateThread(t domain.Thread) (domain.Thread, error) {
 		t.UpdatedAt = t.CreatedAt
 	}
 	_, err := s.db.Exec(`INSERT INTO threads (id, title, workspace, profile_id, approval_mode, mode, goal,
-		pinned, archived, parent_id, created_at, updated_at, message_count, preview)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')`,
+		pinned, archived, side, parent_id, created_at, updated_at, message_count, preview)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')`,
 		t.ID, t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Goal,
-		boolInt(t.Pinned), boolInt(t.Archived), t.ParentID, millis(t.CreatedAt), millis(t.UpdatedAt))
+		boolInt(t.Pinned), boolInt(t.Archived), boolInt(t.Side), t.ParentID,
+		millis(t.CreatedAt), millis(t.UpdatedAt))
 	if err != nil {
 		return domain.Thread{}, fmt.Errorf("create thread: %w", err)
 	}
@@ -86,6 +88,9 @@ func (s *Store) ListThreads(f domain.ThreadFilter) ([]domain.Thread, error) {
 	if f.Workspace != "" {
 		where = append(where, "workspace = ?")
 		args = append(args, f.Workspace)
+	}
+	if !f.IncludeSide {
+		where = append(where, "side = 0")
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		like := "%" + q + "%"
@@ -129,9 +134,9 @@ func (s *Store) UpdateThread(t domain.Thread) error {
 		t.Mode = domain.ModeChat
 	}
 	res, err := s.db.Exec(`UPDATE threads SET title=?, workspace=?, profile_id=?, approval_mode=?, mode=?, goal=?,
-		pinned=?, archived=?, updated_at=? WHERE id=?`,
+		pinned=?, archived=?, side=?, updated_at=? WHERE id=?`,
 		t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Goal,
-		boolInt(t.Pinned), boolInt(t.Archived), millis(domain.Now()), t.ID)
+		boolInt(t.Pinned), boolInt(t.Archived), boolInt(t.Side), millis(domain.Now()), t.ID)
 	if err != nil {
 		return fmt.Errorf("update thread: %w", err)
 	}
@@ -168,8 +173,12 @@ func (s *Store) SetThreadPinned(id string, pinned bool) error {
 	return nil
 }
 
-// DeleteThread removes a thread and its messages (cascade).
+// DeleteThread removes a thread and its messages (cascade), and the side
+// conversations that belonged to it.
 func (s *Store) DeleteThread(id string) error {
+	if _, err := s.db.Exec(`DELETE FROM threads WHERE parent_id=? AND side=1`, id); err != nil {
+		return fmt.Errorf("delete side threads: %w", err)
+	}
 	res, err := s.db.Exec(`DELETE FROM threads WHERE id=?`, id)
 	if err != nil {
 		return fmt.Errorf("delete thread: %w", err)

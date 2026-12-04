@@ -74,6 +74,29 @@ func (s *Store) PendingApprovals(threadID string) ([]domain.Approval, error) {
 	return out, rows.Err()
 }
 
+// RecentApprovals returns the latest permission decisions across threads,
+// newest first.
+func (s *Store) RecentApprovals(limit int) ([]domain.Approval, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.db.Query(`SELECT `+approvalColumns+` FROM approvals
+		ORDER BY created_at DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Approval
+	for rows.Next() {
+		a, err := scanApproval(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // ResolveApproval records the user's decision.
 func (s *Store) ResolveApproval(id string, st domain.ApprovalStatus, note string) error {
 	if st == domain.ApprovalPending {

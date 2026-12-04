@@ -186,6 +186,11 @@ CREATE TABLE IF NOT EXISTS automations (
 );
 CREATE INDEX IF NOT EXISTS automations_next ON automations(enabled, next_run_at);
 `,
+	// 3: side threads (dock-local conversations that never join the sidebar).
+	`
+ALTER TABLE threads ADD COLUMN side INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS threads_side ON threads(side, updated_at DESC);
+`,
 }
 
 func (s *Store) migrate() error {

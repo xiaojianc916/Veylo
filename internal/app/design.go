@@ -51,6 +51,10 @@ type palette struct {
 	InputBorderHover ui.Color
 	Menu             ui.Color
 	MenuHover        ui.Color
+	Launcher         ui.Color // --ui-launcher: dock launcher buttons
+	LauncherHover    ui.Color
+	DockTabActive    ui.Color // auxiliary-dock-tab active surface, fixed #262626
+	DockRule         ui.Color // --ui-dock-rule: hairline under dock pane headers
 
 	Accent       ui.Color
 	AccentHover  ui.Color
@@ -99,6 +103,10 @@ func paletteFor(dark bool) *palette {
 			InputBorderHover: ui.Hex("#4d4d4d"),
 			Menu:             ui.Hex("#2b2b2b"),
 			MenuHover:        ui.Hex("#363636"),
+			Launcher:         ui.Hex("#1f1f1f"),
+			LauncherHover:    ui.Hex("#2a2a2a"),
+			DockTabActive:    ui.Hex("#262626"),
+			DockRule:         ui.RGBA(255, 255, 255, 0.10),
 			Accent:           ui.Hex("#5e9fe8"),
 			AccentHover:      ui.Hex("#7ab2ee"),
 			AccentText:       ui.Hex("#111111"),
@@ -142,6 +150,10 @@ func paletteFor(dark bool) *palette {
 		InputBorderHover: ui.Hex("#d9d9d9"),
 		Menu:             ui.Hex("#ffffff"),
 		MenuHover:        ui.Hex("#f0f0f0"),
+		Launcher:         ui.Hex("#f2f3f3"),
+		LauncherHover:    ui.Hex("#e8e8e8"),
+		DockTabActive:    ui.Hex("#262626"),
+		DockRule:         ui.Hex("#ededed"),
 		Accent:           ui.Oklch(0.55, 0.19, 255),
 		AccentHover:      ui.Oklch(0.50, 0.19, 255),
 		AccentText:       ui.Hex("#fcfcfc"),
@@ -642,7 +654,7 @@ func (a *App) pModelChip(c *ui.Context, threadID string) ui.Element {
 				})
 				row.OnClick(func() {
 					if threadID != "" {
-						a.updateThread(func(t *domain.Thread) { t.ProfileID = profile.ID })
+						a.updateThreadByID(threadID, func(t *domain.Thread) { t.ProfileID = profile.ID })
 					} else {
 						_ = a.store.SetActiveProfile(profile.ID)
 						a.ReloadProfiles()

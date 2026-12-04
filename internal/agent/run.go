@@ -358,7 +358,9 @@ func (e *Engine) runTool(ctx context.Context, lr *liveRun, assistantID string, c
 	}
 	start := time.Now()
 	tctx, cancel := context.WithTimeout(ctx, timeout)
-	result, err := e.tools.Execute(tctx, call.Name, json.RawMessage(call.Arguments), e.toolEnv(lr.thread, lr.run.ID))
+	env := e.toolEnv(lr.thread, lr.run.ID)
+	env.CallID = call.ID
+	result, err := e.tools.Execute(tctx, call.Name, json.RawMessage(call.Arguments), env)
 	cancel()
 	call.DurationMS = time.Since(start).Milliseconds()
 	result = e.settleOutput(tool, call, result)

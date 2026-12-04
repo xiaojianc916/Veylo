@@ -249,11 +249,15 @@ type Thread struct {
 	Goal         string       `json:"goal,omitempty"`
 	Pinned       bool         `json:"pinned"`
 	Archived     bool         `json:"archived"`
-	ParentID     string       `json:"parent_id,omitempty"`
-	CreatedAt    time.Time    `json:"created_at"`
-	UpdatedAt    time.Time    `json:"updated_at"`
-	MessageCount int          `json:"message_count"`
-	Preview      string       `json:"preview,omitempty"`
+	// Side marks a dock-local side conversation. Side threads never appear
+	// in the sidebar; they exist only behind the auxiliary panel that
+	// created them.
+	Side         bool      `json:"side,omitempty"`
+	ParentID     string    `json:"parent_id,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	MessageCount int       `json:"message_count"`
+	Preview      string    `json:"preview,omitempty"`
 }
 
 // ThreadFilter narrows a thread listing.
@@ -262,7 +266,10 @@ type ThreadFilter struct {
 	Workspace       string
 	IncludeArchived bool
 	OnlyArchived    bool
-	Limit           int
+	// IncludeSide also returns dock-local side threads. Listings shown to
+	// people leave it false so side conversations stay out of the sidebar.
+	IncludeSide bool
+	Limit       int
 }
 
 // ProfileKind is a provider adapter.

@@ -44,14 +44,51 @@ func (e *Engine) taskTool() tools.Tool {
 	}
 }
 
-func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (string, error) {
+func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (report string, err error) {
 	if task == "" {
 		return "", errors.New("prompt is required")
 	}
 	if env.Depth >= 1 {
 		return "", errors.New("subagents cannot spawn subagents")
 	}
-	profile, err := e.profileFor(domain.Thread{ProfileID: env.ProfileID})
+	ctx, cancel := context.WithCancel(ctx)
+	id := env.CallID
+	if id == "" {
+		id = domain.NewID("sa")
+	}
+	session := &SubagentSession{
+		ID:             id,
+		ParentThreadID: env.ThreadID,
+		CallID:         env.CallID,
+		Title:          subagentTitle(task),
+		Task:           task,
+		Status:         SubagentRunning,
+		StartedAt:      time.Now(),
+		cancel:         cancel,
+	}
+	e.startSubagent(session)
+	defer func() {
+		cancel()
+		status := SubagentCompleted
+		if err != nil {
+			status = SubagentFailed
+			if errors.Is(err, context.Canceled) {
+				status = SubagentCancelled
+			}
+		}
+		errText := ""
+		if err != nil {
+			errText = err.Error()
+		}
+		e.finishSubagent(session, status, errText)
+	}()
+	e.appendSubagentMessage(session, SubagentMessage{Role: "user", Text: task})
+
+	profileID := env.ProfileID
+	if roleID, ok := e.store.GetSetting("model_role.subagent"); ok && roleID != "" {
+		profileID = roleID
+	}
+	profile, err := e.profileFor(domain.Thread{ProfileID: profileID})
 	if err != nil {
 		return "", fmt.Errorf("no model profile: %w", err)
 	}
@@ -62,7 +99,7 @@ func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (s
 
 	var specs []providers.ToolSpec
 	for _, t := range e.tools.List() {
-		if !t.ReadOnly || t.Name == "agent_task" {
+		if !t.ReadOnly || t.Name == "agent_task" || t.Permission == "interaction" {
 			continue
 		}
 		specs = append(specs, providers.ToolSpec{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
@@ -92,19 +129,22 @@ func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (s
 		if estimateProviderTokens(messages) > 48000 {
 			messages = compactProviderMessages(messages, 48000)
 		}
-		stream, err := providers.StreamWithRetry(ctx, client, req)
-		if err != nil {
-			return "", err
+		stream, streamErr := providers.StreamWithRetry(ctx, client, req)
+		if streamErr != nil {
+			return "", streamErr
 		}
-		text, calls, usage, err := collectStream(ctx, stream)
-		if err != nil {
-			return "", err
+		text, calls, usage, streamErr := collectStream(ctx, stream)
+		if streamErr != nil {
+			return "", streamErr
 		}
 		if usage.Input > 0 || usage.Output > 0 {
 			_ = e.store.RecordUsage(domain.UsageRecord{
 				ThreadID: env.ThreadID, RunID: env.RunID, ProfileID: profile.ID,
 				Model: profile.Model, Usage: usage, CreatedAt: domain.Now(),
 			})
+		}
+		if strings.TrimSpace(text) != "" {
+			e.appendSubagentMessage(session, SubagentMessage{Role: "assistant", Text: text})
 		}
 		messages = append(messages, providers.Message{Role: "assistant", Content: text, ToolCalls: calls})
 		if len(calls) == 0 {
@@ -114,21 +154,26 @@ func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (s
 			return limit(text, 32<<10), nil
 		}
 		for _, call := range calls {
-			start := time.Now()
-			tctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			tctx, toolCancel := context.WithTimeout(ctx, 2*time.Minute)
 			result, callErr := e.tools.Execute(tctx, call.Name, json.RawMessage(call.Arguments), tools.Env{
 				Workspace: env.Workspace,
 				ThreadID:  env.ThreadID,
 				ProfileID: env.ProfileID,
 				RunID:     env.RunID,
+				CallID:    call.ID,
 				Depth:     env.Depth + 1,
 			})
-			cancel()
-			_ = start
+			toolCancel()
+			status := "done"
 			content := result
 			if callErr != nil {
+				status = "error"
 				content = "Error: " + callErr.Error() + "\n" + result
 			}
+			e.appendSubagentMessage(session, SubagentMessage{
+				Role: "tool", Text: limit(content, 8<<10), Tool: call.Name,
+				CallID: call.ID, Status: status,
+			})
 			messages = append(messages, providers.Message{
 				Role:       "tool",
 				Content:    limit(content, 16<<10),

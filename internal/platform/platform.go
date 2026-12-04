@@ -41,6 +41,7 @@ type Paths struct {
 	Dir       string
 	Database  string
 	Plugins   string
+	Artifacts string
 	LogFile   string
 	WindowKey string
 }
@@ -51,6 +52,7 @@ func PathsFor(dir string) Paths {
 		Dir:       dir,
 		Database:  filepath.Join(dir, "poietica.db"),
 		Plugins:   filepath.Join(dir, "plugins"),
+		Artifacts: filepath.Join(dir, "artifacts"),
 		LogFile:   filepath.Join(dir, "logs", "poietica.log"),
 		WindowKey: "poietica-main",
 	}

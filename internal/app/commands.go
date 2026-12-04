@@ -12,6 +12,21 @@ func (a *App) commandPalette(c *ui.Context) {
 	if !c.FocusTakesText() && c.Shortcut(ui.Cmd, ui.KeyK) {
 		a.palette.Open = true
 	}
+	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Alt, ui.KeyB) {
+		a.toggleDock()
+	}
+	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Alt, ui.KeyC) {
+		a.openDock("chat")
+	}
+	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyE) {
+		a.openDock("files")
+	}
+	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyG) {
+		a.openDock("review")
+	}
+	if !c.FocusTakesText() && (c.Shortcut(ui.Cmd, ui.KeyBackquote) || c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)) {
+		a.openDock("terminal")
+	}
 	items := a.commandItems()
 	if id, chosen := command.Palette(c, &a.palette, items); chosen {
 		a.runCommand(id)
@@ -30,6 +45,12 @@ func (a *App) commandItems() []command.Item {
 		{ID: "new-automation", Title: "新建自动化", Keywords: "schedule cron"},
 		{ID: "review", Title: "代码审查", Detail: "Git 状态与差异", Keywords: "git diff status"},
 		{ID: "terminal", Title: "命令运行器", Detail: "运行一条 shell 命令", Keywords: "shell terminal"},
+		{ID: "toggle-dock", Title: "切换辅助面板", Detail: "右侧文件、审查、终端与辅助对话", Keywords: "right panel dock auxiliary", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Alt, Key: ui.KeyB}},
+		{ID: "dock-chat", Title: "打开辅助对话", Keywords: "side chat ask", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Alt, Key: ui.KeyC}},
+		{ID: "dock-files", Title: "打开文件面板", Detail: "工作区文件树", Keywords: "files tree explorer", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyE}},
+		{ID: "dock-review", Title: "打开审查面板", Detail: "未提交的 git 改动", Keywords: "git diff review", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG}},
+		{ID: "dock-terminal", Title: "打开终端面板", Detail: "在工作区运行命令", Keywords: "shell command", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyT}},
+		{ID: "dock-browser", Title: "打开浏览器面板", Keywords: "web page url"},
 		{ID: "folder", Title: "打开数据目录", Keywords: "storage database"},
 		{ID: "plugins-folder", Title: "打开插件目录", Keywords: "extensions folder"},
 		{ID: "workspace", Title: "选择工作区…", Keywords: "folder cwd project"},
@@ -79,6 +100,18 @@ func (a *App) runCommand(id string) {
 		a.router.Push("/review")
 	case "terminal":
 		a.router.Push("/terminal")
+	case "toggle-dock":
+		a.toggleDock()
+	case "dock-chat":
+		a.openDock("chat")
+	case "dock-files":
+		a.openDock("files")
+	case "dock-review":
+		a.openDock("review")
+	case "dock-terminal":
+		a.openDock("terminal")
+	case "dock-browser":
+		a.openDock("browser")
 	case "folder":
 		a.OpenDataFolder()
 	case "plugins-folder":
