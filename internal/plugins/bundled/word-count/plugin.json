@@ -1,0 +1,10 @@
+{
+  "id": "word-count",
+  "name": "Word Count Tool",
+  "version": "1.0.0",
+  "description": "Contributes a read-only agent tool for counting words and characters.",
+  "author": "Poietica",
+  "entry": "main.js",
+  "permissions": ["agent:tools", "ui:commands"],
+  "safety": "read"
+}

@@ -1,0 +1,507 @@
+// Package agent runs the model/tool loop, manages approvals and exposes live
+// snapshots the UI can render while a reply streams in.
+package agent
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"poietica/internal/agent/providers"
+	"poietica/internal/domain"
+	"poietica/internal/store"
+	"poietica/internal/tools"
+)
+
+// Settings keys the engine reads at the start of every run.
+const (
+	SettingMaxSteps      = "agent.max_steps"
+	SettingContextBudget = "agent.context_budget"
+	SettingMaxTokens     = "agent.max_tokens"
+	SettingSystemExtra   = "agent.system_prompt"
+	SettingToolTimeout   = "agent.tool_timeout_sec"
+)
+
+// ErrNoRun is returned when an approval's run is no longer active.
+var ErrNoRun = errors.New("no active run for this approval")
+
+// ErrBusy is returned when an action needs an idle thread.
+var ErrBusy = errors.New("this thread is already running")
+
+// Intent is how a message sent during a run is handled.
+type Intent string
+
+const (
+	// IntentFollowUp queues the message for the next turn.
+	IntentFollowUp Intent = "followup"
+	// IntentSteer injects the message into the running turn at its next
+	// provider round, as ZCode's steer queue does.
+	IntentSteer Intent = "steer"
+)
+
+// HookInfo describes a tool call to a hook.
+type HookInfo struct {
+	ThreadID  string
+	RunID     string
+	CallID    string
+	ToolName  string
+	Arguments string
+	Safety    domain.Safety
+}
+
+// HookResult lets a PreToolUse hook deny or rewrite a call.
+type HookResult struct {
+	Deny      bool
+	Reason    string
+	Arguments string
+}
+
+// ToolHooks observes tool calls, as ZCode's hooks do. The app wires these to
+// runtime plugin events.
+type ToolHooks interface {
+	BeforeTool(ctx context.Context, info HookInfo) HookResult
+	AfterTool(ctx context.Context, info HookInfo, result string, err error)
+}
+
+// Snapshot is an immutable view of a live run.
+type Snapshot struct {
+	RunID     string
+	Status    domain.RunStatus
+	Error     string
+	Assistant *domain.Message
+	Pending   *domain.Approval
+	Usage     domain.Usage
+	StartedAt time.Time
+}
+
+// Engine coordinates runs for every thread.
+type Engine struct {
+	store         *store.Store
+	tools         *tools.Registry
+	artifactsDir  string
+	hooks         ToolHooks
+	clientFactory func(domain.Profile) (providers.Client, error)
+
+	wg        sync.WaitGroup
+	mu        sync.Mutex
+	runs      map[string]*liveRun
+	queue     map[string][]queuedMessage
+	listeners map[int]func(threadID string)
+	nextID    int
+}
+
+type queuedMessage struct {
+	msg    domain.Message
+	intent Intent
+}
+
+type liveRun struct {
+	threadID string
+	run      domain.Run
+	thread   domain.Thread
+	status   domain.RunStatus
+	errMsg   string
+
+	assistant *domain.Message
+	pending   *domain.Approval
+	approveCh chan domain.ApprovalStatus
+	usage     domain.Usage
+	startedAt time.Time
+	steer     bool
+
+	cancel context.CancelFunc
+}
+
+// New returns an engine and registers its own orchestration tools.
+func New(st *store.Store, registry *tools.Registry) *Engine {
+	e := &Engine{
+		store:     st,
+		tools:     registry,
+		runs:      map[string]*liveRun{},
+		queue:     map[string][]queuedMessage{},
+		listeners: map[int]func(string){},
+	}
+	registry.Add(e.taskTool())
+	return e
+}
+
+// SetArtifactsDir is where oversized tool output is saved.
+func (e *Engine) SetArtifactsDir(dir string) { e.artifactsDir = dir }
+
+// SetHooks installs PreToolUse/PostToolUse hooks.
+func (e *Engine) SetHooks(h ToolHooks) { e.hooks = h }
+
+// SetClientFactory replaces provider construction, for tests and for hosts
+// that supply their own transport.
+func (e *Engine) SetClientFactory(f func(domain.Profile) (providers.Client, error)) {
+	e.clientFactory = f
+}
+
+func (e *Engine) newClient(p domain.Profile) (providers.Client, error) {
+	if e.clientFactory != nil {
+		return e.clientFactory(p)
+	}
+	return providers.New(p)
+}
+
+// Store exposes the engine's store for callers that build the app.
+func (e *Engine) Store() *store.Store { return e.store }
+
+// Subscribe registers a listener called whenever a thread's live state
+// changes. The listener must not block.
+func (e *Engine) Subscribe(fn func(threadID string)) (unsubscribe func()) {
+	e.mu.Lock()
+	id := e.nextID
+	e.nextID++
+	e.listeners[id] = fn
+	e.mu.Unlock()
+	return func() {
+		e.mu.Lock()
+		delete(e.listeners, id)
+		e.mu.Unlock()
+	}
+}
+
+func (e *Engine) notify(threadID string) {
+	e.mu.Lock()
+	fns := make([]func(string), 0, len(e.listeners))
+	for _, fn := range e.listeners {
+		fns = append(fns, fn)
+	}
+	e.mu.Unlock()
+	for _, fn := range fns {
+		fn(threadID)
+	}
+}
+
+// Active reports whether a run is live for the thread.
+func (e *Engine) Active(threadID string) bool {
+	e.mu.Lock()
+	_, ok := e.runs[threadID]
+	e.mu.Unlock()
+	return ok
+}
+
+// Snapshot returns the live state of a thread, if any.
+func (e *Engine) Snapshot(threadID string) (Snapshot, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	lr := e.runs[threadID]
+	if lr == nil {
+		return Snapshot{}, false
+	}
+	s := Snapshot{
+		RunID:     lr.run.ID,
+		Status:    lr.status,
+		Error:     lr.errMsg,
+		Usage:     lr.usage,
+		StartedAt: lr.startedAt,
+	}
+	if lr.assistant != nil {
+		m := cloneMessage(*lr.assistant)
+		s.Assistant = &m
+	}
+	if lr.pending != nil {
+		a := *lr.pending
+		s.Pending = &a
+	}
+	return s, true
+}
+
+// Queued returns messages waiting for the current run to finish.
+func (e *Engine) Queued(threadID string) []domain.Message {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	q := e.queue[threadID]
+	out := make([]domain.Message, 0, len(q))
+	for _, item := range q {
+		out = append(out, item.msg)
+	}
+	return out
+}
+
+// Send appends a follow-up user message and starts a run, or queues it when
+// the thread is busy. It reports whether a run started.
+func (e *Engine) Send(threadID, text string) (domain.Message, bool, error) {
+	return e.SendWithIntent(threadID, text, IntentFollowUp)
+}
+
+// SendWithIntent appends a user message with a queue intent.
+func (e *Engine) SendWithIntent(threadID, text string, intent Intent) (domain.Message, bool, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return domain.Message{}, false, errors.New("message is empty")
+	}
+	if intent != IntentSteer {
+		intent = IntentFollowUp
+	}
+	thread, err := e.store.GetThread(threadID)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	msg, err := e.store.AppendMessage(domain.Message{
+		ThreadID: threadID,
+		Role:     domain.RoleUser,
+		Parts:    []domain.Part{domain.TextPart(text)},
+		Status:   domain.MessageComplete,
+	})
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	if thread.Title == "" || thread.Title == "New thread" {
+		thread.Title = domain.SummarizeTitle(text)
+		_ = e.store.UpdateThread(thread)
+	}
+	e.mu.Lock()
+	if lr, busy := e.runs[threadID]; busy {
+		if intent == IntentSteer {
+			lr.steer = true
+		} else {
+			e.queue[threadID] = append(e.queue[threadID], queuedMessage{msg: msg, intent: intent})
+		}
+		e.mu.Unlock()
+		e.notify(threadID)
+		return msg, false, nil
+	}
+	e.mu.Unlock()
+	if err := e.start(threadID); err != nil {
+		return msg, false, err
+	}
+	return msg, true, nil
+}
+
+// Retry removes everything after the last user message and runs it again.
+func (e *Engine) Retry(threadID string) error {
+	if e.Active(threadID) {
+		return ErrBusy
+	}
+	msgs, err := e.store.ListMessages(threadID)
+	if err != nil {
+		return err
+	}
+	var last *domain.Message
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == domain.RoleUser {
+			last = &msgs[i]
+			break
+		}
+	}
+	if last == nil {
+		return errors.New("this thread has no user message to retry")
+	}
+	if err := e.store.DeleteMessagesFrom(threadID, last.Seq); err != nil {
+		return err
+	}
+	return e.start(threadID)
+}
+
+// Stop cancels the live run and withdraws queued messages.
+func (e *Engine) Stop(threadID string) {
+	e.mu.Lock()
+	lr := e.runs[threadID]
+	delete(e.queue, threadID)
+	if lr != nil {
+		lr.steer = false
+	}
+	var cancel context.CancelFunc
+	if lr != nil {
+		cancel = lr.cancel
+	}
+	e.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	e.notify(threadID)
+}
+
+// ResolveApproval answers a pending permission request.
+func (e *Engine) ResolveApproval(approvalID string, approved bool, note string) error {
+	e.mu.Lock()
+	var lr *liveRun
+	for _, r := range e.runs {
+		if r.pending != nil && r.pending.ID == approvalID {
+			lr = r
+			break
+		}
+	}
+	if lr == nil {
+		e.mu.Unlock()
+		return ErrNoRun
+	}
+	a := *lr.pending
+	status := domain.ApprovalDenied
+	if approved {
+		status = domain.ApprovalApproved
+	}
+	lr.pending = nil
+	lr.status = domain.RunRunning
+	ch := lr.approveCh
+	threadID := lr.threadID
+	e.mu.Unlock()
+
+	if err := e.store.ResolveApproval(a.ID, status, note); err != nil {
+		return err
+	}
+	select {
+	case ch <- status:
+	default:
+	}
+	e.notify(threadID)
+	return nil
+}
+
+func (e *Engine) start(threadID string) error {
+	thread, err := e.store.GetThread(threadID)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	if _, busy := e.runs[threadID]; busy {
+		e.mu.Unlock()
+		return ErrBusy
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	lr := &liveRun{
+		threadID:  threadID,
+		thread:    thread,
+		status:    domain.RunRunning,
+		run:       domain.Run{ID: domain.NewID("run"), ThreadID: threadID, Status: domain.RunRunning, StartedAt: domain.Now()},
+		approveCh: make(chan domain.ApprovalStatus, 1),
+		startedAt: domain.Now(),
+		cancel:    cancel,
+	}
+	e.runs[threadID] = lr
+	e.mu.Unlock()
+	e.notify(threadID)
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		e.execute(ctx, lr)
+	}()
+	return nil
+}
+
+// finish closes a run, clears its live state and starts the next queued
+// message.
+func (e *Engine) finish(lr *liveRun, status domain.RunStatus, errMsg string) {
+	e.mu.Lock()
+	lr.status = status
+	lr.errMsg = errMsg
+	e.mu.Unlock()
+
+	_ = e.store.FinishRun(lr.run.ID, status, errMsg, lr.run.Steps, lr.usage)
+	_ = e.store.ExpireApprovals(lr.run.ID)
+
+	e.mu.Lock()
+	delete(e.runs, lr.threadID)
+	var next *domain.Message
+	if q := e.queue[lr.threadID]; len(q) > 0 {
+		m := q[0].msg
+		next = &m
+		if len(q) == 1 {
+			delete(e.queue, lr.threadID)
+		} else {
+			e.queue[lr.threadID] = q[1:]
+		}
+	}
+	e.mu.Unlock()
+
+	e.notify(lr.threadID)
+	if next != nil {
+		_ = e.start(lr.threadID)
+	}
+}
+
+func cloneMessage(m domain.Message) domain.Message {
+	out := m
+	out.Parts = make([]domain.Part, len(m.Parts))
+	for i, p := range m.Parts {
+		out.Parts[i] = p
+		if p.ToolCall != nil {
+			tc := *p.ToolCall
+			out.Parts[i].ToolCall = &tc
+		}
+	}
+	return out
+}
+
+func (e *Engine) settingInt(key string, def int) int {
+	if v, ok := e.store.GetSetting(key); ok {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+			return n
+		}
+	}
+	return def
+}
+
+func (e *Engine) maxSteps() int {
+	n := e.settingInt(SettingMaxSteps, 0)
+	if n > 500 {
+		n = 500
+	}
+	return n
+}
+
+func (e *Engine) toolTimeout() time.Duration {
+	n := e.settingInt(SettingToolTimeout, 120)
+	if n > 600 {
+		n = 600
+	}
+	return time.Duration(n) * time.Second
+}
+
+func (e *Engine) systemExtra() string {
+	v, _ := e.store.GetSetting(SettingSystemExtra)
+	return v
+}
+
+func (e *Engine) maxTokens(profile domain.Profile) int {
+	if n := e.settingInt(SettingMaxTokens, 0); n > 0 {
+		return n
+	}
+	if profile.MaxTokens > 0 {
+		return profile.MaxTokens
+	}
+	return 4096
+}
+
+func (e *Engine) profileFor(thread domain.Thread) (domain.Profile, error) {
+	if thread.ProfileID != "" {
+		if p, err := e.store.GetProfile(thread.ProfileID); err == nil {
+			return p, nil
+		}
+	}
+	return e.store.ActiveProfile()
+}
+
+func (e *Engine) toolSafety(name string) domain.Safety {
+	if t, ok := e.tools.Get(name); ok {
+		return t.Safety
+	}
+	return domain.SafetyWrite
+}
+
+func (e *Engine) toolList() []tools.Tool { return e.tools.List() }
+
+func (e *Engine) execute(ctx context.Context, lr *liveRun) {
+	// Implementation lives in run.go.
+	e.runLoop(ctx, lr)
+}
+
+// StopAll cancels every live run and withdraws every queue. Used on quit.
+func (e *Engine) StopAll() {
+	e.mu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(e.runs))
+	for _, lr := range e.runs {
+		cancels = append(cancels, lr.cancel)
+	}
+	e.queue = map[string][]queuedMessage{}
+	e.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	e.wg.Wait()
+}

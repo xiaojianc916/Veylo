@@ -1,0 +1,11 @@
+/build/
+/.mygo/
+mygo_windows_*.syso
+/data/
+*.db
+*.db-wal
+*.db-shm
+/poietica.exe
+*.log
+Thumbs.db
+.DS_Store

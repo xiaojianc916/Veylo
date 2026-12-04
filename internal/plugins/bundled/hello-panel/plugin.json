@@ -1,0 +1,9 @@
+{
+  "id": "hello-panel",
+  "name": "Hello Panel",
+  "version": "1.0.0",
+  "description": "A minimal runtime plugin: a native panel with an input and an action.",
+  "author": "Poietica",
+  "entry": "main.js",
+  "permissions": ["ui:panel", "storage"]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "event-log",
+  "name": "Event Log",
+  "version": "1.0.0",
+  "description": "Listens for run events and keeps a small history in plugin storage.",
+  "author": "Poietica",
+  "entry": "main.js",
+  "permissions": ["events", "storage", "ui:panel"]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Poietica",
+  "slug": "poietica",
+  "identifier": "com.xiaojianc.poietica",
+  "version": "1.0.0",
+  "copyright": "© 2026 Poietica contributors",
+  "license": "AGPL-3.0-or-later",
+  "out": "build",
+  "linux": { "webview": false }
+}
