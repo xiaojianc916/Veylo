@@ -21,6 +21,14 @@ import (
 	"poietica/internal/ui/theme"
 )
 
+// ModelOption is one model choice in the composer.
+type ModelOption struct {
+	ID     string
+	Name   string
+	Detail string
+	Active bool
+}
+
 // Model is the view state of one conversation or of the empty new-chat page.
 type Model struct {
 	Title      string
@@ -35,6 +43,12 @@ type Model struct {
 	// ModelName and Mode label the composer.
 	ModelName string
 	Mode      string
+	// Models populates the picker; ActiveModelID marks the current one and
+	// ModelMenuOpen is the caller-owned menu state.
+	Models        []ModelOption
+	ActiveModelID string
+	ModelMenuOpen *bool
+	OnModelSelect func(id string)
 	// Error is shown above the composer.
 	Error string
 	// Empty is shown when the thread has no messages.
@@ -129,7 +143,9 @@ func (m *Model) composer(c *ui.Context, large bool) {
 		})
 		_ = area
 		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-			comp.Text(c, comp.TextProps{Text: m.Mode, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Grow(1)
+			comp.Text(c, comp.TextProps{Text: m.Mode, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			ui.Spacer(c)
+			m.modelPicker(c)
 			send := comp.IconButton(c, comp.IconButtonProps{
 				Icon: icon.Send, Variant: comp.Primary, A11yName: "Send", Disabled: m.Busy,
 			})
@@ -137,6 +153,45 @@ func (m *Model) composer(c *ui.Context, large bool) {
 				m.send(c)
 			}
 		})
+	})
+}
+
+// modelPicker is the composer's model menu.
+func (m *Model) modelPicker(c *ui.Context) {
+	t := theme.T(c)
+	if len(m.Models) == 0 {
+		comp.Text(c, comp.TextProps{Text: "未配置模型", Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+		return
+	}
+	if m.ModelMenuOpen == nil {
+		return
+	}
+	activeName := "选择模型"
+	for _, option := range m.Models {
+		if option.Active {
+			activeName = option.Name
+		}
+	}
+	items := make([]comp.MenuAction, 0, len(m.Models))
+	for _, option := range m.Models {
+		opt := option
+		checked := opt.Active
+		items = append(items, comp.MenuAction{
+			Label: opt.Name + " · " + opt.Detail, Checked: &checked,
+			OnClick: func() {
+				if m.OnModelSelect != nil {
+					m.OnModelSelect(opt.ID)
+				}
+			},
+		})
+	}
+	comp.Menu(c, comp.MenuProps{
+		Open: m.ModelMenuOpen, Width: 280,
+		Trigger: func() {
+			comp.Text(c, comp.TextProps{Text: activeName, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+			comp.Icon(c, comp.IconProps{Name: icon.Chevron, Size: t.Size.IconSM})
+		},
+		Items: items,
 	})
 }
 
@@ -156,7 +211,6 @@ func (m *Model) send(c *ui.Context) {
 func (m *Model) timeline(c *ui.Context) {
 	t := theme.T(c)
 	blocks := m.blocks()
-	m.List.FollowEnd = m.Busy
 	ui.List(c, &m.List, len(blocks)).Grow(1).Padding(t.Space.Px16, t.Space.Px24).
 		Gap(t.Space.Px16).Justify(ui.End).
 		Rows(func(row ui.ListRow) {

@@ -10,6 +10,7 @@ import (
 
 	"poietica/internal/agent/core"
 	"poietica/internal/agent/llm"
+	"poietica/internal/domain"
 )
 
 // scriptedStream is a fake model response.
@@ -58,8 +59,15 @@ func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 	}
 	// The default test profile has no API key, so the page explains what is
 	// missing instead of failing later.
-	if !tt.HasText("请先在设置 → 模型中填写 API Key") {
+	if !tt.HasText("API Key") {
 		t.Fatalf("missing credential hint: %q", tt.Texts())
+	}
+	if a.models == nil || a.modelActiveID == "" {
+		t.Fatalf("models module not populated: %+v", a.modelProfiles)
+	}
+	// The composer's picker offers the imported profile.
+	if !tt.HasText(a.modelProfiles[0].Name) {
+		t.Fatalf("picker label missing: %q", tt.Texts())
 	}
 }
 
@@ -74,6 +82,7 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
+		a.drainPendingChat()
 		msgs := a.chatView.Projection.Messages
 		if len(msgs) >= 2 && !a.chatView.Projection.Running && messageText(msgs[1]) == "reply from the new runtime" {
 			break
@@ -114,4 +123,42 @@ func messageText(m core.Message) string {
 		}
 	}
 	return out
+}
+
+func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
+	a := newTestApp(t)
+	// Add a second profile with a key so the models module can build it.
+	p, err := a.store.CreateProfile(domain.Profile{
+		Name: "Second", Kind: domain.ProfileOpenAI, Model: "second-model", APIKey: "second-key-value",
+	})
+	if err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	a.ReloadProfiles()
+	if err := a.models.SyncLegacy(context.Background()); err != nil {
+		t.Fatalf("SyncLegacy: %v", err)
+	}
+	a.reloadModels()
+	if len(a.modelProfiles) < 2 {
+		t.Fatalf("profiles = %d", len(a.modelProfiles))
+	}
+	a.selectModel(p.ID)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if a.modelActiveID == p.ID {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a.modelActiveID != p.ID {
+		t.Fatalf("active = %q, want %q", a.modelActiveID, p.ID)
+	}
+	active, err := a.models.Active(context.Background())
+	if err != nil || active.ID != p.ID {
+		t.Fatalf("models.Active = %+v, %v", active, err)
+	}
+	if _, _, err := a.models.Provider(context.Background(), p.ID); err != nil {
+		t.Fatalf("provider for the picked model: %v", err)
+	}
 }

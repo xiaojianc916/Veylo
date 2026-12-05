@@ -165,6 +165,20 @@ func (m *Module) Session(ctx context.Context, id contract.ThreadID) (Session, er
 	return m.open(ctx, id)
 }
 
+// CloseSession drops a cached session and closes it, so the next Open picks up
+// a new model configuration. The event log keeps the conversation.
+func (m *Module) CloseSession(id contract.ThreadID) {
+	m.mu.Lock()
+	sess, ok := m.sessions[id]
+	if ok {
+		delete(m.sessions, id)
+	}
+	m.mu.Unlock()
+	if ok {
+		sess.Close()
+	}
+}
+
 // open returns the thread's session, opening it on first use.
 func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error) {
 	m.mu.Lock()

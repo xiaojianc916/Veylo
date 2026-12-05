@@ -29,6 +29,7 @@ type timelineItem struct {
 // floating white (#181818 in dark) card with a 16 DIP corner and an 8 DIP
 // gap on the right and bottom.
 func (a *App) view(c *ui.Context) {
+	a.drainPendingChat()
 	p := paletteFor(c.Theme().Dark)
 	a.md.Theme = markdownTheme(p)
 	ui.Themed(c, poeticaTheme(p)).Fill().Children(func() {

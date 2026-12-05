@@ -850,6 +850,7 @@ func (a *App) saveProfileForm() {
 	a.profileFormID = profile.ID
 	a.profileError = ""
 	a.ReloadProfiles()
+	a.syncModels()
 }
 
 // agent form -----------------------------------------------------------------

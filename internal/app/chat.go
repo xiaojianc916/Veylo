@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/egoist/mygo"
@@ -14,8 +13,6 @@ import (
 	"poietica/internal/agent"
 	"poietica/internal/agent/core"
 	"poietica/internal/agent/llm"
-	"poietica/internal/agent/llm/anthropic"
-	"poietica/internal/agent/llm/openai"
 	"poietica/internal/agent/policy"
 	"poietica/internal/agent/session"
 	"poietica/internal/agent/tool"
@@ -23,9 +20,9 @@ import (
 	"poietica/internal/base/bus"
 	"poietica/internal/base/db"
 	"poietica/internal/contract"
-	"poietica/internal/domain"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
+	"poietica/internal/features/models"
 	"poietica/internal/ui/theme"
 )
 
@@ -95,10 +92,11 @@ func (a *App) initChat() {
 		a.uiTheme = theme.NewResolver(registry)
 	}
 
+	migrations := append(conversation.Migrations(), models.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
-		Migrations: conversation.Migrations(),
+		Migrations: migrations,
 		OnBackup: func(path string, pending int) {
 			a.logger.Info("database backup before conversation migration", "path", path, "pending", pending)
 		},
@@ -110,6 +108,14 @@ func (a *App) initChat() {
 	a.convDB = convDB
 	a.convBus = bus.New()
 	a.convBroker = newChatBroker()
+	a.models = models.New(models.Deps{
+		DB: convDB.DB, Secrets: a.secrets, Bus: a.convBus,
+		Legacy: legacyModels{a: a},
+	})
+	if err := a.models.Start(context.Background()); err != nil {
+		a.logger.Warn("start models module", "err", err)
+	}
+	a.reloadModels()
 	a.conv = conversation.New(conversation.Deps{
 		DB: a.convDB.DB, Bus: a.convBus,
 		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
@@ -127,6 +133,8 @@ func (a *App) initChat() {
 func (a *App) initChatView() {
 	a.chatView = chatview.Model{
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
+		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		OnSend:    a.sendChat,
 		OnStop:    a.stopChat,
 		OnRespond: a.respondChat,
@@ -163,43 +171,99 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	return actor, nil
 }
 
-// chatProvider builds the provider for the active model profile.
+// chatProvider builds the provider for the active model profile from the
+// models module. The override exists for tests that must not need credentials.
 func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	if a.chatProviderOverride != nil {
 		return a.chatProviderOverride()
 	}
-	p := a.hydrateProfile(a.activeProfile)
-	if p.Model == "" {
-		return nil, llm.ModelInfo{}, fmt.Errorf("请先在设置 → 模型中选择一个模型")
+	if a.models == nil {
+		return nil, llm.ModelInfo{}, fmt.Errorf("模型模块不可用")
 	}
-	key := strings.TrimSpace(p.APIKey)
-	if key == "" {
-		return nil, llm.ModelInfo{}, fmt.Errorf("请先在设置 → 模型中填写 API Key")
+	active, err := a.models.Active(context.Background())
+	if err != nil {
+		return nil, llm.ModelInfo{}, fmt.Errorf("还没有可用的模型配置")
 	}
-	maxOutput := p.MaxTokens
-	if maxOutput <= 0 {
-		maxOutput = 4096
+	return a.models.Provider(context.Background(), active.ID)
+}
+
+// legacyModels adapts the pre-refactor profile store for the one-time import.
+type legacyModels struct{ a *App }
+
+// LegacyProfiles implements models.LegacySource with hydrated API keys.
+func (l legacyModels) LegacyProfiles() []models.LegacyProfile {
+	list, err := l.a.store.ListProfiles()
+	if err != nil {
+		return nil
 	}
-	info := llm.ModelInfo{
-		ID: p.Model, DisplayName: p.Name, ContextWindow: 128000, MaxOutput: maxOutput,
-		Caps: llm.Caps{Tools: true, ParallelTools: true, ReasoningLevels: p.Efforts},
+	activeID := ""
+	if p, err := l.a.store.ActiveProfile(); err == nil {
+		activeID = p.ID
 	}
-	switch p.Kind {
-	case domain.ProfileAnthropic:
-		info.Family = core.FamilyAnthropic
-		base := strings.TrimSpace(p.BaseURL)
-		if base == "" {
-			base = "https://api.anthropic.com"
+	out := make([]models.LegacyProfile, 0, len(list))
+	for _, p := range list {
+		p = l.a.hydrateProfile(p)
+		out = append(out, models.LegacyProfile{
+			ID: p.ID, Name: p.Name, Kind: string(p.Kind), BaseURL: p.BaseURL, Model: p.Model,
+			APIKey: p.APIKey, MaxTokens: p.MaxTokens, Temperature: p.Temperature,
+			Efforts: p.Efforts, DefaultEffort: p.DefaultEffort, Active: p.ID == activeID,
+		})
+	}
+	return out
+}
+
+// reloadModels refreshes the cached profiles the composer reads.
+func (a *App) reloadModels() {
+	if a.models == nil {
+		return
+	}
+	profiles, active := a.models.Cached()
+	a.modelProfiles = profiles
+	a.modelActiveID = active
+	for _, p := range profiles {
+		if p.ID == active {
+			a.chatView.ModelName = p.Name
 		}
-		return anthropic.New(anthropic.Config{BaseURL: base, APIKey: key, Models: []llm.ModelInfo{info}}), info, nil
-	default:
-		info.Family = core.FamilyOpenAIChat
-		base := strings.TrimSpace(p.BaseURL)
-		if base == "" {
-			base = "https://api.openai.com/v1"
-		}
-		return openai.New(openai.Config{BaseURL: base, APIKey: key, Models: []llm.ModelInfo{info}}), info, nil
 	}
+}
+
+// modelOptions converts cached profiles for the conversation view.
+func (a *App) modelOptions() []chatview.ModelOption {
+	out := make([]chatview.ModelOption, 0, len(a.modelProfiles))
+	for _, p := range a.modelProfiles {
+		out = append(out, chatview.ModelOption{
+			ID: p.ID, Name: p.Name, Detail: p.Model, Active: p.ID == a.modelActiveID,
+		})
+	}
+	return out
+}
+
+// selectModel makes a profile the active model. An idle open thread is
+// reopened so the next turn uses it; a busy thread keeps its current provider
+// until the turn ends, and the next thread uses the new one.
+func (a *App) selectModel(id string) {
+	go func() {
+		if err := a.models.SetActive(context.Background(), id); err != nil {
+			a.uiPost(func() {
+				a.chatErr = err.Error()
+				a.invalidate()
+			})
+			return
+		}
+		a.uiPost(func() {
+			a.reloadModels()
+			a.chatView.Models = a.modelOptions()
+			a.chatView.ActiveModelID = a.modelActiveID
+			if a.chatView.Thread != "" && !a.chatView.Busy {
+				threadID := a.chatView.Thread
+				a.conv.CloseSession(threadID)
+				a.closeChatSubscription()
+				a.chatOpening = false
+				a.ensureChatThread(string(threadID))
+			}
+			a.invalidate()
+		})
+	}()
 }
 
 const chatSystemPrompt = `You are Poietica, a desktop coding agent. Work inside the workspace, prefer reading before editing, and keep answers short and concrete. Tool calls are planned before they run; commands that need approval are shown to the user.`
@@ -245,7 +309,10 @@ func (a *App) chatHome(c *ui.Context) {
 	a.chatView.Busy = false
 	a.chatView.Error = a.chatError()
 	a.chatView.Mode = a.chatModeLabel()
-	a.chatView.ModelName = a.activeProfile.Name
+	a.chatView.Models = a.modelOptions()
+	a.chatView.ActiveModelID = a.modelActiveID
+	a.chatView.ModelMenuOpen = &a.modelMenuOpen
+	a.chatView.OnModelSelect = a.selectModel
 	a.renderChat(c, a.chatView.Home)
 }
 
@@ -261,7 +328,10 @@ func (a *App) chatThread(c *ui.Context, id string) {
 		model.Live = a.chatLive
 	}
 	model.Mode = a.chatModeLabel()
-	model.ModelName = a.activeProfile.Name
+	model.Models = a.modelOptions()
+	model.ActiveModelID = a.modelActiveID
+	model.ModelMenuOpen = &a.modelMenuOpen
+	model.OnModelSelect = a.selectModel
 	if a.chatSession == nil && !a.chatOpening {
 		model.Empty = "对话尚未打开"
 	} else {
@@ -298,8 +368,11 @@ func (a *App) ensureChatThread(id string) {
 	a.chatPending = contract.ThreadID(id)
 	a.chatErr = ""
 	a.closeChatSubscription()
+	a.chatSession = nil
 	a.chatView = chatview.Model{
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
+		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		OnSend: a.sendChat, OnStop: a.stopChat, OnRespond: a.respondChat,
 	}
 	a.chatView.Draft = &a.chatDraft
@@ -315,6 +388,7 @@ func (a *App) ensureChatThread(id string) {
 			}
 			a.chatSession = sess
 			a.chatView.Thread = contract.ThreadID(id)
+			a.chatView.List = ui.ListState{FollowEnd: true}
 			a.chatView.Projection = sess.Snapshot()
 			a.chatView.Busy = a.chatView.Projection.Running
 			a.chatView.Draft = &a.chatDraft
@@ -369,7 +443,6 @@ func (a *App) closeChatSubscription() {
 		a.chatSub.Close()
 		a.chatSub = nil
 	}
-	a.chatSession = nil
 	a.chatLive = nil
 }
 
@@ -381,6 +454,7 @@ func (a *App) sendChat(text string) {
 		return
 	}
 	a.chatView.Busy = true
+	a.chatView.List.FollowEnd = true
 	a.chatErr = ""
 	if a.chatView.Thread == "" {
 		go a.startAndSend(text)
@@ -450,10 +524,31 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.chatSession = sess
 	a.chatView.Thread = id
 	a.chatView.Title = a.chatTitle(string(id))
+	a.chatView.List = ui.ListState{FollowEnd: true}
 	a.chatView.Projection = sess.Snapshot()
 	a.chatView.Busy = a.chatView.Projection.Running
 	a.chatView.Draft = &a.chatDraft
 	a.attachChatSubscription(sess)
+}
+
+// syncModels re-imports legacy profile changes into the models module after
+// the old settings page saves. The active selection stays with the new picker.
+func (a *App) syncModels() {
+	if a.models == nil {
+		return
+	}
+	go func() {
+		if err := a.models.SyncLegacy(context.Background()); err != nil {
+			a.logger.Warn("sync legacy models", "err", err)
+			return
+		}
+		a.uiPost(func() {
+			a.reloadModels()
+			a.chatView.Models = a.modelOptions()
+			a.chatView.ActiveModelID = a.modelActiveID
+			a.invalidate()
+		})
+	}()
 }
 
 // OpenChat navigates to a conversation thread on the new engine.
@@ -514,5 +609,20 @@ func (a *App) uiPost(fn func()) {
 		a.uiDispatch.PostKeyed("chat", fn)
 		return
 	}
-	fn()
+	// No window yet (view tests): queue and run at the next frame, so the
+	// frame never races a background goroutine.
+	a.pendingChatMu.Lock()
+	a.pendingChat = append(a.pendingChat, fn)
+	a.pendingChatMu.Unlock()
+}
+
+// drainPendingChat runs updates queued before a window existed.
+func (a *App) drainPendingChat() {
+	a.pendingChatMu.Lock()
+	fns := a.pendingChat
+	a.pendingChat = nil
+	a.pendingChatMu.Unlock()
+	for _, fn := range fns {
+		fn()
+	}
 }

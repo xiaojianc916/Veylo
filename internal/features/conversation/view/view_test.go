@@ -102,3 +102,35 @@ func TestEmptyThreadShowsPrompt(t *testing.T) {
 	}
 	_ = context.Background()
 }
+
+func TestComposerModelPicker(t *testing.T) {
+	draft := ""
+	open := false
+	selected := ""
+	m := &view.Model{
+		Draft: &draft, Mode: "ask", ModelMenuOpen: &open,
+		Models: []view.ModelOption{
+			{ID: "a", Name: "GPT", Detail: "gpt-x", Active: true},
+			{ID: "b", Name: "Claude", Detail: "claude-x"},
+		},
+		OnModelSelect: func(id string) { selected = id },
+	}
+	tt := ui.NewTester(m.Home, 900, 700)
+	if !tt.HasText("GPT") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	if err := tt.Click("GPT"); err != nil {
+		t.Fatalf("Click trigger: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("Claude · claude-x") {
+		t.Fatalf("menu texts = %q", tt.Texts())
+	}
+	if err := tt.Click("Claude · claude-x"); err != nil {
+		t.Fatalf("Click option: %v", err)
+	}
+	tt.Frame()
+	if selected != "b" {
+		t.Fatalf("selected = %q", selected)
+	}
+}

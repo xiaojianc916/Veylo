@@ -82,6 +82,14 @@ Started:
   reasoning, tool cards with results, merged live streaming), composer with
   send/stop, approval and question cards above the composer, and the new-chat
   home. Tested with `ui.NewTester`.
+- `features/models`: profiles and role mapping in `model_profiles` /
+  `model_roles`, capabilities and pricing, credential references (`secret://
+  model/<id>`) with a one-time import from the legacy profile store, the
+  provider factory that builds OpenAI-compatible and Anthropic adapters, and
+  the composer slot contribution (`models.picker`). Selecting a profile makes
+  it the main role; an idle open thread is reopened so its next turn uses it.
+  Tested with a real SQLite database, an in-memory keychain and the picker
+  component.
 - The running app now opens the conversation module and the new
   `agent.Runtime`: `/chat` is the default new-thread page (sidebar and
   `Cmd+N`), sending starts a thread whose events, snapshots and drafts live in
@@ -89,7 +97,7 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `workspace`, `models`, `automation`, `integrations`, `usage`,
+Not started: `workspace`, `automation`, `integrations`, `usage`,
 `preferences`; the legacy pages (settings, plugins, automations, review,
 terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
 engine, so the "App god object gone" criterion is not met and the old packages

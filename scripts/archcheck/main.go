@@ -359,6 +359,9 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if otherFeature(pkg, imp) {
 			return false, "feature-isolation"
 		}
+		if strings.HasPrefix(imp, featureRoot(pkg)) {
+			return true, ""
+		}
 		if hasPrefix(imp, m+"/internal/agent", m+"/internal/plugin/host", m+"/internal/plugin/manifest",
 			m+"/internal/plugin/mcp", m+"/internal/plugin/grant", m+"/internal/workbench",
 			m+"/internal/ui", m+"/internal/base", m+"/internal/contract", m+"/internal/locales",
@@ -374,6 +377,9 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if strings.HasPrefix(imp, m+"/internal/features") {
 			return false, "bundled-no-features"
 		}
+		if strings.HasPrefix(imp, bundledRoot(pkg)) {
+			return true, ""
+		}
 		if hasPrefix(imp, m+"/internal/agent", m+"/internal/plugin", m+"/internal/workbench",
 			m+"/internal/ui", m+"/internal/base", m+"/internal/contract", m+"/internal/locales",
 			m+"/internal/kit") {
@@ -385,6 +391,23 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return false, "bundled-layer"
 	}
 	return true, ""
+}
+
+// featureRoot returns "poietica/internal/features/<name>/" for a package in a
+// feature, so its own subpackages are always allowed.
+func featureRoot(pkg string) string {
+	const prefix = modulePath + "/internal/features/"
+	rest := strings.TrimPrefix(pkg, prefix)
+	name := strings.Split(rest, "/")[0]
+	return prefix + name + "/"
+}
+
+// bundledRoot is the same for official bundled extensions.
+func bundledRoot(pkg string) string {
+	const prefix = modulePath + "/internal/bundled/"
+	rest := strings.TrimPrefix(pkg, prefix)
+	name := strings.Split(rest, "/")[0]
+	return prefix + name + "/"
 }
 
 // otherFeature reports whether a features/X package imports features/Y.

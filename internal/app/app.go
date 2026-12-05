@@ -30,6 +30,7 @@ import (
 	"poietica/internal/domain"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
+	"poietica/internal/features/models"
 	"poietica/internal/platform"
 	"poietica/internal/plugins"
 	"poietica/internal/store"
@@ -98,6 +99,16 @@ type App struct {
 	chatErr     string
 	chatOpening bool
 	chatPending contract.ThreadID
+
+	// Model profiles owned by features/models.
+	models        *models.Module
+	modelProfiles []models.Profile
+	modelActiveID string
+	modelMenuOpen bool
+
+	// pendingChat holds UI updates posted before a window exists (view tests).
+	pendingChatMu sync.Mutex
+	pendingChat   []func()
 	// chatProviderOverride lets tests supply a provider without credentials.
 	chatProviderOverride func() (llm.Provider, llm.ModelInfo, error)
 	registry             *tools.Registry
@@ -432,6 +443,9 @@ func (a *App) Close() {
 	a.workbuddy.Stop()
 	a.engine.StopAll()
 	a.closeChatSubscription()
+	if a.models != nil {
+		_ = a.models.Stop(context.Background())
+	}
 	if a.conv != nil {
 		_ = a.conv.Stop(context.Background())
 	}
