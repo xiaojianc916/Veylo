@@ -41,6 +41,7 @@ func (a *App) commandItems() []command.Item {
 		{ID: "agent", Title: "Agent 设置", Detail: "循环、上下文与工具", Keywords: "permissions tools context"},
 		{ID: "plugins", Title: "插件", Detail: "运行时扩展", Keywords: "extensions javascript"},
 		{ID: "usage", Title: "用量", Detail: "Token 统计", Keywords: "tokens cost"},
+		{ID: "proxy", Title: "反向代理", Detail: "WorkBuddy 账号与本地反代", Keywords: "workbuddy proxy reverse"},
 		{ID: "automations", Title: "自动化", Detail: "定时任务", Keywords: "schedule cron"},
 		{ID: "new-automation", Title: "新建自动化", Keywords: "schedule cron"},
 		{ID: "review", Title: "代码审查", Detail: "Git 状态与差异", Keywords: "git diff status"},
@@ -91,6 +92,8 @@ func (a *App) runCommand(id string) {
 		a.router.Push("/plugins")
 	case "usage":
 		a.router.Push("/usage")
+	case "proxy":
+		a.router.Push("/settings/proxy")
 	case "automations":
 		a.router.Push("/automations")
 	case "new-automation":

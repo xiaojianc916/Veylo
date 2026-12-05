@@ -53,7 +53,8 @@ func TestHomeAndSettingsRender(t *testing.T) {
 
 	a.router.Push("/plugins")
 	tt.Frame()
-	if !tt.HasText("运行时插件：从磁盘加载 JavaScript，无需重新编译") || !tt.HasText("Hello Panel") || !tt.HasText("Thread Stats") {
+	if !tt.HasText("运行时插件：从磁盘加载 JavaScript，无需重新编译") || !tt.HasText("Hello Panel") || !tt.HasText("Thread Stats") ||
+		!tt.HasText("WorkBuddy 反向代理") || !tt.HasText("官方内置") {
 		t.Fatalf("plugins texts = %q", tt.Texts())
 	}
 

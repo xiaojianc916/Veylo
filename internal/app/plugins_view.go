@@ -57,6 +57,29 @@ func (a *App) pluginsBody(c *ui.Context) {
 		})
 	}
 
+	ui.Text(c, "内置插件").FontSize(11).FontWeight(600).TextColor(p.TextMuted).Padding(0, 2)
+	for _, official := range plugins.OfficialPlugins() {
+		official := official
+		a.pCard(c, 14, func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icon("component")).FontSize(17).TextColor(p.TextMuted)
+				ui.Column(c).Grow(1).Gap(2).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, official.Name).FontSize(14).Bold().TextColor(p.Text)
+						pBadge(c, "官方内置", p.Success)
+						ui.Text(c, official.Version).FontSize(10).TextColor(p.TextSubtle)
+						ui.Text(c, official.ID).Font("Consolas").FontSize(10).TextColor(p.TextSubtle)
+					})
+					ui.Text(c, official.Description).FontSize(12).TextColor(p.TextMuted).MaxLines(3)
+				})
+				pButton(c, "设置", "settings", buttonSecondary, func() {
+					a.router.Push(official.Settings)
+				})
+			})
+		})
+	}
+
+	ui.Text(c, "运行时插件").FontSize(11).FontWeight(600).TextColor(p.TextMuted).Padding(0, 2)
 	infos := a.plugins.List()
 	if len(infos) == 0 {
 		a.pCard(c, 16, func() {

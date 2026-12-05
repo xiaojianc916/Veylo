@@ -40,6 +40,12 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
   Anthropic Messages API、离线 Demo。
 - **运行时插件**：goja 沙箱、权限清单、工具 / 命令 / 事件 / 原生声明式面板、
   文件监听热重载、禁用/启用、插件私有存储。
+- **WorkBuddy 反向代理（官方内置插件）**：编译进二进制的 Go 插件，在「插件」页
+  显示为官方内置，设置入口是「反向代理」。浏览器登录 WorkBuddy 账号、查看积分与
+  每日签到、首选账号与冷却轮换，并在本机注册一个只监听 loopback 的 OpenAI 兼容
+  反代；对话模型自动写回「模型」页。详见 [docs/WORKBUDDY.md](docs/WORKBUDDY.md)。
+
+  ![反向代理](docs/workbuddy.png)
 - **自动化**：按间隔或每天在指定项目里新建对话并执行提示词，可启停、立即运行、查看上次/下次时间。
 - **本地数据**：SQLite（线程、消息、run、审批、用量、provider、插件状态、自动化）。
 - **工作区工具页**：git 状态与 diff 审查、非交互命令运行器、用量统计。
@@ -91,6 +97,7 @@ internal/agent/tasks        后台任务注册表与 <task-notification>
 internal/agent/model        模型角色、重试、收集、摘要
 internal/agent/providers    OpenAI-compatible / Anthropic / Demo（流式 SSE）
 internal/tools              内置工具与工作区路径约束
+internal/workbuddy          WorkBuddy 客户端、本地反代、账号轮换（官方内置插件）
 internal/plugins            goja 运行时、manifest、权限、面板、热重载
 internal/store              SQLite 仓储与迁移
 internal/domain             实体与不变量
@@ -101,6 +108,7 @@ docs/AGENT-ARCHITECTURE.md  Agent 完整架构（事件、Turn、工具、权限
 docs/UI.md                  Native UI 架构、右侧面板、首页、设置页
 docs/UI-PARITY.md           视觉令牌、几何与旧项目源码的对应表
 docs/PLUGINS.md             运行时插件作者指南
+docs/WORKBUDDY.md           WorkBuddy 官方内置插件：协议、反代与模型注册
 ```
 
 依赖方向单向：`domain ← store/tools/providers ← agent/plugins ← app ← main`。

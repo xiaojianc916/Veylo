@@ -5,6 +5,19 @@ Poietica loads plugins from `<data>/plugins/<id>/` at runtime. A plugin is a
 Nothing is compiled, linked or restarted: saving files and reloading (or the
 two-second file watcher) installs the new code.
 
+## Official built-in plugins
+
+Some plugins are compiled into the binary and listed on the Plugins page under
+**内置插件**. They need capabilities the sandbox deliberately withholds
+(network, a local listener, the model list), so they are Go code, but they use
+the same private `plugin_state` storage namespace and surface as plugins.
+
+| ID | Name | Settings |
+| --- | --- | --- |
+| `workbuddy` | WorkBuddy 反向代理 | `/settings/proxy` |
+
+See [WORKBUDDY.md](WORKBUDDY.md).
+
 ```
 <data>/plugins/
   hello-panel/

@@ -24,6 +24,7 @@ import (
 	"poietica/internal/plugins"
 	"poietica/internal/store"
 	"poietica/internal/tools"
+	"poietica/internal/workbuddy"
 )
 
 // Options configures a new App.
@@ -57,10 +58,11 @@ type App struct {
 	paths  platform.Paths
 	logger *slog.Logger
 
-	store    *store.Store
-	engine   *agent.Engine
-	registry *tools.Registry
-	plugins  *plugins.Manager
+	store     *store.Store
+	engine    *agent.Engine
+	registry  *tools.Registry
+	plugins   *plugins.Manager
+	workbuddy *workbuddy.Service
 
 	router *ui.Router
 	win    *mygo.Window
@@ -154,9 +156,12 @@ type App struct {
 	skillDoc        *skillDocument
 	mcpQuery        string
 	mcpMessage      string
-	proxyMessage    string
-	proxyAddress    string
-	proxyAddrLoad   bool
+	wbLogin         *wbLoginView
+	wbLoginOpen     bool
+	wbError         string
+	wbBusy          string
+	wbRemoveID      string
+	wbRemoveOpen    bool
 	memoryNotes     string
 	memoryNotesLoad bool
 
@@ -276,6 +281,19 @@ func New(opts Options) (*App, error) {
 		opts.Logger.Warn("seed bundled plugins", "err", err)
 	}
 	a.plugins = plugins.New(paths.Plugins, st, a.registry, a)
+	a.workbuddy = workbuddy.New(workbuddy.Deps{
+		Store:  st,
+		Logger: opts.Logger,
+		EmitChanged: func() {
+			a.dispatch(func() {
+				a.ReloadProfiles()
+				a.invalidate()
+			})
+		},
+		EmitLogin:      a.workbuddyLoginEvent,
+		RegisterModels: a.registerWorkBuddyModels,
+		RemoveModels:   a.removeWorkBuddyModels,
+	})
 	a.engine = agent.New(st, a.registry)
 	a.engine.SetArtifactsDir(filepath.Join(paths.Dir, "artifacts"))
 	a.engine.SetHooks(a)
@@ -341,6 +359,7 @@ func (a *App) StartBackground(ctx context.Context) {
 	go a.plugins.StartWatcher(ctx, 2*time.Second)
 	go a.automationLoop(ctx)
 	go a.engine.ConnectMCP(ctx)
+	a.workbuddy.Start()
 }
 
 // Close stops runs, the watcher and the store.
@@ -348,6 +367,7 @@ func (a *App) Close() {
 	if a.closing != nil {
 		a.closing()
 	}
+	a.workbuddy.Stop()
 	a.engine.StopAll()
 	_ = a.store.Close()
 }

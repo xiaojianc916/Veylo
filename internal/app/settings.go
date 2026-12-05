@@ -175,7 +175,7 @@ func (a *App) settings(c *ui.Context, section string) {
 	case "capabilities":
 		a.capabilitiesPage(c)
 	case "proxy":
-		a.proxyPage(c)
+		a.workbuddyPage(c)
 	case "about":
 		a.aboutPage(c)
 	case "appearance":
