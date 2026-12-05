@@ -35,6 +35,8 @@ import (
 	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
 	usageview "poietica/internal/features/usage/view"
+	"poietica/internal/features/workspace"
+	workspaceview "poietica/internal/features/workspace/view"
 	"poietica/internal/platform"
 	"poietica/internal/plugins"
 	"poietica/internal/store"
@@ -114,6 +116,17 @@ type App struct {
 	settingsReg   *setting.Registry
 	settingsStore *setting.Store
 	prefs         *preferences.Module
+
+	// Workspace feature.
+	wsMod          *workspace.Module
+	wsView         workspaceview.Model
+	wsWorkspace    workspace.Workspace
+	wsPreviewText  string
+	wsTerminalText string
+	wsCommand      string
+	wsRunning      bool
+	wsLoaded       bool
+	wsLoading      bool
 
 	// Usage feature.
 	usageMod        *usage.Module

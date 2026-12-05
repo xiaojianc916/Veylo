@@ -157,12 +157,15 @@ func (a *App) main(c *ui.Context) {
 			case r.Match("/automations"):
 				r.Title("自动化")
 				a.automationsPage(c)
+			case r.Match("/workspace"):
+				r.Title("工作区")
+				a.workspacePage(c, 0)
 			case r.Match("/review"):
 				r.Title("代码审查")
-				a.reviewPage(c)
+				a.workspacePage(c, 1)
 			case r.Match("/terminal"):
 				r.Title("命令运行器")
-				a.terminalPage(c)
+				a.workspacePage(c, 2)
 			default:
 				ui.Column(c).Fill().Center().Children(func() {
 					ui.Text(c, "Page not found").FontSize(18).Bold()
@@ -231,6 +234,9 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 	ui.Column(c).Width(280).FillHeight().Background(p.Chrome).Children(func() {
 		ui.Column(c).Padding(8).Gap(2).Children(func() {
 			a.pNavRow(c, "新建对话", "compose", path == "/chat" || path == "/", func() { a.router.Push("/chat") })
+			a.pNavRow(c, "工作区", "folder", strings.HasPrefix(path, "/workspace"), func() {
+				a.router.Push("/workspace")
+			})
 			a.pNavRow(c, "代码审查", "git", strings.HasPrefix(path, "/review"), func() {
 				a.router.Push("/review")
 			})

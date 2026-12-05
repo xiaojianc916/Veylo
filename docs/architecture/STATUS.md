@@ -90,6 +90,13 @@ Started:
   it the main role; an idle open thread is reopened so its next turn uses it.
   Tested with a real SQLite database, an in-memory keychain and the picker
   component.
+- `features/workspace`: `workspaces` table with trust state, symlink-safe
+  file tree and previews, Git status/diff, and a non-interactive command
+  runner that refuses untrusted folders. The `/workspace`, `/review` and
+  `/terminal` routes now render the new file/review/terminal panes (tree +
+  preview, changed-file list + diff, command output + input) with a trust
+  banner. Tested with real directories, a git repository and command
+  execution.
 - `features/preferences`: declares this build's settings in `base/setting`
   (appearance mode/contrast/follow-accent, default workspace, delete
   confirmation, notifications, archived visibility), generates the pages with
@@ -115,7 +122,7 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `workspace`, `automation`, `integrations`; the legacy pages (settings, plugins, automations, review,
+Not started: `automation`, `integrations`; the legacy pages (settings, plugins, automations, review,
 terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
 engine, so the "App god object gone" criterion is not met and the old packages
 remain. Locales are still absent.

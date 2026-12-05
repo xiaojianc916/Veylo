@@ -3,6 +3,10 @@ package app
 import (
 	"context"
 	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -257,5 +261,79 @@ func TestMigratedPreferencesDriveConsumers(t *testing.T) {
 	}
 	if a.prefBool(preferences.KeyConfirmDelete, "confirm.delete", true) {
 		t.Fatal("confirm_delete preference not read")
+	}
+}
+
+func TestWorkspacePagesAndTrust(t *testing.T) {
+	a := newTestApp(t)
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "hello.txt"), []byte("workspace preview\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyWorkspace, root); err != nil {
+		t.Fatalf("SetUser: %v", err)
+	}
+	a.wsLoaded = false
+	a.router.Push("/workspace")
+	a.ensureWorkspace()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if a.wsLoaded {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !a.wsLoaded || a.wsView.Root != root {
+		t.Fatalf("workspace not loaded: %+v", a.wsView)
+	}
+	tt := ui.NewTester(a.View(), 1200, 800)
+	for _, want := range []string{"工作区", "工作区尚未受信任", "hello.txt", "信任并允许运行"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	// Select the file and check the preview.
+	a.selectWorkspaceFile("hello.txt")
+	for i := 0; i < 100; i++ {
+		a.drainPendingChat()
+		if strings.Contains(a.wsPreviewText, "workspace preview") {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	tt.Frame()
+	if a.wsView.Preview.Path != "hello.txt" || !strings.Contains(a.wsPreviewText, "workspace preview") {
+		t.Fatalf("preview = %+v, text %q", a.wsView.Preview, a.wsPreviewText)
+	}
+	// Trust the workspace, then run a command.
+	a.setWorkspaceTrusted(true)
+	for i := 0; i < 100; i++ {
+		a.drainPendingChat()
+		if a.wsView.Trusted {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !a.wsView.Trusted || !a.wsWorkspace.Trusted {
+		t.Fatalf("trust not applied: %+v", a.wsView)
+	}
+	a.router.Push("/terminal")
+	tt.Frame()
+	command := "echo workspace-ok"
+	if runtime.GOOS == "windows" {
+		command = "Write-Output workspace-ok"
+	}
+	a.runWorkspaceCommand(command)
+	for i := 0; i < 200; i++ {
+		a.drainPendingChat()
+		if !a.wsRunning {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tt.Frame()
+	if !strings.Contains(a.wsTerminalText, "workspace-ok") {
+		t.Fatalf("terminal output = %q", a.wsTerminalText)
 	}
 }

@@ -26,6 +26,7 @@ import (
 	"poietica/internal/features/models"
 	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
+	"poietica/internal/features/workspace"
 	"poietica/internal/ui/theme"
 )
 
@@ -98,6 +99,7 @@ func (a *App) initChat() {
 	migrations := append(conversation.Migrations(), models.Migrations()...)
 	migrations = append(migrations, usage.Migrations()...)
 	migrations = append(migrations, setting.Migrations()...)
+	migrations = append(migrations, workspace.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -159,6 +161,7 @@ func (a *App) initChat() {
 	if err := a.usageMod.Start(context.Background()); err != nil {
 		a.logger.Warn("start usage module", "err", err)
 	}
+	a.wsMod = workspace.New(workspace.Deps{DB: convDB.DB, Bus: a.convBus})
 	a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
 	a.refreshUsageNew()
 	a.initChatView()
