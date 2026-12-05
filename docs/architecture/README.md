@@ -57,6 +57,7 @@ removed as phases complete. The final phase deletes the baseline and runs
 | 5.15 rollback | `internal/agent/change` | L1 exact pre-images, L2 shadow Git snapshot, L3 irreversibility report, conflict detection, TOCTOU verify. |
 | 5.16 context | `internal/agent/prompt` | Cache-friendly order, deferred tool index, repair pairing, microcompaction, summary compaction. Instruction/memory/skill sources belong to features and are not wired. |
 | 5.17/5.18 subagents, memory, skills | — | **Not implemented** in the new runtime; the legacy agent has equivalents. |
+| 3.2 features (first slice) | `internal/features/conversation` | Module contract, threads table, SQLite event log/snapshots/drafts, service and interactor. Views and the other slices are pending. |
 | 6 plugins | — | **Not implemented.** The legacy goja plugin host is still in the app. |
 | 7 other | partially | proc (process tree, env sanitization, Windows decoding), logx (rotation, redaction), command registry, routes, schema settings pages. |
 

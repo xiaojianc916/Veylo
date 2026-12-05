@@ -1,0 +1,39 @@
+package conversation
+
+import (
+	"time"
+
+	"poietica/internal/contract"
+	"poietica/internal/kit/errs"
+)
+
+// Thread is one conversation's metadata. The content lives in the event log.
+type Thread struct {
+	ID        contract.ThreadID
+	Title     string
+	Workspace contract.WorkspaceID
+	Pinned    bool
+	Archived  bool
+	Folder    string
+	Unread    bool
+	// RunState is idle, running or interrupted.
+	RunState  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Validate checks the invariants a thread must hold.
+func (t Thread) Validate() error {
+	if t.ID == "" {
+		return errs.Newf(errs.ErrInvalid, "thread has no ID")
+	}
+	if t.Title == "" {
+		return errs.Newf(errs.ErrInvalid, "thread has no title")
+	}
+	switch t.RunState {
+	case "", "idle", "running", "interrupted":
+	default:
+		return errs.Newf(errs.ErrInvalid, "unknown run state %q", t.RunState)
+	}
+	return nil
+}

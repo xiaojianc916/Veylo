@@ -124,11 +124,6 @@
     {
       "package": "poietica/internal/app",
       "rule": "global-var",
-      "target": "design.go:15"
-    },
-    {
-      "package": "poietica/internal/app",
-      "rule": "global-var",
       "target": "design.go:17"
     },
     {
@@ -145,11 +140,6 @@
       "package": "poietica/internal/plugins",
       "rule": "global-var",
       "target": "api.go:15"
-    },
-    {
-      "package": "poietica/internal/plugins",
-      "rule": "global-var",
-      "target": "bundled.go:12"
     },
     {
       "package": "poietica/internal/plugins",

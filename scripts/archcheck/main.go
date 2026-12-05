@@ -455,7 +455,7 @@ func checkFiles(pkg *packages.Package) []violation {
 				}
 			case *ast.GenDecl:
 				if d.Tok == token.VAR && !generated && !isBlankVar(d) && !isSentinelVar(d) &&
-					!hasArchcheckExemption(d.Doc) {
+					!hasArchcheckExemption(d.Doc) && !isEmbedVar(d) {
 					add("global-var", fmt.Sprintf("%s:%d", baseName, pkg.Fset.Position(d.Pos()).Line))
 				}
 			}
@@ -503,6 +503,22 @@ func hasArchcheckExemption(doc *ast.CommentGroup) bool {
 		}
 	}
 	return false
+}
+
+// isEmbedVar reports whether a var declaration only holds embed.FS values,
+// which are immutable and required by //go:embed.
+func isEmbedVar(decl *ast.GenDecl) bool {
+	for _, spec := range decl.Specs {
+		vs, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			return false
+		}
+		sel, ok := vs.Type.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "FS" {
+			return false
+		}
+	}
+	return true
 }
 
 // isBlankVar reports whether a var declaration only paints blank identifiers, as

@@ -70,10 +70,20 @@ are not written; recovery is tested directly.
 
 ## P4 — feature slices
 
-Not started. The composition root still holds the god object; `conversation`,
-`workspace`, `models`, `automation`, `integrations`, `usage` and `preferences`
-packages do not exist. The SQLite event log implementing `agent/store` is not
-written yet.
+Started:
+
+- `features/conversation`: module contract (`Name`/`Migrations`/`Contribute`/
+  `Start`/`Stop`), threads table and CRUD, session_events / snapshots / drafts
+  migrations, SQLite implementations of `store.EventLog`,
+  `store.SnapshotStore` and `store.DraftStore`, `StartThread`/`Submit`/
+  `Session`/`Rename`/`Delete`, the broker-backed `Interactor`, and interrupted
+  thread marking on start. Tested with a real SQLite temp database and a fake
+  session opener.
+
+Not started: the conversation views (timeline, composer, cards), `workspace`,
+`models`, `automation`, `integrations`, `usage`, `preferences`; the app is still
+the god object and still runs the legacy engine, so the "App god object gone"
+criterion is not met. The new agent is not yet opened by the app.
 
 ## P5 — extensions
 
