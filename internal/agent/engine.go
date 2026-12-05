@@ -179,6 +179,7 @@ type Engine struct {
 	subagents     map[string]*SubagentSession
 	subagentOrder []string
 	listeners     map[int]func(threadID string)
+	secretFor     func(profileID string) string
 	nextID        int
 }
 
@@ -677,11 +678,44 @@ func (e *Engine) maxTokens(profile domain.Profile) int {
 
 func (e *Engine) profileFor(thread domain.Thread) (domain.Profile, error) {
 	if thread.ProfileID != "" {
-		if p, err := e.store.GetProfile(thread.ProfileID); err == nil {
+		if p, err := e.GetProfile(thread.ProfileID); err == nil {
 			return p, nil
 		}
 	}
-	return e.store.ActiveProfile()
+	return e.ActiveProfile()
+}
+
+// SetSecretResolver installs the credential lookup for model profiles. The
+// database keeps only an empty APIKey column after migration; the key lives in
+// the system credential store.
+func (e *Engine) SetSecretResolver(fn func(profileID string) string) { e.secretFor = fn }
+
+// GetProfile implements model.ProfileSource and attaches the credential.
+func (e *Engine) GetProfile(id string) (domain.Profile, error) {
+	p, err := e.store.GetProfile(id)
+	if err != nil {
+		return p, err
+	}
+	return e.withSecret(p), nil
+}
+
+// ActiveProfile implements model.ProfileSource and attaches the credential.
+func (e *Engine) ActiveProfile() (domain.Profile, error) {
+	p, err := e.store.ActiveProfile()
+	if err != nil {
+		return p, err
+	}
+	return e.withSecret(p), nil
+}
+
+// GetSetting implements model.ProfileSource.
+func (e *Engine) GetSetting(key string) (string, bool) { return e.store.GetSetting(key) }
+
+func (e *Engine) withSecret(p domain.Profile) domain.Profile {
+	if p.APIKey == "" && e.secretFor != nil {
+		p.APIKey = e.secretFor(p.ID)
+	}
+	return p
 }
 
 func (e *Engine) toolSafety(name string) domain.Safety {

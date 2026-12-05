@@ -253,7 +253,7 @@ func (h *runHost) Executor() *execution.Executor {
 func (h *runHost) Compactor() *compact.Service {
 	h.compactOnce.Do(func() {
 		cfg := compact.DefaultConfig()
-		resolver := model.Resolver{Source: h.e.store}
+		resolver := model.Resolver{Source: h.e}
 		profile, _, err := resolver.Resolve(model.RoleCompact, h.lr.thread.ProfileID)
 		if err != nil {
 			return

@@ -1,0 +1,96 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"poietica/internal/base/logx"
+	"poietica/internal/base/paths"
+	"poietica/internal/platform"
+)
+
+// RunOptions is what main passes to Run.
+type RunOptions struct {
+	// Version is the build version, injected with -ldflags.
+	Version string
+	// Args are the command line arguments after the program name,
+	// forwarded to the first instance by the single-instance lock.
+	Args []string
+}
+
+// Run is the composition root's entry point: it takes the single-instance
+// lock, resolves the data directory, opens logging, constructs the app and the
+// window, and runs the event loop until quit.
+//
+// It returns the process exit code.
+func Run(ctx context.Context, opts RunOptions) int {
+	// One database, one writer. A second launch hands its arguments to the
+	// first instance and exits before touching anything.
+	if !mygo.App.RequestSingleInstanceLock() {
+		return 0
+	}
+
+	dataDir, err := platform.DataDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "poietica: find data directory:", err)
+		return 1
+	}
+	layout := paths.New(dataDir)
+	if err := layout.Ensure(); err != nil {
+		fmt.Fprintln(os.Stderr, "poietica: create data directory:", err)
+		return 1
+	}
+	logger, err := logx.Open(logx.Options{Path: layout.LogFile(), Stderr: true})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "poietica: open log:", err)
+		return 1
+	}
+	defer logger.Close()
+
+	a, err := New(Options{DataDir: dataDir, Version: opts.Version, Logger: logger.Logger, Redactor: logger.Redactor})
+	if err != nil {
+		logger.Error("start Poietica", "err", err)
+		return 1
+	}
+
+	a.ApplyTheme()
+
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	a.StartBackground(runCtx)
+
+	mygo.App.WhenReady(func() {
+		setMenu(a)
+		win := mygo.NewWindow(mygo.WindowOptions{
+			Title:             "Poietica",
+			Width:             1280,
+			Height:            820,
+			MinWidth:          960,
+			MinHeight:         600,
+			StateKey:          layout.WindowKey(),
+			TitleBarStyle:     mygo.TitleBarHidden,
+			HideWindowButtons: true,
+			Content:           ui.View(a.View()),
+		})
+		a.AttachWindow(win)
+	})
+
+	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
+		a.FocusWindow()
+	})
+
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		cancel()
+		a.Close()
+	})
+
+	if err := mygo.App.Run(); err != nil {
+		logger.Error("run", "err", err)
+		return 1
+	}
+	return 0
+}

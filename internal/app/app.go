@@ -19,6 +19,8 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"poietica/internal/agent"
+	"poietica/internal/base/logx"
+	"poietica/internal/base/secret"
 	"poietica/internal/domain"
 	"poietica/internal/platform"
 	"poietica/internal/plugins"
@@ -32,6 +34,12 @@ type Options struct {
 	DataDir string
 	Version string
 	Logger  *slog.Logger
+	// Redactor is shared with the credential store, which registers every
+	// value it serves so logs and events can strip it.
+	Redactor *logx.Redactor
+	// Keychain overrides the credential backend. Tests pass a memory backend so
+	// they never read or write the real OS keychain.
+	Keychain secret.Backend
 }
 
 // navItem is one selectable row of the sidebar.
@@ -59,6 +67,7 @@ type App struct {
 	logger *slog.Logger
 
 	store     *store.Store
+	secrets   *secret.Store
 	engine    *agent.Engine
 	registry  *tools.Registry
 	plugins   *plugins.Manager
@@ -227,11 +236,22 @@ func New(opts Options) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	layout := layoutPaths(opts.DataDir)
+	secrets, secErr := secret.Open(secret.Options{
+		Dir:      layout.Secrets,
+		Redactor: opts.Redactor,
+		Keychain: opts.Keychain,
+	})
+	if secErr != nil {
+		st.Close()
+		return nil, secErr
+	}
 	a := &App{
 		opts:               opts,
 		paths:              paths,
 		logger:             opts.Logger,
 		store:              st,
+		secrets:            secrets,
 		registry:           tools.BuiltinRegistry(),
 		router:             ui.NewRouter("/"),
 		drafts:             map[string]string{},
@@ -298,7 +318,9 @@ func New(opts Options) (*App, error) {
 		RegisterModels: a.registerWorkBuddyModels,
 		RemoveModels:   a.removeWorkBuddyModels,
 	})
+	a.syncProfileSecrets()
 	a.engine = agent.New(st, a.registry)
+	a.engine.SetSecretResolver(a.secretForProfile)
 	a.engine.SetArtifactsDir(filepath.Join(paths.Dir, "artifacts"))
 	a.engine.SetHooks(a)
 	a.engine.Subscribe(a.onEngineEvent)
@@ -398,9 +420,12 @@ func (a *App) ReloadProfiles() {
 		a.logger.Warn("list profiles", "err", err)
 		return
 	}
+	for i := range profiles {
+		profiles[i] = a.hydrateProfile(profiles[i])
+	}
 	a.profiles = profiles
 	if p, err := a.store.ActiveProfile(); err == nil {
-		a.activeProfile = p
+		a.activeProfile = a.hydrateProfile(p)
 	}
 }
 

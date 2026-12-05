@@ -11,13 +11,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/base/secret"
 	"poietica/internal/domain"
 )
 
 func newTestApp(t *testing.T) *App {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	a, err := New(Options{DataDir: t.TempDir(), Version: "test", Logger: logger})
+	a, err := New(Options{DataDir: t.TempDir(), Version: "test", Logger: logger, Keychain: secret.NewMemoryBackend()})
 	if err != nil {
 		t.Fatal(err)
 	}

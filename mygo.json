@@ -6,5 +6,8 @@
   "copyright": "© 2026 Poietica contributors",
   "license": "AGPL-3.0-or-later",
   "out": "build",
-  "linux": { "webview": false }
+  "linux": {
+    "webview": false
+  },
+  "main": "./cmd/poietica"
 }

@@ -52,16 +52,16 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 MyGo CLI 时需要。
 
 ```bash
-go run .
-# 或使用 MyGo CLI（开发模式）
+go run ./cmd/poietica
+# 或使用 MyGo CLI（开发模式；main 见 mygo.json）
 go tool mygo dev
 ```
 
 构建（产物统一放 `build/`，不要落在仓库根目录）：
 
 ```bash
-go tool mygo build                # 正式产物：build/
-go build -o build/poietica.exe .  # 快速单文件构建
+go tool mygo build                              # 正式产物：build/
+go build -o build/poietica.exe ./cmd/poietica  # 快速单文件构建
 ```
 
 数据目录默认 `%APPDATA%\Poietica`；设置 `POIETICA_DATA_DIR` 可隔离开发/测试实例。
@@ -70,7 +70,9 @@ go build -o build/poietica.exe .  # 快速单文件构建
 ## 架构
 
 ```
-main.go                     MyGo 窗口、菜单、日志、生命周期
+cmd/poietica/main.go        参数解析 → app.Run；不含业务逻辑
+internal/kit                无业务小工具（id、errs、clock、syncx、fsx、jsonx）
+internal/base               基础设施（paths、logx、db、blob、bus、setting、secret、proc）
 internal/app                组合根 + Native UI（shell、对话、设置、插件、审查、用量）
 internal/agent              门面：Engine、live run、审批、队列、交互工具
 internal/agent/runtime      Turn 循环：上下文、流式模型、工具调度、steer、压缩

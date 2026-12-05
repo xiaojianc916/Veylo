@@ -804,13 +804,14 @@ func (a *App) saveProfileForm() {
 			return
 		}
 	}
+	apiKey := strings.TrimSpace(a.profileAPIKey)
 	profile := domain.Profile{
 		ID:          a.profileFormID,
 		Name:        name,
 		Kind:        kindFromIndex(a.profileKind),
 		BaseURL:     strings.TrimSpace(a.profileBaseURL),
 		Model:       strings.TrimSpace(a.profileModel),
-		APIKey:      strings.TrimSpace(a.profileAPIKey),
+		APIKey:      "",
 		MaxTokens:   int(a.profileMaxTokens),
 		Temperature: a.profileTemperature,
 	}
@@ -839,6 +840,12 @@ func (a *App) saveProfileForm() {
 	if err != nil {
 		a.profileError = err.Error()
 		return
+	}
+	if apiKey != "" {
+		if err := a.storeProfileKey(profile.ID, apiKey); err != nil {
+			a.profileError = err.Error()
+			return
+		}
 	}
 	a.profileFormID = profile.ID
 	a.profileError = ""

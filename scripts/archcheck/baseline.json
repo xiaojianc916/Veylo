@@ -1,0 +1,165 @@
+{
+  "comment": "Known violations inherited from the pre-refactor code. Remove entries as each migration phase completes; the final phase deletes this file and runs archcheck -strict.",
+  "suppressed": [
+    {
+      "package": "poietica/internal/agent/context",
+      "rule": "global-var",
+      "target": "instructions.go:11"
+    },
+    {
+      "package": "poietica/internal/agent/session",
+      "rule": "global-var",
+      "target": "checkpoint.go:32"
+    },
+    {
+      "package": "poietica/internal/agent/subagent",
+      "rule": "global-var",
+      "target": "policy.go:12"
+    },
+    {
+      "package": "poietica/internal/app",
+      "rule": "global-var",
+      "target": "design.go:15"
+    },
+    {
+      "package": "poietica/internal/app",
+      "rule": "global-var",
+      "target": "design.go:17"
+    },
+    {
+      "package": "poietica/internal/app",
+      "rule": "global-var",
+      "target": "icons.go:7"
+    },
+    {
+      "package": "poietica/internal/app",
+      "rule": "global-var",
+      "target": "settings.go:20"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "api.go:15"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "bundled.go:12"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "manifest.go:25"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "manifest.go:37"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "manifest.go:42"
+    },
+    {
+      "package": "poietica/internal/plugins",
+      "rule": "global-var",
+      "target": "node.go:28"
+    },
+    {
+      "package": "poietica/internal/store",
+      "rule": "global-var",
+      "target": "store.go:66"
+    },
+    {
+      "package": "poietica/internal/tools",
+      "rule": "global-var",
+      "target": "builtin.go:590"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:1560"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:32"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:402"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:407"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:408"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:409"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "chat.go:43"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "client.go:30"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "client.go:58"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "client.go:907"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "client.go:920"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "client.go:928"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "extra.go:21"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "extra.go:38"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "proxy.go:64"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "service.go:41"
+    },
+    {
+      "package": "poietica/internal/workbuddy",
+      "rule": "global-var",
+      "target": "types.go:212"
+    }
+  ]
+}
