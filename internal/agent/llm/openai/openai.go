@@ -1,0 +1,266 @@
+// Package openai adapts OpenAI-compatible chat completions endpoints: OpenAI
+// itself, DeepSeek, OpenRouter, Ollama and the like.
+package openai
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/llm"
+)
+
+// Config configures the adapter.
+type Config struct {
+	// BaseURL is the API root, without a trailing slash.
+	BaseURL string
+	APIKey  string
+	// Models is the static catalog reported to the registry.
+	Models []llm.ModelInfo
+	HTTP   *http.Client
+	// Headers adds provider-specific headers, such as OpenRouter's.
+	Headers map[string]string
+}
+
+// Adapter implements llm.Provider.
+type Adapter struct {
+	cfg Config
+}
+
+// New returns an adapter.
+func New(cfg Config) *Adapter {
+	if cfg.HTTP == nil {
+		cfg.HTTP = &http.Client{Timeout: 10 * time.Minute}
+	}
+	cfg.BaseURL = strings.TrimRight(cfg.BaseURL, "/")
+	return &Adapter{cfg: cfg}
+}
+
+// Family implements llm.Provider.
+func (a *Adapter) Family() llm.Family { return core.FamilyOpenAIChat }
+
+// Models implements llm.Provider.
+func (a *Adapter) Models(context.Context) ([]llm.ModelInfo, error) { return a.cfg.Models, nil }
+
+// Stream implements llm.Provider.
+func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, error) {
+	body := map[string]any{
+		"model":       req.Model,
+		"messages":    encodeMessages(req),
+		"stream":      true,
+		"temperature": req.Temperature,
+	}
+	if req.MaxTokens > 0 {
+		body["max_tokens"] = req.MaxTokens
+	}
+	if len(req.Tools) > 0 {
+		tools := make([]map[string]any, 0, len(req.Tools))
+		for _, t := range req.Tools {
+			tools = append(tools, map[string]any{
+				"type": "function",
+				"function": map[string]any{
+					"name":        t.Name,
+					"description": t.Description,
+					"parameters":  json.RawMessage(t.Parameters),
+				},
+			})
+		}
+		body["tools"] = tools
+	}
+	body["stream_options"] = map[string]any{"include_usage": true}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("openai: encode request: %w", err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, a.cfg.BaseURL+"/chat/completions", bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream")
+	if a.cfg.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+a.cfg.APIKey)
+	}
+	for k, v := range a.cfg.Headers {
+		httpReq.Header.Set(k, v)
+	}
+	resp, err := a.cfg.HTTP.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("openai: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
+		return nil, &llm.APIError{
+			Status:    resp.StatusCode,
+			Message:   strings.TrimSpace(string(data)),
+			Retryable: resp.StatusCode == 429 || resp.StatusCode >= 500,
+		}
+	}
+	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body)}, nil
+}
+
+// encodeMessages renders the conversation in chat-completions shape.
+func encodeMessages(req llm.Request) []map[string]any {
+	var out []map[string]any
+	if req.System != "" {
+		out = append(out, map[string]any{"role": "system", "content": req.System})
+	}
+	for _, m := range req.Messages {
+		switch m.Role {
+		case core.RoleUser:
+			out = append(out, map[string]any{"role": "user", "content": llm.TextOf(m)})
+		case core.RoleSystem:
+			out = append(out, map[string]any{"role": "system", "content": llm.TextOf(m)})
+		case core.RoleAssistant:
+			msg := map[string]any{"role": "assistant", "content": llm.TextOf(m)}
+			var calls []map[string]any
+			for _, p := range m.Parts {
+				if p.Kind != core.PartToolCall || p.Call == nil {
+					continue
+				}
+				calls = append(calls, map[string]any{
+					"id":   llm.ProviderID(p.Call.ID),
+					"type": "function",
+					"function": map[string]any{
+						"name":      p.Call.Name,
+						"arguments": string(p.Call.Args),
+					},
+				})
+			}
+			if len(calls) > 0 {
+				msg["tool_calls"] = calls
+			}
+			out = append(out, msg)
+			// Tool results follow the assistant message they answer.
+			for _, p := range m.Parts {
+				if p.Kind == core.PartToolResult && p.Result != nil {
+					out = append(out, map[string]any{
+						"role":         "tool",
+						"tool_call_id": llm.ProviderID(p.Result.CallID),
+						"content":      resultText(p.Result),
+					})
+				}
+			}
+		}
+	}
+	return out
+}
+
+func resultText(r *core.ToolResult) string {
+	var b strings.Builder
+	for _, p := range r.Content {
+		if p.Kind == core.PartText {
+			if b.Len() > 0 {
+				b.WriteByte('\n')
+			}
+			b.WriteString(p.Text)
+		}
+	}
+	return b.String()
+}
+
+// stream decodes the SSE response.
+type stream struct {
+	body    io.ReadCloser
+	sse     *llm.SSEReader
+	done    bool
+	pending []llm.Chunk
+}
+
+type wireChunk struct {
+	Choices []struct {
+		Delta struct {
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoning_content"`
+			Reasoning        string `json:"reasoning"`
+			ToolCalls        []struct {
+				Index    int    `json:"index"`
+				ID       string `json:"id"`
+				Type     string `json:"type"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		} `json:"delta"`
+	} `json:"choices"`
+	Usage *struct {
+		PromptTokens     int `json:"prompt_tokens"`
+		CompletionTokens int `json:"completion_tokens"`
+	} `json:"usage"`
+	Error *struct {
+		Message string `json:"message"`
+		Type    string `json:"type"`
+	} `json:"error"`
+}
+
+// Recv implements llm.Stream.
+func (s *stream) Recv() (llm.Chunk, error) {
+	for {
+		if len(s.pending) > 0 {
+			next := s.pending[0]
+			s.pending = s.pending[1:]
+			return next, nil
+		}
+		if s.done {
+			return llm.Chunk{}, io.EOF
+		}
+		event, data, err := s.sse.Next()
+		if err != nil {
+			return llm.Chunk{}, err
+		}
+		if len(data) == 0 {
+			continue
+		}
+		if string(data) == "[DONE]" {
+			s.done = true
+			return llm.Chunk{Kind: llm.StreamDone}, nil
+		}
+		var chunk wireChunk
+		if err := json.Unmarshal(data, &chunk); err != nil {
+			continue // a keep-alive or a provider's non-JSON notice
+		}
+		if chunk.Error != nil {
+			return llm.Chunk{}, &llm.APIError{Message: chunk.Error.Message, Code: chunk.Error.Type}
+		}
+		if chunk.Usage != nil {
+			usage := &core.TokenUsage{InputTokens: chunk.Usage.PromptTokens, OutputTokens: chunk.Usage.CompletionTokens}
+			return llm.Chunk{Kind: llm.StreamUsage, Usage: usage}, nil
+		}
+		if len(chunk.Choices) == 0 {
+			continue
+		}
+		delta := chunk.Choices[0].Delta
+		if delta.ReasoningContent != "" || delta.Reasoning != "" {
+			text := delta.ReasoningContent
+			if text == "" {
+				text = delta.Reasoning
+			}
+			return llm.Chunk{Kind: llm.StreamReasoning, Text: text}, nil
+		}
+		if len(delta.ToolCalls) > 0 {
+			for _, tc := range delta.ToolCalls {
+				s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{
+					Index: tc.Index, ID: tc.ID, Name: tc.Function.Name, Args: tc.Function.Arguments,
+				}})
+			}
+			next := s.pending[0]
+			s.pending = s.pending[1:]
+			return next, nil
+		}
+		if delta.Content != "" {
+			return llm.Chunk{Kind: llm.StreamText, Text: delta.Content}, nil
+		}
+		_ = event
+	}
+}
+
+// Close implements llm.Stream.
+func (s *stream) Close() error { return s.body.Close() }
