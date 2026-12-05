@@ -110,6 +110,7 @@ type ModeSetData struct {
 type TurnStartedData struct {
 	Toolset string `json:"toolset"`
 	Model   string `json:"model,omitempty"`
+	Mode    string `json:"mode,omitempty"`
 }
 
 // TurnEndedData records the outcome.

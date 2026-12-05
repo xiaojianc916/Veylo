@@ -58,12 +58,12 @@ type KeyConflict struct {
 
 // Registry holds commands.
 type Registry struct {
-	mu     sync.RWMutex
-	byID   map[string]*Command
-	order  []string
-	keys   map[string]string // accelerator (platform normalized) → command ID
+	mu        sync.RWMutex
+	byID      map[string]*Command
+	order     []string
+	keys      map[string]string // accelerator (platform normalized) → command ID
 	conflicts []KeyConflict
-	frozen bool
+	frozen    bool
 }
 
 // New returns an empty registry.

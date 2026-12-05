@@ -417,7 +417,8 @@ type verifyFail struct{}
 func (verifyFail) Before(context.Context, core.SessionID, core.TurnID, tool.Call, tool.Plan, tool.Env) error {
 	return nil
 }
-func (verifyFail) Verify(context.Context, tool.Call, tool.Plan) error {
+func (verifyFail) After(context.Context, tool.Call, tool.Plan) error { return nil }
+func (verifyFail) Verify(context.Context, tool.Call, tool.Plan, tool.Env) error {
 	return errors.New("the file changed")
 }
 

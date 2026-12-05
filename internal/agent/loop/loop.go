@@ -1,0 +1,324 @@
+// Package loop is the turn and step state machine: it assembles context, calls
+// the model, hands tool calls to the four-phase executor, and decides when a
+// turn ends.
+//
+// The loop owns no session state. It appends events through the session actor
+// and reads its projection, which keeps the actor the single writer and makes
+// every step observable.
+package loop
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/exec"
+	"poietica/internal/agent/hook"
+	"poietica/internal/agent/llm"
+	"poietica/internal/agent/policy"
+	"poietica/internal/agent/prompt"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/tool"
+)
+
+// Deps are the loop's collaborators for every turn.
+type Deps struct {
+	Provider llm.Provider
+	Model    llm.ModelInfo
+	ToolSet  *tool.ToolSet
+	Exec     *exec.Executor
+	Hooks    *hook.Set
+	Rules    policy.RuleStore
+	Bounds   policy.Boundaries
+	// System and Static feed the prompt.
+	System string
+	Static []string
+	// Summarize compacts history when the budget runs out. Nil disables
+	// summary compaction.
+	Summarize func(ctx context.Context, old []core.Message) (string, error)
+	// MaxSteps ends a turn after this many model calls. Zero means 100.
+	MaxSteps int
+	// KeepResults is how many recent tool results microcompaction leaves
+	// intact.
+	KeepResults int
+}
+
+// Engine runs turns for a session actor.
+type Engine struct {
+	deps Deps
+}
+
+// New returns an engine.
+func New(deps Deps) *Engine {
+	if deps.MaxSteps <= 0 {
+		deps.MaxSteps = 100
+	}
+	if deps.KeepResults <= 0 {
+		deps.KeepResults = 8
+	}
+	return &Engine{deps: deps}
+}
+
+// RunTurn implements session.Runner.
+func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnInput) (session.TurnResult, error) {
+	mode := policy.ModeAsk
+	if in.Mode != "" {
+		m, err := policy.ParseMode(in.Mode)
+		if err != nil {
+			return session.TurnResult{}, err
+		}
+		mode = m
+	}
+	usage := core.TokenUsage{}
+	history := s.Snapshot().History
+
+	for step := 0; ; step++ {
+		if step >= e.deps.MaxSteps {
+			return session.TurnResult{Status: "completed", Reason: "step_limit", Usage: usage}, nil
+		}
+		// Steering takes effect at a step boundary.
+		for _, text := range s.DrainSteer() {
+			msg := core.Message{ID: string(core.NewCallID()), Role: core.RoleUser,
+				Parts: []core.Part{{Kind: core.PartText, Text: "User interjection: " + text}}}
+			if err := s.Append(ctx, core.SessionEvent{
+				Type: core.TypeMessageUser, Turn: in.Turn, Step: step, Payload: must(core.MessageData{Message: msg}),
+			}); err != nil {
+				return session.TurnResult{}, err
+			}
+			history = s.Snapshot().History
+		}
+
+		history = e.compactIfNeeded(ctx, s, history, in.Turn, step)
+		assembled := prompt.Assemble(prompt.Input{
+			System: e.deps.System, Tools: e.toolDefs(), Static: e.deps.Static,
+			History: history, Dynamic: e.dynamicReminders(s),
+		})
+
+		message, used, err := e.stream(ctx, s, step, assembled)
+		if err != nil {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return session.TurnResult{Status: "cancelled", Usage: usage}, nil
+			}
+			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage}, nil
+		}
+		usage = usage.Add(used)
+		if err := s.Append(ctx, core.SessionEvent{
+			Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
+			Payload: must(core.MessageData{Message: message}),
+		}); err != nil {
+			return session.TurnResult{}, err
+		}
+		history = s.Snapshot().History
+
+		calls := callsOf(message)
+		if len(calls) == 0 {
+			return session.TurnResult{Status: "completed", Usage: usage}, nil
+		}
+
+		rules, err := e.rules(ctx, s)
+		if err != nil {
+			return session.TurnResult{}, err
+		}
+		e.deps.Exec.Run(ctx, exec.Request{
+			Session: s.ID(), Turn: in.Turn, Step: step,
+			Mode: mode, ToolSet: e.deps.ToolSet, Bounds: e.deps.Bounds,
+			Rules: rules, Headless: false,
+			Env: tool.Env{WorkspaceRoot: e.deps.Bounds.WorkspaceRoot},
+		}, calls)
+		history = s.Snapshot().History
+	}
+}
+
+// stream requests one model step and returns the complete message.
+func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt) (core.Message, core.TokenUsage, error) {
+	req := llm.Request{
+		Model:       e.deps.Model.ID,
+		System:      assembled.System,
+		Messages:    assembled.Messages,
+		Tools:       toSchemas(assembled.Tools),
+		MaxTokens:   e.deps.Model.MaxOutput,
+		Temperature: 0.7,
+	}
+	var stream llm.Stream
+	err := llm.Retry(ctx, llm.RetryPolicy{MaxAttempts: 3, BaseDelay: 500 * time.Millisecond}, func(ctx context.Context) error {
+		var err error
+		stream, err = e.deps.Provider.Stream(ctx, req)
+		return err
+	})
+	if err != nil {
+		return core.Message{}, core.TokenUsage{}, err
+	}
+	defer stream.Close()
+
+	message := core.Message{ID: string(core.NewCallID()), Role: core.RoleAssistant, CreatedAt: time.Now(), Model: e.deps.Model.ID}
+	calls := llm.NewCalls()
+	var usage core.TokenUsage
+	contentSeen := false
+	for {
+		chunk, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			if !contentSeen {
+				return core.Message{}, usage, err
+			}
+			// A broken stream after content is not retried: repeating could
+			// duplicate tool calls. Keep the text and fail the turn.
+			message.Truncated = true
+			message.Parts = append(message.Parts, core.Part{Kind: core.PartText, Text: "\n[stream interrupted]"})
+			return message, usage, err
+		}
+		switch chunk.Kind {
+		case llm.StreamText:
+			contentSeen = true
+			appendText(&message, core.PartText, chunk.Text)
+			s.UpdateLive(func(l *session.LiveState) { l.Step = step; l.Text += chunk.Text })
+		case llm.StreamReasoning:
+			contentSeen = true
+			if chunk.Opaque != nil {
+				message.Parts = append(message.Parts, core.Part{Kind: core.PartReasoning, Opaque: chunk.Opaque})
+				continue
+			}
+			appendText(&message, core.PartReasoning, chunk.Text)
+			s.UpdateLive(func(l *session.LiveState) { l.Step = step; l.Reasoning += chunk.Text })
+		case llm.StreamCall:
+			contentSeen = true
+			calls.Add(*chunk.Call)
+			s.UpdateLive(func(l *session.LiveState) {
+				l.Step = step
+				if l.Calls == nil {
+					l.Calls = map[core.CallID]string{}
+				}
+				_ = chunk
+			})
+		case llm.StreamUsage:
+			if chunk.Usage != nil {
+				usage = usage.Add(*chunk.Usage)
+			}
+		}
+	}
+	for _, call := range calls.Complete() {
+		cp := call
+		message.Parts = append(message.Parts, core.Part{Kind: core.PartToolCall, Call: &cp})
+	}
+	return message, usage, nil
+}
+
+func appendText(m *core.Message, kind core.PartKind, text string) {
+	if text == "" {
+		return
+	}
+	if n := len(m.Parts); n > 0 && m.Parts[n-1].Kind == kind && m.Parts[n-1].Opaque == nil {
+		m.Parts[n-1].Text += text
+		return
+	}
+	m.Parts = append(m.Parts, core.Part{Kind: kind, Text: text})
+}
+
+// compactIfNeeded applies microcompaction or summary compaction.
+func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int) []core.Message {
+	window := e.deps.Model.ContextWindow
+	if window <= 0 {
+		return history
+	}
+	used := prompt.Estimate(history)
+	switch prompt.Decide(used, window) {
+	case prompt.ActionMicro:
+		out, changed := prompt.Microcompact(history, e.deps.KeepResults)
+		if changed > 0 {
+			_ = s.Append(ctx, core.SessionEvent{
+				Type: core.TypeCompactMicro, Turn: turn, Step: step,
+				Payload: must(core.CompactMicroData{Calls: changed}),
+			})
+			return out
+		}
+	case prompt.ActionSummary:
+		if e.deps.Summarize == nil {
+			return history
+		}
+		summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), e.deps.Summarize)
+		if err == nil && summary.Text != "" {
+			_ = s.Append(ctx, core.SessionEvent{
+				Type: core.TypeCompactBoundary, Turn: turn, Step: step,
+				Payload: must(core.CompactBoundaryData{UptoSeq: summary.UptoSeq, Summary: summary.Text}),
+			})
+			return summary.Messages
+		}
+	}
+	return history
+}
+
+// toolDefs converts the frozen tool set to prompt definitions.
+func (e *Engine) toolDefs() []prompt.ToolDef {
+	if e.deps.ToolSet == nil {
+		return nil
+	}
+	out := make([]prompt.ToolDef, 0, len(e.deps.ToolSet.Entries))
+	for _, entry := range e.deps.ToolSet.Entries {
+		out = append(out, prompt.ToolDef{
+			Name: entry.Model, Description: entry.Spec.Description,
+			Parameters: entry.Spec.Schema, Deferred: entry.Deferred,
+		})
+	}
+	return out
+}
+
+func (e *Engine) rules(ctx context.Context, s *session.Actor) ([]policy.Rule, error) {
+	if e.deps.Rules == nil {
+		return nil, nil
+	}
+	return e.deps.Rules.Rules(string(s.ID()), e.deps.Bounds.WorkspaceRoot)
+}
+
+func (e *Engine) dynamicReminders(s *session.Actor) []string {
+	snap := s.Snapshot()
+	if snap.Running && len(snap.Pending) > 0 {
+		return []string{fmt.Sprintf("%d interaction(s) are waiting for an answer.", len(snap.Pending))}
+	}
+	return nil
+}
+
+func callsOf(m core.Message) []tool.Call {
+	var out []tool.Call
+	for _, p := range m.Parts {
+		if p.Kind == core.PartToolCall && p.Call != nil {
+			out = append(out, tool.Call{ID: p.Call.ID, Name: p.Call.Name, Args: p.Call.Args})
+		}
+	}
+	return out
+}
+
+func toSchemas(defs []prompt.ToolDef) []llm.ToolSchema {
+	out := make([]llm.ToolSchema, 0, len(defs))
+	for _, d := range defs {
+		out = append(out, llm.ToolSchema{Name: d.Name, Description: d.Description, Parameters: d.Parameters})
+	}
+	return out
+}
+
+func must(v any) json.RawMessage {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return raw
+}
+
+// StripThinking removes reasoning parts from a message, for providers that
+// reject their own older thinking blocks.
+func StripThinking(m core.Message) core.Message {
+	var parts []core.Part
+	for _, p := range m.Parts {
+		if p.Kind == core.PartReasoning {
+			continue
+		}
+		parts = append(parts, p)
+	}
+	m.Parts = parts
+	return m
+}

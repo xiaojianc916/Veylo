@@ -1,0 +1,255 @@
+package loop_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"testing"
+	"time"
+
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/exec"
+	"poietica/internal/agent/llm"
+	"poietica/internal/agent/loop"
+	"poietica/internal/agent/policy"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/store"
+	"poietica/internal/agent/tool"
+)
+
+// scriptedProvider returns one scripted stream per call.
+type scriptedProvider struct {
+	calls int
+	// scripts is consumed in order; the last one repeats.
+	scripts []func() llm.Stream
+}
+
+func (p *scriptedProvider) Family() llm.Family { return core.FamilyOpenAIChat }
+
+func (p *scriptedProvider) Models(context.Context) ([]llm.ModelInfo, error) {
+	return []llm.ModelInfo{{ID: "test"}}, nil
+}
+
+func (p *scriptedProvider) Stream(context.Context, llm.Request) (llm.Stream, error) {
+	idx := p.calls
+	if idx >= len(p.scripts) {
+		idx = len(p.scripts) - 1
+	}
+	p.calls++
+	return p.scripts[idx](), nil
+}
+
+type fakeStream struct {
+	chunks []llm.Chunk
+	pos    int
+}
+
+func (s *fakeStream) Recv() (llm.Chunk, error) {
+	if s.pos >= len(s.chunks) {
+		return llm.Chunk{}, io.EOF
+	}
+	chunk := s.chunks[s.pos]
+	s.pos++
+	return chunk, nil
+}
+
+func (s *fakeStream) Close() error { return nil }
+
+func textStream(parts ...string) func() llm.Stream {
+	return func() llm.Stream {
+		var chunks []llm.Chunk
+		for _, p := range parts {
+			chunks = append(chunks, llm.Chunk{Kind: llm.StreamText, Text: p})
+		}
+		chunks = append(chunks, llm.Chunk{Kind: llm.StreamUsage, Usage: &core.TokenUsage{InputTokens: 10, OutputTokens: 2}})
+		return &fakeStream{chunks: chunks}
+	}
+}
+
+func toolStream(name, args string) func() llm.Stream {
+	return func() llm.Stream {
+		return &fakeStream{chunks: []llm.Chunk{
+			{Kind: llm.StreamText, Text: "calling"},
+			{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: name, Args: args}},
+			{Kind: llm.StreamDone},
+		}}
+	}
+}
+
+func setupTurn(t *testing.T, provider llm.Provider, tools []tool.Tool, mode string) (*session.Actor, *mockRules) {
+	t.Helper()
+	mem := store.NewMemory()
+	reg := tool.NewRegistry()
+	for _, tl := range tools {
+		if err := reg.Add(tl); err != nil {
+			t.Fatalf("add tool: %v", err)
+		}
+	}
+	set := tool.Resolve(reg, nil, nil)
+
+	var actor *session.Actor
+	wiring := exec.Deps{Emit: func(ctx context.Context, events []core.SessionEvent) error {
+		return actor.Append(ctx, events...)
+	}}
+	runner := loop.New(loop.Deps{
+		Provider: provider,
+		Model:    llm.ModelInfo{ID: "test", ContextWindow: 100000, MaxOutput: 4096},
+		ToolSet:  set,
+		Exec:     exec.New(wiring),
+		Rules:    &mockRules{},
+		Bounds:   policy.Boundaries{WorkspaceRoot: t.TempDir()},
+		System:   "you are a test agent",
+	})
+	a, err := session.NewActor(context.Background(), session.ActorDeps{Log: mem, Runner: runner}, core.NewSessionID())
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	actor = a
+	t.Cleanup(a.Close)
+	return actor, nil
+}
+
+type mockRules struct{ rules []policy.Rule }
+
+func (m *mockRules) Rules(string, string) ([]policy.Rule, error) { return m.rules, nil }
+func (m *mockRules) Add(_, _ string, r policy.Rule) error        { m.rules = append(m.rules, r); return nil }
+
+func waitIdle(t *testing.T, a *session.Actor) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if !a.Snapshot().Running {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Fatal("turn did not finish")
+}
+
+func TestPlainReply(t *testing.T) {
+	p := &scriptedProvider{scripts: []func() llm.Stream{textStream("Hello", " there")}}
+	a, _ := setupTurn(t, p, nil, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "hi", Mode: "auto"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, a)
+	snap := a.Snapshot()
+	if len(snap.Messages) != 2 {
+		t.Fatalf("messages = %+v", snap.Messages)
+	}
+	if got := snap.Messages[1].Parts[0].Text; got != "Hello there" {
+		t.Fatalf("assistant = %q", got)
+	}
+	if snap.Usage.OutputTokens != 2 {
+		t.Fatalf("usage = %+v", snap.Usage)
+	}
+}
+
+func TestToolCallLoop(t *testing.T) {
+	ran := false
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead,
+			Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			ran = true
+			return tool.TextResult("file contents"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		toolStream("read", `{"path":"a.txt"}`),
+		textStream("done"),
+	}}
+	a, _ := setupTurn(t, p, []tool.Tool{read}, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "read it", Mode: "auto"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, a)
+	if !ran {
+		t.Fatal("tool did not run")
+	}
+	if p.calls != 2 {
+		t.Fatalf("provider calls = %d", p.calls)
+	}
+	var toolFinished bool
+	snap := a.Snapshot()
+	if len(snap.Messages) < 3 {
+		t.Fatalf("messages = %+v", snap.Messages)
+	}
+	for _, m := range snap.Messages {
+		for _, part := range m.Parts {
+			if part.Kind == core.PartToolResult {
+				toolFinished = true
+			}
+		}
+	}
+	if !toolFinished {
+		t.Fatal("no tool result in the transcript")
+	}
+	if got := snap.Messages[len(snap.Messages)-1].Parts[0].Text; got != "done" {
+		t.Fatalf("final = %q", got)
+	}
+}
+
+func TestStepLimit(t *testing.T) {
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			return tool.TextResult("again"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{toolStream("read", `{}`)}}
+	mem := store.NewMemory()
+	reg := tool.NewRegistry()
+	_ = reg.Add(read)
+	var actor *session.Actor
+	runner := loop.New(loop.Deps{
+		Provider: p, Model: llm.ModelInfo{ID: "test", ContextWindow: 100000},
+		ToolSet: tool.Resolve(reg, nil, nil),
+		Exec: exec.New(exec.Deps{Emit: func(ctx context.Context, e []core.SessionEvent) error {
+			return actor.Append(ctx, e...)
+		}}),
+		MaxSteps: 3,
+	})
+	a, err := session.NewActor(context.Background(), session.ActorDeps{Log: mem, Runner: runner}, core.NewSessionID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor = a
+	defer a.Close()
+	_ = a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"})
+	waitIdle(t, a)
+	if p.calls != 3 {
+		t.Fatalf("provider calls = %d", p.calls)
+	}
+}
+
+func TestOpaqueIsStoredWithTheMessage(t *testing.T) {
+	opaque := &core.Opaque{Family: core.FamilyAnthropic, Model: "test", Kind: "thinking",
+		Data: json.RawMessage(`{"type":"thinking","thinking":"why","signature":"sig"}`)}
+	p := &scriptedProvider{scripts: []func() llm.Stream{func() llm.Stream {
+		return &fakeStream{chunks: []llm.Chunk{
+			{Kind: llm.StreamReasoning, Text: "why"},
+			{Kind: llm.StreamReasoning, Opaque: opaque},
+			{Kind: llm.StreamText, Text: "answer"},
+		}}
+	}}}
+	a, _ := setupTurn(t, p, nil, "auto")
+	_ = a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"})
+	waitIdle(t, a)
+	snap := a.Snapshot()
+	found := false
+	for _, part := range snap.Messages[1].Parts {
+		if part.Opaque != nil && string(part.Opaque.Data) == string(opaque.Data) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("opaque part not stored: %+v", snap.Messages[1].Parts)
+	}
+}

@@ -226,6 +226,8 @@ type Spawner interface {
 type Env struct {
 	Workspace     contract.WorkspaceID
 	WorkspaceRoot string
+	// Interact asks the user questions from ask_user.
+	Interact core.Interactor
 	// ReadStates tracks read-before-edit and external modifications.
 	ReadStates interface {
 		MarkRead(path string, hash string)

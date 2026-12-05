@@ -30,9 +30,12 @@ import (
 type Tracker interface {
 	// Before records the pre-image or snapshot a call needs.
 	Before(ctx context.Context, session core.SessionID, turn core.TurnID, call tool.Call, plan tool.Plan, env tool.Env) error
+	// After records post-write hashes so a rollback can detect later user
+	// changes.
+	After(ctx context.Context, call tool.Call, plan tool.Plan) error
 	// Verify reports an error when a file the plan read externally changed
 	// while the call waited for approval.
-	Verify(ctx context.Context, call tool.Call, plan tool.Plan) error
+	Verify(ctx context.Context, call tool.Call, plan tool.Plan, env tool.Env) error
 }
 
 // Deps are the executor's collaborators.
@@ -379,7 +382,7 @@ func (e *Executor) execute(ctx context.Context, req Request, preps []*prepared) 
 func (e *Executor) runOne(ctx context.Context, req Request, p *prepared) {
 	// A file that changed while approval was pending invalidates the plan.
 	if e.deps.Changes != nil {
-		if err := e.deps.Changes.Verify(ctx, p.call, p.plan); err != nil {
+		if err := e.deps.Changes.Verify(ctx, p.call, p.plan, req.Env); err != nil {
 			p.finish(tool.ErrorResult("Not executed: " + err.Error()))
 			p.status = "error"
 			return
@@ -423,6 +426,9 @@ func (e *Executor) runOne(ctx context.Context, req Request, p *prepared) {
 		p.status = "error"
 	} else {
 		p.status = "ok"
+		if e.deps.Changes != nil {
+			_ = e.deps.Changes.After(ctx, p.call, p.plan)
+		}
 	}
 	p.executed = core.ExecutedYes
 }

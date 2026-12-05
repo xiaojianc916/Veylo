@@ -23,6 +23,17 @@ const (
 	Cmd
 )
 
+// String names the dialect for the plan and for rule scoping.
+func (d Dialect) String() string {
+	switch d {
+	case PowerShell:
+		return "powershell"
+	case Cmd:
+		return "cmd"
+	}
+	return "posix"
+}
+
 // ParseDialect parses a dialect name.
 func ParseDialect(s string) (Dialect, error) {
 	switch s {

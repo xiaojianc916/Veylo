@@ -1,0 +1,86 @@
+package session
+
+import (
+	"encoding/json"
+
+	"poietica/internal/agent/core"
+)
+
+// projSnapshot is the exported form of the reducer state, for the snapshot
+// store. The live reducer uses maps and unexported fields; this keeps
+// persistence explicit and versioned.
+type projSnapshot struct {
+	Base     []core.Message             `json:"base"`
+	Seqs     []uint64                   `json:"seqs"`
+	Results  map[core.CallID]toolResult `json:"results"`
+	Status   map[core.CallID]string     `json:"status"`
+	Usage    core.TokenUsage            `json:"usage"`
+	Pending  []core.Interaction         `json:"pending"`
+	Model    string                     `json:"model"`
+	Mode     string                     `json:"mode"`
+	Running  bool                       `json:"running"`
+	Boundary uint64                     `json:"boundary"`
+	Summary  string                     `json:"summary"`
+}
+
+type toolResult struct {
+	CallID  core.CallID `json:"call"`
+	Content []core.Part `json:"content"`
+	IsError bool        `json:"is_error"`
+}
+
+// exportProjection serializes the reducer state.
+func exportProjection(p *projState) json.RawMessage {
+	s := projSnapshot{
+		Base: p.base, Seqs: p.seqs, Status: p.status, Usage: p.usage,
+		Model: p.model, Mode: p.mode, Running: p.running,
+		Boundary: p.boundary, Summary: p.summary,
+		Results: map[core.CallID]toolResult{},
+	}
+	for k, v := range p.results {
+		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError}
+	}
+	for _, id := range p.order {
+		if it, ok := p.pending[id]; ok {
+			s.Pending = append(s.Pending, it)
+		}
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+// importProjection restores a reducer state, or reports false for data from an
+// older shape.
+func importProjection(data json.RawMessage) (*projState, bool) {
+	if len(data) == 0 {
+		return nil, false
+	}
+	var s projSnapshot
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, false
+	}
+	p := newProjState()
+	p.base = s.Base
+	p.seqs = s.Seqs
+	p.usage = s.Usage
+	p.model = s.Model
+	p.mode = s.Mode
+	p.running = s.Running
+	p.boundary = s.Boundary
+	p.summary = s.Summary
+	for k, v := range s.Status {
+		p.status[k] = v
+	}
+	for k, v := range s.Results {
+		res := &core.ToolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError}
+		p.results[k] = res
+	}
+	for _, it := range s.Pending {
+		p.pending[it.ID] = it
+		p.order = append(p.order, it.ID)
+	}
+	return p, true
+}

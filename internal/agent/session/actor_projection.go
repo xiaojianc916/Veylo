@@ -1,0 +1,169 @@
+package session
+
+import (
+	"encoding/json"
+
+	"poietica/internal/agent/core"
+)
+
+// ProjectionVersion changes when the reduce logic changes; snapshots from
+// another version are discarded and the log is replayed instead.
+const ProjectionVersion = 1
+
+// Projection is the observable state of a session, rebuilt from the log by a
+// pure reducer. It is immutable once returned.
+type Projection struct {
+	// Messages is the full transcript with tool results attached; the UI shows
+	// it.
+	Messages []core.Message
+	// History is what the model sees: the summary boundary, then messages.
+	History []core.Message
+	Usage   core.TokenUsage
+	// Pending interactions are requests nobody answered yet.
+	Pending []core.Interaction
+	Model   string
+	Mode    string
+	Running bool
+	// CompactedUpto and Summary describe the latest summary boundary.
+	CompactedUpto uint64
+	Summary       string
+}
+
+// projState is the reducer's mutable accumulator.
+type projState struct {
+	base     []core.Message
+	seqs     []uint64
+	results  map[core.CallID]*core.ToolResult
+	status   map[core.CallID]string
+	usage    core.TokenUsage
+	pending  map[core.InteractionID]core.Interaction
+	order    []core.InteractionID
+	model    string
+	mode     string
+	running  bool
+	boundary uint64
+	summary  string
+}
+
+func newProjState() *projState {
+	return &projState{
+		results: map[core.CallID]*core.ToolResult{},
+		status:  map[core.CallID]string{},
+		pending: map[core.InteractionID]core.Interaction{},
+	}
+}
+
+// reduce applies one event.
+func (p *projState) reduce(e core.SessionEvent) {
+	switch e.Type {
+	case core.TypeSessionCreated:
+		var data core.SessionCreatedData
+		_ = json.Unmarshal(e.Payload, &data)
+	case core.TypeSessionModel:
+		var data core.ModelSetData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			p.model = data.Model
+		}
+	case core.TypeSessionMode:
+		var data core.ModeSetData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			p.mode = data.Mode
+		}
+	case core.TypeTurnStarted:
+		p.running = true
+	case core.TypeTurnEnded:
+		p.running = false
+		var data core.TurnEndedData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			p.usage = p.usage.Add(data.Usage)
+		}
+	case core.TypeMessageUser, core.TypeMessageAssistant, core.TypeMessageReminder:
+		var data core.MessageData
+		if json.Unmarshal(e.Payload, &data) == nil && len(data.Message.Parts) > 0 {
+			p.base = append(p.base, data.Message)
+			p.seqs = append(p.seqs, e.Seq)
+		}
+	case core.TypeToolFinished:
+		var data core.ToolFinishedData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			if data.Result != nil {
+				res := &core.ToolResult{
+					CallID:  data.Call,
+					Content: data.Result.Message.Parts,
+					IsError: data.Status == "error",
+				}
+				p.results[data.Call] = res
+			}
+			p.status[data.Call] = data.Status
+		}
+	case core.TypeInteractionRequested:
+		var data core.InteractionRequestedData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			if _, ok := p.pending[data.Interaction.ID]; !ok {
+				p.order = append(p.order, data.Interaction.ID)
+			}
+			p.pending[data.Interaction.ID] = data.Interaction
+		}
+	case core.TypeInteractionResolved:
+		var data core.InteractionResolvedData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			delete(p.pending, data.ID)
+			for i, id := range p.order {
+				if id == data.ID {
+					p.order = append(p.order[:i], p.order[i+1:]...)
+					break
+				}
+			}
+		}
+	case core.TypeCompactBoundary:
+		var data core.CompactBoundaryData
+		if json.Unmarshal(e.Payload, &data) == nil {
+			p.boundary = data.UptoSeq
+			p.summary = data.Summary
+		}
+	}
+}
+
+// snapshot builds the immutable projection.
+func (p *projState) snapshot() Projection {
+	msgs := make([]core.Message, len(p.base))
+	copy(msgs, p.base)
+	// Attach tool results to the assistant messages that called them.
+	for i := range msgs {
+		var parts []core.Part
+		for _, part := range msgs[i].Parts {
+			parts = append(parts, part)
+			if part.Kind == core.PartToolCall && part.Call != nil {
+				if res, ok := p.results[part.Call.ID]; ok {
+					parts = append(parts, core.Part{Kind: core.PartToolResult, Result: res})
+				}
+			}
+		}
+		msgs[i].Parts = parts
+	}
+
+	history := make([]core.Message, 0, len(msgs)+1)
+	if p.boundary > 0 && p.summary != "" {
+		history = append(history, core.Message{Role: core.RoleSystem, Parts: []core.Part{{
+			Kind: core.PartText, Text: "Summary of the earlier conversation:\n" + p.summary,
+		}}})
+	}
+	for i, m := range msgs {
+		if p.seqs[i] <= p.boundary {
+			continue
+		}
+		history = append(history, m)
+	}
+
+	pending := make([]core.Interaction, 0, len(p.order))
+	for _, id := range p.order {
+		if it, ok := p.pending[id]; ok {
+			pending = append(pending, it)
+		}
+	}
+	return Projection{
+		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
+		Model: p.model, Mode: p.mode, Running: p.running,
+		CompactedUpto: p.boundary, Summary: p.summary,
+	}
+}
