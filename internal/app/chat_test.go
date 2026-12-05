@@ -10,6 +10,8 @@ import (
 
 	"poietica/internal/agent/core"
 	"poietica/internal/agent/llm"
+	"poietica/internal/base/bus"
+	"poietica/internal/contract"
 	"poietica/internal/domain"
 )
 
@@ -160,5 +162,34 @@ func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
 	}
 	if _, _, err := a.models.Provider(context.Background(), p.ID); err != nil {
 		t.Fatalf("provider for the picked model: %v", err)
+	}
+}
+
+func TestUsagePageAndBadgeUseNewRecords(t *testing.T) {
+	a := newTestApp(t)
+	bus.Publish(a.convBus, contract.TurnFinished{
+		Thread: "t-usage", Turn: "turn-1", Status: contract.TurnCompleted,
+		Usage: contract.TokenUsage{InputTokens: 1500, OutputTokens: 500}, Model: "gpt-x",
+		At: time.Now(),
+	})
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if a.usageNewLoaded && a.usageData.Calls > 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	a.router.Push("/usage")
+	tt := ui.NewTester(a.View(), 1200, 800)
+	for _, want := range []string{"用量", "按日期", "1.5k", "500"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	a.router.Push("/")
+	tt = ui.NewTester(a.View(), 1200, 800)
+	if !tt.HasText("今日 2.0k tokens") {
+		t.Fatalf("badge missing: %q", tt.Texts())
 	}
 }

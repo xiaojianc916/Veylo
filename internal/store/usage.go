@@ -62,3 +62,26 @@ func (s *Store) SummarizeUsage(days int) (domain.UsageSummary, error) {
 	}
 	return out, rows.Err()
 }
+
+// LegacyUsage returns every usage row for the one-time import into the usage
+// feature. It is removed with the rest of the legacy store.
+func (s *Store) LegacyUsage() ([]domain.UsageRecord, error) {
+	rows, err := s.db.Query(`SELECT id, thread_id, run_id, profile_id, model,
+		input_tokens, output_tokens, created_at FROM usage ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.UsageRecord
+	for rows.Next() {
+		var u domain.UsageRecord
+		var created int64
+		if err := rows.Scan(&u.ID, &u.ThreadID, &u.RunID, &u.ProfileID, &u.Model,
+			&u.Usage.Input, &u.Usage.Output, &created); err != nil {
+			return nil, err
+		}
+		u.CreatedAt = time.Unix(0, created*int64(time.Millisecond))
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}

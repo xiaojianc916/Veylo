@@ -150,7 +150,7 @@ func (a *App) main(c *ui.Context) {
 				a.pluginPanel(c, r.Param("plugin"), r.Param("panel"))
 			case r.Match("/usage"):
 				r.Title("用量")
-				a.usagePage(c)
+				a.usageNewPage(c)
 			case r.Match("/automations"):
 				r.Title("自动化")
 				a.automationsPage(c)
@@ -377,6 +377,7 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 		}
 
 		ui.Row(c).FillWidth().Padding(8).Gap(4).AlignItems(ui.Center).Children(func() {
+			a.usageBadge(c)
 			ui.Spacer(c)
 			a.pIconButton(c, "help", "帮助与关于", 28,
 				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {

@@ -23,6 +23,7 @@ import (
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
+	"poietica/internal/features/usage"
 	"poietica/internal/ui/theme"
 )
 
@@ -93,6 +94,7 @@ func (a *App) initChat() {
 	}
 
 	migrations := append(conversation.Migrations(), models.Migrations()...)
+	migrations = append(migrations, usage.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -125,6 +127,21 @@ func (a *App) initChat() {
 	if err := a.conv.Start(context.Background()); err != nil {
 		a.logger.Warn("start conversation module", "err", err)
 	}
+	a.usageMod = usage.New(usage.Deps{
+		DB: convDB.DB, Bus: a.convBus,
+		Legacy:    legacyUsage{a: a},
+		Turns:     a.conv,
+		Prices:    modelPrices{a: a},
+		OnChanged: a.usageChanged,
+		OnOpenUsage: func() {
+			a.router.Push("/usage")
+			a.invalidate()
+		},
+	})
+	if err := a.usageMod.Start(context.Background()); err != nil {
+		a.logger.Warn("start usage module", "err", err)
+	}
+	a.refreshUsageNew()
 	a.initChatView()
 	a.reloadConvThreads()
 }

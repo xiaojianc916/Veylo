@@ -59,6 +59,7 @@ type Session interface {
 	Append(ctx context.Context, events ...core.SessionEvent) error
 	Submit(ctx context.Context, in session.TurnInput) error
 	Subscribe(opts session.SubOptions) *session.Subscription
+	Seq() uint64
 	Cancel(reason string)
 	Snapshot() session.Projection
 	Close()
@@ -73,6 +74,7 @@ type Module struct {
 
 	mu       sync.Mutex
 	sessions map[contract.ThreadID]Session
+	watchers map[contract.ThreadID]context.CancelFunc
 }
 
 // New returns the module.
@@ -80,7 +82,10 @@ func New(deps Deps) *Module {
 	if deps.Time == nil {
 		deps.Time = time.Now
 	}
-	return &Module{deps: deps, sessions: map[contract.ThreadID]Session{}}
+	return &Module{
+		deps: deps, sessions: map[contract.ThreadID]Session{},
+		watchers: map[contract.ThreadID]context.CancelFunc{},
+	}
 }
 
 // Name implements the module contract.
@@ -106,8 +111,13 @@ func (m *Module) Start(ctx context.Context) error {
 func (m *Module) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	sessions := m.sessions
+	watchers := m.watchers
 	m.sessions = map[contract.ThreadID]Session{}
+	m.watchers = map[contract.ThreadID]context.CancelFunc{}
 	m.mu.Unlock()
+	for _, cancel := range watchers {
+		cancel()
+	}
 	for _, s := range sessions {
 		s.Close()
 	}
@@ -173,7 +183,12 @@ func (m *Module) CloseSession(id contract.ThreadID) {
 	if ok {
 		delete(m.sessions, id)
 	}
+	cancel := m.watchers[id]
+	delete(m.watchers, id)
 	m.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	if ok {
 		sess.Close()
 	}
@@ -197,6 +212,7 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 	m.mu.Lock()
 	m.sessions[id] = sess
 	m.mu.Unlock()
+	m.watchTurnEvents(id, sess)
 	return sess, nil
 }
 

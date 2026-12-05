@@ -118,6 +118,7 @@ type TurnEndedData struct {
 	Status string     `json:"status"`
 	Reason string     `json:"reason,omitempty"`
 	Usage  TokenUsage `json:"usage,omitempty"`
+	Model  string     `json:"model,omitempty"`
 }
 
 // MessageData records a complete message. Streaming never appears here;

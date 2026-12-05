@@ -109,6 +109,7 @@ func (f *fakeSession) Snapshot() session.Projection { return session.Projection{
 func (f *fakeSession) Subscribe(session.SubOptions) *session.Subscription {
 	return nil
 }
+func (f *fakeSession) Seq() uint64   { return 0 }
 func (f *fakeSession) Cancel(string) {}
 func (f *fakeSession) Close()        { f.closed = true }
 
@@ -200,4 +201,52 @@ func TestInteractorWithoutBrokerDenies(t *testing.T) {
 	if err != nil || resp.Answered {
 		t.Fatalf("response = %+v, %v", resp, err)
 	}
+}
+
+func TestUsageEventsAndWatcherPublish(t *testing.T) {
+	h := openDB(t)
+	ctx := context.Background()
+	sid := core.NewSessionID()
+	actor, err := session.NewActor(ctx, session.ActorDeps{Log: conversation.NewEventLog(h.DB)}, sid)
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	b := bus.New()
+	defer b.Close()
+	m := conversation.New(conversation.Deps{
+		DB: h.DB, Bus: b,
+		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
+			return actor, nil
+		},
+	})
+	sub := bus.Subscribe[contract.TurnFinished](b, bus.Policy[contract.TurnFinished]{Buffer: 4})
+	defer sub.Close()
+	if _, err := m.Session(ctx, contract.ThreadID(sid)); err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	turn := core.NewTurnID()
+	payload := mustJSON(core.TurnEndedData{
+		Status: "completed", Usage: core.TokenUsage{InputTokens: 12, OutputTokens: 7}, Model: "m",
+	})
+	if err := actor.Append(ctx, core.SessionEvent{Type: core.TypeTurnEnded, Turn: turn, Payload: payload}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	select {
+	case ev := <-sub.Events():
+		if ev.Thread != contract.ThreadID(sid) || ev.Turn != string(turn) ||
+			ev.Usage.InputTokens != 12 || ev.Model != "m" {
+			t.Fatalf("event = %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("TurnFinished was not published")
+	}
+	events, err := m.UsageEvents(ctx)
+	if err != nil || len(events) != 1 || events[0].Usage.OutputTokens != 7 {
+		t.Fatalf("UsageEvents = %+v, %v", events, err)
+	}
+}
+
+func mustJSON(v any) []byte {
+	raw, _ := json.Marshal(v)
+	return raw
 }

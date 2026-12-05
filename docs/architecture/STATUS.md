@@ -90,6 +90,14 @@ Started:
   it the main role; an idle open thread is reopened so its next turn uses it.
   Tested with a real SQLite database, an in-memory keychain and the picker
   component.
+- `features/usage`: `usage_records` keyed by (thread, turn), fed by
+  `contract.TurnFinished` (conversation publishes it for every ended turn) and
+  backfilled from the event log plus the legacy usage table; prices come from
+  the models module through a consumer-defined `PriceSource`. The `usage` page
+  is now the new module's page (totals, daily table, model table, cost) and the
+  sidebar footer carries today's token badge; the module also contributes
+  `usage.today` to `shell.statusbar.item`. Tested with SQLite, a live bus and
+  `ui.NewTester`.
 - The running app now opens the conversation module and the new
   `agent.Runtime`: `/chat` is the default new-thread page (sidebar and
   `Cmd+N`), sending starts a thread whose events, snapshots and drafts live in
@@ -97,8 +105,7 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `workspace`, `automation`, `integrations`, `usage`,
-`preferences`; the legacy pages (settings, plugins, automations, review,
+Not started: `workspace`, `automation`, `integrations`, `preferences`; the legacy pages (settings, plugins, automations, review,
 terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
 engine, so the "App god object gone" criterion is not met and the old packages
 remain. Locales are still absent.

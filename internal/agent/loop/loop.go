@@ -74,11 +74,12 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		mode = m
 	}
 	usage := core.TokenUsage{}
+	modelName := e.deps.Model.ID
 	history := s.Snapshot().History
 
 	for step := 0; ; step++ {
 		if step >= e.deps.MaxSteps {
-			return session.TurnResult{Status: "completed", Reason: "step_limit", Usage: usage}, nil
+			return session.TurnResult{Status: "completed", Reason: "step_limit", Usage: usage, Model: modelName}, nil
 		}
 		// Steering takes effect at a step boundary.
 		for _, text := range s.DrainSteer() {
@@ -101,9 +102,9 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		message, used, err := e.stream(ctx, s, step, assembled)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.Canceled) {
-				return session.TurnResult{Status: "cancelled", Usage: usage}, nil
+				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
 			}
-			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage}, nil
+			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage, Model: modelName}, nil
 		}
 		usage = usage.Add(used)
 		if err := s.Append(ctx, core.SessionEvent{
@@ -116,7 +117,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 
 		calls := callsOf(message)
 		if len(calls) == 0 {
-			return session.TurnResult{Status: "completed", Usage: usage}, nil
+			return session.TurnResult{Status: "completed", Usage: usage, Model: modelName}, nil
 		}
 
 		rules, err := e.rules(ctx, s)

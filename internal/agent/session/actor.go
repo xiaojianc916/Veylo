@@ -34,6 +34,7 @@ type TurnResult struct {
 	Status string // completed | cancelled | failed | interrupted
 	Reason string
 	Usage  core.TokenUsage
+	Model  string
 }
 
 // ActorDeps are the actor's ports.
@@ -340,7 +341,7 @@ func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 	if res.Status == "" {
 		res.Status = "completed"
 	}
-	payload := core.TurnEndedData{Status: res.Status, Reason: res.Reason, Usage: res.Usage}
+	payload := core.TurnEndedData{Status: res.Status, Reason: res.Reason, Usage: res.Usage, Model: res.Model}
 	_ = a.Append(context.Background(), core.SessionEvent{Type: core.TypeTurnEnded, Turn: turn, Payload: must(payload)})
 }
 

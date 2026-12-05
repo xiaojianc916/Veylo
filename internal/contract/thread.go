@@ -49,11 +49,15 @@ type ThreadDeleted struct {
 	At     time.Time
 }
 
-// TurnFinished reports the end of a turn, with the usage it consumed.
+// TurnFinished reports the end of a turn, with the usage it consumed. Turn is
+// the agent's turn identity; usage uses (Thread, Turn) as its key so replayed
+// events never double-count.
 type TurnFinished struct {
 	Thread ThreadID
+	Turn   string
 	Status TurnStatus
 	Usage  TokenUsage
+	Model  string
 	At     time.Time
 }
 

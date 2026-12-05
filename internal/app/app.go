@@ -31,6 +31,8 @@ import (
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
+	"poietica/internal/features/usage"
+	usageview "poietica/internal/features/usage/view"
 	"poietica/internal/platform"
 	"poietica/internal/plugins"
 	"poietica/internal/store"
@@ -105,6 +107,13 @@ type App struct {
 	modelProfiles []models.Profile
 	modelActiveID string
 	modelMenuOpen bool
+
+	// Usage feature.
+	usageMod        *usage.Module
+	usageData       usageview.PageData
+	usageToday      contract.TokenUsage
+	usageNewLoaded  bool
+	usageNewLoading bool
 
 	// pendingChat holds UI updates posted before a window exists (view tests).
 	pendingChatMu sync.Mutex
@@ -443,6 +452,9 @@ func (a *App) Close() {
 	a.workbuddy.Stop()
 	a.engine.StopAll()
 	a.closeChatSubscription()
+	if a.usageMod != nil {
+		_ = a.usageMod.Stop(context.Background())
+	}
 	if a.models != nil {
 		_ = a.models.Stop(context.Background())
 	}
