@@ -43,6 +43,16 @@ func Decode[T any](raw []byte) (T, error) {
 	return v, nil
 }
 
+// UnmarshalStrict decodes data into v and fails on unknown fields.
+func UnmarshalStrict(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("jsonx: decode %T: %w", v, err)
+	}
+	return nil
+}
+
 // DecodeStrict decodes raw into T and fails on unknown fields. Use it for
 // data written by other programs, such as plugin manifests.
 func DecodeStrict[T any](raw []byte) (T, error) {

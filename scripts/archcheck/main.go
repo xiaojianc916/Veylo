@@ -449,7 +449,8 @@ func checkFiles(pkg *packages.Package) []violation {
 					add("init", d.Name.Name)
 				}
 			case *ast.GenDecl:
-				if d.Tok == token.VAR && !generated && !isBlankVar(d) && !isSentinelVar(d) {
+				if d.Tok == token.VAR && !generated && !isBlankVar(d) && !isSentinelVar(d) &&
+					!hasArchcheckExemption(d.Doc) {
 					add("global-var", fmt.Sprintf("%s:%d", baseName, pkg.Fset.Position(d.Pos()).Line))
 				}
 			}
@@ -481,6 +482,22 @@ func checkFiles(pkg *packages.Package) []violation {
 		})
 	}
 	return out
+}
+
+// hasArchcheckExemption reports whether a declaration carries the explicit
+// marker for state that must be package-level, such as the UI-thread token
+// scope stack. The marker is reviewed like code: it is the only way to keep a
+// package-level var.
+func hasArchcheckExemption(doc *ast.CommentGroup) bool {
+	if doc == nil {
+		return false
+	}
+	for _, c := range doc.List {
+		if strings.Contains(c.Text, "archcheck:ui-thread-state") {
+			return true
+		}
+	}
+	return false
 }
 
 // isBlankVar reports whether a var declaration only paints blank identifiers, as
