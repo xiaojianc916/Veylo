@@ -2,10 +2,16 @@
 
 Poietica 的**完全重写**：单进程 Go 应用，界面由 [MyGo](https://github.com/egoist/mygo)
 Native UI 直接绘制，agent 核心参考 [ZCode](https://github.com/zai-org/ZCode) 的
-query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（JavaScript，落盘即加载）。
+query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（当前为 JavaScript；P5 将迁到 WASM + MCP）。
 
 旧项目 `D:\xiaojianc\poietica` 只作为产品与视觉参考，未被修改；新项目位于本目录，
 没有沿用旧的 Electron 三进程、微内核装配或构建期功能拼装。
+
+> **重构进行中**：仓库正按 v2 方案迁移到模块化单体 + 垂直切片 + 插槽外壳 + 纯 Go
+> Agent 库 + WASM/MCP 插件。新架构的地基、设计系统、外壳库与新 Agent 运行时已经
+> 落地并有测试；当前可运行的应用仍在使用迁移前的旧引擎与旧外壳，功能切片（P4）
+> 与插件迁移（P5）尚未开始。状态与下一步见
+> [docs/architecture/STATUS.md](docs/architecture/STATUS.md)。
 
 ---
 
@@ -67,46 +73,45 @@ go build -o build/poietica.exe ./cmd/poietica  # 快速单文件构建
 数据目录默认 `%APPDATA%\Poietica`；设置 `POIETICA_DATA_DIR` 可隔离开发/测试实例。
 首次启动会写入内置示例插件，并把 SQLite、插件、日志与工具产物放在该目录下。
 
-## 架构
+## 架构（重构中）
+
+本项目正在按 `D:\重构方案\项目重构方案v2.md` 迁移：模块化单体、功能垂直切片、
+`contract` 契约层、三层令牌、插槽外壳、纯 Go Agent 库与 WASM/MCP 插件。完整的分层、
+包映射、与方案的偏差以及剩余工作见
+[docs/architecture/README.md](docs/architecture/README.md) 和
+[docs/architecture/STATUS.md](docs/architecture/STATUS.md)；决策记录见
+[docs/adr/](docs/adr/)。
 
 ```
-cmd/poietica/main.go        参数解析 → app.Run；不含业务逻辑
+cmd/poietica/main.go        参数解析 → app.Run；单实例锁、数据目录、日志
+internal/app                组合根（仍装配旧引擎，P4 迁移）
 internal/kit                无业务小工具（id、errs、clock、syncx、fsx、jsonx）
-internal/base               基础设施（paths、logx、db、blob、bus、setting、secret、proc）
-internal/app                组合根 + Native UI（shell、对话、设置、插件、审查、用量）
-internal/agent              门面：Engine、live run、审批、队列、交互工具
-internal/agent/runtime      Turn 循环：上下文、流式模型、工具调度、steer、压缩
-internal/agent/core         事件、投影、Turn 状态机、工具调度器、错误分类
-internal/agent/session      事件日志、会话 fork/rewind、文件检查点
-internal/agent/execution    工具执行管线：Hook、权限、超时、artifact、读状态
-internal/agent/permission   同步策略 + 异步 broker + 持久化规则
-internal/agent/context      system/meta-user 上下文 Section、AGENTS.md、环境
-internal/agent/compact      microcompact、摘要压缩、CompactBoundary
-internal/agent/subagent     子代理定义/策略/生命周期（前台、后台、steer、通知）
-internal/agent/hooks        Pre/PostToolUse 等生命周期 Hook 与工作区信任
-internal/agent/mcp          MCP stdio 客户端与工具注册
-internal/agent/skills       提示词技能加载与 skill 工具
-internal/agent/memory       项目记忆索引、recall、提取
-internal/agent/tasks        后台任务注册表与 <task-notification>
-internal/agent/model        模型角色、重试、收集、摘要
-internal/agent/providers    OpenAI-compatible / Anthropic / Demo（流式 SSE）
-internal/tools              内置工具与工作区路径约束
-internal/workbuddy          WorkBuddy 客户端、本地反代、账号轮换（官方内置插件）
-internal/plugins            goja 运行时、manifest、权限、面板、热重载
-internal/store              SQLite 仓储与迁移
-internal/domain             实体与不变量
-internal/platform           数据目录、日志
-docs/ARCHITECTURE.md        分层、数据归属、插件系统、UI 组成
-docs/AGENT.md               Agent 运行时总览与 ZCode 对应
-docs/AGENT-ARCHITECTURE.md  Agent 完整架构（事件、Turn、工具、权限、压缩、子代理、MCP…）
-docs/UI.md                  Native UI 架构、右侧面板、首页、设置页
-docs/UI-PARITY.md           视觉令牌、几何与旧项目源码的对应表
-docs/PLUGINS.md             运行时插件作者指南
-docs/WORKBUDDY.md           WorkBuddy 官方内置插件：协议、反代与模型注册
+internal/base               基础设施（db、blob、bus、setting、secret、proc、paths、logx）
+internal/contract           跨功能契约：线程/工作区/模型/用量 + 插槽表
+internal/ui/{token,theme,icon,comp,pattern,gallery}   设计系统
+internal/workbench/{dispatch,slot,command,shell,route,settingsui}  外壳
+internal/agent              纯库：core、llm、tool、policy、hook、store、prompt、
+                            change、exec、loop、session、tools（新运行时）
+internal/agent/{engine,execution,permission,runtime,…}  旧引擎（P4 删除）
+internal/plugins            goja 插件（P5 替换为 WASM + MCP）
+internal/workbuddy          WorkBuddy 官方扩展（P5 迁到 bundled）
+scripts/archcheck           依赖规则守护（go/packages）
+assets/themes               内置主题 JSON
 ```
 
-依赖方向单向：`domain ← store/tools/providers ← agent/plugins ← app ← main`。
-没有 Electron、没有 IPC 帧、没有前端构建产物、没有构建期 generated 装配清单。
+阶段状态（详细清单见 STATUS.md）：
+
+| 阶段 | 状态 |
+| --- | --- |
+| P0 地基 | 完成：kit、base、单实例、archcheck、API Key 进钥匙串 |
+| P1 设计系统 | 核心完成；旧界面仍用自身 `p*` 辅助函数，切换在 P4 |
+| P2 外壳 | 库完成并测试；尚未接入 app |
+| P3 Agent | 新运行时核心完成并测试；提示词来源、部分工具、子代理、限流待补 |
+| P4 功能切片 | 未开始 |
+| P5 扩展 | 未开始（仍为 goja） |
+
+`go run ./scripts/archcheck` 是门禁：新代码必须遵守依赖表。`baseline.json` 只记录
+旧代码尚未清理的违规，随阶段推进逐条删除。
 
 ## 测试
 
