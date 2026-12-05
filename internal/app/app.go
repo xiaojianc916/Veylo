@@ -29,6 +29,8 @@ import (
 	"poietica/internal/base/setting"
 	"poietica/internal/contract"
 	"poietica/internal/domain"
+	"poietica/internal/features/automation"
+	automationview "poietica/internal/features/automation/view"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
@@ -116,6 +118,12 @@ type App struct {
 	settingsReg   *setting.Registry
 	settingsStore *setting.Store
 	prefs         *preferences.Module
+
+	// Automation feature.
+	autom       *automation.Module
+	autoView    automationview.Model
+	autoLoaded  bool
+	autoLoading bool
 
 	// Workspace feature.
 	wsMod          *workspace.Module
@@ -472,6 +480,9 @@ func (a *App) Close() {
 	a.workbuddy.Stop()
 	a.engine.StopAll()
 	a.closeChatSubscription()
+	if a.autom != nil {
+		_ = a.autom.Stop(context.Background())
+	}
 	if a.prefs != nil {
 		_ = a.prefs.Stop(context.Background())
 	}

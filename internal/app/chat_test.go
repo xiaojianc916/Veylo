@@ -17,6 +17,7 @@ import (
 	"poietica/internal/base/bus"
 	"poietica/internal/contract"
 	"poietica/internal/domain"
+	"poietica/internal/features/automation"
 	"poietica/internal/features/preferences"
 )
 
@@ -335,5 +336,66 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	tt.Frame()
 	if !strings.Contains(a.wsTerminalText, "workspace-ok") {
 		t.Fatalf("terminal output = %q", a.wsTerminalText)
+	}
+}
+
+func TestAutomationsPageUsesNewModule(t *testing.T) {
+	a := newTestApp(t)
+	root := t.TempDir()
+	job, err := a.autom.Create(context.Background(), automation.Job{
+		Title: "Nightly check", Prompt: "Check the repo", Workspace: contract.WorkspaceID(root),
+		Mode: contract.ModeAutoEdit, Schedule: automation.ScheduleInterval, IntervalMinutes: 60, Enabled: true,
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	a.reloadAutomations()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if a.autoLoaded && len(a.autoView.Jobs) == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	a.router.Push("/automations")
+	tt := ui.NewTester(a.View(), 1200, 800)
+	for _, want := range []string{"自动化", "Nightly check", "每 1 小时", "已启用", "立即运行"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("编辑"); err != nil {
+		t.Fatalf("Click edit: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("编辑自动化") {
+		t.Fatalf("form not open: %q", tt.Texts())
+	}
+	// Saving the edited form updates the job through the module.
+	form := a.autoView.Form
+	form.Title = "Nightly renamed"
+	a.saveAutomation(form)
+	for i := 0; i < 200; i++ {
+		a.drainPendingChat()
+		if !a.autoView.FormOpen {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	got, err := a.autom.Get(context.Background(), job.ID)
+	if err != nil || got.Title != "Nightly renamed" {
+		t.Fatalf("job = %+v, %v", got, err)
+	}
+	a.deleteAutomationJob(job.ID)
+	for i := 0; i < 200; i++ {
+		a.drainPendingChat()
+		if len(a.autoView.Jobs) == 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if list, _ := a.autom.List(context.Background()); len(list) != 0 {
+		t.Fatalf("jobs after delete = %+v", list)
 	}
 }

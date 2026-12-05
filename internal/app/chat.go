@@ -21,6 +21,7 @@ import (
 	"poietica/internal/base/db"
 	"poietica/internal/base/setting"
 	"poietica/internal/contract"
+	"poietica/internal/features/automation"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
@@ -100,6 +101,7 @@ func (a *App) initChat() {
 	migrations = append(migrations, usage.Migrations()...)
 	migrations = append(migrations, setting.Migrations()...)
 	migrations = append(migrations, workspace.Migrations()...)
+	migrations = append(migrations, automation.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -162,6 +164,13 @@ func (a *App) initChat() {
 		a.logger.Warn("start usage module", "err", err)
 	}
 	a.wsMod = workspace.New(workspace.Deps{DB: convDB.DB, Bus: a.convBus})
+	a.autom = automation.New(automation.Deps{
+		DB: convDB.DB, Threads: a.conv, AutoRun: true,
+		OnChanged: func() { a.uiPost(a.reloadAutomations) },
+	})
+	if err := a.autom.Start(context.Background()); err != nil {
+		a.logger.Warn("start automation module", "err", err)
+	}
 	a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
 	a.refreshUsageNew()
 	a.initChatView()
@@ -190,6 +199,12 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	if err != nil {
 		return nil, err
 	}
+	interactor := conversation.NewInteractor(a.convBroker)
+	if thread, err := a.conv.Thread(ctx, contract.ThreadID(id)); err == nil && thread.Headless {
+		// Automation and tests have nobody to answer approvals: the headless
+		// policy denies instead of blocking a turn.
+		interactor = conversation.NewInteractor(nil)
+	}
 	rt := agent.NewRuntime(agent.Config{
 		Provider: provider,
 		Model:    modelInfo,
@@ -201,7 +216,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		Snapshots: conversation.NewSnapshots(a.convDB.DB),
 		Drafts:    conversation.NewDrafts(a.convDB.DB),
 		Tools:     a.chatTools,
-		Interact:  conversation.NewInteractor(a.convBroker),
+		Interact:  interactor,
 	})
 	actor, err := rt.Open(ctx, id)
 	if err != nil {

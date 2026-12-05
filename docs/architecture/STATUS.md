@@ -90,6 +90,14 @@ Started:
   it the main role; an idle open thread is reopened so its next turn uses it.
   Tested with a real SQLite database, an in-memory keychain and the picker
   component.
+- `features/automation`: `automation_jobs` with interval or daily schedules,
+  enable/disable, run counters and a 30-second scheduler. A run calls
+  `contract.ThreadStarter.StartThread` with `OriginAutomation`, the job's
+  permission mode and `Headless: true`; conversation stores mode/headless on
+  the thread and the app gives those sessions the headless interactor, so
+  approvals deny instead of blocking. `/automations` now renders the new list
+  and editor (create/edit/run/delete/toggle). Tested with a fake starter, a
+  fake clock and the app page.
 - `features/workspace`: `workspaces` table with trust state, symlink-safe
   file tree and previews, Git status/diff, and a non-interactive command
   runner that refuses untrusted folders. The `/workspace`, `/review` and
@@ -122,7 +130,7 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `automation`, `integrations`; the legacy pages (settings, plugins, automations, review,
+Not started: `integrations`; the legacy pages (settings, plugins, automations, review,
 terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
 engine, so the "App god object gone" criterion is not met and the old packages
 remain. Locales are still absent.

@@ -250,3 +250,34 @@ func mustJSON(v any) []byte {
 	raw, _ := json.Marshal(v)
 	return raw
 }
+
+func TestThreadKeepsModeAndHeadless(t *testing.T) {
+	h := openDB(t)
+	fake := &fakeSession{}
+	m := conversation.New(conversation.Deps{
+		DB: h.DB,
+		Open: func(context.Context, core.SessionID) (conversation.Session, error) {
+			return fake, nil
+		},
+	})
+	id, err := m.StartThread(context.Background(), contract.StartSpec{
+		Workspace: "w1", Origin: contract.OriginAutomation, Title: "Auto",
+		Mode: contract.ModeAutoEdit, Headless: true,
+	})
+	if err != nil {
+		t.Fatalf("StartThread: %v", err)
+	}
+	thread, err := m.Thread(context.Background(), id)
+	if err != nil {
+		t.Fatalf("Thread: %v", err)
+	}
+	if thread.Mode != string(contract.ModeAutoEdit) || !thread.Headless {
+		t.Fatalf("thread = %+v", thread)
+	}
+	if err := m.Submit(context.Background(), id, "run"); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	if len(fake.submits) != 1 || fake.submits[0].Mode != string(contract.ModeAutoEdit) {
+		t.Fatalf("submits = %+v", fake.submits)
+	}
+}

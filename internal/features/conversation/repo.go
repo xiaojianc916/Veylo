@@ -17,7 +17,7 @@ import (
 // Thread returns one thread's metadata.
 func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
-		`SELECT id, title, workspace, folder, pinned, archived, unread, run_state, created_at, updated_at
+		`SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
 		 FROM conv_threads WHERE id = ?`, string(id))
 	t, err := scanThread(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -28,7 +28,7 @@ func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, erro
 
 // ListThreads returns threads newest first.
 func (m *Module) ListThreads(ctx context.Context, includeArchived bool) ([]Thread, error) {
-	query := `SELECT id, title, workspace, folder, pinned, archived, unread, run_state, created_at, updated_at
+	query := `SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
 	          FROM conv_threads`
 	if !includeArchived {
 		query += ` WHERE archived = 0`
@@ -89,8 +89,9 @@ func scanThread(s scanner) (Thread, error) {
 	var t Thread
 	var id, workspace string
 	var created, updated int64
-	var pinned, archived, unread int
-	if err := s.Scan(&id, &t.Title, &workspace, &t.Folder, &pinned, &archived, &unread, &t.RunState, &created, &updated); err != nil {
+	var pinned, archived, unread, headless int
+	if err := s.Scan(&id, &t.Title, &workspace, &t.Folder, &pinned, &archived, &unread,
+		&t.Mode, &headless, &t.RunState, &created, &updated); err != nil {
 		return Thread{}, err
 	}
 	t.ID = contract.ThreadID(id)
@@ -98,6 +99,7 @@ func scanThread(s scanner) (Thread, error) {
 	t.Pinned = pinned != 0
 	t.Archived = archived != 0
 	t.Unread = unread != 0
+	t.Headless = headless != 0
 	t.CreatedAt = time.Unix(created, 0)
 	t.UpdatedAt = time.Unix(updated, 0)
 	return t, nil

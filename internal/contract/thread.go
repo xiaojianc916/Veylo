@@ -70,6 +70,8 @@ type StartSpec struct {
 	// Prompt is an optional first user message. Empty starts an idle thread.
 	Prompt string
 	Model  ModelRef
+	// Mode is the permission posture for the thread's turns.
+	Mode Mode
 	// Headless marks sessions that nobody is watching: automation and tests.
 	Headless bool
 }

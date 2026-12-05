@@ -16,6 +16,10 @@ type Thread struct {
 	Archived  bool
 	Folder    string
 	Unread    bool
+	// Mode is the permission posture used for turns.
+	Mode string
+	// Headless means approvals are answered by the headless policy.
+	Headless bool
 	// RunState is idle, running or interrupted.
 	RunState  string
 	CreatedAt time.Time

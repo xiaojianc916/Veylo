@@ -132,10 +132,14 @@ func (m *Module) StartThread(ctx context.Context, spec contract.StartSpec) (cont
 	if title == "" {
 		title = "New thread"
 	}
+	mode := string(spec.Mode)
+	if mode == "" {
+		mode = "ask"
+	}
 	if _, err := m.deps.DB.Write().ExecContext(ctx,
-		`INSERT INTO conv_threads (id, title, workspace, folder, pinned, archived, unread, run_state, created_at, updated_at)
-		 VALUES (?, ?, ?, '', 0, 0, 0, 'idle', ?, ?)`,
-		string(id), title, string(spec.Workspace), now.Unix(), now.Unix(),
+		`INSERT INTO conv_threads (id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at)
+		 VALUES (?, ?, ?, '', 0, 0, 0, ?, ?, 'idle', ?, ?)`,
+		string(id), title, string(spec.Workspace), mode, boolInt(spec.Headless), now.Unix(), now.Unix(),
 	); err != nil {
 		return "", db.Classify(err)
 	}
@@ -167,7 +171,18 @@ func (m *Module) Submit(ctx context.Context, id contract.ThreadID, text string) 
 	if err != nil {
 		return err
 	}
-	return sess.Submit(ctx, session.TurnInput{Text: text})
+	thread, err := m.Thread(ctx, id)
+	if err != nil {
+		return err
+	}
+	return sess.Submit(ctx, session.TurnInput{Text: text, Mode: thread.Mode})
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // Session returns a thread's session, opening it if needed.

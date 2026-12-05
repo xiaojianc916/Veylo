@@ -156,7 +156,7 @@ func (a *App) main(c *ui.Context) {
 				a.usageNewPage(c)
 			case r.Match("/automations"):
 				r.Title("自动化")
-				a.automationsPage(c)
+				a.automationsNewPage(c)
 			case r.Match("/workspace"):
 				r.Title("工作区")
 				a.workspacePage(c, 0)
