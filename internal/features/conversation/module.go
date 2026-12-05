@@ -58,6 +58,8 @@ type Deps struct {
 type Session interface {
 	Append(ctx context.Context, events ...core.SessionEvent) error
 	Submit(ctx context.Context, in session.TurnInput) error
+	Subscribe(opts session.SubOptions) *session.Subscription
+	Cancel(reason string)
 	Snapshot() session.Projection
 	Close()
 }
@@ -96,7 +98,7 @@ func (m *Module) Contribute(*workbench.Registry) {}
 // repair happens when the session actor opens them.
 func (m *Module) Start(ctx context.Context) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
-		`UPDATE threads SET run_state = 'interrupted' WHERE run_state = 'running'`)
+		`UPDATE conv_threads SET run_state = 'interrupted' WHERE run_state = 'running'`)
 	return db.Classify(err)
 }
 
@@ -121,7 +123,7 @@ func (m *Module) StartThread(ctx context.Context, spec contract.StartSpec) (cont
 		title = "New thread"
 	}
 	if _, err := m.deps.DB.Write().ExecContext(ctx,
-		`INSERT INTO threads (id, title, workspace, folder, pinned, archived, unread, run_state, created_at, updated_at)
+		`INSERT INTO conv_threads (id, title, workspace, folder, pinned, archived, unread, run_state, created_at, updated_at)
 		 VALUES (?, ?, ?, '', 0, 0, 0, 'idle', ?, ?)`,
 		string(id), title, string(spec.Workspace), now.Unix(), now.Unix(),
 	); err != nil {
@@ -188,7 +190,7 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 // to the session's turn events calls it.
 func (m *Module) SetRunState(ctx context.Context, id contract.ThreadID, state string) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
-		`UPDATE threads SET run_state = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE conv_threads SET run_state = ?, updated_at = ? WHERE id = ?`,
 		state, m.deps.Time().Unix(), string(id))
 	return db.Classify(err)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"poietica/internal/agent"
+	"poietica/internal/contract"
 	"poietica/internal/domain"
 )
 
@@ -124,6 +125,12 @@ func (a *App) main(c *ui.Context) {
 			case r.Match("/"):
 				r.Title("新建对话")
 				a.home(c)
+			case r.Match("/chat"):
+				r.Title("新建对话")
+				a.chatHome(c)
+			case r.Match("/chat/{id}"):
+				r.Title(a.chatTitle(r.Param("id")))
+				a.chatThread(c, r.Param("id"))
 			case r.Match("/threads/{id}"):
 				if a.threadID == "" {
 					a.home(c)
@@ -219,7 +226,7 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 	}
 	ui.Column(c).Width(280).FillHeight().Background(p.Chrome).Children(func() {
 		ui.Column(c).Padding(8).Gap(2).Children(func() {
-			a.pNavRow(c, "新建对话", "compose", path == "/", func() { a.router.Push("/") })
+			a.pNavRow(c, "新建对话", "compose", path == "/chat" || path == "/", func() { a.router.Push("/chat") })
 			a.pNavRow(c, "代码审查", "git", strings.HasPrefix(path, "/review"), func() {
 				a.router.Push("/review")
 			})
@@ -240,7 +247,7 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 				a.showArchived = !a.showArchived
 			})
 			a.pIconButton(c, "plus", "新建对话", 24, false, func() {
-				a.router.Push("/")
+				a.router.Push("/chat")
 			})
 		})
 		if a.searchOpen {
@@ -299,12 +306,14 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 				}
 				r.Children(func() {
 					ui.Text(ct, it.title).FontSize(13).SingleLine().TextColor(color).Grow(1)
-					if it.kind == "thread" && a.engine.Active(it.id) {
+					if it.kind == "chat" && a.chatView.Busy && a.chatView.Thread == contract.ThreadID(strings.TrimPrefix(it.id, "/chat/")) {
+						ui.Spinner(ct).FontSize(12)
+					} else if it.kind == "thread" && a.engine.Active(it.id) {
 						ui.Spinner(ct).FontSize(12)
 					} else if it.kind == "thread" && it.thread.Pinned {
 						ui.Icon(ct, icon("pin")).FontSize(12).TextColor(pp.TextSubtle)
 					}
-					if it.kind == "thread" {
+					if it.kind == "thread" || it.kind == "chat" {
 						tc := pp.TextSubtle
 						if row.Emphasized() {
 							tc = pp.Text
@@ -356,6 +365,8 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 				switch it.kind {
 				case "thread":
 					a.OpenThread(strings.TrimPrefix(it.id, "/threads/"), true)
+				case "chat":
+					a.OpenChat(strings.TrimPrefix(it.id, "/chat/"), true)
 				case "panel":
 					a.router.Push(it.id)
 				case "more":
@@ -404,6 +415,16 @@ func (a *App) buildSidebarItems() []navItem {
 			}
 		}
 		return items
+	}
+
+	if len(a.convThreads) > 0 {
+		addHeader("chat", "新引擎会话")
+		for _, t := range a.convThreads {
+			items = append(items, navItem{
+				id: "/chat/" + string(t.ID), kind: "chat", title: t.Title,
+				thread: domain.Thread{Title: t.Title, UpdatedAt: t.UpdatedAt},
+			})
+		}
 	}
 
 	order := []string{}

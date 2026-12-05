@@ -73,17 +73,27 @@ are not written; recovery is tested directly.
 Started:
 
 - `features/conversation`: module contract (`Name`/`Migrations`/`Contribute`/
-  `Start`/`Stop`), threads table and CRUD, session_events / snapshots / drafts
+  `Start`/`Stop`), thread table and CRUD, event log / snapshot / draft
   migrations, SQLite implementations of `store.EventLog`,
   `store.SnapshotStore` and `store.DraftStore`, `StartThread`/`Submit`/
   `Session`/`Rename`/`Delete`, the broker-backed `Interactor`, and interrupted
-  thread marking on start. Tested with a real SQLite temp database and a fake
-  session opener.
+  thread marking on start.
+- `features/conversation/view`: timeline (user bubbles, Markdown text,
+  reasoning, tool cards with results, merged live streaming), composer with
+  send/stop, approval and question cards above the composer, and the new-chat
+  home. Tested with `ui.NewTester`.
+- The running app now opens the conversation module and the new
+  `agent.Runtime`: `/chat` is the default new-thread page (sidebar and
+  `Cmd+N`), sending starts a thread whose events, snapshots and drafts live in
+  the new tables, projections stream into the view through a subscription and
+  the frame dispatcher, and approvals are answered through the app's broker.
+  A provider override keeps the integration test credential-free.
 
-Not started: the conversation views (timeline, composer, cards), `workspace`,
-`models`, `automation`, `integrations`, `usage`, `preferences`; the app is still
-the god object and still runs the legacy engine, so the "App god object gone"
-criterion is not met. The new agent is not yet opened by the app.
+Not started: `workspace`, `models`, `automation`, `integrations`, `usage`,
+`preferences`; the legacy pages (settings, plugins, automations, review,
+terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
+engine, so the "App god object gone" criterion is not met and the old packages
+remain. Locales are still absent.
 
 ## P5 — extensions
 

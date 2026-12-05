@@ -57,7 +57,7 @@ removed as phases complete. The final phase deletes the baseline and runs
 | 5.15 rollback | `internal/agent/change` | L1 exact pre-images, L2 shadow Git snapshot, L3 irreversibility report, conflict detection, TOCTOU verify. |
 | 5.16 context | `internal/agent/prompt` | Cache-friendly order, deferred tool index, repair pairing, microcompaction, summary compaction. Instruction/memory/skill sources belong to features and are not wired. |
 | 5.17/5.18 subagents, memory, skills | — | **Not implemented** in the new runtime; the legacy agent has equivalents. |
-| 3.2 features (first slice) | `internal/features/conversation` | Module contract, threads table, SQLite event log/snapshots/drafts, service and interactor. Views and the other slices are pending. |
+| 3.2 features (first slice) | `internal/features/conversation` (+ `view`) | Module contract, thread table, SQLite event log/snapshots/drafts, service and interactor; timeline, composer, approval cards and new-chat home. The app's `/chat` route uses this module and the new runtime by default; other slices are pending. |
 | 6 plugins | — | **Not implemented.** The legacy goja plugin host is still in the app. |
 | 7 other | partially | proc (process tree, env sanitization, Windows decoding), logx (rotation, redaction), command registry, routes, schema settings pages. |
 
@@ -72,7 +72,12 @@ removed as phases complete. The final phase deletes the baseline and runs
   of `Event*` because the legacy core already owns those names. The wire values
   are exactly the plan's dotted names.
 - `agent.NewRuntime` is the v2 facade; `agent.New` is the legacy constructor.
-  Renaming is part of P4 when the app switches engines.
+  The app opens `NewRuntime` for `/chat`; the legacy engine still serves the
+  old thread pages until the rest of P4 lands.
+- The new conversation tables are `conv_threads`, `agent_session_events`,
+  `agent_session_snapshots` and `agent_session_drafts` because the legacy
+  engine owns `threads` and `session_events` in the same database. The
+  prefixes disappear when the legacy packages are deleted.
 
 ## Status
 

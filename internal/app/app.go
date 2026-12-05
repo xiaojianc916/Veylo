@@ -19,13 +19,23 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"poietica/internal/agent"
+	"poietica/internal/agent/llm"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/tool"
+	"poietica/internal/base/bus"
+	"poietica/internal/base/db"
 	"poietica/internal/base/logx"
 	"poietica/internal/base/secret"
+	"poietica/internal/contract"
 	"poietica/internal/domain"
+	"poietica/internal/features/conversation"
+	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/platform"
 	"poietica/internal/plugins"
 	"poietica/internal/store"
 	"poietica/internal/tools"
+	"poietica/internal/ui/theme"
+	"poietica/internal/workbench/dispatch"
 	"poietica/internal/workbuddy"
 )
 
@@ -66,12 +76,33 @@ type App struct {
 	paths  platform.Paths
 	logger *slog.Logger
 
-	store     *store.Store
-	secrets   *secret.Store
-	engine    *agent.Engine
-	registry  *tools.Registry
-	plugins   *plugins.Manager
-	workbuddy *workbuddy.Service
+	store   *store.Store
+	secrets *secret.Store
+	engine  *agent.Engine
+
+	// New architecture: conversation module, its runtime and the chat surface.
+	conv        *conversation.Module
+	convDB      *db.Handle
+	convBus     *bus.Bus
+	convBroker  *chatBroker
+	convThreads []conversation.Thread
+	chatTools   *tool.Registry
+	uiTheme     *theme.Resolver
+	uiDispatch  *dispatch.Dispatcher
+	chatView    chatview.Model
+	chatSession conversation.Session
+	chatSub     *session.Subscription
+	chatCancel  context.CancelFunc
+	chatLive    *session.LiveState
+	chatDraft   string
+	chatErr     string
+	chatOpening bool
+	chatPending contract.ThreadID
+	// chatProviderOverride lets tests supply a provider without credentials.
+	chatProviderOverride func() (llm.Provider, llm.ModelInfo, error)
+	registry             *tools.Registry
+	plugins              *plugins.Manager
+	workbuddy            *workbuddy.Service
 
 	router *ui.Router
 	win    *mygo.Window
@@ -301,6 +332,7 @@ func New(opts Options) (*App, error) {
 		a.activeProfile = p
 	}
 
+	a.initChat()
 	if err := plugins.SeedBundled(paths.Plugins, opts.Version); err != nil {
 		opts.Logger.Warn("seed bundled plugins", "err", err)
 	}
@@ -374,6 +406,10 @@ func (a *App) Paths() platform.Paths { return a.paths }
 // AttachWindow binds the app to its window and sets the first title.
 func (a *App) AttachWindow(win *mygo.Window) {
 	a.win = win
+	a.uiDispatch = dispatch.New(dispatch.Options{
+		Main:       func(fn func()) { mygo.RunOnMain(fn) },
+		Invalidate: win.Invalidate,
+	})
 	a.setTitle()
 }
 
@@ -395,6 +431,19 @@ func (a *App) Close() {
 	}
 	a.workbuddy.Stop()
 	a.engine.StopAll()
+	a.closeChatSubscription()
+	if a.conv != nil {
+		_ = a.conv.Stop(context.Background())
+	}
+	if a.convBus != nil {
+		a.convBus.Close()
+	}
+	if a.convDB != nil {
+		_ = a.convDB.Close()
+	}
+	if a.uiDispatch != nil {
+		a.uiDispatch.Stop()
+	}
 	_ = a.store.Close()
 }
 
@@ -955,9 +1004,9 @@ func (a *App) OpenPalette() {
 	a.invalidate()
 }
 
-// GoHome shows the new-thread page.
+// GoHome shows the new-thread page of the new engine.
 func (a *App) GoHome() {
-	a.router.Push("/")
+	a.router.Push("/chat")
 	a.invalidate()
 }
 

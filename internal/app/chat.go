@@ -1,0 +1,518 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"poietica/assets"
+	"poietica/internal/agent"
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/llm"
+	"poietica/internal/agent/llm/anthropic"
+	"poietica/internal/agent/llm/openai"
+	"poietica/internal/agent/policy"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/tool"
+	"poietica/internal/agent/tools"
+	"poietica/internal/base/bus"
+	"poietica/internal/base/db"
+	"poietica/internal/contract"
+	"poietica/internal/domain"
+	"poietica/internal/features/conversation"
+	chatview "poietica/internal/features/conversation/view"
+	"poietica/internal/ui/theme"
+)
+
+// chatBroker bridges agent interactions to the UI. exec blocks in Request
+// until the timeline's approval card answers; the app never blocks its frame.
+type chatBroker struct {
+	mu      sync.Mutex
+	waiters map[core.InteractionID]chan core.Response
+	notify  func()
+}
+
+func newChatBroker() *chatBroker {
+	return &chatBroker{waiters: map[core.InteractionID]chan core.Response{}}
+}
+
+// Request implements conversation.Broker.
+func (b *chatBroker) Request(ctx context.Context, in core.Interaction) (core.Response, error) {
+	ch := make(chan core.Response, 1)
+	b.mu.Lock()
+	b.waiters[in.ID] = ch
+	b.mu.Unlock()
+	if b.notify != nil {
+		b.notify()
+	}
+	select {
+	case resp := <-ch:
+		return resp, nil
+	case <-ctx.Done():
+		b.mu.Lock()
+		delete(b.waiters, in.ID)
+		b.mu.Unlock()
+		return core.Response{Answered: false}, ctx.Err()
+	}
+}
+
+// Respond answers a waiting interaction. It reports whether one was waiting.
+func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
+	b.mu.Lock()
+	ch, ok := b.waiters[id]
+	if ok {
+		delete(b.waiters, id)
+	}
+	b.mu.Unlock()
+	if ok {
+		select {
+		case ch <- resp:
+		default:
+		}
+	}
+	return ok
+}
+
+// initChat prepares the conversation module and the new agent runtime. A
+// failure here disables the new chat surface without breaking the legacy app.
+func (a *App) initChat() {
+	toolsReg := tool.NewRegistry()
+	if err := tools.Register(toolsReg); err != nil {
+		a.logger.Warn("register chat tools", "err", err)
+		return
+	}
+	a.chatTools = toolsReg
+
+	registry, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		a.logger.Warn("load themes", "err", err)
+	} else {
+		a.uiTheme = theme.NewResolver(registry)
+	}
+
+	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
+		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
+		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
+		Migrations: conversation.Migrations(),
+		OnBackup: func(path string, pending int) {
+			a.logger.Info("database backup before conversation migration", "path", path, "pending", pending)
+		},
+	})
+	if err != nil {
+		a.logger.Warn("open conversation database", "err", err)
+		return
+	}
+	a.convDB = convDB
+	a.convBus = bus.New()
+	a.convBroker = newChatBroker()
+	a.conv = conversation.New(conversation.Deps{
+		DB: a.convDB.DB, Bus: a.convBus,
+		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
+			return a.openChatSession(ctx, id)
+		},
+	})
+	if err := a.conv.Start(context.Background()); err != nil {
+		a.logger.Warn("start conversation module", "err", err)
+	}
+	a.initChatView()
+	a.reloadConvThreads()
+}
+
+// initChatView wires the view callbacks once.
+func (a *App) initChatView() {
+	a.chatView = chatview.Model{
+		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		OnSend:    a.sendChat,
+		OnStop:    a.stopChat,
+		OnRespond: a.respondChat,
+		OnLink: func(url string) {
+			_ = mygo.Shell.OpenExternal(url)
+		},
+	}
+}
+
+// openChatSession opens one session on the new runtime, with the active
+// profile's provider and the built-in tools.
+func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversation.Session, error) {
+	provider, modelInfo, err := a.chatProvider()
+	if err != nil {
+		return nil, err
+	}
+	rt := agent.NewRuntime(agent.Config{
+		Provider: provider,
+		Model:    modelInfo,
+		System:   chatSystemPrompt,
+		Bounds:   policy.Boundaries{WorkspaceRoot: a.defaultWorkspace()},
+		MaxSteps: 60,
+	}, agent.Deps{
+		Log:       conversation.NewEventLog(a.convDB.DB),
+		Snapshots: conversation.NewSnapshots(a.convDB.DB),
+		Drafts:    conversation.NewDrafts(a.convDB.DB),
+		Tools:     a.chatTools,
+		Interact:  conversation.NewInteractor(a.convBroker),
+	})
+	actor, err := rt.Open(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return actor, nil
+}
+
+// chatProvider builds the provider for the active model profile.
+func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
+	if a.chatProviderOverride != nil {
+		return a.chatProviderOverride()
+	}
+	p := a.hydrateProfile(a.activeProfile)
+	if p.Model == "" {
+		return nil, llm.ModelInfo{}, fmt.Errorf("请先在设置 → 模型中选择一个模型")
+	}
+	key := strings.TrimSpace(p.APIKey)
+	if key == "" {
+		return nil, llm.ModelInfo{}, fmt.Errorf("请先在设置 → 模型中填写 API Key")
+	}
+	maxOutput := p.MaxTokens
+	if maxOutput <= 0 {
+		maxOutput = 4096
+	}
+	info := llm.ModelInfo{
+		ID: p.Model, DisplayName: p.Name, ContextWindow: 128000, MaxOutput: maxOutput,
+		Caps: llm.Caps{Tools: true, ParallelTools: true, ReasoningLevels: p.Efforts},
+	}
+	switch p.Kind {
+	case domain.ProfileAnthropic:
+		info.Family = core.FamilyAnthropic
+		base := strings.TrimSpace(p.BaseURL)
+		if base == "" {
+			base = "https://api.anthropic.com"
+		}
+		return anthropic.New(anthropic.Config{BaseURL: base, APIKey: key, Models: []llm.ModelInfo{info}}), info, nil
+	default:
+		info.Family = core.FamilyOpenAIChat
+		base := strings.TrimSpace(p.BaseURL)
+		if base == "" {
+			base = "https://api.openai.com/v1"
+		}
+		return openai.New(openai.Config{BaseURL: base, APIKey: key, Models: []llm.ModelInfo{info}}), info, nil
+	}
+}
+
+const chatSystemPrompt = `You are Poietica, a desktop coding agent. Work inside the workspace, prefer reading before editing, and keep answers short and concrete. Tool calls are planned before they run; commands that need approval are shown to the user.`
+
+// reloadConvThreads refreshes the cached thread list for the sidebar.
+func (a *App) reloadConvThreads() {
+	if a.conv == nil {
+		return
+	}
+	list, err := a.conv.ListThreads(context.Background(), false)
+	if err != nil {
+		a.logger.Warn("list conversation threads", "err", err)
+		return
+	}
+	a.convThreads = list
+}
+
+// chatThemeInputs builds the resolver inputs for the new surface from the
+// appearance setting, the system appearance and the desktop preferences.
+func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
+	in := theme.Inputs{
+		SystemDark: c.Theme().Dark,
+		Prefs:      c.Preferences(),
+		LightID:    theme.DefaultThemeID,
+		DarkID:     theme.DefaultThemeID,
+	}
+	appearance, _ := a.store.GetSetting("appearance.theme")
+	switch appearance {
+	case "light":
+		in.Mode = theme.ModeLight
+	case "dark":
+		in.Mode = theme.ModeDark
+	default:
+		in.Mode = theme.ModeSystem
+	}
+	return in
+}
+
+// chatHome renders the new-chat page.
+func (a *App) chatHome(c *ui.Context) {
+	a.chatView.Title = ""
+	a.chatView.Thread = ""
+	a.chatView.Busy = false
+	a.chatView.Error = a.chatError()
+	a.chatView.Mode = a.chatModeLabel()
+	a.chatView.ModelName = a.activeProfile.Name
+	a.renderChat(c, a.chatView.Home)
+}
+
+// chatThread renders the open new-engine conversation.
+func (a *App) chatThread(c *ui.Context, id string) {
+	a.ensureChatThread(id)
+	model := &a.chatView
+	model.Title = a.chatTitle(id)
+	model.Thread = contract.ThreadID(id)
+	model.Busy = model.Projection.Running
+	model.Error = a.chatErr
+	if model.Busy {
+		model.Live = a.chatLive
+	}
+	model.Mode = a.chatModeLabel()
+	model.ModelName = a.activeProfile.Name
+	if a.chatSession == nil && !a.chatOpening {
+		model.Empty = "对话尚未打开"
+	} else {
+		model.Empty = ""
+	}
+	a.renderChat(c, model.Conversation)
+}
+
+// renderChat enters the design-system scope for the new surface, which the
+// legacy shell does not do.
+func (a *App) renderChat(c *ui.Context, build func(c *ui.Context)) {
+	if a.uiTheme == nil {
+		build(c)
+		return
+	}
+	res := a.uiTheme.Resolve(a.chatThemeInputs(c))
+	theme.Enter(res)
+	defer theme.Exit()
+	build(c)
+}
+
+// ensureChatThread opens a thread asynchronously on first navigation.
+func (a *App) ensureChatThread(id string) {
+	if a.conv == nil || id == "" {
+		return
+	}
+	if a.chatView.Thread == contract.ThreadID(id) && a.chatSession != nil {
+		return
+	}
+	if a.chatOpening && a.chatPending == contract.ThreadID(id) {
+		return
+	}
+	a.chatOpening = true
+	a.chatPending = contract.ThreadID(id)
+	a.chatErr = ""
+	a.closeChatSubscription()
+	a.chatView = chatview.Model{
+		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		OnSend: a.sendChat, OnStop: a.stopChat, OnRespond: a.respondChat,
+	}
+	a.chatView.Draft = &a.chatDraft
+	go func() {
+		ctx := context.Background()
+		sess, err := a.conv.Session(ctx, contract.ThreadID(id))
+		a.uiPost(func() {
+			a.chatOpening = false
+			if err != nil {
+				a.chatErr = err.Error()
+				a.invalidate()
+				return
+			}
+			a.chatSession = sess
+			a.chatView.Thread = contract.ThreadID(id)
+			a.chatView.Projection = sess.Snapshot()
+			a.chatView.Busy = a.chatView.Projection.Running
+			a.chatView.Draft = &a.chatDraft
+			a.attachChatSubscription(sess)
+			a.invalidate()
+		})
+	}()
+}
+
+// attachChatSubscription drains batches on a goroutine and coalesces UI
+// updates through the frame dispatcher.
+func (a *App) attachChatSubscription(sess conversation.Session) {
+	a.closeChatSubscription()
+	ctx, cancel := context.WithCancel(context.Background())
+	a.chatCancel = cancel
+	sub := sess.Subscribe(session.SubOptions{From: 0})
+	a.chatSub = sub
+	go func() {
+		for {
+			batch, err := sub.Next(ctx)
+			if err != nil {
+				return
+			}
+			live := batch.Live
+			snap := sess.Snapshot()
+			a.uiPost(func() {
+				a.chatView.Projection = snap
+				a.chatView.Busy = snap.Running
+				if live != nil {
+					a.chatLive = live
+					a.chatView.Live = live
+				}
+				if !snap.Running {
+					a.chatView.Live = nil
+					a.chatLive = nil
+				}
+				// The thread title may have been generated later.
+				a.chatView.Title = a.chatTitle(string(a.chatView.Thread))
+				a.invalidate()
+			})
+		}
+	}()
+}
+
+// closeChatSubscription stops the pump and the old session's dialogs.
+func (a *App) closeChatSubscription() {
+	if a.chatCancel != nil {
+		a.chatCancel()
+		a.chatCancel = nil
+	}
+	if a.chatSub != nil {
+		a.chatSub.Close()
+		a.chatSub = nil
+	}
+	a.chatSession = nil
+	a.chatLive = nil
+}
+
+// sendChat starts a thread on first send from the home page, then submits.
+func (a *App) sendChat(text string) {
+	if a.conv == nil {
+		a.chatErr = a.chatError()
+		a.invalidate()
+		return
+	}
+	a.chatView.Busy = true
+	a.chatErr = ""
+	if a.chatView.Thread == "" {
+		go a.startAndSend(text)
+		return
+	}
+	id := a.chatView.Thread
+	go func() {
+		ctx := context.Background()
+		sess, err := a.conv.Session(ctx, id)
+		if err == nil {
+			err = sess.Submit(ctx, session.TurnInput{Text: text})
+		}
+		if err != nil {
+			a.uiPost(func() {
+				a.chatErr = err.Error()
+				a.chatView.Busy = false
+				a.invalidate()
+			})
+			return
+		}
+		a.uiPost(func() {
+			a.reloadConvThreads()
+			a.invalidate()
+		})
+	}()
+}
+
+// startAndSend creates the thread and submits the first message.
+func (a *App) startAndSend(text string) {
+	ctx := context.Background()
+	title := firstLine(text)
+	id, err := a.conv.StartThread(ctx, contract.StartSpec{
+		Workspace: contract.WorkspaceID(a.defaultWorkspace()),
+		Origin:    contract.OriginUser,
+		Title:     title,
+	})
+	if err != nil {
+		a.uiPost(func() {
+			a.chatErr = err.Error()
+			a.chatView.Busy = false
+			a.invalidate()
+		})
+		return
+	}
+	sess, err := a.conv.Session(ctx, id)
+	if err == nil {
+		err = sess.Submit(ctx, session.TurnInput{Text: text})
+	}
+	a.uiPost(func() {
+		a.chatView.Busy = false
+		if err != nil {
+			a.chatErr = err.Error()
+			a.invalidate()
+			return
+		}
+		a.reloadConvThreads()
+		a.router.Push("/chat/" + string(id))
+		a.openChatThreadUI(id, sess)
+		a.invalidate()
+	})
+	_ = ctx
+}
+
+// openChatThreadUI installs an already open session into the view.
+func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) {
+	a.closeChatSubscription()
+	a.chatSession = sess
+	a.chatView.Thread = id
+	a.chatView.Title = a.chatTitle(string(id))
+	a.chatView.Projection = sess.Snapshot()
+	a.chatView.Busy = a.chatView.Projection.Running
+	a.chatView.Draft = &a.chatDraft
+	a.attachChatSubscription(sess)
+}
+
+// OpenChat navigates to a conversation thread on the new engine.
+func (a *App) OpenChat(id string, push bool) {
+	a.ensureChatThread(id)
+	if push {
+		a.router.Push("/chat/" + id)
+	}
+	a.invalidate()
+}
+
+// stopChat cancels the running turn.
+func (a *App) stopChat() {
+	if a.chatSession == nil {
+		return
+	}
+	a.chatSession.Cancel("stopped by the user")
+}
+
+// respondChat answers an approval card.
+func (a *App) respondChat(id core.InteractionID, resp core.Response) {
+	if a.convBroker != nil {
+		a.convBroker.Respond(id, resp)
+	}
+	a.invalidate()
+}
+
+// chatTitle returns the cached title of a conversation thread.
+func (a *App) chatTitle(id string) string {
+	for _, t := range a.convThreads {
+		if string(t.ID) == id {
+			return t.Title
+		}
+	}
+	return "对话"
+}
+
+func (a *App) chatModeLabel() string {
+	if a.chatView.Projection.Mode != "" {
+		return a.chatView.Projection.Mode
+	}
+	return "ask"
+}
+
+func (a *App) chatError() string {
+	if a.conv == nil {
+		return "新对话引擎不可用"
+	}
+	if _, _, err := a.chatProvider(); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// uiPost runs fn on the UI thread, coalesced to one rebuild per frame.
+func (a *App) uiPost(fn func()) {
+	if a.uiDispatch != nil {
+		a.uiDispatch.PostKeyed("chat", fn)
+		return
+	}
+	fn()
+}

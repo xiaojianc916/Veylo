@@ -62,7 +62,13 @@ var fallback struct {
 // fallbackTokens builds the neutral set used outside any scope.
 func fallbackTokens() *token.Set {
 	fallback.once.Do(func() {
-		set, err := buildSet(&File{ID: "neutral", Name: "Neutral"}, token.Light, token.Normal)
+		neutral := &File{
+			ID: "neutral", Name: "Neutral",
+			Variants: map[string]VariantFile{
+				"light": {}, "dark": {},
+			},
+		}
+		set, err := buildSet(neutral, token.Light, token.Normal)
 		if err != nil || set == nil {
 			set = &token.Set{}
 		}

@@ -60,10 +60,13 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 	if p.Grow {
 		e = e.Grow(1)
 	}
+	// Only name the button when the visible label is absent or different;
+	// a duplicate accessibility label would double the text node and confuse
+	// click targeting by label.
 	if p.A11yName != "" {
 		e = e.Label(p.A11yName)
-	} else if p.Label != "" {
-		e = e.Label(p.Label)
+	} else if p.Label == "" && p.Icon != "" {
+		e = e.Label(string(p.Icon))
 	}
 	e.Children(func() {
 		if p.Loading {
