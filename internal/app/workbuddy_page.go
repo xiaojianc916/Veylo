@@ -114,6 +114,8 @@ func (a *App) registerWorkBuddyModels(baseURL string, models []workbuddy.Model) 
 			existing.BaseURL = baseURL
 			existing.Model = m.ID
 			existing.APIKey = "workbuddy"
+			existing.Efforts = append([]string(nil), m.Efforts...)
+			existing.DefaultEffort = m.DefaultEffort
 			if existing.MaxTokens <= 0 {
 				existing.MaxTokens = 8192
 			}
@@ -127,13 +129,15 @@ func (a *App) registerWorkBuddyModels(baseURL string, models []workbuddy.Model) 
 			}
 		}
 		created, err := a.store.CreateProfile(domain.Profile{
-			Name:        name,
-			Kind:        domain.ProfileOpenAI,
-			BaseURL:     baseURL,
-			Model:       m.ID,
-			APIKey:      "workbuddy",
-			MaxTokens:   8192,
-			Temperature: 0.7,
+			Name:          name,
+			Kind:          domain.ProfileOpenAI,
+			BaseURL:       baseURL,
+			Model:         m.ID,
+			APIKey:        "workbuddy",
+			MaxTokens:     8192,
+			Temperature:   0.7,
+			Efforts:       append([]string(nil), m.Efforts...),
+			DefaultEffort: m.DefaultEffort,
 		})
 		if err != nil {
 			return err

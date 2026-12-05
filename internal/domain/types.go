@@ -246,9 +246,12 @@ type Thread struct {
 	ProfileID    string       `json:"profile_id"`
 	ApprovalMode ApprovalMode `json:"approval_mode"`
 	Mode         ThreadMode   `json:"mode"`
-	Goal         string       `json:"goal,omitempty"`
-	Pinned       bool         `json:"pinned"`
-	Archived     bool         `json:"archived"`
+	// Effort is the reasoning level this conversation asks the model for,
+	// one of its profile's Efforts; empty means the model's default.
+	Effort   string `json:"effort,omitempty"`
+	Goal     string `json:"goal,omitempty"`
+	Pinned   bool   `json:"pinned"`
+	Archived bool   `json:"archived"`
 	// Side marks a dock-local side conversation. Side threads never appear
 	// in the sidebar; they exist only behind the auxiliary panel that
 	// created them.
@@ -336,8 +339,24 @@ type Profile struct {
 	APIKey      string      `json:"api_key,omitempty"`
 	MaxTokens   int         `json:"max_tokens"`
 	Temperature float64     `json:"temperature"`
-	CreatedAt   time.Time   `json:"created_at"`
-	UpdatedAt   time.Time   `json:"updated_at"`
+	// Efforts are the reasoning levels the provider reports for this model
+	// ("low", "high"…); DefaultEffort is what it runs at unless the composer
+	// picks one. Providers without levels leave both empty.
+	Efforts       []string  `json:"efforts,omitempty"`
+	DefaultEffort string    `json:"default_effort,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// SupportsEffort reports whether the profile accepts effort as a reasoning
+// level, so a stale thread effort is never sent to a model without levels.
+func (p Profile) SupportsEffort(effort string) bool {
+	for _, e := range p.Efforts {
+		if e == effort {
+			return true
+		}
+	}
+	return false
 }
 
 // Run is one agent execution.

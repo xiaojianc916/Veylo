@@ -98,12 +98,16 @@ type App struct {
 	homeBranch       string
 	postureOpen      bool
 	modelOpen        bool
+	// modelPane is the page the model popover shows: "band" (the effort rail)
+	// or "list" (the model choices), as Poietica's two-pane selector.
+	modelPane string
 
 	homeWorkspace string
 	homeDraft     string
 	homeMode      domain.ThreadMode
 	homeApproval  domain.ApprovalMode
 	homeGoal      string
+	homeEffort    string
 
 	renameOpen bool
 	renameID   string
@@ -457,7 +461,7 @@ func (a *App) OpenThread(id string, push bool) {
 }
 
 // NewThread creates and opens a thread.
-func (a *App) NewThread(workspace string, mode domain.ThreadMode, approval domain.ApprovalMode, goal string) (domain.Thread, error) {
+func (a *App) NewThread(workspace string, mode domain.ThreadMode, approval domain.ApprovalMode, goal, effort string) (domain.Thread, error) {
 	if !mode.Valid() {
 		mode = domain.ModeChat
 	}
@@ -470,6 +474,7 @@ func (a *App) NewThread(workspace string, mode domain.ThreadMode, approval domai
 		ProfileID:    a.activeProfile.ID,
 		ApprovalMode: approval,
 		Mode:         mode,
+		Effort:       effort,
 		Goal:         goal,
 	})
 	if err != nil {
@@ -577,7 +582,8 @@ func (a *App) SendHome() {
 	if text == "" || strings.TrimSpace(a.homeWorkspace) == "" {
 		return
 	}
-	t, err := a.NewThread(a.homeWorkspace, a.homeMode, a.homeApproval, strings.TrimSpace(a.homeGoal))
+	t, err := a.NewThread(a.homeWorkspace, a.homeMode, a.homeApproval, strings.TrimSpace(a.homeGoal),
+		a.homeEffortFor(a.activeProfile))
 	if err != nil {
 		a.logger.Warn("create thread", "err", err)
 		return

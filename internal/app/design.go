@@ -3,6 +3,7 @@ package app
 import (
 	"embed"
 	"runtime"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
@@ -49,12 +50,37 @@ type palette struct {
 	Input            ui.Color
 	InputBorder      ui.Color
 	InputBorderHover ui.Color
-	Menu             ui.Color
-	MenuHover        ui.Color
-	Launcher         ui.Color // --ui-launcher: dock launcher buttons
-	LauncherHover    ui.Color
-	DockTabActive    ui.Color // auxiliary-dock-tab active surface, fixed #262626
-	DockRule         ui.Color // --ui-dock-rule: hairline under dock pane headers
+
+	// ComposerBorder is --cp-edge (9% ink), not --ui-input-border.
+	// InputHover is --cp-input-hover, the hover face of the composer pills;
+	// Hover is --cp-hover, the 6% ink on the project/branch shelf.
+	// Shelf is --cp-shelf, Placeholder is --cp-placeholder (40% ink), and
+	// AccentIdle is --cp-accent-idle, the disabled submit face.
+	ComposerBorder ui.Color
+	InputHover     ui.Color
+	Hover          ui.Color
+	Shelf          ui.Color
+	Placeholder    ui.Color
+	AccentIdle     ui.Color
+	ModelInk       ui.Color
+	// Model selector card tokens (--cp-model-*): the trigger's two inks, the
+	// band page's level blue/name/quiet inks and the rail's face/fill.
+	ModelBandInk   ui.Color
+	ModelLevelInk  ui.Color
+	ModelNameInk   ui.Color
+	ModelQuietInk  ui.Color
+	ModelRailFace  ui.Color
+	ModelRailFill  ui.Color
+	ModelThumbEdge ui.Color
+	ModelThumbLift ui.Color
+	Menu           ui.Color
+	MenuHover      ui.Color
+	MenuBorder     ui.Color // --ui-menu-border: menu card frame
+	MenuShadow     ui.Color // --ui-shadow-md under menu cards
+	Launcher       ui.Color // --ui-launcher: dock launcher buttons
+	LauncherHover  ui.Color
+	DockTabActive  ui.Color // auxiliary-dock-tab active surface, fixed #262626
+	DockRule       ui.Color // --ui-dock-rule: hairline under dock pane headers
 
 	Accent       ui.Color
 	AccentHover  ui.Color
@@ -101,8 +127,25 @@ func paletteFor(dark bool) *palette {
 			Input:            ui.Hex("#2a2a2a"),
 			InputBorder:      ui.Hex("#414141"),
 			InputBorderHover: ui.Hex("#4d4d4d"),
+			ComposerBorder:   ui.RGBA(195, 195, 195, 0.09),
+			InputHover:       ui.Hex("#3b3b3b"),
+			Hover:            ui.RGBA(195, 195, 195, 0.06),
+			Shelf:            ui.Hex("#1f1f1f"),
+			Placeholder:      ui.RGBA(195, 195, 195, 0.40),
+			AccentIdle:       ui.Hex("#202020").Mix(ui.Hex("#5e9fe8"), 0.35),
+			ModelInk:         ui.RGBA(255, 255, 255, 0.72),
+			ModelBandInk:     ui.RGBA(255, 255, 255, 0.42),
+			ModelLevelInk:    ui.Hex("#339cff"),
+			ModelNameInk:     ui.RGBA(255, 255, 255, 0.58),
+			ModelQuietInk:    ui.RGBA(255, 255, 255, 0.46),
+			ModelRailFace:    ui.RGBA(255, 255, 255, 0.14),
+			ModelRailFill:    ui.Hex("#339cff"),
+			ModelThumbEdge:   ui.RGBA(0, 0, 0, 0.08),
+			ModelThumbLift:   ui.RGBA(0, 0, 0, 0.14),
 			Menu:             ui.Hex("#2b2b2b"),
 			MenuHover:        ui.Hex("#363636"),
+			MenuBorder:       ui.Hex("#414141"),
+			MenuShadow:       ui.RGBA(0, 0, 0, 0.32),
 			Launcher:         ui.Hex("#1f1f1f"),
 			LauncherHover:    ui.Hex("#2a2a2a"),
 			DockTabActive:    ui.Hex("#262626"),
@@ -148,8 +191,25 @@ func paletteFor(dark bool) *palette {
 		Input:            ui.Hex("#ffffff"),
 		InputBorder:      ui.Hex("#e6e6e6"),
 		InputBorderHover: ui.Hex("#d9d9d9"),
+		ComposerBorder:   ui.RGBA(43, 42, 42, 0.09),
+		InputHover:       ui.Hex("#f2f2f3"),
+		Hover:            ui.RGBA(43, 42, 42, 0.06),
+		Shelf:            ui.Hex("#f4f4f4"),
+		Placeholder:      ui.RGBA(43, 42, 42, 0.40),
+		AccentIdle:       ui.Hex("#ffffff").Mix(ui.Oklch(0.55, 0.19, 255), 0.35),
+		ModelInk:         ui.Hex("#61666b"),
+		ModelBandInk:     ui.Hex("#adb2b8"),
+		ModelLevelInk:    ui.Hex("#339cff"),
+		ModelNameInk:     ui.Hex("#6a6b6d"),
+		ModelQuietInk:    ui.Hex("#8d8e8f"),
+		ModelRailFace:    ui.Hex("#e8e7e8"),
+		ModelRailFill:    ui.Hex("#339cff"),
+		ModelThumbEdge:   ui.RGBA(0, 0, 0, 0.08),
+		ModelThumbLift:   ui.RGBA(0, 0, 0, 0.14),
 		Menu:             ui.Hex("#ffffff"),
 		MenuHover:        ui.Hex("#f0f0f0"),
+		MenuBorder:       ui.Hex("#e6e6e6"),
+		MenuShadow:       ui.RGBA(0, 0, 0, 0.12),
 		Launcher:         ui.Hex("#f2f3f3"),
 		LauncherHover:    ui.Hex("#e8e8e8"),
 		DockTabActive:    ui.Hex("#262626"),
@@ -421,10 +481,10 @@ func pBadge(c *ui.Context, label string, color ui.Color) ui.Element {
 // pChipButton is a 28-high pill used above the composer and in settings rows.
 func pChipButton(c *ui.Context, label, iconName string, active bool, onClick func()) ui.Element {
 	p := paletteFor(c.Theme().Dark)
-	b := ui.ButtonBase(c).Height(28).Radius(999).Padding(0, 9).Gap(6).
+	b := ui.ButtonBase(c).Height(26).Radius(999).Padding(0, 10, 0, 6).Gap(6).
 		AlignItems(ui.Center).AlignSelf(ui.Start).Label(label)
 	if b.Hovered() || active {
-		b.Background(p.ControlHover)
+		b.Background(p.Hover)
 	}
 	color := p.TextMuted
 	if active || b.Hovered() {
@@ -447,15 +507,22 @@ func (a *App) pMenuChip(c *ui.Context, label string, build func(m *ui.Menu)) ui.
 	return ui.MenuButton(c, label, build).Height(28).Radius(999).Padding(0, 9).FontSize(12).AlignSelf(ui.Start)
 }
 
-// pSendButton is the 32 DIP circular submit control.
+// pSendButton is the 32 DIP circular submit control. Disabled it takes
+// --cp-accent-idle and drops its shadows; enabled it carries the inset top
+// highlight and the 1px accent glow from composer-frame.css.
 func (a *App) pSendButton(c *ui.Context, disabled bool, iconName, label string, onClick func()) ui.Element {
 	p := a.style(c)
 	b := ui.ButtonBase(c).Size(32, 32).Radius(999).Center().Label(label)
-	switch {
-	case b.Hovered() && !disabled:
-		b.Background(p.AccentHover)
-	default:
-		b.Background(p.Accent)
+	if disabled {
+		b.Background(p.AccentIdle)
+	} else {
+		if b.Hovered() {
+			b.Background(p.AccentHover)
+		} else {
+			b.Background(p.Accent)
+		}
+		b.InsetShadow(0, 1, 0, 0, p.AccentText.Alpha(0.28))
+		b.Shadow(0, 1, 2, 0, p.Accent.Alpha(0.32))
 	}
 	color := p.AccentText
 	b.Children(func() {
@@ -489,15 +556,18 @@ func (a *App) pNavRow(c *ui.Context, label, iconName string, active bool, onClic
 	return b
 }
 
-// pRoundIconButton is the 32 DIP circular "+" control in the composer.
+// pRoundIconButton is the 26 DIP circular "+" control in the composer
+// (.assistant-plus: --cp-pill square, --cp-input-hover on hover).
 func (a *App) pRoundIconButton(c *ui.Context, iconName, label string, onClick func()) ui.Element {
 	p := a.style(c)
-	b := ui.ButtonBase(c).Size(32, 32).Radius(999).Center().Label(label)
+	b := ui.ButtonBase(c).Size(26, 26).Radius(999).Center().Label(label)
+	color := p.TextMuted
 	if b.Hovered() {
-		b.Background(p.ControlHover)
+		b.Background(p.InputHover)
+		color = p.Text
 	}
 	b.Children(func() {
-		ui.Icon(c, icon(iconName)).FontSize(16).TextColor(p.TextMuted)
+		ui.Icon(c, icon(iconName)).FontSize(16).TextColor(color)
 	})
 	if onClick != nil {
 		b.OnClick(onClick)
@@ -543,10 +613,10 @@ func (a *App) pPostureChip(c *ui.Context, value *domain.ApprovalMode, set func(d
 	if option.alert {
 		ink = ui.Hex(postureAlertInk)
 	}
-	chip := ui.ButtonBase(c).Height(28).Radius(999).Padding(0, 9).Gap(6).
+	chip := ui.ButtonBase(c).Height(26).Radius(999).Padding(0, 10, 0, 6).Gap(6).
 		AlignItems(ui.Center).Label("批准方式")
 	if chip.Hovered() || a.postureOpen {
-		chip.Background(p.ControlHover)
+		chip.Background(p.InputHover)
 	}
 	chip.Children(func() {
 		ui.Icon(c, icon(option.icon)).FontSize(16).TextColor(ink)
@@ -554,13 +624,14 @@ func (a *App) pPostureChip(c *ui.Context, value *domain.ApprovalMode, set func(d
 	})
 	chip.OnClick(func() { a.postureOpen = !a.postureOpen })
 	panel := ui.PopoverBase(c, chip, &a.postureOpen, func(panel ui.Element) {
-		panel.Background(p.Menu).Radius(14).Border(1, p.Border).Padding(6).
-			Shadow(0, 2, 4, 0, ui.RGBA(0, 0, 0, 0.12)).
-			Shadow(0, 12, 32, -8, ui.RGBA(0, 0, 0, 0.22))
+		// control/menu's card: 8 radius, --ui-menu-border frame, 4 padding,
+		// --ui-shadow-md. The permission menu is 21rem wide.
+		panel.Background(p.Menu).Radius(8).Border(1, p.MenuBorder).Padding(4).
+			Width(336).Shadow(0, 4, 12, 0, p.MenuShadow)
 		panel.Children(func() {
 			for _, opt := range postureOptions() {
 				opt := opt
-				row := ui.ButtonBase(c).Height(46).FillWidth().Radius(9).Padding(6, 8).Gap(8).
+				row := ui.ButtonBase(c).Height(44).FillWidth().Radius(6).Padding(4, 8).Gap(8).
 					AlignItems(ui.Center).Label(opt.label)
 				if row.Hovered() {
 					row.Background(p.MenuHover)
@@ -571,12 +642,12 @@ func (a *App) pPostureChip(c *ui.Context, value *domain.ApprovalMode, set func(d
 						rowInk = ui.Hex(postureAlertInk)
 					}
 					ui.Icon(c, icon(opt.icon)).FontSize(16).TextColor(rowInk)
-					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, opt.label).FontSize(13).TextColor(rowInk)
-						ui.Text(c, opt.detail).FontSize(11).TextColor(p.TextMuted)
+					ui.Column(c).Grow(1).Gap(2).Children(func() {
+						ui.Text(c, opt.label).FontSize(14).TextColor(rowInk)
+						ui.Text(c, opt.detail).FontSize(12).TextColor(p.TextSubtle)
 					})
 					if opt.mode == *value {
-						ui.Icon(c, icon("check")).FontSize(14).TextColor(p.Accent)
+						ui.Icon(c, icon("check")).FontSize(16).TextColor(p.Text)
 					}
 				})
 				row.OnClick(func() {
@@ -593,8 +664,10 @@ func (a *App) pPostureChip(c *ui.Context, value *domain.ApprovalMode, set func(d
 	return chip
 }
 
-// pModelChip shows the model that will answer, with a circular-arrows glyph
-// and a popover of provider profiles.
+// pModelChip shows the model that will answer, in Poietica's two-pane
+// selector: the band page (.assistant-model-select__band-pane) with the level
+// name, the model name and the effort rail, and the list page with one 29 DIP
+// row per model in a 224 DIP card, ten rows at most.
 func (a *App) pModelChip(c *ui.Context, threadID string) ui.Element {
 	p := a.style(c)
 	if len(a.profiles) == 0 {
@@ -603,80 +676,260 @@ func (a *App) pModelChip(c *ui.Context, threadID string) ui.Element {
 		})
 	}
 	currentID := a.activeProfile.ID
+	picked := a.homeEffort
 	if threadID != "" {
-		if t, err := a.store.GetThread(threadID); err == nil && t.ProfileID != "" {
-			currentID = t.ProfileID
+		if t, err := a.store.GetThread(threadID); err == nil {
+			if t.ProfileID != "" {
+				currentID = t.ProfileID
+			}
+			picked = t.Effort
 		}
 	}
-	label := ""
+	current := a.activeProfile
 	for _, profile := range a.profiles {
 		if profile.ID == currentID {
-			label = profile.Model
-			if label == "" {
-				label = profile.Name
-			}
+			current = profile
 			break
 		}
 	}
+	label := modelLabel(current)
 	if label == "" {
 		label = "模型"
 	}
-	chip := ui.ButtonBase(c).Height(28).Radius(999).Padding(0, 9).Gap(6).
+	effort := effectiveEffort(current, picked)
+	band := effortLabel(effort)
+
+	setEffort := func(next string) {
+		if threadID != "" {
+			a.updateThreadByID(threadID, func(t *domain.Thread) { t.Effort = next })
+			return
+		}
+		a.homeEffort = next
+	}
+
+	chip := ui.ButtonBase(c).Height(28).Radius(999).Padding(0, 8).Gap(8).
 		AlignItems(ui.Center).Label("模型")
 	if chip.Hovered() || a.modelOpen {
-		chip.Background(p.ControlHover)
+		chip.Background(p.InputHover)
 	}
 	chip.Children(func() {
-		ui.Icon(c, icon("refresh")).FontSize(14).TextColor(p.TextMuted)
-		ui.Text(c, label).FontSize(13).TextColor(p.Text).SingleLine()
+		ui.Text(c, label).FontSize(14).TextColor(p.ModelInk).SingleLine()
+		if band != "" {
+			ui.Text(c, band).FontSize(14).TextColor(p.ModelBandInk).SingleLine()
+		}
 	})
-	chip.OnClick(func() { a.modelOpen = !a.modelOpen })
+	chip.OnClick(func() {
+		if !a.modelOpen {
+			a.modelPane = "list"
+			if len(current.Efforts) > 0 {
+				a.modelPane = "band"
+			}
+		}
+		a.modelOpen = !a.modelOpen
+	})
 	ui.PopoverBase(c, chip, &a.modelOpen, func(panel ui.Element) {
-		panel.Background(p.Menu).Radius(14).Border(1, p.Border).Padding(6).
-			Shadow(0, 2, 4, 0, ui.RGBA(0, 0, 0, 0.12)).
-			Shadow(0, 12, 32, -8, ui.RGBA(0, 0, 0, 0.22))
+		// align="end": the card's right edge lines up with the chip's.
+		panel.AttachTo(chip, ui.AnchorBottomEnd, ui.AnchorTopEnd)
+		panel.Background(p.Menu).Radius(8).Border(1, p.MenuBorder).Padding(4).
+			Width(224).Shadow(0, 4, 12, 0, p.MenuShadow)
 		panel.Children(func() {
-			for _, profile := range a.profiles {
-				profile := profile
-				row := ui.ButtonBase(c).Height(36).FillWidth().Radius(8).Padding(6, 10).
-					AlignItems(ui.Center).Label(profile.Name)
-				if row.Hovered() {
-					row.Background(p.MenuHover)
+			if a.modelPane == "band" && len(current.Efforts) > 0 {
+				a.modelBandPane(c, p, current, effort, label, setEffort, func() {
+					a.modelPane = "list"
+				})
+				return
+			}
+			isCurrent := func(profile domain.Profile) bool { return profile.ID == currentID }
+			row := func(profile domain.Profile) {
+				rowLabel := modelLabel(profile)
+				item := ui.ButtonBase(c).Height(29).FillWidth().Radius(6).Padding(0, 8).Gap(8).
+					AlignItems(ui.Center).Label(rowLabel)
+				if item.Hovered() {
+					item.Background(p.MenuHover)
 				}
-				row.Children(func() {
-					ui.Column(c).Grow(1).Gap(1).Children(func() {
-						ui.Text(c, profile.Name).FontSize(13).TextColor(p.Text)
-						ui.Text(c, profile.Model).FontSize(11).TextColor(p.TextMuted)
-					})
-					if profile.ID == currentID {
-						ui.Icon(c, icon("check")).FontSize(14).TextColor(p.Accent)
+				item.Children(func() {
+					ui.Text(c, rowLabel).FontSize(14).TextColor(p.Text).Grow(1).SingleLine()
+					if isCurrent(profile) {
+						ui.Icon(c, icon("check")).FontSize(16).TextColor(p.Text)
 					}
 				})
-				row.OnClick(func() {
+				item.OnClick(func() {
 					if threadID != "" {
-						a.updateThreadByID(threadID, func(t *domain.Thread) { t.ProfileID = profile.ID })
+						a.updateThreadByID(threadID, func(t *domain.Thread) {
+							t.ProfileID = profile.ID
+							if !profile.SupportsEffort(t.Effort) {
+								t.Effort = ""
+							}
+						})
 					} else {
 						_ = a.store.SetActiveProfile(profile.ID)
+						if !profile.SupportsEffort(a.homeEffort) {
+							a.homeEffort = ""
+						}
 						a.ReloadProfiles()
 					}
 					a.modelOpen = false
 				})
 			}
-			sep := ui.Box(c).Height(1).FillWidth().Background(p.BorderSubtle)
-			_ = sep
-			manage := ui.ButtonBase(c).Height(32).FillWidth().Radius(8).Padding(6, 10).
+			// Ten rows is the card's ceiling; the rest scroll in place
+			// (--cp-model-list-rows * --cp-model-item-row + 12).
+			list := ui.Scroll(c).FillWidth().MaxHeight(302).Scrollbars(false)
+			list.Children(func() {
+				ui.Column(c).FillWidth().Padding(6, 0).Children(func() {
+					for _, profile := range a.profiles {
+						row(profile)
+					}
+				})
+			})
+			ui.Box(c).Height(1).FillWidth().Background(p.MenuBorder).Margin(4, 0)
+			manage := ui.ButtonBase(c).Height(28).FillWidth().Radius(6).Padding(0, 8).
 				AlignItems(ui.Center).Label("管理模型")
 			if manage.Hovered() {
 				manage.Background(p.MenuHover)
 			}
 			manage.Children(func() {
-				ui.Text(c, "管理模型…").FontSize(12).TextColor(p.TextMuted).Grow(1)
+				ui.Text(c, "管理模型…").FontSize(14).TextColor(p.TextMuted).Grow(1)
 			})
 			manage.OnClick(func() {
 				a.modelOpen = false
 				a.router.Push("/settings/providers")
 			})
+			// Escape in the list page goes back to the band page rather
+			// than closing the card, as Poietica's dropdown does.
+			if len(current.Efforts) > 0 && panel.OverlayShortcut(0, ui.KeyEscape) {
+				a.modelPane = "band"
+			}
 		})
 	})
 	return chip
+}
+
+// modelBandPane is the band page: a centred two-line header (level in the
+// selector blue above the model name) over the discrete effort rail. The
+// header opens the model list.
+func (a *App) modelBandPane(c *ui.Context, p *palette, profile domain.Profile, effort, label string, setEffort func(string), openList func()) {
+	ui.Column(c).FillWidth().Padding(8, 8, 12, 8).Gap(12).Children(func() {
+		head := ui.ButtonBase(c).FillWidth().Radius(10).Padding(4, 6).Label("模型档位")
+		if head.Hovered() {
+			head.Background(p.MenuHover)
+		}
+		head.Children(func() {
+			ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(2).Children(func() {
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, effortLabel(effort)).FontSize(15).FontWeight(600).
+						TextColor(p.ModelLevelInk)
+					ui.Icon(c, icon("chevron-right")).FontSize(14).TextColor(p.ModelQuietInk)
+				})
+				ui.Text(c, label).FontSize(12).TextColor(p.ModelNameInk).SingleLine()
+			})
+		})
+		head.OnClick(openList)
+		a.modelRail(c, p, profile, effort, setEffort)
+	})
+}
+
+// modelRail is the effort rail: a 24 DIP track with one 4 DIP stop per level,
+// a white 28 DIP thumb and the fill up to the thumb. Clicking or dragging the
+// track picks the nearest stop. Its width is the card's 224 less the card's
+// 4+4 padding and the pane's 8+8 (--cp-model-panel 224, rail 200).
+func (a *App) modelRail(c *ui.Context, p *palette, profile domain.Profile, effort string, setEffort func(string)) {
+	const width, thumb, pad = float32(200), float32(28), float32(14)
+	levels := profile.Efforts
+	count := len(levels)
+	at := 0
+	for i, level := range levels {
+		if level == effort {
+			at = i
+			break
+		}
+	}
+	offset := func(i int) float32 {
+		if count <= 1 {
+			return width - pad
+		}
+		return pad + float32(i)*(width-2*pad)/float32(count-1)
+	}
+	track := ui.Box(c).Height(24).FillWidth().Radius(999).
+		Background(p.ModelRailFace).Cursor(ui.CursorPointer)
+	// Clicking and dragging pick a stop; Dragged asks for frames while
+	// the press moves, PointerPosition says where it is.
+	if _, _, dragging := track.Dragged(); dragging || track.Pressed() {
+		if x, _, ok := track.PointerPosition(); ok {
+			step := 0
+			if count > 1 {
+				step = int((x-pad)/((width-2*pad)/float32(count-1)) + 0.5)
+			}
+			step = max(0, min(step, count-1))
+			if levels[step] != effort {
+				setEffort(levels[step])
+			}
+		}
+	}
+	track.Children(func() {
+		ui.Box(c).Absolute().Left(0).Top(0).Height(24).Width(offset(at)).
+			Radius(999).Background(p.ModelRailFill)
+		for i := range levels {
+			dot := ui.Box(c).Size(4, 4).Radius(999).Absolute().
+				Left(offset(i) - 2).Top(10)
+			if i <= at {
+				dot.Background(ui.RGBA(255, 255, 255, 0.30))
+			} else {
+				dot.Background(p.Text.Alpha(0.26))
+			}
+		}
+		ui.Box(c).Size(thumb, thumb).Radius(999).Absolute().
+			Left(offset(at)-thumb/2).Top(-(thumb-24)/2).
+			Background(ui.Hex("#ffffff")).Border(1, p.ModelThumbEdge).
+			Shadow(0, 1, 3, 0, p.ModelThumbLift)
+	})
+}
+
+// effectiveEffort is the level the composer shows and sends for profile: the
+// picked one while the model knows it, else the model's default, else the
+// deepest level it offers.
+func effectiveEffort(profile domain.Profile, picked string) string {
+	if picked != "" && profile.SupportsEffort(picked) {
+		return picked
+	}
+	if profile.SupportsEffort(profile.DefaultEffort) {
+		return profile.DefaultEffort
+	}
+	if n := len(profile.Efforts); n > 0 {
+		return profile.Efforts[n-1]
+	}
+	return ""
+}
+
+// homeEffortFor is the level the home composer shows and the thread it
+// creates records, so the sent request matches what the rail displayed.
+func (a *App) homeEffortFor(profile domain.Profile) string {
+	return effectiveEffort(profile, a.homeEffort)
+}
+
+// effortLabel is the level's display name ("max" -> "Max").
+func effortLabel(effort string) string {
+	switch effort {
+	case "":
+		return ""
+	case "xhigh":
+		return "X-High"
+	}
+	runes := []rune(effort)
+	return strings.ToUpper(string(runes[0])) + string(runes[1:])
+}
+
+// modelLabel is the name the picker shows, as Poietica's model choices do:
+// the profile's own name without the provider prefix it was registered under
+// ("WorkBuddy · DeepSeek-V4.1-Flash" -> "DeepSeek-V4.1-Flash").
+func modelLabel(profile domain.Profile) string {
+	name := strings.TrimSpace(profile.Name)
+	if i := strings.LastIndex(name, " · "); i >= 0 {
+		if rest := strings.TrimSpace(name[i+len(" · "):]); rest != "" {
+			return rest
+		}
+	}
+	if name == "" {
+		return profile.Model
+	}
+	return name
 }

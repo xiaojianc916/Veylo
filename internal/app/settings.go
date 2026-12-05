@@ -818,6 +818,12 @@ func (a *App) saveProfileForm() {
 	if profile.ID == "" {
 		profile, err = a.store.CreateProfile(profile)
 	} else if existing, getErr := a.store.GetProfile(profile.ID); getErr == nil {
+		if existing.Model != profile.Model {
+			// The effort levels belong to the model the provider reported;
+			// writing another model name invalidates them.
+			existing.Efforts = nil
+			existing.DefaultEffort = ""
+		}
 		existing.Name = profile.Name
 		existing.Kind = profile.Kind
 		existing.BaseURL = profile.BaseURL

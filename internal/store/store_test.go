@@ -20,7 +20,7 @@ func testStore(t *testing.T) *Store {
 
 func TestThreadsMessagesAndSearch(t *testing.T) {
 	st := testStore(t)
-	th, err := st.CreateThread(domain.Thread{Title: "First", Workspace: `C:\work`})
+	th, err := st.CreateThread(domain.Thread{Title: "First", Workspace: `C:\work`, Effort: "high"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestThreadsMessagesAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.MessageCount != 2 || got.Preview == "" {
+	if got.MessageCount != 2 || got.Preview == "" || got.Effort != "high" {
 		t.Fatalf("thread summary = %+v", got)
 	}
 
@@ -126,9 +126,15 @@ func TestProfilesAndUsage(t *testing.T) {
 	if p.Kind != domain.ProfileDemo {
 		t.Fatalf("default profile = %+v", p)
 	}
-	second, err := st.CreateProfile(domain.Profile{Name: "Work", Kind: domain.ProfileOpenAI, APIKey: "k"})
+	second, err := st.CreateProfile(domain.Profile{Name: "Work", Kind: domain.ProfileOpenAI, APIKey: "k",
+		Efforts: []string{"low", "max"}, DefaultEffort: "max"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	stored, err := st.GetProfile(second.ID)
+	if err != nil || len(stored.Efforts) != 2 || stored.DefaultEffort != "max" ||
+		!stored.SupportsEffort("max") || stored.SupportsEffort("high") {
+		t.Fatalf("profile levels = %+v, %v", stored, err)
 	}
 	if err := st.SetActiveProfile(second.ID); err != nil {
 		t.Fatal(err)

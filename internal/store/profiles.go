@@ -2,27 +2,45 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"poietica/internal/domain"
 )
 
-const profileColumns = `id, name, kind, base_url, model, api_key, max_tokens, temperature, created_at, updated_at`
+const profileColumns = `id, name, kind, base_url, model, api_key, max_tokens, temperature,
+	efforts, default_effort, created_at, updated_at`
 
 // SettingActiveProfile is the key holding the chosen profile's ID.
 const SettingActiveProfile = "active_profile_id"
 
 func scanProfile(row interface{ Scan(...any) error }) (domain.Profile, error) {
 	var p domain.Profile
+	var efforts string
 	var created, updated int64
 	err := row.Scan(&p.ID, &p.Name, &p.Kind, &p.BaseURL, &p.Model, &p.APIKey,
-		&p.MaxTokens, &p.Temperature, &created, &updated)
+		&p.MaxTokens, &p.Temperature, &efforts, &p.DefaultEffort, &created, &updated)
 	if err != nil {
 		return domain.Profile{}, err
+	}
+	if efforts != "" {
+		_ = json.Unmarshal([]byte(efforts), &p.Efforts)
 	}
 	p.CreatedAt = fromMillis(created)
 	p.UpdatedAt = fromMillis(updated)
 	return p, nil
+}
+
+// effortsJSON stores the levels as the JSON array migration 5 defined.
+func effortsJSON(efforts []string) string {
+	if len(efforts) == 0 {
+		return "[]"
+	}
+	raw, err := json.Marshal(efforts)
+	if err != nil {
+		return "[]"
+	}
+	return string(raw)
 }
 
 // CreateProfile inserts p with provider defaults filled in.
@@ -50,9 +68,9 @@ func (s *Store) CreateProfile(p domain.Profile) (domain.Profile, error) {
 	}
 	now := domain.Now()
 	p.CreatedAt, p.UpdatedAt = now, now
-	_, err := s.db.Exec(`INSERT INTO profiles (`+profileColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := s.db.Exec(`INSERT INTO profiles (`+profileColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.Name, p.Kind, p.BaseURL, p.Model, p.APIKey, p.MaxTokens, p.Temperature,
-		millis(p.CreatedAt), millis(p.UpdatedAt))
+		effortsJSON(p.Efforts), p.DefaultEffort, millis(p.CreatedAt), millis(p.UpdatedAt))
 	if err != nil {
 		return domain.Profile{}, fmt.Errorf("create profile: %w", err)
 	}
@@ -63,9 +81,9 @@ func (s *Store) CreateProfile(p domain.Profile) (domain.Profile, error) {
 func (s *Store) UpdateProfile(p domain.Profile) error {
 	p.UpdatedAt = domain.Now()
 	res, err := s.db.Exec(`UPDATE profiles SET name=?, kind=?, base_url=?, model=?, api_key=?,
-		max_tokens=?, temperature=?, updated_at=? WHERE id=?`,
+		max_tokens=?, temperature=?, efforts=?, default_effort=?, updated_at=? WHERE id=?`,
 		p.Name, p.Kind, p.BaseURL, p.Model, p.APIKey, p.MaxTokens, p.Temperature,
-		millis(p.UpdatedAt), p.ID)
+		effortsJSON(p.Efforts), p.DefaultEffort, millis(p.UpdatedAt), p.ID)
 	if err != nil {
 		return fmt.Errorf("update profile: %w", err)
 	}

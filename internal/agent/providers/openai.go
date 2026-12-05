@@ -25,6 +25,9 @@ type openAIRequest struct {
 	StreamOptions *openAIStream   `json:"stream_options,omitempty"`
 	MaxTokens     int             `json:"max_tokens,omitempty"`
 	Temperature   float64         `json:"temperature,omitempty"`
+	// ReasoningEffort is the model's own level name, as its provider
+	// reports it; WorkBuddy's proxy passes it to the upstream request.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
 
 type openAIStream struct {
@@ -89,11 +92,12 @@ type openAIChunk struct {
 
 func (c *openAIClient) Stream(ctx context.Context, req Request) (<-chan Event, error) {
 	body := openAIRequest{
-		Model:         firstNonEmpty(req.Model, c.profile.Model),
-		Stream:        true,
-		MaxTokens:     req.MaxTokens,
-		Temperature:   req.Temperature,
-		StreamOptions: &openAIStream{IncludeUsage: true},
+		Model:           firstNonEmpty(req.Model, c.profile.Model),
+		Stream:          true,
+		MaxTokens:       req.MaxTokens,
+		Temperature:     req.Temperature,
+		ReasoningEffort: req.ReasoningEffort,
+		StreamOptions:   &openAIStream{IncludeUsage: true},
 	}
 	if body.MaxTokens <= 0 {
 		body.MaxTokens = c.profile.MaxTokens

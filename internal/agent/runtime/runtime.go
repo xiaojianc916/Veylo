@@ -125,6 +125,11 @@ func (r *Runtime) Run(ctx context.Context) Outcome {
 			Messages: providerMsgs, Tools: providerTools(r.Host.Tools()),
 			MaxTokens: r.Host.MaxTokens(profile), Temperature: profile.Temperature,
 		}
+		// A thread keeps its level across model switches only while the new
+		// model still knows it; otherwise the provider's default applies.
+		if effort := r.Host.Thread().Effort; effort != "" && profile.SupportsEffort(effort) {
+			req.ReasoningEffort = effort
+		}
 		_ = r.turn.StartModelRequest(profile.Model, len(providerMsgs), len(req.Tools))
 		r.Host.RecordEvent(core.EventModelRequest, core.ModelRequestPayload{
 			Model: profile.Model, MessageCount: len(providerMsgs), ToolCount: len(req.Tools),

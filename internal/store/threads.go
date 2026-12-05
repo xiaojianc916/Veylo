@@ -9,14 +9,14 @@ import (
 	"poietica/internal/domain"
 )
 
-const threadColumns = `id, title, workspace, profile_id, approval_mode, mode, goal,
+const threadColumns = `id, title, workspace, profile_id, approval_mode, mode, effort, goal,
 	pinned, archived, side, parent_id, created_at, updated_at, message_count, preview`
 
 func scanThread(row interface{ Scan(...any) error }) (domain.Thread, error) {
 	var t domain.Thread
 	var pinned, archived, side int
 	var created, updated int64
-	err := row.Scan(&t.ID, &t.Title, &t.Workspace, &t.ProfileID, &t.ApprovalMode, &t.Mode, &t.Goal,
+	err := row.Scan(&t.ID, &t.Title, &t.Workspace, &t.ProfileID, &t.ApprovalMode, &t.Mode, &t.Effort, &t.Goal,
 		&pinned, &archived, &side, &t.ParentID, &created, &updated, &t.MessageCount, &t.Preview)
 	if err != nil {
 		return domain.Thread{}, err
@@ -50,10 +50,10 @@ func (s *Store) CreateThread(t domain.Thread) (domain.Thread, error) {
 	if t.UpdatedAt.IsZero() {
 		t.UpdatedAt = t.CreatedAt
 	}
-	_, err := s.db.Exec(`INSERT INTO threads (id, title, workspace, profile_id, approval_mode, mode, goal,
+	_, err := s.db.Exec(`INSERT INTO threads (id, title, workspace, profile_id, approval_mode, mode, effort, goal,
 		pinned, archived, side, parent_id, created_at, updated_at, message_count, preview)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')`,
-		t.ID, t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Goal,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '')`,
+		t.ID, t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Effort, t.Goal,
 		boolInt(t.Pinned), boolInt(t.Archived), boolInt(t.Side), t.ParentID,
 		millis(t.CreatedAt), millis(t.UpdatedAt))
 	if err != nil {
@@ -133,9 +133,9 @@ func (s *Store) UpdateThread(t domain.Thread) error {
 	if !t.Mode.Valid() {
 		t.Mode = domain.ModeChat
 	}
-	res, err := s.db.Exec(`UPDATE threads SET title=?, workspace=?, profile_id=?, approval_mode=?, mode=?, goal=?,
+	res, err := s.db.Exec(`UPDATE threads SET title=?, workspace=?, profile_id=?, approval_mode=?, mode=?, effort=?, goal=?,
 		pinned=?, archived=?, side=?, updated_at=? WHERE id=?`,
-		t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Goal,
+		t.Title, t.Workspace, t.ProfileID, t.ApprovalMode, t.Mode, t.Effort, t.Goal,
 		boolInt(t.Pinned), boolInt(t.Archived), boolInt(t.Side), millis(domain.Now()), t.ID)
 	if err != nil {
 		return fmt.Errorf("update thread: %w", err)
@@ -233,10 +233,10 @@ func (s *Store) ForkThread(sourceID string, upToSeq int64, title string) (domain
 		return domain.Thread{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO threads (id, title, workspace, profile_id, approval_mode, mode, goal,
+	if _, err := tx.Exec(`INSERT INTO threads (id, title, workspace, profile_id, approval_mode, mode, effort, goal,
 		pinned, archived, parent_id, created_at, updated_at, message_count, preview)
-		VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, 0, '')`,
-		id, title, src.Workspace, src.ProfileID, src.ApprovalMode, src.Mode, src.Goal,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, 0, '')`,
+		id, title, src.Workspace, src.ProfileID, src.ApprovalMode, src.Mode, src.Effort, src.Goal,
 		src.ID, millis(now), millis(now)); err != nil {
 		return domain.Thread{}, fmt.Errorf("fork thread: %w", err)
 	}

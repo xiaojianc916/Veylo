@@ -41,6 +41,10 @@ type Request struct {
 	Tools       []ToolSpec
 	MaxTokens   int
 	Temperature float64
+	// ReasoningEffort asks a reasoning model for one of its levels ("low",
+	// "high", "max"…), as the composer's rail picked it. Providers without
+	// levels ignore it; the WorkBuddy proxy forwards it upstream.
+	ReasoningEffort string
 }
 
 // EventType is one kind of stream event.

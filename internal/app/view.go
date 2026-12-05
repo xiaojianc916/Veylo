@@ -482,40 +482,40 @@ func (a *App) home(c *ui.Context) {
 		ui.Spacer(c)
 		ui.Column(c).WidthPercent(100).MaxWidth(contentWidth+48).Margin(0, ui.Auto).
 			Padding(0, 24).Gap(10).Children(func() {
-			ui.Row(c).Children(func() {
-				ui.Spacer(c)
-				a.mascot(c)
-				ui.Spacer(c)
-			})
-			a.composerBox(c, &a.homeDraft, 2, 10,
-				"问我任何问题，输入 / 使用命令", true,
-				func(k ui.TextKey) bool {
-					if a.isSubmitKey(k) {
-						a.homeDraft = k.Text()
-						a.SendHome()
-						k.SetText("")
-						return true
-					}
-					return false
-				},
-				func() {
-					a.pRoundIconButton(c, "plus", "添加项目或附件", a.ChooseWorkspace)
-					a.pPostureChip(c, &a.homeApproval, func(m domain.ApprovalMode) {
-						a.homeApproval = m
-						_ = a.store.SetSetting("default_approval", string(m))
-					})
-					if a.homeMode == domain.ModeGoal {
-						a.pChipButton(c, "目标", "sparkles", true, func() {
-							a.homeMode = domain.ModeChat
+			// card and shelf are one stack: the shelf tucks behind the card's
+			// bottom corners (negative margin + lower z-index, as Poietica's
+			// .composer-context does with z-index: 0 under the card's 1).
+			ui.Column(c).WidthPercent(100).Children(func() {
+				a.composerBox(c, &a.homeDraft, 2, 10,
+					"问我任何问题，输入 / 使用命令", true,
+					func(k ui.TextKey) bool {
+						if a.isSubmitKey(k) {
+							a.homeDraft = k.Text()
+							a.SendHome()
+							k.SetText("")
+							return true
+						}
+						return false
+					},
+					func() {
+						a.pRoundIconButton(c, "plus", "添加项目或附件", a.ChooseWorkspace)
+						a.pPostureChip(c, &a.homeApproval, func(m domain.ApprovalMode) {
+							a.homeApproval = m
+							_ = a.store.SetSetting("default_approval", string(m))
 						})
-					}
-					ui.Spacer(c)
-					a.pModelChip(c, "")
-					disabled := strings.TrimSpace(a.homeDraft) == "" || a.homeWorkspace == ""
-					a.pSendButton(c, disabled, "up", "发送", a.SendHome)
+						if a.homeMode == domain.ModeGoal {
+							a.pChipButton(c, "目标", "sparkles", true, func() {
+								a.homeMode = domain.ModeChat
+							})
+						}
+						ui.Spacer(c)
+						a.pModelChip(c, "")
+						disabled := strings.TrimSpace(a.homeDraft) == "" || a.homeWorkspace == ""
+						a.pSendButton(c, disabled, "up", "发送", a.SendHome)
+					})
+				a.metadataRow(c, a.homeWorkspace, a.homeBranch, func() {
+					a.ChooseWorkspace()
 				})
-			a.metadataRow(c, a.homeWorkspace, a.homeBranch, func() {
-				a.ChooseWorkspace()
 			})
 			if a.homeWorkspace == "" {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
@@ -531,7 +531,9 @@ func (a *App) home(c *ui.Context) {
 	})
 }
 
-// metadataRow is the project/branch strip under the entry composer.
+// metadataRow is the project/branch shelf under the entry composer. It is the
+// Poietica .composer-context: a sunken strip that tucks into the card by one
+// radius (18), so the card's rounded bottom edge stays visible above it.
 func (a *App) metadataRow(c *ui.Context, workspace, branch string, choose func()) {
 	if workspace == "" {
 		return
@@ -541,27 +543,29 @@ func (a *App) metadataRow(c *ui.Context, workspace, branch string, choose func()
 	if label == "" {
 		label = workspace
 	}
-	ui.Row(c).FillWidth().Background(p.Card).Radius(10).Padding(4, 6).Gap(10).
+	ui.Row(c).FillWidth().Background(p.Shelf).Radius(0, 0, 18, 18).
+		Margin(-18, 0, 0, 0).ZIndex(-1).
+		Padding(22, 10, 4, 10).MinHeight(58).Gap(6).
 		AlignItems(ui.Center).Children(func() {
-		project := ui.ButtonBase(c).Height(24).Radius(6).Padding(0, 6).Gap(6).
+		project := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
 			AlignItems(ui.Center).Label("项目")
 		if project.Hovered() {
-			project.Background(p.ControlHover)
+			project.Background(p.Hover)
 		}
 		project.Children(func() {
-			ui.Icon(c, icon("folder")).FontSize(13).TextColor(p.TextMuted)
-			ui.Text(c, label).FontSize(12).TextColor(p.TextMuted).SingleLine()
+			ui.Icon(c, icon("folder")).FontSize(16).TextColor(p.Text)
+			ui.Text(c, label).FontSize(13).TextColor(p.Text).SingleLine()
 		})
 		project.OnClick(choose)
 		if branch != "" {
-			branchChip := ui.ButtonBase(c).Height(24).Radius(6).Padding(0, 6).Gap(6).
+			branchChip := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
 				AlignItems(ui.Center).Label("分支")
 			if branchChip.Hovered() {
-				branchChip.Background(p.ControlHover)
+				branchChip.Background(p.Hover)
 			}
 			branchChip.Children(func() {
-				ui.Icon(c, icon("git")).FontSize(13).TextColor(p.TextMuted)
-				ui.Text(c, branch).FontSize(12).TextColor(p.TextMuted).SingleLine()
+				ui.Icon(c, icon("git")).FontSize(16).TextColor(p.Text)
+				ui.Text(c, branch).FontSize(13).TextColor(p.Text).SingleLine()
 			})
 		}
 	})
@@ -576,49 +580,32 @@ func (a *App) isSubmitKey(k ui.TextKey) bool {
 	return k.Key == ui.KeyEnter && k.Mods == 0
 }
 
-// mascot approximates Poietica's Aora Emotion Ball: a blue radial blob with
-// two white eyes, fixed to the product palette in both themes.
-func (a *App) mascot(c *ui.Context) {
-	body := ui.Oklch(0.55, 0.19, 255)
-	highlight := body.Mix(ui.Hex("#ffffff"), 0.22)
-	shade := body.Mix(ui.Hex("#000000"), 0.12)
-	eye := ui.Hex("#fcfcfc")
-	ui.Box(c).Size(128, 128).Children(func() {
-		ui.Box(c).Fill().Radius(999).RadialGradient(ui.RadialGradient{
-			Center: ui.Point{X: 0.37, Y: 0.30},
-			Oklab:  true,
-			Stops: []ui.GradientStop{
-				{Color: highlight, At: 0},
-				{Color: body, At: 0.45},
-				{Color: shade, At: 1},
-			},
-		})
-		ui.Box(c).Size(14, 23).Radius(999).Background(eye).Absolute().Top(56).Left(44)
-		ui.Box(c).Size(19, 29).Radius(999).Background(eye).Absolute().Top(48).Right(40)
-	})
-}
-
-// composerBox is the Poietica input card reused by the entry page and the
-// conversation: 18 DIP corners, one hairline frame, a 32 DIP circular submit
-// button and a toolbar of 28 DIP pills.
+// composerBox is Poietica's prompt-input frame (conversation-kit
+// composer-frame.css): 18 DIP corners (--cp-radius), one --cp-edge hairline,
+// no lift in the dark theme, a 32 DIP circular submit button and a toolbar of
+// 26 DIP pills with 8/10 padding.
 func (a *App) composerBox(c *ui.Context, value *string, minLines, maxLines int, placeholder string, enabled bool, onKey func(ui.TextKey) bool, toolbar func()) {
 	p := a.style(c)
 	card := ui.Column(c).WidthPercent(100).Background(p.Input).Radius(18).
-		Border(1, p.InputBorder).Shadow(p.Lift[0].X, p.Lift[0].Y, p.Lift[0].Blur, p.Lift[0].Spread, p.Lift[0].C).
-		Shadow(p.Lift[1].X, p.Lift[1].Y, p.Lift[1].Blur, p.Lift[1].Spread, p.Lift[1].C)
-	if card.Hovered() {
-		card.BorderColor(p.InputBorderHover)
+		Border(1, p.ComposerBorder)
+	// --cp-input-lift is none in the dark theme: the card is already two
+	// steps above the ground and a shadow would read as a floating plate.
+	if !p.Dark {
+		card.Shadow(p.Lift[0].X, p.Lift[0].Y, p.Lift[0].Blur, p.Lift[0].Spread, p.Lift[0].C).
+			Shadow(p.Lift[1].X, p.Lift[1].Y, p.Lift[1].Blur, p.Lift[1].Spread, p.Lift[1].C)
 	}
 	card.Children(func() {
 		editor := ui.TextAreaBase(c, value).Lines(minLines, maxLines).
-			FontSize(14).LineHeight(1.625).Padding(14, 16, 4, 16).
+			FontSize(14).LineHeight(1.625).Padding(16, 16, 0, 16).
 			Background(ui.Transparent).BorderWidth(0, 0, 0, 0).
+			PlaceholderColor(p.Placeholder).
 			Placeholder(placeholder).Label("Message")
-		editor.MinHeight(float32(28*minLines) + 8)
+		// --cp-editor-idle: 2.5 lines, 65 DIP, top aligned in the box.
+		editor.MinHeight(65)
 		if onKey != nil {
 			editor.OnTextKey(onKey)
 		}
-		ui.Row(c).Padding(6, 10, 10, 10).Gap(6).AlignItems(ui.Center).Children(toolbar)
+		ui.Row(c).Padding(8, 10, 10, 10).Gap(6).AlignItems(ui.Center).Children(toolbar)
 	})
 }
 

@@ -259,6 +259,13 @@ CREATE TABLE IF NOT EXISTS session_meta (
 	updated_at INTEGER NOT NULL DEFAULT 0
 );
 `,
+	// 5: reasoning levels. Profiles carry the levels their provider reports
+	// (and the default one), threads carry the level picked in the composer.
+	`
+ALTER TABLE profiles ADD COLUMN efforts TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE profiles ADD COLUMN default_effort TEXT NOT NULL DEFAULT '';
+ALTER TABLE threads ADD COLUMN effort TEXT NOT NULL DEFAULT '';
+`,
 }
 
 func (s *Store) migrate() error {
