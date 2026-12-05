@@ -57,11 +57,11 @@ go run .
 go tool mygo dev
 ```
 
-构建：
+构建（产物统一放 `build/`，不要落在仓库根目录）：
 
 ```bash
-go tool mygo build          # 产物在 build/
-go build -o poietica.exe .  # 只编译单文件
+go tool mygo build                # 正式产物：build/
+go build -o build/poietica.exe .  # 快速单文件构建
 ```
 
 数据目录默认 `%APPDATA%\Poietica`；设置 `POIETICA_DATA_DIR` 可隔离开发/测试实例。

@@ -5,7 +5,7 @@ mygo_windows_*.syso
 *.db
 *.db-wal
 *.db-shm
-/poietica.exe
+/*.exe
 *.log
 Thumbs.db
 .DS_Store
