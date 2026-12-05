@@ -49,6 +49,12 @@ type Definition struct {
 	Default     any
 	Title       string
 	Description string
+	// Page groups the key into a settings page, such as "general" or
+	// "appearance". Empty means "general".
+	Page string
+	// Group orders and titles sections within the page. Empty means the
+	// page's default group.
+	Group string
 	// Options, when non-empty, restricts a string setting to these values.
 	Options []string
 	// WorkspaceOverridable allows a plain workspace value to replace the user
@@ -120,6 +126,33 @@ func (r *Registry) Lookup(key string) (Definition, bool) {
 	defer r.mu.RUnlock()
 	d, ok := r.defs[key]
 	return d, ok
+}
+
+// DefinitionsForPage returns the definitions of one settings page in group
+// order, then key order.
+func (r *Registry) DefinitionsForPage(page string) []Definition {
+	if page == "" {
+		page = "general"
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []Definition
+	for _, d := range r.defs {
+		p := d.Page
+		if p == "" {
+			p = "general"
+		}
+		if p == page {
+			out = append(out, d)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Group != out[j].Group {
+			return out[i].Group < out[j].Group
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out
 }
 
 // Definitions returns every definition, sorted by key.

@@ -1,0 +1,65 @@
+package settingsui_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"poietica/internal/base/db"
+	"poietica/internal/base/setting"
+	"poietica/internal/workbench/settingsui"
+)
+
+func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
+	t.Helper()
+	dir := t.TempDir()
+	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
+		Path:       filepath.Join(dir, "s.db"),
+		Migrations: setting.Migrations(),
+	})
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { h.Close() })
+	reg := setting.NewRegistry()
+	for _, def := range []setting.Definition{
+		{Key: "ui.theme", Kind: setting.KindString, Default: "poietica", Title: "Theme", Page: "appearance", Group: "Colors", Options: []string{"poietica", "nord"}},
+		{Key: "ui.zoom", Kind: setting.KindInt, Default: 100, Title: "Zoom", Page: "appearance", Group: "Layout"},
+		{Key: "ui.reduceMotion", Kind: setting.KindBool, Default: false, Title: "Reduce motion", Page: "appearance", Group: "Layout"},
+		{Key: "app.language", Kind: setting.KindString, Default: "zh-Hans", Title: "Language", Page: "general"},
+	} {
+		if err := reg.Register(def); err != nil {
+			t.Fatalf("Register %s: %v", def.Key, err)
+		}
+	}
+	reg.Freeze()
+	return &settingsui.Builder{Registry: reg, Store: setting.NewStore(reg, h.DB), State: settingsui.NewState()}, setting.NewStore(reg, h.DB)
+}
+
+func TestPageGroupsAndRenders(t *testing.T) {
+	b, _ := testBuilder(t)
+	tt := ui.NewTester(func(c *ui.Context) {
+		_ = b.Page(c, "appearance", "Appearance", "How Poietica looks")
+	}, 800, 600)
+	for _, want := range []string{"Appearance", "How Poietica looks", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+}
+
+func TestDefinitionsForPage(t *testing.T) {
+	b, _ := testBuilder(t)
+	defs := b.Registry.DefinitionsForPage("appearance")
+	if len(defs) != 3 {
+		t.Fatalf("definitions = %d", len(defs))
+	}
+	if defs[0].Group != "Colors" || defs[1].Group != "Layout" {
+		t.Fatalf("group order = %q, %q", defs[0].Group, defs[1].Group)
+	}
+	if got := b.Registry.DefinitionsForPage("general"); len(got) != 1 || got[0].Key != "app.language" {
+		t.Fatalf("general = %+v", got)
+	}
+}
