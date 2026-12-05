@@ -131,6 +131,30 @@ func (m *Manager) Disconnect(name string) {
 	m.setStatus(name, false, 0, nil)
 }
 
+// Reset closes every server, removes its tools and forgets its config, so a
+// configuration reload cannot leave stale servers behind.
+func (m *Manager) Reset() {
+	m.mu.Lock()
+	names := append([]string(nil), m.order...)
+	clients := make([]ClientPort, 0, len(m.servers))
+	for _, st := range m.servers {
+		if st.client != nil {
+			clients = append(clients, st.client)
+		}
+	}
+	m.servers = map[string]*serverState{}
+	m.order = nil
+	m.mu.Unlock()
+	for _, client := range clients {
+		_ = client.Close()
+	}
+	if m.registry != nil {
+		for _, name := range names {
+			m.registry.RemoveSource("mcp:" + name)
+		}
+	}
+}
+
 // Close disconnects everything.
 func (m *Manager) Close() {
 	m.mu.Lock()

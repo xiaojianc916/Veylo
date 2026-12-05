@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"poietica/internal/agent/core"
@@ -37,6 +38,8 @@ type Deps struct {
 	// System and Static feed the prompt.
 	System string
 	Static []string
+	// Skills adds the workspace's skill directory to Static for each turn.
+	Skills prompt.SkillSource
 	// Summarize compacts history when the budget runs out. Nil disables
 	// summary compaction.
 	Summarize func(ctx context.Context, old []core.Message) (string, error)
@@ -94,8 +97,14 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 
 		history = e.compactIfNeeded(ctx, s, history, in.Turn, step)
+		static := e.deps.Static
+		if e.deps.Skills != nil && in.Workspace != "" {
+			if listing := strings.TrimSpace(e.deps.Skills.Listing(in.Workspace)); listing != "" {
+				static = append(append([]string(nil), static...), listing)
+			}
+		}
 		assembled := prompt.Assemble(prompt.Input{
-			System: e.deps.System, Tools: e.toolDefs(), Static: e.deps.Static,
+			System: e.deps.System, Tools: e.toolDefs(), Static: static,
 			History: history, Dynamic: e.dynamicReminders(s),
 		})
 

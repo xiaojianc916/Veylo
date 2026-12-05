@@ -1,0 +1,222 @@
+package integrations
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"poietica/internal/base/db"
+	"poietica/internal/kit/errs"
+	"poietica/internal/kit/id"
+)
+
+// MCPServer is one configured Model Context Protocol server. The management
+// surface edits the configuration; the runtime owns the connection.
+type MCPServer struct {
+	ID        string
+	Name      string
+	Command   string
+	Args      []string
+	Env       map[string]string
+	Enabled   bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// ListMCPServers returns every configured server sorted by name.
+func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
+	rows, err := m.deps.DB.Read().QueryContext(ctx,
+		`SELECT id, name, command, args, env, enabled, created_at, updated_at
+		 FROM integration_mcp_servers ORDER BY name`)
+	if err != nil {
+		return nil, db.Classify(err)
+	}
+	defer rows.Close()
+	var out []MCPServer
+	for rows.Next() {
+		server, err := scanMCPServer(rows)
+		if err != nil {
+			return nil, db.Classify(err)
+		}
+		out = append(out, server)
+	}
+	return out, db.Classify(rows.Err())
+}
+
+// GetMCPServer returns one server.
+func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, error) {
+	row := m.deps.DB.Read().QueryRowContext(ctx,
+		`SELECT id, name, command, args, env, enabled, created_at, updated_at
+		 FROM integration_mcp_servers WHERE id = ?`, serverID)
+	server, err := scanMCPServer(row)
+	if err != nil {
+		return MCPServer{}, db.Classify(err)
+	}
+	return server, nil
+}
+
+// SaveMCPServer creates or updates a server and notifies the runtime.
+func (m *Module) SaveMCPServer(ctx context.Context, server MCPServer) (MCPServer, error) {
+	if err := validateMCP(server); err != nil {
+		return MCPServer{}, err
+	}
+	now := time.Now()
+	if server.ID == "" {
+		server.ID = string(id.New())
+		server.CreatedAt, server.UpdatedAt = now, now
+		if err := m.insertMCPServer(ctx, server); err != nil {
+			return MCPServer{}, err
+		}
+	} else {
+		existing, err := m.GetMCPServer(ctx, server.ID)
+		if err != nil {
+			return MCPServer{}, err
+		}
+		server.CreatedAt, server.UpdatedAt = existing.CreatedAt, now
+		if err := m.updateMCPServer(ctx, server); err != nil {
+			return MCPServer{}, err
+		}
+	}
+	m.notifyServers(ctx)
+	return server, nil
+}
+
+// SetMCPEnabled enables or disables a server.
+func (m *Module) SetMCPEnabled(ctx context.Context, serverID string, enabled bool) error {
+	server, err := m.GetMCPServer(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	server.Enabled = enabled
+	server.UpdatedAt = time.Now()
+	if err := m.updateMCPServer(ctx, server); err != nil {
+		return err
+	}
+	m.notifyServers(ctx)
+	return nil
+}
+
+// DeleteMCPServer removes a server.
+func (m *Module) DeleteMCPServer(ctx context.Context, serverID string) error {
+	if _, err := m.deps.DB.Write().ExecContext(ctx,
+		`DELETE FROM integration_mcp_servers WHERE id = ?`, serverID); err != nil {
+		return db.Classify(err)
+	}
+	m.notifyServers(ctx)
+	return nil
+}
+
+func (m *Module) insertMCPServer(ctx context.Context, server MCPServer) error {
+	_, err := m.deps.DB.Write().ExecContext(ctx,
+		`INSERT INTO integration_mcp_servers
+		 (id, name, command, args, env, enabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		server.ID, server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
+		boolInt(server.Enabled), server.CreatedAt.Unix(), server.UpdatedAt.Unix())
+	return db.Classify(err)
+}
+
+func (m *Module) updateMCPServer(ctx context.Context, server MCPServer) error {
+	_, err := m.deps.DB.Write().ExecContext(ctx,
+		`UPDATE integration_mcp_servers
+		 SET name = ?, command = ?, args = ?, env = ?, enabled = ?, updated_at = ?
+		 WHERE id = ?`,
+		server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
+		boolInt(server.Enabled), server.UpdatedAt.Unix(), server.ID)
+	return db.Classify(err)
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scanMCPServer(s scanner) (MCPServer, error) {
+	var server MCPServer
+	var args, env string
+	var enabled int
+	var created, updated int64
+	if err := s.Scan(&server.ID, &server.Name, &server.Command, &args, &env,
+		&enabled, &created, &updated); err != nil {
+		return MCPServer{}, err
+	}
+	server.Args = decodeArgs(args)
+	server.Env = decodeEnv(env)
+	server.Enabled = enabled != 0
+	server.CreatedAt = time.Unix(created, 0)
+	server.UpdatedAt = time.Unix(updated, 0)
+	return server, nil
+}
+
+func validateMCP(server MCPServer) error {
+	if !validServerName(server.Name) {
+		return errs.Newf(errs.ErrInvalid, "服务器名只能包含小写字母、数字和连字符，长度 1–24")
+	}
+	if strings.TrimSpace(server.Command) == "" {
+		return errs.Newf(errs.ErrInvalid, "MCP 服务器需要启动命令")
+	}
+	for key := range server.Env {
+		if strings.TrimSpace(key) == "" || strings.ContainsAny(key, "= \t") {
+			return errs.Newf(errs.ErrInvalid, "环境变量名 %q 无效", key)
+		}
+	}
+	return nil
+}
+
+// validServerName enforces the naming rule that keeps tool prefixes stable.
+func validServerName(name string) bool {
+	if len(name) < 1 || len(name) > 24 {
+		return false
+	}
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func (m *Module) notifyServers(ctx context.Context) {
+	if m.deps.OnServersChanged == nil {
+		return
+	}
+	list, err := m.ListMCPServers(ctx)
+	if err != nil {
+		return
+	}
+	m.deps.OnServersChanged(list)
+}
+
+func argsJSON(args []string) string {
+	if args == nil {
+		args = []string{}
+	}
+	data, _ := json.Marshal(args)
+	return string(data)
+}
+
+func envJSON(env map[string]string) string {
+	if env == nil {
+		env = map[string]string{}
+	}
+	data, _ := json.Marshal(env)
+	return string(data)
+}
+
+func decodeArgs(raw string) []string {
+	var out []string
+	_ = json.Unmarshal([]byte(raw), &out)
+	return out
+}
+
+func decodeEnv(raw string) map[string]string {
+	out := map[string]string{}
+	_ = json.Unmarshal([]byte(raw), &out)
+	return out
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

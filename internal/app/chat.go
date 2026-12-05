@@ -24,6 +24,7 @@ import (
 	"poietica/internal/features/automation"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
+	"poietica/internal/features/integrations"
 	"poietica/internal/features/models"
 	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
@@ -102,6 +103,7 @@ func (a *App) initChat() {
 	migrations = append(migrations, setting.Migrations()...)
 	migrations = append(migrations, workspace.Migrations()...)
 	migrations = append(migrations, automation.Migrations()...)
+	migrations = append(migrations, integrations.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -171,6 +173,17 @@ func (a *App) initChat() {
 	if err := a.autom.Start(context.Background()); err != nil {
 		a.logger.Warn("start automation module", "err", err)
 	}
+	a.integrations = integrations.New(integrations.Deps{
+		DB:               convDB.DB,
+		UserDir:          a.paths.Dir,
+		Plugins:          legacyPluginSource{a: a},
+		MCPStatus:        legacyMCPStatus{a: a},
+		LegacyMCP:        legacyMCPConfig{a: a},
+		OnServersChanged: a.mcpServersChanged,
+	})
+	if err := a.integrations.Start(context.Background()); err != nil {
+		a.logger.Warn("start integrations module", "err", err)
+	}
 	a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
 	a.refreshUsageNew()
 	a.initChatView()
@@ -205,13 +218,17 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		// policy denies instead of blocking a turn.
 		interactor = conversation.NewInteractor(nil)
 	}
-	rt := agent.NewRuntime(agent.Config{
+	cfg := agent.Config{
 		Provider: provider,
 		Model:    modelInfo,
 		System:   chatSystemPrompt,
 		Bounds:   policy.Boundaries{WorkspaceRoot: a.defaultWorkspace()},
 		MaxSteps: 60,
-	}, agent.Deps{
+	}
+	if a.integrations != nil {
+		cfg.Skills = a.integrations
+	}
+	rt := agent.NewRuntime(cfg, agent.Deps{
 		Log:       conversation.NewEventLog(a.convDB.DB),
 		Snapshots: conversation.NewSnapshots(a.convDB.DB),
 		Drafts:    conversation.NewDrafts(a.convDB.DB),

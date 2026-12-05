@@ -291,6 +291,9 @@ func (e *Engine) ConnectMCP(ctx context.Context) map[string]error {
 	if e.mcp == nil {
 		return nil
 	}
+	// The setting is the whole list: reloading must drop servers that were
+	// removed or disabled, not only add new ones.
+	e.mcp.Reset()
 	raw, ok := e.store.GetSetting("mcp.servers")
 	if !ok || strings.TrimSpace(raw) == "" {
 		return nil

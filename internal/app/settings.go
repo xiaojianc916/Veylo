@@ -31,6 +31,7 @@ var settingsGroups = [][]settingsSection{
 		{"plugins", "插件", "plugins"},
 		{"skills", "技能", "package"},
 		{"mcp", "MCP", "plug"},
+		{"subagents", "子代理", "cpu"},
 		{"capabilities", "电脑控制", "monitor"},
 		{"proxy", "反向代理", "component"},
 	},
@@ -149,8 +150,6 @@ func (a *App) settings(c *ui.Context, section string) {
 		a.providersPage(c)
 	case "agent":
 		a.agentPage(c)
-	case "plugins":
-		a.settingsPage(c, "插件", func() { a.pluginsBody(c) })
 	case "usage":
 		a.settingsPage(c, "用量", func() {
 			ui.Text(c, "记录在本机最近 30 天的 token 用量").FontSize(12).TextColor(a.style(c).TextMuted)
@@ -168,10 +167,6 @@ func (a *App) settings(c *ui.Context, section string) {
 		a.memoryPage(c)
 	case "persona":
 		a.personaPage(c)
-	case "skills":
-		a.skillsPage(c)
-	case "mcp":
-		a.mcpPage(c)
 	case "capabilities":
 		a.capabilitiesPage(c)
 	case "proxy":

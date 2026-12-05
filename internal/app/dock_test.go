@@ -158,7 +158,7 @@ func TestAllSettingsPagesRender(t *testing.T) {
 	tt := ui.NewTester(a.View(), 1280, 820)
 	a.router.Push("/settings/general")
 	tt.Frame()
-	for _, title := range []string{"模型角色", "记忆", "个性化", "技能", "MCP", "电脑控制", "反向代理"} {
+	for _, title := range []string{"模型角色", "记忆", "个性化", "技能", "MCP", "子代理", "电脑控制", "反向代理"} {
 		if !tt.HasText(title) {
 			t.Fatalf("settings nav missing %q: %q", title, tt.Texts())
 		}
@@ -171,7 +171,7 @@ func TestAllSettingsPagesRender(t *testing.T) {
 		{"/settings/memory", "启用记忆"},
 		{"/settings/persona", "个性化"},
 		{"/settings/skills", "技能"},
-		{"/settings/mcp", "poietica-automations"},
+		{"/settings/mcp", "MCP"},
 		{"/settings/capabilities", "电脑操控"},
 		{"/settings/proxy", "反向代理"},
 	} {
@@ -180,31 +180,6 @@ func TestAllSettingsPagesRender(t *testing.T) {
 		if !tt.HasText(page.want) {
 			t.Fatalf("%s missing %q: %q", page.route, page.want, tt.Texts())
 		}
-	}
-}
-
-func TestSkillDocumentSettingsPane(t *testing.T) {
-	a := newTestApp(t)
-	infos := a.plugins.List()
-	if len(infos) == 0 {
-		t.Fatal("no bundled plugins to use as skills")
-	}
-	a.router.Push("/settings/skills")
-	tt := ui.NewTester(a.View(), 1280, 820)
-	tt.Frame()
-	a.openSkillDocument(infos[0])
-	tt.Frame()
-	if !a.settingsDockVisible() {
-		t.Fatal("skill document dock did not open")
-	}
-	if !tt.HasText(infos[0].Name) || !tt.HasText("可手动调用，也可由模型调用") {
-		t.Fatalf("skill document pane missing: %q", tt.Texts())
-	}
-	// Clicking the same skill again closes the pane.
-	a.openSkillDocument(infos[0])
-	tt.Frame()
-	if a.settingsDockVisible() {
-		t.Fatal("skill document dock did not close")
 	}
 }
 

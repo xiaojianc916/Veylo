@@ -21,6 +21,12 @@ import (
 	"poietica/internal/agent/core"
 )
 
+// SkillSource supplies the model-facing skill directory for a workspace.
+// features/integrations implements it; nil disables the skills block.
+type SkillSource interface {
+	Listing(workspace string) string
+}
+
 // ToolDef is one tool schema as the context sees it.
 type ToolDef struct {
 	Name        string

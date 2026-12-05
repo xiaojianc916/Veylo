@@ -9,6 +9,7 @@ import (
 	"poietica/internal/agent/llm"
 	"poietica/internal/agent/loop"
 	"poietica/internal/agent/policy"
+	"poietica/internal/agent/prompt"
 	"poietica/internal/agent/session"
 	"poietica/internal/agent/store"
 	"poietica/internal/agent/tool"
@@ -22,6 +23,7 @@ type Config struct {
 	Model    llm.ModelInfo
 	System   string
 	Static   []string
+	Skills   prompt.SkillSource
 	Bounds   policy.Boundaries
 	MaxSteps int
 }
@@ -85,6 +87,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Provider: r.cfg.Provider, Model: r.cfg.Model, ToolSet: set,
 		Exec: exec.New(wiring), Hooks: r.deps.Hooks, Rules: r.deps.Rules,
 		Bounds: r.cfg.Bounds, System: r.cfg.System, Static: r.cfg.Static,
+		Skills:    r.cfg.Skills,
 		Summarize: r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
 	})
 	actor, err := session.NewActor(ctx, session.ActorDeps{

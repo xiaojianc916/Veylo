@@ -3,14 +3,9 @@ package app
 import (
 	"os"
 	"path/filepath"
-	"sort"
-	"strconv"
-	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
-	"poietica/internal/plugins"
 )
 
 // The settings pages that exist mainly as product surfaces around the agent
@@ -187,112 +182,6 @@ func (a *App) personaPage(c *ui.Context) {
 				pButton(c, "打开", "arrow", buttonGhost, func() { a.router.Push("/settings/memory") })
 			}},
 		)
-	})
-}
-
-func (a *App) skillsPage(c *ui.Context) {
-	p := a.style(c)
-	infos := a.plugins.List()
-	sort.Slice(infos, func(i, j int) bool { return strings.ToLower(infos[i].Name) < strings.ToLower(infos[j].Name) })
-	query := strings.ToLower(strings.TrimSpace(a.skillQuery))
-	a.settingsPage(c, "技能", func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			search := a.pInput(c, &a.skillQuery, "搜索名称、说明或路径", "搜索技能")
-			search.Grow(1).Height(30)
-			a.pMenuChip(c, "全部来源", func(m *ui.Menu) {
-				if m.Item("全部来源").Chosen() {
-					a.skillQuery = ""
-				}
-				if m.Item("从文件夹安装").Chosen() {
-					a.OpenPluginsFolder()
-				}
-				if m.Item("从 zip 安装").Chosen() {
-					a.skillMessage = "把技能包解压到插件目录，运行时会在下一次扫描时加载。"
-				}
-			})
-			pButton(c, "安装", "plus", buttonSecondary, a.OpenPluginsFolder)
-		})
-		if a.skillMessage != "" {
-			ui.Text(c, a.skillMessage).FontSize(11).TextColor(p.TextMuted)
-		}
-		var shown []plugins.Info
-		for _, info := range infos {
-			if query != "" && !strings.Contains(strings.ToLower(info.Name+" "+info.Description+" "+info.ID), query) {
-				continue
-			}
-			shown = append(shown, info)
-		}
-		if len(shown) == 0 {
-			a.pCard(c, 16, func() {
-				ui.Text(c, "没有匹配的技能").FontSize(14).FontWeight(500).TextColor(p.Text)
-				ui.Text(c, "技能就是运行时插件：放进插件目录后无需重新编译。").
-					FontSize(12).TextColor(p.TextMuted)
-			})
-			return
-		}
-		ui.Column(c).Background(p.Card).Radius(10).Border(1, p.CardBorder).Children(func() {
-			for i, info := range shown {
-				info := info
-				if i > 0 {
-					ui.Box(c).Height(1).FillWidth().Background(settingsDivider(p)).Margin(0, 14)
-				}
-				row := ui.ButtonBase(c).FillWidth().Padding(10, 14).Gap(10).AlignItems(ui.Center).
-					Label("查看 " + info.Name)
-				if row.Hovered() {
-					row.Background(p.MenuHover)
-				}
-				row.Children(func() {
-					ui.Icon(c, icon("package")).FontSize(16).TextColor(p.TextMuted)
-					ui.Column(c).Grow(1).Gap(2).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, info.Name).FontSize(13).FontWeight(500).TextColor(p.Text)
-							pBadge(c, "本机", p.TextMuted)
-							ui.Text(c, info.Version).FontSize(10).TextColor(p.TextSubtle)
-						})
-						if info.Description != "" {
-							ui.Text(c, info.Description).FontSize(11).TextColor(p.TextMuted).SingleLine()
-						}
-					})
-					ui.Text(c, "查看文档").FontSize(11).TextColor(p.TextSubtle)
-					ui.Icon(c, icon("chevron-right")).FontSize(13).TextColor(p.TextSubtle)
-				})
-				row.OnClick(func() { a.openSkillDocument(info) })
-			}
-		})
-	})
-}
-
-func (a *App) mcpPage(c *ui.Context) {
-	p := a.style(c)
-	a.settingsPage(c, "MCP", func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			search := a.pInput(c, &a.mcpQuery, "搜索 MCP 服务器", "搜索 MCP 服务器")
-			search.Grow(1).Height(30)
-			pBadge(c, "MCP 1", p.TextMuted)
-			pButton(c, "添加服务器", "plus", buttonSecondary, func() {
-				a.mcpMessage = "MCP 服务器通过工具注册表接入；把配置放进插件目录即可在下次扫描时加载。"
-			})
-		})
-		if a.mcpMessage != "" {
-			ui.Text(c, a.mcpMessage).FontSize(11).TextColor(p.TextMuted)
-		}
-		enabled := a.settingBool("mcp.automations.enabled", true)
-		a.settingsGroup(c, "已安装",
-			settingsRowSpec{label: "poietica-automations", desc: "内置 · 自动化引擎 · stdio", control: func() {
-				toggle := ui.Switch(c, &enabled).Size(40, 22).Label("启用 poietica-automations")
-				if toggle.Changed() {
-					_ = a.store.SetSetting("mcp.automations.enabled", strconv.FormatBool(enabled))
-				}
-			}},
-		)
-		a.pCard(c, 16, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, icon("plug")).FontSize(16).TextColor(p.TextMuted)
-				ui.Text(c, "还没有其他 MCP 服务器").FontSize(13).FontWeight(500).TextColor(p.Text)
-			})
-			ui.Text(c, "MCP 客户端是工具注册表的扩展点：服务器提供的工具会进入与内置工具相同的权限与审批管线。").
-				FontSize(12).TextColor(p.TextMuted)
-		})
 	})
 }
 

@@ -175,7 +175,9 @@ func (m *Module) Submit(ctx context.Context, id contract.ThreadID, text string) 
 	if err != nil {
 		return err
 	}
-	return sess.Submit(ctx, session.TurnInput{Text: text, Mode: thread.Mode})
+	return sess.Submit(ctx, session.TurnInput{
+		Text: text, Mode: thread.Mode, Workspace: string(thread.Workspace),
+	})
 }
 
 func boolInt(b bool) int {

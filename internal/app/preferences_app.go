@@ -59,6 +59,9 @@ func (a *App) prefString(key, legacyKey, def string) string {
 // renderSettingsPage draws a migrated settings page. It reports false for a
 // section this build has not migrated, so the caller can use the legacy page.
 func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
+	if a.renderIntegrationsPage(c, section) {
+		return true
+	}
 	if a.prefs == nil || !preferences.Handles(section) {
 		return false
 	}

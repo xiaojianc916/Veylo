@@ -69,20 +69,6 @@ func (a *App) view(c *ui.Context) {
 					}).Fill()
 					return
 				}
-				if a.settingsDockVisible() {
-					ui.Split(c, &a.dock.Width, func() {
-						a.mainArea(c, p, leftGap, true)
-					}, func() {
-						ui.Box(c).Fill().Padding(0, 8, 8, 0).Background(p.Chrome).Children(func() {
-							a.skillDocumentPane(c)
-						})
-					}).SplitGap(8).SplitSecond().SplitLimits(ui.SplitLimits{
-						FirstMin:  dockMainMinWidth,
-						SecondMin: dockMinWidth,
-						SecondMax: dockMaxWidth,
-					}).Fill()
-					return
-				}
 				a.mainArea(c, p, leftGap, false)
 			})
 		})
@@ -147,7 +133,7 @@ func (a *App) main(c *ui.Context) {
 				}
 			case r.Match("/plugins"):
 				r.Title("插件")
-				a.pluginsPage(c)
+				a.integrationsNewPage(c, "plugins")
 			case r.Match("/plugins/panel/{plugin}/{panel}"):
 				r.Title("插件面板")
 				a.pluginPanel(c, r.Param("plugin"), r.Param("panel"))

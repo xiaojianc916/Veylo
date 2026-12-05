@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +23,8 @@ type scriptedProvider struct {
 	calls int
 	// scripts is consumed in order; the last one repeats.
 	scripts []func() llm.Stream
+	// last is the request of the most recent call.
+	last llm.Request
 }
 
 func (p *scriptedProvider) Family() llm.Family { return core.FamilyOpenAIChat }
@@ -30,7 +33,8 @@ func (p *scriptedProvider) Models(context.Context) ([]llm.ModelInfo, error) {
 	return []llm.ModelInfo{{ID: "test"}}, nil
 }
 
-func (p *scriptedProvider) Stream(context.Context, llm.Request) (llm.Stream, error) {
+func (p *scriptedProvider) Stream(_ context.Context, req llm.Request) (llm.Stream, error) {
+	p.last = req
 	idx := p.calls
 	if idx >= len(p.scripts) {
 		idx = len(p.scripts) - 1
@@ -78,6 +82,11 @@ func toolStream(name, args string) func() llm.Stream {
 
 func setupTurn(t *testing.T, provider llm.Provider, tools []tool.Tool, mode string) (*session.Actor, *mockRules) {
 	t.Helper()
+	return setupTurnWith(t, provider, tools, mode, nil)
+}
+
+func setupTurnWith(t *testing.T, provider llm.Provider, tools []tool.Tool, mode string, configure func(*loop.Deps)) (*session.Actor, *mockRules) {
+	t.Helper()
 	mem := store.NewMemory()
 	reg := tool.NewRegistry()
 	for _, tl := range tools {
@@ -91,7 +100,7 @@ func setupTurn(t *testing.T, provider llm.Provider, tools []tool.Tool, mode stri
 	wiring := exec.Deps{Emit: func(ctx context.Context, events []core.SessionEvent) error {
 		return actor.Append(ctx, events...)
 	}}
-	runner := loop.New(loop.Deps{
+	deps := loop.Deps{
 		Provider: provider,
 		Model:    llm.ModelInfo{ID: "test", ContextWindow: 100000, MaxOutput: 4096},
 		ToolSet:  set,
@@ -99,7 +108,11 @@ func setupTurn(t *testing.T, provider llm.Provider, tools []tool.Tool, mode stri
 		Rules:    &mockRules{},
 		Bounds:   policy.Boundaries{WorkspaceRoot: t.TempDir()},
 		System:   "you are a test agent",
-	})
+	}
+	if configure != nil {
+		configure(&deps)
+	}
+	runner := loop.New(deps)
 	a, err := session.NewActor(context.Background(), session.ActorDeps{Log: mem, Runner: runner}, core.NewSessionID())
 	if err != nil {
 		t.Fatalf("NewActor: %v", err)
@@ -251,5 +264,28 @@ func TestOpaqueIsStoredWithTheMessage(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("opaque part not stored: %+v", snap.Messages[1].Parts)
+	}
+}
+
+type fakeSkills struct{}
+
+func (fakeSkills) Listing(workspace string) string {
+	if workspace == "w" {
+		return "Available skills.\n- review: Review a change"
+	}
+	return ""
+}
+
+func TestSkillListingEntersThePrompt(t *testing.T) {
+	p := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
+	actor, _ := setupTurnWith(t, p, nil, "ask", func(d *loop.Deps) {
+		d.Skills = fakeSkills{}
+	})
+	if err := actor.Submit(context.Background(), session.TurnInput{Text: "hi", Workspace: "w"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, actor)
+	if !strings.Contains(p.last.System, "review: Review a change") {
+		t.Fatalf("skill listing missing from system prompt: %q", p.last.System)
 	}
 }

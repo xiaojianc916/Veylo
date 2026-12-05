@@ -54,7 +54,8 @@ package has tests; the runtime runs end to end with fake providers.
 
 Not done:
 
-- Instruction/memory/skill prompt sources (they belong to features).
+- Instruction/memory prompt sources (skills now come from
+  `features/integrations` through `prompt.SkillSource`).
 - ask/plan/task/todo/skill/memory/web builtin tools.
 - Per-provider rate limits and schema-dialect conversion.
 - Compaction using a `compact` role model (the loop accepts a summarizer
@@ -105,6 +106,23 @@ Started:
   preview, changed-file list + diff, command output + input) with a trust
   banner. Tested with real directories, a git repository and command
   execution.
+- `features/integrations`: the management surface for extensions. Plugins are
+  listed through a headless `PluginSource` port (the app adapts the legacy
+  goja manager), with enable/disable, reload, reload-all, official settings and
+  permissions. MCP servers live in `integration_mcp_servers` with validated
+  `[a-z0-9-]{1,24}` names, args/env JSON, enable state, live status from the
+  runtime, one-time import from `mcp.servers`, and a mirror back to the legacy
+  engine. Skills are discovered from `<data>/skills` and the workspace's
+  `.zcode`, `.claude`, `.agents` and `.poietica` roots, support `SKILL.md`
+  folders and flat Markdown, persist per-path enable state in
+  `integration_skill_state`, and feed the new runtime's system prompt through
+  `prompt.SkillSource`. Subagents are discovered from the built-ins plus user
+  and workspace Markdown definitions (frontmatter name/description/model/mode/
+  tools/max_steps/read_only/background). `/settings/plugins`,
+  `/settings/skills`, `/settings/mcp`, `/settings/subagents` and the
+  standalone `/plugins` page now render this module; the old plugin/skills/MCP
+  pages and the skill-document dock are gone. Tested with SQLite, temporary
+  skill/agent trees, a fake plugin source and the app pages.
 - `features/preferences`: declares this build's settings in `base/setting`
   (appearance mode/contrast/follow-accent, default workspace, delete
   confirmation, notifications, archived visibility), generates the pages with
@@ -130,10 +148,11 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `integrations`; the legacy pages (settings, plugins, automations, review,
-terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
-engine, so the "App god object gone" criterion is not met and the old packages
-remain. Locales are still absent.
+All seven planned feature slices now exist. The legacy pages that remain are
+the unmigrated settings sections, the plugin *panel* renderer (P5's
+`plugin/view`), the dock, and the old `/threads/{id}` transcript; they still run
+on the legacy engine, so the "App god object gone" criterion is not met and the
+old packages remain. Locales are still absent.
 
 ## P5 — extensions
 
@@ -145,7 +164,7 @@ legacy goja plugin host still ships in the app.
 
 - `go vet ./...`: green.
 - `go test ./...`: green.
-- `go run ./scripts/archcheck`: green with 53 baselined legacy violations.
+- `go run ./scripts/archcheck`: green with 51 baselined legacy violations.
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
@@ -153,9 +172,9 @@ legacy goja plugin host still ships in the app.
 
 ## What to do next, in order
 
-1. `features/conversation`: SQLite `EventLog`, snapshot/draft stores, threads
-   table, module contract, interactor, service, and the timeline/composer views
-   on `ui/comp`; switch the app to the new agent at the same time.
+1. Decompose `App`: move the remaining legacy settings pages, dock, plugin panel
+   renderer and old transcript off `App`, then delete the legacy engine and
+   packages.
 2. Move the remaining feature slices out of `internal/app`, one at a time, with
    `archcheck` guarding the boundaries; delete the legacy packages and remove
    their baseline entries.

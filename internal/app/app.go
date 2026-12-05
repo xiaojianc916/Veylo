@@ -33,6 +33,8 @@ import (
 	automationview "poietica/internal/features/automation/view"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
+	"poietica/internal/features/integrations"
+	integrationsview "poietica/internal/features/integrations/view"
 	"poietica/internal/features/models"
 	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
@@ -135,6 +137,12 @@ type App struct {
 	wsRunning      bool
 	wsLoaded       bool
 	wsLoading      bool
+
+	// Integrations feature.
+	integrations *integrations.Module
+	intView      integrationsview.Model
+	intLoaded    map[string]bool
+	intLoading   map[string]bool
 
 	// Usage feature.
 	usageMod        *usage.Module
@@ -243,11 +251,6 @@ type App struct {
 	pluginMessage string
 	pluginError   string
 
-	skillQuery      string
-	skillMessage    string
-	skillDoc        *skillDocument
-	mcpQuery        string
-	mcpMessage      string
 	wbLogin         *wbLoginView
 	wbLoginOpen     bool
 	wbError         string
@@ -341,6 +344,8 @@ func New(opts Options) (*App, error) {
 		questionOther:      map[string]*string{},
 		questionSkip:       map[string]bool{},
 		automationRunning:  map[string]bool{},
+		intLoaded:          map[string]bool{},
+		intLoading:         map[string]bool{},
 		expandedGroups:     map[string]bool{},
 		automationDaily:    "09:00",
 		automationInterval: 60,

@@ -24,6 +24,8 @@ type TurnInput struct {
 	Text  string
 	Model string
 	Mode  string
+	// Workspace scopes prompt sources such as skills.
+	Workspace string
 	// Turn is set by the actor before the runner starts; runners use it when
 	// they append events.
 	Turn core.TurnID

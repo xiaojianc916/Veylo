@@ -1,0 +1,160 @@
+package view_test
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"poietica/internal/features/integrations/view"
+)
+
+func TestPluginsPage(t *testing.T) {
+	m := &view.Model{Plugins: []view.Plugin{
+		{ID: "workbuddy", Name: "WorkBuddy 反向代理", Version: "1.0.0", Description: "Official proxy",
+			Official: true, Enabled: true, Loaded: true, Settings: "/settings/proxy"},
+		{ID: "hello", Name: "Hello Panel", Version: "0.1.0", Description: "A runtime plugin",
+			Enabled: true, Loaded: true, Permissions: []string{"tools"}, Tools: 1, Commands: 2, Panels: 1},
+	}}
+	tt := ui.NewTester(m.PluginsPage, 1000, 900)
+	for _, want := range []string{"插件", "官方内置", "运行时插件", "WorkBuddy 反向代理", "Hello Panel", "1 个工具 · 2 个命令 · 1 个面板"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("重载"); err != nil {
+		t.Fatalf("Click reload: %v", err)
+	}
+	tt.Frame()
+}
+
+func TestPluginCallbacks(t *testing.T) {
+	m := &view.Model{Plugins: []view.Plugin{{ID: "hello", Name: "Hello", Enabled: true, Loaded: true}}}
+	reloaded := ""
+	enabled := false
+	m.OnPluginReload = func(id string) { reloaded = id }
+	m.OnPluginToggle = func(id string, on bool) { enabled = on }
+	tt := ui.NewTester(m.PluginsPage, 900, 700)
+	if err := tt.Click("重载"); err != nil {
+		t.Fatalf("Click reload: %v", err)
+	}
+	tt.Frame()
+	if reloaded != "hello" {
+		t.Fatalf("reloaded = %q", reloaded)
+	}
+	if err := tt.Click("启用 Hello"); err != nil {
+		t.Fatalf("Click toggle: %v", err)
+	}
+	tt.Frame()
+	if enabled {
+		t.Fatalf("toggle should turn the plugin off")
+	}
+}
+
+func TestSkillsPage(t *testing.T) {
+	m := &view.Model{Skills: []view.Skill{
+		{Name: "review", Description: "Review a change", Path: "/u/review/SKILL.md", Source: "user",
+			Enabled: true, Tools: []string{"read_file"}, Content: "Read the diff."},
+		{Name: "deploy", Description: "Ship it", Path: "/w/.poietica/skills/deploy.md", Source: "workspace", Enabled: true},
+	}}
+	tt := ui.NewTester(m.SkillsPage, 1000, 900)
+	for _, want := range []string{"技能", "2 个技能", "review", "deploy", "用户", "工作区"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("查看"); err != nil {
+		t.Fatalf("Click view: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("Read the diff.") || !tt.HasText("/u/review/SKILL.md") {
+		t.Fatalf("detail missing: %q", tt.Texts())
+	}
+}
+
+func TestSkillsFilterAndToggle(t *testing.T) {
+	m := &view.Model{Skills: []view.Skill{
+		{Name: "review", Description: "Review", Path: "/a", Enabled: true},
+		{Name: "deploy", Description: "Ship", Path: "/b", Enabled: true},
+	}}
+	toggled := ""
+	m.OnSkillToggle = func(path string, on bool) { toggled = path }
+	tt := ui.NewTester(m.SkillsPage, 900, 800)
+	if err := tt.Click("启用技能 deploy"); err != nil {
+		t.Fatalf("Click toggle: %v", err)
+	}
+	tt.Frame()
+	if toggled != "/b" {
+		t.Fatalf("toggled = %q", toggled)
+	}
+	m.SkillQuery = "ship"
+	tt.Frame()
+	if tt.HasText("review") || !tt.HasText("deploy") {
+		t.Fatalf("filter texts = %q", tt.Texts())
+	}
+}
+
+func TestMCPPageAndForm(t *testing.T) {
+	m := &view.Model{Servers: []view.MCPServer{
+		{ID: "s1", Name: "github", Command: "npx", Args: []string{"-y", "server"}, Enabled: true,
+			Connected: true, Tools: 3, Env: map[string]string{"TOKEN": "x"}},
+		{ID: "s2", Name: "local", Command: "local-mcp", Enabled: false},
+	}}
+	tt := ui.NewTester(m.MCPPage, 1000, 900)
+	for _, want := range []string{"MCP", "github", "已连接 · 3 个工具", "local", "已停用", "环境变量 TOKEN"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	edited := ""
+	m.OnMCPEdit = func(id string) { edited = id }
+	if err := tt.Click("编辑"); err != nil {
+		t.Fatalf("Click edit: %v", err)
+	}
+	tt.Frame()
+	if edited != "s1" {
+		t.Fatalf("edited = %q", edited)
+	}
+}
+
+func TestMCPFormSaves(t *testing.T) {
+	m := &view.Model{MCPFormOpen: true, MCPForm: view.MCPForm{
+		ID: "s1", Name: "github", Command: "npx", Args: "-y\nserver", Env: "TOKEN=x", Enabled: true,
+	}}
+	var saved view.MCPForm
+	m.OnMCPSave = func(form view.MCPForm) { saved = form }
+	tt := ui.NewTester(m.MCPPage, 1000, 1000)
+	for _, want := range []string{"编辑 MCP 服务器", "名称", "命令", "参数", "环境变量", "保存"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("保存"); err != nil {
+		t.Fatalf("Click save: %v", err)
+	}
+	tt.Frame()
+	if saved.ID != "s1" || saved.Name != "github" || saved.Command != "npx" || saved.Args != "-y\nserver" || saved.Env != "TOKEN=x" {
+		t.Fatalf("saved = %+v", saved)
+	}
+}
+
+func TestAgentsPage(t *testing.T) {
+	m := &view.Model{Agents: []view.Agent{
+		{Name: "Explore", Description: "Read-only investigation", Source: "built-in", ReadOnly: true,
+			Tools: []string{"read_file"}, MaxSteps: 10, SystemPrompt: "You explore."},
+		{Name: "tester", Description: "Runs tests", Source: "workspace", Model: "fast", Mode: "plan",
+			Path: "/w/.poietica/agents/tester.md", Background: true, SystemPrompt: "You test."},
+	}}
+	tt := ui.NewTester(m.AgentsPage, 1000, 900)
+	for _, want := range []string{"子代理", "2 个子代理", "Explore", "tester", "内置", "只读", "后台", "模型 fast", "模式 plan"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("查看提示词"); err != nil {
+		t.Fatalf("Click prompt: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("You explore.") {
+		t.Fatalf("prompt missing: %q", tt.Texts())
+	}
+}
