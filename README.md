@@ -7,12 +7,6 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 旧项目 `D:\xiaojianc\poietica` 只作为产品与视觉参考，未被修改；新项目位于本目录，
 没有沿用旧的 Electron 三进程、微内核装配或构建期功能拼装。
 
-| 首页 | 对话 |
-| --- | --- |
-| ![Home](docs/home.png) | ![Conversation](docs/conversation.png) |
-| **设置** | **模型** |
-| ![Settings](docs/settings.png) | ![Models](docs/models.png) |
-
 ---
 
 ## 特性
@@ -44,8 +38,6 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
   显示为官方内置，设置入口是「反向代理」。浏览器登录 WorkBuddy 账号、查看积分与
   每日签到、首选账号与冷却轮换，并在本机注册一个只监听 loopback 的 OpenAI 兼容
   反代；对话模型自动写回「模型」页。详见 [docs/WORKBUDDY.md](docs/WORKBUDDY.md)。
-
-  ![反向代理](docs/workbuddy.png)
 - **自动化**：按间隔或每天在指定项目里新建对话并执行提示词，可启停、立即运行、查看上次/下次时间。
 - **本地数据**：SQLite（线程、消息、run、审批、用量、provider、插件状态、自动化）。
 - **工作区工具页**：git 状态与 diff 审查、非交互命令运行器、用量统计。
