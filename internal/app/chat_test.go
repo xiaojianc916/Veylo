@@ -13,6 +13,7 @@ import (
 	"poietica/internal/base/bus"
 	"poietica/internal/contract"
 	"poietica/internal/domain"
+	"poietica/internal/features/preferences"
 )
 
 // scriptedStream is a fake model response.
@@ -46,6 +47,7 @@ func (p *chatProvider) Stream(context.Context, llm.Request) (llm.Stream, error) 
 		text = p.replies[0]
 		p.replies = p.replies[1:]
 	}
+
 	return &scriptedStream{chunks: []llm.Chunk{{Kind: llm.StreamText, Text: text}}}, nil
 }
 
@@ -191,5 +193,69 @@ func TestUsagePageAndBadgeUseNewRecords(t *testing.T) {
 	tt = ui.NewTester(a.View(), 1200, 800)
 	if !tt.HasText("今日 2.0k tokens") {
 		t.Fatalf("badge missing: %q", tt.Texts())
+	}
+}
+
+func TestMigratedSettingsPages(t *testing.T) {
+	a := newTestApp(t)
+	a.router.Push("/settings/general")
+	tt := ui.NewTester(a.View(), 1280, 820)
+	for _, want := range []string{"工作区、确认与通知", "默认工作区", "删除前确认"} {
+		if !tt.HasText(want) {
+			t.Errorf("general missing %q in %q", want, tt.Texts())
+		}
+	}
+	a.router.Push("/settings/appearance")
+	tt.Frame()
+	for _, want := range []string{"外观", "主题", "浅色预览", "深色预览"} {
+		if !tt.HasText(want) {
+			t.Errorf("appearance missing %q in %q", want, tt.Texts())
+		}
+	}
+	a.router.Push("/settings/about")
+	tt.Frame()
+	if !tt.HasText("关于") || !tt.HasText("MyGo Native UI") {
+		t.Fatalf("about texts = %q", tt.Texts())
+	}
+	// Unmigrated sections still use the legacy settings page.
+	a.router.Push("/settings/providers")
+	tt.Frame()
+	if !tt.HasText("模型设置") {
+		t.Fatalf("legacy providers page missing: %q", tt.Texts())
+	}
+}
+
+func TestAppearancePreferenceDrivesTheTheme(t *testing.T) {
+	a := newTestApp(t)
+	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyTheme, "dark"); err != nil {
+		t.Fatalf("SetUser: %v", err)
+	}
+	mode, _, follow := a.appearancePrefs()
+	if mode != "dark" || !follow {
+		t.Fatalf("appearance = %q, %v", mode, follow)
+	}
+}
+
+func TestMigratedPreferencesDriveConsumers(t *testing.T) {
+	a := newTestApp(t)
+	ctx := context.Background()
+	if err := a.settingsStore.SetUser(ctx, preferences.KeyWorkspace, "/tmp/preferred"); err != nil {
+		t.Fatalf("SetUser workspace: %v", err)
+	}
+	if got := a.defaultWorkspace(); got != "/tmp/preferred" {
+		t.Fatalf("defaultWorkspace = %q", got)
+	}
+	if err := a.settingsStore.SetUser(ctx, preferences.KeyShowArchived, true); err != nil {
+		t.Fatalf("SetUser archived: %v", err)
+	}
+	a.preferencesChanged(preferences.KeyShowArchived)
+	if !a.showArchived {
+		t.Fatal("showArchived not applied")
+	}
+	if err := a.settingsStore.SetUser(ctx, preferences.KeyConfirmDelete, false); err != nil {
+		t.Fatalf("SetUser confirm: %v", err)
+	}
+	if a.prefBool(preferences.KeyConfirmDelete, "confirm.delete", true) {
+		t.Fatal("confirm_delete preference not read")
 	}
 }

@@ -19,10 +19,12 @@ import (
 	"poietica/internal/agent/tools"
 	"poietica/internal/base/bus"
 	"poietica/internal/base/db"
+	"poietica/internal/base/setting"
 	"poietica/internal/contract"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
+	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
 	"poietica/internal/ui/theme"
 )
@@ -95,6 +97,7 @@ func (a *App) initChat() {
 
 	migrations := append(conversation.Migrations(), models.Migrations()...)
 	migrations = append(migrations, usage.Migrations()...)
+	migrations = append(migrations, setting.Migrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -110,6 +113,21 @@ func (a *App) initChat() {
 	a.convDB = convDB
 	a.convBus = bus.New()
 	a.convBroker = newChatBroker()
+	a.settingsReg = setting.NewRegistry()
+	a.settingsStore = setting.NewStore(a.settingsReg, convDB.DB)
+	a.prefs = preferences.New(preferences.Deps{
+		Registry: a.settingsReg, Store: a.settingsStore,
+		Themes: a.uiTheme, Version: a.opts.Version, DataDir: a.paths.Dir,
+		Legacy:    legacyPreferences{a: a},
+		OnChanged: a.preferencesChanged,
+	})
+	if err := a.prefs.Register(); err != nil {
+		a.logger.Warn("register preferences", "err", err)
+	}
+	a.settingsReg.Freeze()
+	if err := a.prefs.Start(context.Background()); err != nil {
+		a.logger.Warn("start preferences module", "err", err)
+	}
 	a.models = models.New(models.Deps{
 		DB: convDB.DB, Secrets: a.secrets, Bus: a.convBus,
 		Legacy: legacyModels{a: a},
@@ -141,6 +159,7 @@ func (a *App) initChat() {
 	if err := a.usageMod.Start(context.Background()); err != nil {
 		a.logger.Warn("start usage module", "err", err)
 	}
+	a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
 	a.refreshUsageNew()
 	a.initChatView()
 	a.reloadConvThreads()
@@ -298,8 +317,8 @@ func (a *App) reloadConvThreads() {
 	a.convThreads = list
 }
 
-// chatThemeInputs builds the resolver inputs for the new surface from the
-// appearance setting, the system appearance and the desktop preferences.
+// chatThemeInputs builds the resolver inputs for the new surfaces from the
+// preferences module, the system appearance and the desktop preferences.
 func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 	in := theme.Inputs{
 		SystemDark: c.Theme().Dark,
@@ -307,8 +326,8 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 		LightID:    theme.DefaultThemeID,
 		DarkID:     theme.DefaultThemeID,
 	}
-	appearance, _ := a.store.GetSetting("appearance.theme")
-	switch appearance {
+	mode, contrast, follow := a.appearancePrefs()
+	switch mode {
 	case "light":
 		in.Mode = theme.ModeLight
 	case "dark":
@@ -316,7 +335,32 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 	default:
 		in.Mode = theme.ModeSystem
 	}
+	switch contrast {
+	case "on":
+		in.HighContrast = theme.HCOn
+	case "off":
+		in.HighContrast = theme.HCOff
+	default:
+		in.HighContrast = theme.HCSystem
+	}
+	in.FollowSystemAccent = follow
 	return in
+}
+
+// appearancePrefs reads the migrated appearance settings, falling back to the
+// legacy store during the transition.
+func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
+	mode, contrast, follow = "system", "system", true
+	if a.prefs != nil {
+		if m, c, f, err := a.prefs.Appearance(context.Background()); err == nil {
+			return m, c, f
+		}
+	}
+	value, _ := a.store.GetSetting("appearance.theme")
+	if value == "light" || value == "dark" {
+		mode = value
+	}
+	return mode, contrast, follow
 }
 
 // chatHome renders the new-chat page.

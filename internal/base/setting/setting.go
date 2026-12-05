@@ -247,14 +247,14 @@ func Migrations() []db.Migration {
 	return []db.Migration{{
 		Module:  "setting",
 		Version: 1,
-		Name:    "settings and workspace confirmations",
+		Name:    "settings and workspace confirmations (app_ prefix avoids the legacy settings table)",
 		SQL: `
-CREATE TABLE IF NOT EXISTS settings (
+CREATE TABLE IF NOT EXISTS app_settings (
 	key        TEXT PRIMARY KEY,
 	value      TEXT NOT NULL,
 	updated_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS setting_workspace_confirm (
+CREATE TABLE IF NOT EXISTS app_setting_workspace_confirm (
 	root         TEXT PRIMARY KEY,
 	hash         TEXT NOT NULL,
 	confirmed_at INTEGER NOT NULL
@@ -311,7 +311,7 @@ func (s *Store) SetUser(ctx context.Context, key string, value any) error {
 		return err
 	}
 	_, err = s.db.Write().ExecContext(ctx,
-		`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+		`INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
 		key, string(b), time.Now().Unix())
 	return db.Classify(err)
@@ -319,13 +319,13 @@ func (s *Store) SetUser(ctx context.Context, key string, value any) error {
 
 // ResetUser removes the user value, restoring the default.
 func (s *Store) ResetUser(ctx context.Context, key string) error {
-	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, key)
+	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM app_settings WHERE key = ?`, key)
 	return db.Classify(err)
 }
 
 func (s *Store) rawUser(ctx context.Context, key string) (string, error) {
 	var v string
-	err := s.db.Read().QueryRowContext(ctx, `SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
+	err := s.db.Read().QueryRowContext(ctx, `SELECT value FROM app_settings WHERE key = ?`, key).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -402,7 +402,7 @@ func (s *Store) ConfirmWorkspace(ctx context.Context, ws Workspace) error {
 		return nil
 	}
 	_, err = s.db.Write().ExecContext(ctx,
-		`INSERT INTO setting_workspace_confirm (root, hash, confirmed_at) VALUES (?, ?, ?)
+		`INSERT INTO app_setting_workspace_confirm (root, hash, confirmed_at) VALUES (?, ?, ?)
 		 ON CONFLICT(root) DO UPDATE SET hash = excluded.hash, confirmed_at = excluded.confirmed_at`,
 		ws.Root, hash, time.Now().Unix())
 	return db.Classify(err)
@@ -417,7 +417,7 @@ func (s *Store) WorkspaceConfirmed(ctx context.Context, ws Workspace) (bool, err
 	}
 	var stored string
 	err = s.db.Read().QueryRowContext(ctx,
-		`SELECT hash FROM setting_workspace_confirm WHERE root = ?`, ws.Root).Scan(&stored)
+		`SELECT hash FROM app_setting_workspace_confirm WHERE root = ?`, ws.Root).Scan(&stored)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -463,7 +463,7 @@ func (s *Store) Resolve(ctx context.Context, ws Workspace) (map[string]any, Warn
 	for _, d := range defs {
 		out[d.Key] = d.Default
 	}
-	rows, err := s.db.Read().QueryContext(ctx, `SELECT key, value FROM settings`)
+	rows, err := s.db.Read().QueryContext(ctx, `SELECT key, value FROM app_settings`)
 	if err != nil {
 		return nil, Warnings{}, db.Classify(err)
 	}

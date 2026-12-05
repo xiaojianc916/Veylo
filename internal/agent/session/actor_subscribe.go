@@ -33,18 +33,36 @@ type Subscription struct {
 	latestOnly bool
 	lastLive   uint64
 	closed     bool
+	notify     chan struct{}
 }
 
 // Subscribe opens a subscription.
 func (a *Actor) Subscribe(opts SubOptions) *Subscription {
-	sub := &Subscription{actor: a, cursor: opts.From, latestOnly: opts.LatestOnly}
+	sub := &Subscription{
+		actor: a, cursor: opts.From, latestOnly: opts.LatestOnly,
+		notify: make(chan struct{}, 1),
+	}
 	if opts.LatestOnly {
 		sub.cursor = 0
 		if head, err := a.deps.Log.Head(context.Background(), a.id); err == nil {
 			sub.cursor = head
 		}
 	}
+	a.mu.Lock()
+	if a.subs == nil {
+		a.subs = map[*Subscription]struct{}{}
+	}
+	a.subs[sub] = struct{}{}
+	a.mu.Unlock()
 	return sub
+}
+
+// signal wakes this subscription without blocking the actor.
+func (s *Subscription) signal() {
+	select {
+	case s.notify <- struct{}{}:
+	default:
+	}
 }
 
 // Next blocks until there is something to deliver: new persistent events, a
@@ -65,7 +83,7 @@ func (s *Subscription) Next(ctx context.Context) (Batch, error) {
 			return Batch{Events: events, Live: live}, nil
 		}
 		select {
-		case <-s.actor.notify:
+		case <-s.notify:
 			continue
 		case <-ctx.Done():
 			return Batch{}, ctx.Err()
@@ -112,8 +130,9 @@ func (s *Subscription) fetch(ctx context.Context) ([]core.SessionEvent, *LiveSta
 func (s *Subscription) Close() {
 	s.actor.mu.Lock()
 	s.closed = true
+	delete(s.actor.subs, s)
 	s.actor.mu.Unlock()
-	s.actor.wake()
+	s.signal()
 }
 
 func lastSeq(events []core.SessionEvent, fallback uint64) uint64 {

@@ -320,9 +320,9 @@ func (a *App) themePicker(c *ui.Context) {
 // applyTheme resolves appearance.theme and hands it to MyGo. It is safe
 // before App.Run.
 func (a *App) applyTheme() {
-	value, _ := a.store.GetSetting("appearance.theme")
+	mode, _, _ := a.appearancePrefs()
 	source := mygo.ThemeSystem
-	switch value {
+	switch mode {
 	case "light":
 		source = mygo.ThemeLight
 	case "dark":

@@ -61,27 +61,40 @@ func (b *Builder) Page(c *ui.Context, pageID string, title, description string) 
 	if b.State == nil {
 		b.State = NewState()
 	}
-	defs := b.Registry.DefinitionsForPage(pageID)
 	col := ui.Column(c).Gap(t.Space.Px4).Padding(t.Space.Px24)
 	col.Children(func() {
-		header := ui.Column(c).Gap(t.Space.Px2)
-		_ = header
 		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
 		if description != "" {
 			comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
-		group := ""
-		for _, def := range defs {
-			if def.Group != group {
-				group = def.Group
-				pattern.SettingsSection(c, pattern.SettingsSectionProps{
-					Title: sectionTitle(group),
-				})
-			}
-			b.row(c, def)
-		}
+		b.rows(c, pageID)
 	})
 	return col
+}
+
+// Body renders only the generated rows of a page, for pages that draw their
+// own header or preview above them.
+func (b *Builder) Body(c *ui.Context, pageID string) ui.Element {
+	t := theme.T(c)
+	if b.State == nil {
+		b.State = NewState()
+	}
+	col := ui.Column(c).Gap(t.Space.Px4)
+	col.Children(func() { b.rows(c, pageID) })
+	return col
+}
+
+// rows renders the definitions of pageID, grouped by their Group.
+func (b *Builder) rows(c *ui.Context, pageID string) {
+	defs := b.Registry.DefinitionsForPage(pageID)
+	group := ""
+	for _, def := range defs {
+		if def.Group != group {
+			group = def.Group
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: sectionTitle(group)})
+		}
+		b.row(c, def)
+	}
 }
 
 func sectionTitle(group string) string {

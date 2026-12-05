@@ -321,3 +321,27 @@ func TestForkIsIndependent(t *testing.T) {
 		t.Fatal("fork depended on the original log")
 	}
 }
+
+func TestEverySubscriberGetsAWakeup(t *testing.T) {
+	a, _ := newTestActor(t, ActorDeps{Runner: &fakeRunner{}})
+	first := a.Subscribe(SubOptions{From: 0})
+	defer first.Close()
+	second := a.Subscribe(SubOptions{From: 0})
+	defer second.Close()
+
+	if err := a.Append(context.Background(), core.SessionEvent{Type: core.TypeMessageUser,
+		Payload: must(core.MessageData{Message: core.Message{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "hi"}}}})}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	for name, sub := range map[string]*Subscription{"first": first, "second": second} {
+		batch, err := sub.Next(ctx)
+		if err != nil {
+			t.Fatalf("%s Next: %v", name, err)
+		}
+		if len(batch.Events) != 1 || batch.Events[0].Type != core.TypeMessageUser {
+			t.Fatalf("%s batch = %+v", name, batch)
+		}
+	}
+}

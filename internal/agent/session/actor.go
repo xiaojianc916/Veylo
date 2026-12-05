@@ -59,7 +59,7 @@ type Actor struct {
 	live   *LiveState
 	closed bool
 
-	notify chan struct{}
+	subs map[*Subscription]struct{}
 
 	running   bool
 	cancel    context.CancelFunc
@@ -112,7 +112,7 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 	}
 	a := &Actor{
 		id: id, deps: deps, proj: newProjState(),
-		notify:  make(chan struct{}, 1),
+		subs:    map[*Subscription]struct{}{},
 		pending: map[core.InteractionID]chan core.Response{},
 	}
 	if deps.Runner != nil {
@@ -218,12 +218,18 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	return nil
 }
 
-// wake notifies subscribers that new events or live state exist. Repeated
-// signals coalesce in the one-slot channel.
+// wake notifies every subscriber that new events or live state exist. Each
+// subscription has its own one-slot channel, so one slow reader cannot swallow
+// another's wakeup; repeated signals coalesce.
 func (a *Actor) wake() {
-	select {
-	case a.notify <- struct{}{}:
-	default:
+	a.mu.Lock()
+	subs := make([]*Subscription, 0, len(a.subs))
+	for sub := range a.subs {
+		subs = append(subs, sub)
+	}
+	a.mu.Unlock()
+	for _, sub := range subs {
+		sub.signal()
 	}
 }
 

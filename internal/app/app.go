@@ -26,11 +26,13 @@ import (
 	"poietica/internal/base/db"
 	"poietica/internal/base/logx"
 	"poietica/internal/base/secret"
+	"poietica/internal/base/setting"
 	"poietica/internal/contract"
 	"poietica/internal/domain"
 	"poietica/internal/features/conversation"
 	chatview "poietica/internal/features/conversation/view"
 	"poietica/internal/features/models"
+	"poietica/internal/features/preferences"
 	"poietica/internal/features/usage"
 	usageview "poietica/internal/features/usage/view"
 	"poietica/internal/platform"
@@ -107,6 +109,11 @@ type App struct {
 	modelProfiles []models.Profile
 	modelActiveID string
 	modelMenuOpen bool
+
+	// Preferences feature.
+	settingsReg   *setting.Registry
+	settingsStore *setting.Store
+	prefs         *preferences.Module
 
 	// Usage feature.
 	usageMod        *usage.Module
@@ -452,6 +459,9 @@ func (a *App) Close() {
 	a.workbuddy.Stop()
 	a.engine.StopAll()
 	a.closeChatSubscription()
+	if a.prefs != nil {
+		_ = a.prefs.Stop(context.Background())
+	}
 	if a.usageMod != nil {
 		_ = a.usageMod.Stop(context.Background())
 	}
@@ -926,7 +936,8 @@ func (a *App) onEngineEvent(threadID string) {
 				// completion may change the usage page
 				a.refreshUsage()
 			}
-			if a.threadID == threadID && a.settingBool("notify.on_complete", true) && a.win != nil &&
+			if a.threadID == threadID && a.prefBool(preferences.KeyNotifyDone, "notify.on_complete", true) &&
+				a.prefBool(preferences.KeyNotifySystem, "notify.system", true) && a.win != nil &&
 				!a.win.IsFocused() && mygo.NotificationsSupported() {
 				_ = mygo.NewNotification(mygo.NotificationOptions{
 					Title: "对话已完成",
@@ -982,8 +993,7 @@ func (a *App) defaultWorkspace() string {
 	if a.threadID != "" && a.thread.Workspace != "" {
 		return a.thread.Workspace
 	}
-	ws, _ := a.store.GetSetting("default_workspace")
-	return ws
+	return a.prefString(preferences.KeyWorkspace, "default_workspace", "")
 }
 
 // BeforeTool implements agent.ToolHooks through runtime plugin hooks.

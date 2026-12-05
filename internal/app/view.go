@@ -14,6 +14,7 @@ import (
 	"poietica/internal/agent"
 	"poietica/internal/contract"
 	"poietica/internal/domain"
+	"poietica/internal/features/preferences"
 )
 
 const contentWidth = 768
@@ -141,7 +142,9 @@ func (a *App) main(c *ui.Context) {
 				a.conversation(c)
 			case r.Match("/settings/{section...}"):
 				r.Title("设置")
-				a.settings(c, r.Param("section"))
+				if !a.renderSettingsPage(c, r.Param("section")) {
+					a.settings(c, r.Param("section"))
+				}
 			case r.Match("/plugins"):
 				r.Title("插件")
 				a.pluginsPage(c)
@@ -1154,7 +1157,7 @@ func (a *App) applyPending() {
 	case "export":
 		a.ExportThread(act.id)
 	case "delete":
-		if !a.settingBool("confirm.delete", true) {
+		if !a.prefBool(preferences.KeyConfirmDelete, "confirm.delete", true) {
 			a.DeleteThread(act.id)
 			return
 		}

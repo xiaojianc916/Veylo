@@ -90,6 +90,16 @@ Started:
   it the main role; an idle open thread is reopened so its next turn uses it.
   Tested with a real SQLite database, an in-memory keychain and the picker
   component.
+- `features/preferences`: declares this build's settings in `base/setting`
+  (appearance mode/contrast/follow-accent, default workspace, delete
+  confirmation, notifications, archived visibility), generates the pages with
+  `workbench/settingsui`, and adds a custom appearance page with live light/dark
+  previews and an about page. Legacy values are imported once. `/settings/
+  general`, `/settings/appearance`, `/settings/advanced` and `/settings/about`
+  now render this module; the appearance values feed the theme resolver and the
+  native appearance, the workspace default feeds new chats, and delete /
+  notification / archived preferences are read by the app. Other settings
+  sections still use the legacy page.
 - `features/usage`: `usage_records` keyed by (thread, turn), fed by
   `contract.TurnFinished` (conversation publishes it for every ended turn) and
   backfilled from the event log plus the legacy usage table; prices come from
@@ -105,7 +115,7 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-Not started: `workspace`, `automation`, `integrations`, `preferences`; the legacy pages (settings, plugins, automations, review,
+Not started: `workspace`, `automation`, `integrations`; the legacy pages (settings, plugins, automations, review,
 terminal, dock and the old `/threads/{id}` transcript) still run on the legacy
 engine, so the "App god object gone" criterion is not met and the old packages
 remain. Locales are still absent.
