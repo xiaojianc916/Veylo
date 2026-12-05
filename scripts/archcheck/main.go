@@ -204,8 +204,13 @@ func check(root string) ([]violation, error) {
 }
 
 // isStd reports whether path is a standard-library import: its first segment
-// has no dot.
+// has no dot and it does not belong to this module. The module path itself has
+// no dot, so without the second check every internal import would look
+// standard.
 func isStd(path string) bool {
+	if path == modulePath || strings.HasPrefix(path, modulePath+"/") {
+		return false
+	}
 	first, _, _ := strings.Cut(path, "/")
 	return !strings.Contains(first, ".")
 }
@@ -327,7 +332,7 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 
 	case "workbench":
 		if hasPrefix(imp, m+"/internal/ui", m+"/internal/base", m+"/internal/contract",
-			m+"/internal/locales", m+"/internal/kit") {
+			m+"/internal/locales", m+"/internal/kit", m+"/internal/workbench") {
 			return true, ""
 		}
 		if strings.HasPrefix(imp, "github.com/egoist/mygo") {
