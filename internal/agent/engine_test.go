@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"poietica/internal/agent/core"
 	"poietica/internal/agent/providers"
+	"poietica/internal/agent/session"
 	"poietica/internal/domain"
 	"poietica/internal/store"
 	"poietica/internal/tools"
@@ -355,59 +357,6 @@ func TestFollowUpQueuesAndRuns(t *testing.T) {
 	}
 }
 
-func TestCompactionBoundsContext(t *testing.T) {
-	var msgs []providers.Message
-	for i := 0; i < 12; i++ {
-		msgs = append(msgs, providers.Message{Role: "user", Content: strings.Repeat("u", 900)})
-		msgs = append(msgs, providers.Message{Role: "assistant", Content: strings.Repeat("a", 900)})
-		msgs = append(msgs, providers.Message{Role: "tool", Content: strings.Repeat("t", 2000), ToolCallID: "c", Name: "read_file"})
-	}
-	before := estimateProviderTokens(msgs)
-	out := compactProviderMessages(msgs, 6000)
-	after := estimateProviderTokens(out)
-	if after >= before {
-		t.Fatalf("compaction did not shrink: %d -> %d", before, after)
-	}
-	if len(out) > 0 && out[0].Role == "tool" {
-		t.Fatalf("compacted conversation starts with a tool result")
-	}
-}
-
-func TestPermissionDecisionTable(t *testing.T) {
-	write := tools.Tool{Name: "write", ReadOnly: false, SideEffect: "workspace", Permission: "edit", Risk: "medium", Safety: domain.SafetyWrite}
-	read := tools.Tool{Name: "read", ReadOnly: true, SideEffect: "none", Permission: "read", Risk: "low", Safety: domain.SafetyRead}
-	shell := tools.Tool{Name: "shell", ReadOnly: false, SideEffect: "system", Permission: "shell", Risk: "high", Safety: domain.SafetyShell,
-		DestructiveFunc: func(args json.RawMessage) bool { return strings.Contains(string(args), "rm -rf") }}
-	cases := []struct {
-		name string
-		mode domain.ApprovalMode
-		tool tools.Tool
-		args string
-		want Behavior
-	}{
-		{"plan read", domain.ApprovalPlan, read, `{}`, BehaviorAllow},
-		{"plan write", domain.ApprovalPlan, write, `{}`, BehaviorDeny},
-		{"build read", domain.ApprovalBuild, read, `{}`, BehaviorAllow},
-		{"build write", domain.ApprovalBuild, write, `{}`, BehaviorAsk},
-		{"edit write", domain.ApprovalEdit, write, `{}`, BehaviorAllow},
-		{"edit shell", domain.ApprovalEdit, shell, `{"command":"ls"}`, BehaviorAsk},
-		{"yolo write", domain.ApprovalYolo, write, `{}`, BehaviorAllow},
-		{"guarded safe shell", domain.ApprovalGuarded, shell, `{"command":"ls"}`, BehaviorAllow},
-		{"guarded destructive", domain.ApprovalGuarded, shell, `{"command":"rm -rf build"}`, BehaviorAsk},
-	}
-	for _, tc := range cases {
-		got := Decide(tc.mode, tc.tool, json.RawMessage(tc.args))
-		if got.Behavior != tc.want {
-			t.Errorf("%s: behavior = %s (%s), want %s", tc.name, got.Behavior, got.Reason, tc.want)
-		}
-	}
-	always := write
-	always.AlwaysAsk = true
-	if got := Decide(domain.ApprovalYolo, always, json.RawMessage(`{}`)); got.Behavior != BehaviorAsk {
-		t.Errorf("alwaysAsk in yolo = %s", got.Behavior)
-	}
-}
-
 func TestSubagentTool(t *testing.T) {
 	var mu sync.Mutex
 	round := 0
@@ -445,5 +394,39 @@ func TestSubagentTool(t *testing.T) {
 	}
 	if !strings.Contains(out, "Found the answer.") {
 		t.Fatalf("subagent output = %q", out)
+	}
+}
+
+func TestEngineRecordsSessionEvents(t *testing.T) {
+	fake := &fakeClient{respond: func(providers.Request, int) []providers.Event {
+		return []providers.Event{{Type: providers.EventText, Text: "hello"}, {Type: providers.EventDone}}
+	}}
+	e, st := newTestEngine(t, fake)
+	th := newThread(t, st, domain.ApprovalBuild)
+	if _, _, err := e.Send(th.ID, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, e, th.ID)
+	events, err := session.NewSQLiteEventStore(st.DB()).List(th.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[core.EventType]bool{
+		core.EventSessionCreated: false,
+		core.EventTurnStarted:    false,
+		core.EventModelSelected:  false,
+		core.EventModelRequest:   false,
+		core.EventModelComplete:  false,
+		core.EventTurnComplete:   false,
+	}
+	for _, ev := range events {
+		if _, ok := want[ev.Type]; ok {
+			want[ev.Type] = true
+		}
+	}
+	for typ, seen := range want {
+		if !seen {
+			t.Fatalf("event %s missing from %d events: %+v", typ, len(events), events)
+		}
 	}
 }

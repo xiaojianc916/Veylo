@@ -174,10 +174,29 @@ func (s *Store) SetThreadPinned(id string, pinned bool) error {
 }
 
 // DeleteThread removes a thread and its messages (cascade), and the side
-// conversations that belonged to it.
+// conversations that belonged to it. Runtime-owned rows keyed by session id
+// are removed explicitly because they have no foreign key to threads.
 func (s *Store) DeleteThread(id string) error {
+	for _, q := range []string{
+		`DELETE FROM session_events WHERE session_id IN (SELECT id FROM threads WHERE parent_id=? AND side=1)`,
+		`DELETE FROM session_checkpoints WHERE session_id IN (SELECT id FROM threads WHERE parent_id=? AND side=1)`,
+		`DELETE FROM runtime_tasks WHERE parent_thread IN (SELECT id FROM threads WHERE parent_id=? AND side=1)`,
+	} {
+		if _, err := s.db.Exec(q, id); err != nil {
+			return fmt.Errorf("delete side thread runtime rows: %w", err)
+		}
+	}
 	if _, err := s.db.Exec(`DELETE FROM threads WHERE parent_id=? AND side=1`, id); err != nil {
 		return fmt.Errorf("delete side threads: %w", err)
+	}
+	for _, q := range []string{
+		`DELETE FROM session_events WHERE session_id=?`,
+		`DELETE FROM session_checkpoints WHERE session_id=?`,
+		`DELETE FROM runtime_tasks WHERE parent_thread=?`,
+	} {
+		if _, err := s.db.Exec(q, id); err != nil {
+			return fmt.Errorf("delete thread runtime rows: %w", err)
+		}
 	}
 	res, err := s.db.Exec(`DELETE FROM threads WHERE id=?`, id)
 	if err != nil {

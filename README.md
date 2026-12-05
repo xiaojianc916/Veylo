@@ -74,7 +74,21 @@ go build -o poietica.exe .  # 只编译单文件
 ```
 main.go                     MyGo 窗口、菜单、日志、生命周期
 internal/app                组合根 + Native UI（shell、对话、设置、插件、审查、用量）
-internal/agent              ZCode 风格 query loop、权限、审批、队列、上下文压缩、子代理
+internal/agent              门面：Engine、live run、审批、队列、交互工具
+internal/agent/runtime      Turn 循环：上下文、流式模型、工具调度、steer、压缩
+internal/agent/core         事件、投影、Turn 状态机、工具调度器、错误分类
+internal/agent/session      事件日志、会话 fork/rewind、文件检查点
+internal/agent/execution    工具执行管线：Hook、权限、超时、artifact、读状态
+internal/agent/permission   同步策略 + 异步 broker + 持久化规则
+internal/agent/context      system/meta-user 上下文 Section、AGENTS.md、环境
+internal/agent/compact      microcompact、摘要压缩、CompactBoundary
+internal/agent/subagent     子代理定义/策略/生命周期（前台、后台、steer、通知）
+internal/agent/hooks        Pre/PostToolUse 等生命周期 Hook 与工作区信任
+internal/agent/mcp          MCP stdio 客户端与工具注册
+internal/agent/skills       提示词技能加载与 skill 工具
+internal/agent/memory       项目记忆索引、recall、提取
+internal/agent/tasks        后台任务注册表与 <task-notification>
+internal/agent/model        模型角色、重试、收集、摘要
 internal/agent/providers    OpenAI-compatible / Anthropic / Demo（流式 SSE）
 internal/tools              内置工具与工作区路径约束
 internal/plugins            goja 运行时、manifest、权限、面板、热重载
@@ -82,7 +96,8 @@ internal/store              SQLite 仓储与迁移
 internal/domain             实体与不变量
 internal/platform           数据目录、日志
 docs/ARCHITECTURE.md        分层、数据归属、插件系统、UI 组成
-docs/AGENT.md               ZCode 风格 query loop、权限、上下文、子代理
+docs/AGENT.md               Agent 运行时总览与 ZCode 对应
+docs/AGENT-ARCHITECTURE.md  Agent 完整架构（事件、Turn、工具、权限、压缩、子代理、MCP…）
 docs/UI.md                  Native UI 架构、右侧面板、首页、设置页
 docs/UI-PARITY.md           视觉令牌、几何与旧项目源码的对应表
 docs/PLUGINS.md             运行时插件作者指南

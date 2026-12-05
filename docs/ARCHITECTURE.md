@@ -211,8 +211,10 @@ workflows, not arbitrary Go rendering.
 
 ## 5. Agent runtime (ZCode-inspired)
 
-See `docs/AGENT.md` for the full loop, permission matrix, context
-management, hooks, subagents, and the ZCode mapping.
+See `docs/AGENT.md` for the runtime overview and `docs/AGENT-ARCHITECTURE.md`
+for the full design: event sourcing, turn state machine, tool scheduling,
+permission broker, context sections, compaction, subagents, hooks, MCP,
+skills, memory, background tasks, and the ZCode mapping.
 
 The agent core follows [ZCode](https://github.com/zai-org/ZCode)'s query loop
 and permission model, reimplemented in Go instead of TypeScript:

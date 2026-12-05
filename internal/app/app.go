@@ -340,6 +340,7 @@ func (a *App) StartBackground(ctx context.Context) {
 	a.closing = cancel
 	go a.plugins.StartWatcher(ctx, 2*time.Second)
 	go a.automationLoop(ctx)
+	go a.engine.ConnectMCP(ctx)
 }
 
 // Close stops runs, the watcher and the store.

@@ -5,260 +5,187 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
-	"poietica/internal/agent/providers"
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/subagent"
+	"poietica/internal/agent/tasks"
 	"poietica/internal/domain"
 	"poietica/internal/tools"
 )
 
-// taskTool is ZCode's Agent Task in miniature: a read-only subagent that
-// investigates and returns a report without polluting the main thread.
+// taskTool is ZCode's Agent tool: a delegated agent with its own definition,
+// tool policy, session, and runtime. It can run in the foreground (returning a
+// report) or in the background (returning an async handle and notifying the
+// parent when it finishes).
 func (e *Engine) taskTool() tools.Tool {
 	return tools.Tool{
 		Name: "agent_task",
-		Description: "Delegate a focused, read-only investigation to a subagent. " +
-			"It can read, list, search, diff and inspect git status, then returns a concise report. " +
-			"Use it for broad codebase questions instead of doing every search in the main thread.",
+		Description: "Delegate a self-contained task to a subagent. " +
+			"Explore is read-only investigation; general-purpose can also edit. " +
+			"The subagent has its own transcript and returns a concise report. " +
+			"Use it for broad codebase questions or independent work instead of doing every step in the main thread.",
 		Safety:     domain.SafetyRead,
 		ReadOnly:   true,
 		SideEffect: "none",
 		Permission: "task",
 		Risk:       "low",
 		MaxOutput:  32 << 10,
-		Timeout:    5 * time.Minute,
+		Timeout:    10 * time.Minute,
 		Parameters: tools.ParamSchema(map[string]any{
-			"prompt": tools.Prop("string", "The investigation to perform. Be specific about what to find and report."),
+			"prompt":            tools.Prop("string", "The task. Be specific about what to find, change, and report."),
+			"description":       tools.Prop("string", "A 3-5 word description for the task list and dock tab."),
+			"subagent_type":     tools.Prop("string", "Explore (read-only, default) or general-purpose."),
+			"run_in_background": map[string]any{"type": "boolean", "description": "Return immediately and notify the parent when the child finishes."},
 		}, "prompt"),
 		Run: func(ctx context.Context, raw json.RawMessage, env tools.Env) (string, error) {
 			var args struct {
-				Prompt string `json:"prompt"`
+				Prompt          string `json:"prompt"`
+				Description     string `json:"description"`
+				SubagentType    string `json:"subagent_type"`
+				RunInBackground bool   `json:"run_in_background"`
 			}
 			if err := json.Unmarshal(raw, &args); err != nil {
 				return "", err
 			}
-			return e.runSubagent(ctx, strings.TrimSpace(args.Prompt), env)
+			return e.runSubagent(ctx, strings.TrimSpace(args.Prompt), strings.TrimSpace(args.Description),
+				strings.TrimSpace(args.SubagentType), args.RunInBackground, env)
 		},
 	}
 }
 
-func (e *Engine) runSubagent(ctx context.Context, task string, env tools.Env) (report string, err error) {
+func (e *Engine) runSubagent(ctx context.Context, task, description, agentType string, background bool, env tools.Env) (string, error) {
 	if task == "" {
 		return "", errors.New("prompt is required")
 	}
 	if env.Depth >= 1 {
 		return "", errors.New("subagents cannot spawn subagents")
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	id := env.CallID
-	if id == "" {
-		id = domain.NewID("sa")
+	if e.subagentsMgr == nil {
+		return "", errors.New("subagent runtime is not configured")
 	}
-	session := &SubagentSession{
-		ID:             id,
-		ParentThreadID: env.ThreadID,
-		CallID:         env.CallID,
-		Title:          subagentTitle(task),
-		Task:           task,
-		Status:         SubagentRunning,
-		StartedAt:      time.Now(),
-		cancel:         cancel,
-	}
-	e.startSubagent(session)
-	defer func() {
-		cancel()
-		status := SubagentCompleted
-		if err != nil {
-			status = SubagentFailed
-			if errors.Is(err, context.Canceled) {
-				status = SubagentCancelled
-			}
+	def, ok := e.subagentDefs.Get(agentType)
+	if !ok {
+		if agentType != "" {
+			return "", fmt.Errorf("unknown subagent type %q", agentType)
 		}
-		errText := ""
-		if err != nil {
-			errText = err.Error()
-		}
-		e.finishSubagent(session, status, errText)
-	}()
-	e.appendSubagentMessage(session, SubagentMessage{Role: "user", Text: task})
-
-	profileID := env.ProfileID
-	if roleID, ok := e.store.GetSetting("model_role.subagent"); ok && roleID != "" {
-		profileID = roleID
+		def = subagent.BuiltinExplore()
 	}
-	profile, err := e.profileFor(domain.Thread{ProfileID: profileID})
-	if err != nil {
-		return "", fmt.Errorf("no model profile: %w", err)
+	if def.Background {
+		background = true
 	}
-	client, err := e.newClient(profile)
+	mode := env.Mode
+	if !mode.Valid() {
+		mode = domain.ApprovalBuild
+	}
+	mode = subagent.PermissionMode(mode, def)
+	agentID := env.CallID
+	if agentID == "" {
+		agentID = domain.NewID("agent")
+	}
+	startCtx := ctx
+	if background {
+		// A background child must outlive the parent turn that launched it.
+		startCtx = context.WithoutCancel(ctx)
+	}
+	info, err := e.subagentsMgr.Start(startCtx, subagent.RunRequest{
+		AgentID: agentID, ParentThreadID: env.ThreadID, AgentType: def.AgentType,
+		Description: description, Prompt: task, Workspace: env.Workspace,
+		ProfileID: env.ProfileID, RunID: env.RunID, Mode: mode,
+		Depth: env.Depth + 1, TraceID: core.NewTraceID(), Definition: def, Background: background,
+	})
 	if err != nil {
 		return "", err
 	}
-
-	var specs []providers.ToolSpec
-	for _, t := range e.tools.List() {
-		if !t.ReadOnly || t.Name == "agent_task" || t.Permission == "interaction" {
-			continue
-		}
-		specs = append(specs, providers.ToolSpec{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
+	if background {
+		payload, _ := json.Marshal(map[string]any{
+			"status": "async_launched", "agentId": info.ID,
+			"description": info.Description, "prompt": task,
+		})
+		return string(payload), nil
 	}
-
-	system := "You are a read-only research subagent of Poietica. " +
-		"Investigate the workspace with the available read-only tools, then report findings concisely with file paths and line numbers. " +
-		"Do not ask questions; you cannot modify files. If something is not found, say so plainly."
-	if env.Workspace != "" {
-		system += "\nWorkspace: " + env.Workspace
+	final, err := e.subagentsMgr.Wait(ctx, info.ID)
+	if err != nil {
+		return "", err
 	}
-
-	messages := []providers.Message{{Role: "user", Content: task}}
-	const maxRounds = 10
-	for round := 0; round < maxRounds; round++ {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
+	if final.Status != subagent.Completed {
+		if strings.TrimSpace(final.Error) != "" {
+			return "", errors.New(final.Error)
 		}
-		req := providers.Request{
-			Model:       profile.Model,
-			System:      system,
-			Messages:    messages,
-			Tools:       specs,
-			MaxTokens:   minInt(e.maxTokens(profile), 4096),
-			Temperature: profile.Temperature,
-		}
-		if estimateProviderTokens(messages) > 48000 {
-			messages = compactProviderMessages(messages, 48000)
-		}
-		stream, streamErr := providers.StreamWithRetry(ctx, client, req)
-		if streamErr != nil {
-			return "", streamErr
-		}
-		text, calls, usage, streamErr := collectStream(ctx, stream)
-		if streamErr != nil {
-			return "", streamErr
-		}
-		if usage.Input > 0 || usage.Output > 0 {
-			_ = e.store.RecordUsage(domain.UsageRecord{
-				ThreadID: env.ThreadID, RunID: env.RunID, ProfileID: profile.ID,
-				Model: profile.Model, Usage: usage, CreatedAt: domain.Now(),
-			})
-		}
-		if strings.TrimSpace(text) != "" {
-			e.appendSubagentMessage(session, SubagentMessage{Role: "assistant", Text: text})
-		}
-		messages = append(messages, providers.Message{Role: "assistant", Content: text, ToolCalls: calls})
-		if len(calls) == 0 {
-			if strings.TrimSpace(text) == "" {
-				return "", errors.New("subagent returned an empty report")
-			}
-			return limit(text, 32<<10), nil
-		}
-		for _, call := range calls {
-			tctx, toolCancel := context.WithTimeout(ctx, 2*time.Minute)
-			result, callErr := e.tools.Execute(tctx, call.Name, json.RawMessage(call.Arguments), tools.Env{
-				Workspace: env.Workspace,
-				ThreadID:  env.ThreadID,
-				ProfileID: env.ProfileID,
-				RunID:     env.RunID,
-				CallID:    call.ID,
-				Depth:     env.Depth + 1,
-			})
-			toolCancel()
-			status := "done"
-			content := result
-			if callErr != nil {
-				status = "error"
-				content = "Error: " + callErr.Error() + "\n" + result
-			}
-			e.appendSubagentMessage(session, SubagentMessage{
-				Role: "tool", Text: limit(content, 8<<10), Tool: call.Name,
-				CallID: call.ID, Status: status,
-			})
-			messages = append(messages, providers.Message{
-				Role:       "tool",
-				Content:    limit(content, 16<<10),
-				ToolCallID: call.ID,
-				Name:       call.Name,
-			})
-		}
+		return "", fmt.Errorf("subagent ended as %s", final.Status)
 	}
-	return "", fmt.Errorf("subagent reached its %d-round limit", maxRounds)
+	return limit(final.Result, 32<<10), nil
 }
 
-func collectStream(ctx context.Context, stream <-chan providers.Event) (string, []providers.ToolCall, domain.Usage, error) {
-	var text strings.Builder
-	var usage domain.Usage
-	type pending struct {
-		index int
-		id    string
-		name  string
-		args  strings.Builder
-	}
-	byIndex := map[int]*pending{}
-	var order []int
-	for ev := range stream {
-		switch ev.Type {
-		case providers.EventText:
-			text.WriteString(ev.Text)
-		case providers.EventToolCallStart:
-			p := &pending{index: ev.Index, id: ev.ID, name: ev.Name}
-			byIndex[ev.Index] = p
-			order = append(order, ev.Index)
-		case providers.EventToolCallDelta:
-			if p := byIndex[ev.Index]; p != nil {
-				p.args.WriteString(ev.ArgumentsDelta)
-			}
-		case providers.EventToolCallEnd:
-			p := byIndex[ev.Index]
-			if p == nil {
-				p = &pending{index: ev.Index}
-				byIndex[ev.Index] = p
-				order = append(order, ev.Index)
-			}
-			if ev.ID != "" {
-				p.id = ev.ID
-			}
-			if ev.Name != "" {
-				p.name = ev.Name
-			}
-			if ev.ArgumentsDelta != "" {
-				p.args.Reset()
-				p.args.WriteString(ev.ArgumentsDelta)
-			}
-		case providers.EventUsage:
-			if ev.Usage != nil {
-				if ev.Usage.Input > usage.Input {
-					usage.Input = ev.Usage.Input
-				}
-				if ev.Usage.Output > usage.Output {
-					usage.Output = ev.Usage.Output
-				}
-			}
-		case providers.EventError:
-			return text.String(), nil, usage, ev.Err
-		case providers.EventDone:
-			// Providers close the channel after this.
+// onSubagentEvent injects a terminal background-child notification into the
+// parent conversation, starting a turn when the parent is idle.
+func (e *Engine) onSubagentEvent(info subagent.Info) {
+	if info.Status == subagent.Running {
+		e.mu.Lock()
+		newSpawn := !e.subagentSpawned[info.ID]
+		e.subagentSpawned[info.ID] = true
+		e.mu.Unlock()
+		if newSpawn && e.sessions != nil {
+			_, _ = e.sessions.Append(info.ParentThreadID, "", core.NewTraceID(), core.EventSubagentSpawned, core.SubagentSpawnedPayload{
+				AgentID: info.ID, AgentType: info.AgentType, ChildSessionID: info.ChildSessionID,
+				Description: info.Description, Background: info.Background,
+			})
 		}
+		return
 	}
-	if err := ctx.Err(); err != nil {
-		return text.String(), nil, usage, err
+	if e.sessions != nil {
+		_, _ = e.sessions.Append(info.ParentThreadID, "", core.NewTraceID(), core.EventSubagentStopped, core.SubagentStoppedPayload{
+			AgentID: info.ID, Status: notificationStatus(info.Status), Error: info.Error,
+			ToolUses: info.ToolUses, Tokens: info.Usage.Input + info.Usage.Output,
+			DurationMS: info.EndedAt.Sub(info.StartedAt).Milliseconds(),
+		})
 	}
-	sort.Ints(order)
-	calls := make([]providers.ToolCall, 0, len(order))
-	for _, idx := range order {
-		p := byIndex[idx]
-		args := p.args.String()
-		if strings.TrimSpace(args) == "" {
-			args = "{}"
-		}
-		calls = append(calls, providers.ToolCall{ID: p.id, Name: p.name, Arguments: args})
+	if !info.Background {
+		return
 	}
-	return text.String(), calls, usage, nil
+	e.mu.Lock()
+	if e.subagentNotified[info.ID] {
+		e.mu.Unlock()
+		return
+	}
+	e.subagentNotified[info.ID] = true
+	busy := e.runs[info.ParentThreadID] != nil
+	e.mu.Unlock()
+
+	text := tasks.FormatNotification(tasks.Info{
+		ID: info.ID, ParentThreadID: info.ParentThreadID, Kind: tasks.KindAgent,
+		Status: tasks.Status(notificationStatus(info.Status)), Title: info.Description,
+		Output: info.Result, Error: info.Error, StartedAt: info.StartedAt, EndedAt: info.EndedAt,
+		Tokens: info.Usage.Input + info.Usage.Output, ToolUses: info.ToolUses,
+	})
+	msg, err := e.store.AppendMessage(domain.Message{
+		ThreadID: info.ParentThreadID, Role: domain.RoleUser,
+		Parts:  []domain.Part{domain.TextPart("<system-reminder>\n" + text + "\n</system-reminder>")},
+		Status: domain.MessageComplete,
+	})
+	if err != nil {
+		return
+	}
+	if busy {
+		e.mu.Lock()
+		e.queue[info.ParentThreadID] = append(e.queue[info.ParentThreadID], queuedMessage{msg: msg, intent: IntentFollowUp})
+		e.mu.Unlock()
+		e.notify(info.ParentThreadID)
+		return
+	}
+	_ = e.start(info.ParentThreadID)
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
+func notificationStatus(s subagent.Status) string {
+	switch s {
+	case subagent.Completed:
+		return "completed"
+	case subagent.Failed:
+		return "failed"
+	case subagent.Cancelled:
+		return "killed"
+	default:
+		return "running"
 	}
-	return b
 }

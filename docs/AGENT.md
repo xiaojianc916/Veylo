@@ -1,295 +1,206 @@
-# Agent runtime (ZCode-shaped, Go implementation)
+# Agent 运行时总览
 
-Poietica does not embed a JavaScript agent. The runtime is a Go package
-(`internal/agent`) that reproduces the shape of
-[ZCode](https://github.com/zai-org/ZCode)'s query loop: one provider-neutral
-turn loop, a declared tool contract, a permission service, bounded context,
-steer/follow-up input, hooks, and read-only subagents. It is deliberately not a
-CLI and has no terminal UI; the only caller is the desktop application.
+Poietica 不自带 JavaScript agent，也没有 CLI。agent 是 `internal/agent` 下的
+纯 Go 运行时，按 [ZCode](https://github.com/zai-org/ZCode) 的 agent 子系统分层
+复刻：事件溯源会话、Turn 状态机、工具契约与调度、权限协商、上下文分层、压缩、
+子代理、Hook、MCP、Skill、项目记忆和后台任务。
 
-```
-user message
-     │
-     ▼
- Send / SendWithIntent ──► store.AppendMessage
-     │                         │
-     │                         ├─ idle: start(thread) ──► runLoop (goroutine)
-     │                         └─ busy: queue or steer flag
-     ▼
- runLoop
-   ├─ buildSystemPrompt(thread)
-   ├─ compactForRequest(store.ListMessages)
-   ├─ providers.StreamWithRetry ──► typed events (text/reasoning/tool deltas)
-   ├─ consume ──► live snapshot + persisted assistant message
-   ├─ no tool calls? ──► finish(completed) or one more round for steer
-   └─ tool calls ──► runTool
-                       ├─ PreToolUse hooks (plugins)
-                       ├─ permission.Decide(posture, tool contract, args)
-                       ├─ ask ──► approval row + approveCh wait
-                       ├─ execute with timeout, output bound, artifact spill
-                       ├─ PostToolUse hooks (plugins)
-                       └─ append tool result message, next round
-```
+完整设计、每个模块的职责和文件地图见
+[AGENT-ARCHITECTURE.md](AGENT-ARCHITECTURE.md)。本文只给总览。
 
 ---
 
-## 1. Package map
+## 包结构
 
-| File | Responsibility |
+```
+internal/agent
+├── engine.go / run.go / host.go     Engine 门面、live run、runtime.Host
+├── child.go / subagent.go           子代理嵌套 runtime、agent_task
+├── interactions.go                  submit_plan / ask_user
+├── core/                            事件、投影、Turn 状态机、调度器、错误
+├── session/                         事件日志、fork/rewind、检查点
+├── runtime/                         Turn 循环、流消费、工具注入、goal/title
+├── execution/                       工具执行管线、读状态、artifact
+├── permission/                      同步策略、broker、规则
+├── context/                         Section、环境、AGENTS.md、token 估算
+├── compact/                         microcompact、摘要压缩、boundary
+├── subagent/                        定义、策略、Manager、生命周期
+├── hooks/                           生命周期 Hook、工作区信任
+├── mcp/                             stdio JSON-RPC、工具注册
+├── skills/                          技能加载、listing、skill 工具
+├── memory/                          项目记忆索引、recall、提取
+├── tasks/                           后台任务、<task-notification>
+├── model/                           模型角色、重试、收集、摘要
+└── providers/                       OpenAI / Anthropic / Demo
+```
+
+依赖方向：`app → agent → runtime → execution/compact/context/permission/... →
+core/domain`。`core` 不依赖 provider/store/UI；`execution` 不依赖 runtime；
+`subagent` 通过 `Runner` 接口拿到子循环，不反向依赖 runtime。
+
+---
+
+## 一次 Turn
+
+```
+SendWithIntent
+  ├─ 持久化 user message
+  ├─ 空闲：start → liveRun → runLoop
+  └─ 忙：follow-up 入队 / steer 置位
+        │
+        ▼
+runtime.Run
+  TurnMachine.Start
+  ├─ Gather：消息 → provider 消息 → auto compact → system prompt → model
+  ├─ Stream：text / reasoning / tool deltas → live assistant → 持久化
+  ├─ 无工具：ConsumeSteer? 继续 : Complete
+  └─ 有工具：
+       ScheduleTools（依赖拓扑 + 只读并行 / 写串行）
+       Executor.ExecuteSchedule
+         PreToolUse hook → PermissionService → Broker(ask)
+         → 执行 → PostToolUse hook → 输出结算
+       每个 call 写 tool result → AggregateResults → 下一轮
+```
+
+TurnPhase 与 ZCode 对齐：`idle → processing_input → awaiting_model_response →
+streaming → scheduling_tools → executing_tools → aggregating_results →
+awaiting_model_response / completing`，等待审批进入 `awaiting_permission`，
+失败进入 `error`。
+
+---
+
+## 事件与会话
+
+所有运行事实写入 append-only 的 `session_events`：
+
+- Session / Turn / Message / Model / Tool / Permission / Compact / Subagent /
+  System 九族事件；
+- `(session_id, sequence)` 唯一，sequence 在事务内分配；
+- `core.Reducer` 是纯函数，事件日志 → `SessionProjection`；
+- UI 实时快照读 `Engine.Snapshot`，历史与恢复读投影/消息表。
+
+SQLite 迁移 4 还包含 `session_checkpoints`、`permission_rules`、
+`runtime_tasks`、`session_meta`。`messages` 仍是 UI 渲染的物化对话，事件日志
+是运行事实，两者不互相替代。
+
+`session.Manager` 提供 Create / Resume / Fork / Rewind；`CheckpointService`
+提供工作区文件快照与保守恢复。
+
+---
+
+## 工具与权限
+
+工具契约（`internal/tools.Tool`）声明 schema、只读/并发安全、破坏性、副作用
+范围、权限能力、风险、超时、输出上限和来源。权限层只读契约，不按工具名分支。
+
+调度规则：
+
+1. 依赖先拓扑排序，环直接拒绝；
+2. 只读且 concurrent-safe 的调用可以并行；
+3. 写、shell、破坏性、非并发安全调用各自串行；
+4. 每个 call 必须有结果；取消/跳过也要合成结果，避免 dangling tool call。
+
+执行管线：
+
+```
+allowlist → PreToolUse hook → PermissionService.Decide
+  allow → 执行
+  deny  → 结构化拒绝
+  ask   → Broker → UI 审批 → allow / modify / deny / escalate
+→ 超时执行 → PostToolUse hook → 输出截断/artifact → read state
+```
+
+五种姿态：`plan / build / edit / yolo / guarded`。`AlwaysAsk` 永远优先；
+`guarded` 会收紧 yolo 子代理；plan 父会话的子代理保持 plan。
+
+---
+
+## 上下文与压缩
+
+`context.Builder` 生成结构化 Section：product prefix、identity、dynamic
+behavior、environment、session context、AGENTS.md/CLAUDE.md、project memory、
+skills、desktop、subagent、context management、date、extra system。每个
+Section 有 stable/dynamic cache hint 和 token 估算。
+
+压缩分两级：
+
+1. **microcompact**：保留最新 N 条 tool result，旧的替换为占位符；原始
+   transcript 不动。
+2. **full compact**：超过阈值时用 compact 模型生成摘要，创建
+   `CompactBoundary`；post-compact 顺序是 boundary → summary → 最近消息 →
+   恢复上下文。摘要失败归一化为可重试错误，auto 最多 3 次。
+
+---
+
+## 子代理
+
+`subagent.Definition` 声明 agentType、system prompt、工具池、权限模式、
+maxTurns、background、readOnly、AGENTS.md 注入等。内置 Explore（只读）和
+general-purpose。
+
+`subagent.Manager` 管理 child session、前台/后台、停止、steer、transcript 和
+任务通知。`agent/child.go` 的 `childHost` 用同一个 runtime 跑子循环：
+
+- 独立内存历史，不建 sidebar 线程；
+- 独立 tool pool + executor allowlist（双保险）；
+- 前台审批代理回父会话，后台 fail-closed；
+- 独立 compactor / max turns / usage；
+- `Report` 把消息镜像到右侧 dock；
+- 后台完成后通过 `<task-notification>` 注入父会话。
+
+---
+
+## 扩展面
+
+- **Hooks**：Pre/PostToolUse、PostToolUseFailure、UserPromptSubmit、Stop、
+  SubagentStart/Stop、Pre/PostCompact、PermissionRequest、SessionStart/End；
+  工作区 hook 需要信任，变更后重新信任。
+- **MCP**：stdio JSON-RPC，`initialize → tools/list → tools/call`；工具注册为
+  `mcp__<server>__<tool>`；`Engine.ConnectMCP` 从 `mcp.servers` 设置异步连接。
+- **Skills**：从 `.zcode/skills`、`.agents/skills`、`.claude/skills` 读取
+  Markdown frontmatter；`skill` 工具按精确名字加载。
+- **Memory**：每个工作区一个 Markdown 索引；提取、去重、recall、注入。
+- **Tasks**：bash/agent/workflow 后台任务的唯一注册表；`task_stop` /
+  `task_output` 模型工具；终态通知。
+- **Model roles**：main / lite / compact / review / subagent；`model_role.*`
+  设置覆盖；重试只发生在首个流事件之前。
+
+---
+
+## Engine API（UI 唯一入口）
+
+```
+Send / SendWithIntent / Retry / Stop / StopAll
+Snapshot / Queued / Active
+ResolveApproval / ResolvePlan / ResolveQuestion
+Subagents / Subagent / CancelSubagent
+Subscribe / SetArtifactsDir / SetHooks
+```
+
+`liveRun` 只保存在途状态；持久事实在 SQLite，事件事实在 `session_events`。
+UI 不直接调用 runtime/execution/permission。
+
+---
+
+## ZCode 对应表（摘要）
+
+| ZCode | Poietica |
 | --- | --- |
-| `internal/agent/engine.go` | `Engine`, live runs, queue, send/stop/retry, approvals, snapshots, listeners, completion |
-| `internal/agent/run.go` | the turn loop, stream consumption, tool dispatch, approval wait, output spill |
-| `internal/agent/prompt.go` | system prompt layers, provider message conversion, context estimate and compaction |
-| `internal/agent/permission.go` | the five postures and the allow / ask / deny matrix |
-| `internal/agent/subagent.go` | read-only `agent_task` nested loop |
-| `internal/agent/providers/` | provider-neutral `Client`, OpenAI-compatible, Anthropic, offline demo, retry |
-| `internal/tools/` | tool registry and built-in workspace tools |
-| `internal/domain/` | `Thread`, `Message`, `Part`, `ToolCall`, `Run`, `Approval`, postures |
-| `internal/app/` | subscribes to engine events, renders live snapshots, persists nothing itself |
+| SessionEventStore + EventReducer | `core/event.go` + `core/projection.go` + `session/store.go` |
+| TurnState / TurnMachine | `core/turn.go` |
+| ToolScheduler | `core/schedule.go` |
+| AgentRuntime / turn loop | `runtime/runtime.go` + `runtime/stream.go` |
+| ContextBuilder | `context/*` |
+| Compact（micro/full） | `compact/*` |
+| PermissionService / Broker | `permission/service.go` + `permission/broker.go` |
+| ToolExecutor | `execution/executor.go` |
+| Subagent definitions / runner | `subagent/*` + `agent/child.go` |
+| Hooks | `hooks/*` |
+| MCP | `mcp/*` |
+| Skills | `skills/*` |
+| Memory | `memory/*` |
+| RuntimeTaskRegistry | `tasks/*` |
+| ModelRef / roles | `model/*` + `providers/*` |
 
-The dependency direction is one-way: `app → agent → tools/providers → domain`,
-and `agent → store → domain`. Tools never import the engine.
-
----
-
-## 2. Turn lifecycle
-
-### Send while idle
-
-1. `SendWithIntent` appends the user message and optionally derives a title.
-2. `start` creates a `liveRun` (run row, cancel function, approval channel) and
-   publishes it under `runs[threadID]`.
-3. A goroutine calls `runLoop`; the UI is notified immediately and paints the
-   pending state from `Snapshot`.
-
-### Send while a run is live
-
-- `IntentFollowUp` appends the message to `queue[threadID]`. `finish` starts the
-  next queued message as a new run.
-- `IntentSteer` only sets `lr.steer`. The flag is read and cleared under the
-  same lock as the message list, so a steer message is either seen by the
-  current request or by the next round — never lost.
-- The composer exposes this as the 插话 toggle; the queue depth is shown above
-  the input.
-
-### Finish
-
-`finish` writes the run row, clears `pending`, closes the live snapshot, calls
-listeners, and drains the queue. Cancellation is a context cancel from `Stop`;
-the loop records `cancelled` and keeps the partial assistant message.
-
----
-
-## 3. Provider-neutral streaming
-
-`providers.Client` is the only boundary that knows an API shape:
-
-```go
-type Request struct {
-    Model, System string
-    Messages      []Message
-    Tools         []ToolSpec
-    MaxTokens     int
-    Temperature   float64
-}
-type Client interface {
-    Stream(ctx context.Context, req Request) (<-chan Event, error)
-}
-```
-
-Adapters:
-
-- **OpenAI-compatible** — `/chat/completions` with SSE: `data:` deltas,
-  tool-call fragments assembled by index.
-- **Anthropic** — Messages API with SSE content blocks: text, thinking, and
-  `tool_use`/`tool_result` conversion.
-- **Demo** — deterministic offline provider so a fresh install can run a
-  message and a tool without credentials.
-- `StreamWithRetry` retries transient 429/5xx/network failures with backoff
-  before any content arrives; once content starts, errors surface to the run.
-
-Typed events keep the loop provider-independent: text delta, reasoning delta,
-tool-call start/delta/end, usage, done, error. The UI renders from the same
-snapshot regardless of provider.
-
----
-
-## 4. Tool contract
-
-A tool declares what it may do; the permission service never switches on tool
-names.
-
-```go
-type Tool struct {
-    Name, Description string
-    Parameters        json.RawMessage // JSON Schema
-    ReadOnly          bool
-    Destructive       bool
-    DestructiveFunc   func(args json.RawMessage) bool
-    SideEffect        string // none | session | workspace | system | network
-    Permission        string // read | edit | shell | network | plugin | interaction
-    Risk              string // low | medium | high | critical
-    AlwaysAsk         bool
-    MaxOutput         int
-    Timeout           time.Duration
-    Source            string // builtin or plugin id
-    Run               func(ctx, args, Env) (string, error)
-}
-```
-
-Built-ins: `read_file`, `write_file`, `edit_file`, `list_directory`,
-`search_files`, `run_command`, `git_status`, `git_diff`, `agent_task`,
-`submit_plan`, `ask_user`. Paths are resolved and clamped to
-the thread's workspace; symlink and `..` escapes are rejected. `run_command` is
-non-interactive, has a timeout, and marks destructive command lines through
-`DestructiveFunc`.
-
-Plugin tools enter the same registry with `Source = plugin id`, so approval,
-hooks, timeout, output bounds and plan-mode denial apply identically.
-
----
-
-## 5. Permissions and postures
-
-`Decide(mode, tool, args)` returns `allow`, `ask`, or `deny`.
-
-| Posture | Read-only | Workspace edit | Shell / side effect | Destructive | AlwaysAsk |
-| --- | --- | --- | --- | --- | --- |
-| `plan` | allow | deny | deny | deny | ask |
-| `build` | allow | ask | ask | ask | ask |
-| `edit` | allow | allow | ask | ask | ask |
-| `yolo` | allow | allow | allow | allow | ask |
-| `guarded` | allow | allow | allow | ask | ask |
-
-`AlwaysAsk` wins everywhere. A denial is written as a tool error the model can
-read; the loop continues, and the UI shows the denial inline. An approval is a
-row in SQLite plus a live `approval` in the snapshot; `ResolveApproval` writes
-the decision and wakes the waiting tool.
-
----
-
-## 6. Context management
-
-`EstimateTokens` is conservative (content + JSON structure per message) because
-providers do not expose their tokenizer. `compactForRequest` uses
-`agent.context_budget` from settings:
-
-1. If the estimate fits, send everything.
-2. **Microcompact**: old tool results are replaced with short placeholders,
-   oldest first, keeping the latest results and every call/result pairing.
-3. **Drop turns**: drop the oldest complete turns, never splitting an
-   assistant tool-call message from its tool results.
-4. If still over budget, insert a single compaction marker and keep the most
-   recent messages.
-
-Tool output beyond `MaxOutput` (or the executor default) is written to
-`<data>/artifacts/<call>.txt`; the model and timeline see a bounded preview
-plus the artifact path. The composer can show an `EstimateTokens` gauge.
-
-The system prompt is layered, like ZCode:
-
-1. identity and operating rules;
-2. OS, architecture, workspace, shell flavor;
-3. collaboration posture (plan / goal);
-4. workspace `AGENTS.md` (bounded);
-5. user's extra system instructions from settings.
-
----
-
-## 7. Interactive tools: plan and questions
-
-Two read-only tools suspend the turn and hand the decision to the composer,
-mirroring ZCode's plan exit and question interactions:
-
-- **`submit_plan`** publishes `PlanRequest{ID, Title, Markdown, Path}` on the
-  live snapshot and waits. The composer renders the plan dock; `approve`
-  switches the thread from plan to build and resolves the tool with
-  `{"decision":"approve"}`, while `revise`/`reject` keep plan mode and return
-  the feedback to the model.
-- **`ask_user`** publishes a `QuestionRequest` group. The composer replaces its
-  input with the question panel; `ResolveQuestion` returns each question's
-  picked option ids, written answer and skipped flag as JSON, and a dismissal
-  returns every question skipped.
-
-Both wait on a buffered channel and are cancelled by the run context. They are
-excluded from subagents, so a delegated investigation cannot block on a person.
-
-## 8. Hooks and subagents
-
-- **PreToolUse** runs runtime-plugin hooks before permission checks. A hook may
-  deny with a reason or rewrite the arguments.
-- **PostToolUse** observes the result or error; it cannot change the result.
-- **`agent_task`** starts a nested, read-only loop, recorded as a
-  `SubagentSession` (id = the tool call id) with a transcript, status and a
-  cancel function; the right dock's 子代理 group renders those sessions:
-  - only read-only, non-destructive tools;
-  - depth-limited (no recursion);
-  - own run row and token usage;
-  - returns a concise report to the parent as a tool result.
-
-The subagent is why the read-only tool set must stay genuinely read-only: the
-permission service enforces that at the registry boundary, not by prompt alone.
-
----
-
-## 9. Live state and persistence
-
-`Snapshot(threadID)` returns an immutable copy of:
-
-```go
-RunID, Status, Error, Assistant *Message, Pending *Approval,
-Plan *PlanRequest, Question *QuestionRequest, Usage, StartedAt
-```
-
-The UI reads it while a run is active and falls back to SQLite after
-completion. Persistence is deliberately separate from live state:
-
-- **SQLite** owns durable facts: threads, messages, runs, approvals, usage.
-- **Engine memory** owns only the in-flight run: partial text, pending tool
-  calls, approval wait, queue, steer flag, cancel function.
-- **Plugin VMs** own only plugin-local globals; durable plugin data goes through
-  `host.storage`.
-
-This split is why a crash loses at most the in-flight turn, and why the UI can
-stream without a serialization boundary.
-
----
-
-## 10. ZCode mapping
-
-| ZCode concept | Poietica implementation |
-| --- | --- |
-| query loop | `runLoop` until no tool calls and no steer |
-| collaboration modes | five postures in `permission.Decide` |
-| tool contract | `tools.Tool` metadata; no name checks |
-| permission service | allow / ask / deny + approval rows |
-| steer | `IntentSteer`, read under the message-list lock |
-| follow-up queue | `queue[threadID]`, drained by `finish` |
-| microcompaction | old tool results degraded, then old turns dropped |
-| AGENTS.md | read from the workspace into the system prompt |
-| hooks | PreToolUse / PostToolUse emitted to runtime plugins |
-| subagents | `agent_task`, read-only nested loop with usage |
-| plan approval | `submit_plan` + `PlanRequest`, approve leaves plan mode |
-| structured questions | `ask_user` + `QuestionRequest` / `QuestionResponse` |
-| subagent channels | `SubagentSession` transcript + dock tabs + cancel |
-| snapshots | `Engine.Snapshot` for in-process streaming |
-
-Not replicated: provider-specific prompt caching, model-side tokenizers,
-interactive terminal sessions, MCP and skills registries. Those are extension
-points, not part of the loop.
-
----
-
-## 11. Invariants
-
-1. A run is the only writer of its live message; the store is written before
-   the snapshot is published as complete.
-2. The steer flag and the message list are read under one lock.
-3. A tool call and its result are always persisted together enough for a later
-   provider request to form a valid chain; compaction never separates them.
-4. Permission decisions read the tool contract, never the tool name.
-5. Cancellation keeps the partial reply and marks the run cancelled; it does
-   not delete messages.
-6. The engine has no UI dependency; all redraws go through `Engine.Subscribe`.
-7. Side threads are ordinary threads with `side = 1`; the loop treats them
-   identically, and listings filter them out.
+不变量、失败语义、完整文件地图见
+[AGENT-ARCHITECTURE.md](AGENT-ARCHITECTURE.md)。

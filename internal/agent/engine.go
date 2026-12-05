@@ -4,13 +4,25 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	agentcontext "poietica/internal/agent/context"
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/execution"
+	"poietica/internal/agent/mcp"
+	"poietica/internal/agent/memory"
+	"poietica/internal/agent/permission"
 	"poietica/internal/agent/providers"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/skills"
+	"poietica/internal/agent/subagent"
+	"poietica/internal/agent/tasks"
 	"poietica/internal/domain"
 	"poietica/internal/store"
 	"poietica/internal/tools"
@@ -141,6 +153,25 @@ type Engine struct {
 	hooks         ToolHooks
 	clientFactory func(domain.Profile) (providers.Client, error)
 
+	// Event-sourced runtime state.
+	sessions *session.Manager
+	rules    permission.RuleStore
+
+	// Extension and background state.
+	tasks            *tasks.Registry
+	subagentsMgr     *subagent.Manager
+	subagentDefs     *subagent.Registry
+	skills           *skills.Registry
+	memory           *memory.Store
+	mcp              *mcp.Manager
+	dataDir          string
+	subagentNotified map[string]bool
+	subagentSpawned  map[string]bool
+	envMu            sync.Mutex
+	envCache         map[string]agentcontext.EnvInfo
+	readMu           sync.Mutex
+	readStates       map[string]*execution.ReadState
+
 	wg            sync.WaitGroup
 	mu            sync.Mutex
 	runs          map[string]*liveRun
@@ -164,6 +195,7 @@ type liveRun struct {
 	errMsg   string
 
 	assistant  *domain.Message
+	toolIndex  map[int]*domain.ToolCall
 	pending    *domain.Approval
 	approveCh  chan domain.ApprovalStatus
 	plan       *PlanRequest
@@ -173,28 +205,118 @@ type liveRun struct {
 	usage      domain.Usage
 	startedAt  time.Time
 	steer      bool
+	steerID    string
 
 	cancel context.CancelFunc
 }
 
 // New returns an engine and registers its own orchestration tools.
 func New(st *store.Store, registry *tools.Registry) *Engine {
+	events := session.NewSQLiteEventStore(st.DB())
 	e := &Engine{
-		store:     st,
-		tools:     registry,
-		runs:      map[string]*liveRun{},
-		queue:     map[string][]queuedMessage{},
-		subagents: map[string]*SubagentSession{},
-		listeners: map[int]func(string){},
+		store:            st,
+		tools:            registry,
+		sessions:         session.NewManager(st, events),
+		rules:            permission.NewSQLiteRuleStore(st.DB()),
+		tasks:            tasks.NewRegistry(),
+		subagentDefs:     subagent.NewRegistry(),
+		skills:           skills.NewRegistry(),
+		mcp:              mcp.NewManager(registry),
+		runs:             map[string]*liveRun{},
+		queue:            map[string][]queuedMessage{},
+		subagentNotified: map[string]bool{},
+		subagentSpawned:  map[string]bool{},
+		envCache:         map[string]agentcontext.EnvInfo{},
+		readStates:       map[string]*execution.ReadState{},
+		listeners:        map[int]func(string){},
 	}
+	e.subagentsMgr = subagent.NewManager(childRunner{e: e}, e.tasks)
 	registry.Add(e.taskTool())
+	registry.Add(e.taskStopTool())
+	registry.Add(e.taskOutputTool())
 	registry.Add(e.planTool())
 	registry.Add(e.askTool())
+	registry.Add(skills.Tool(e.skills))
+	e.subagentsMgr.Subscribe(e.onSubagentEvent)
 	return e
 }
 
-// SetArtifactsDir is where oversized tool output is saved.
-func (e *Engine) SetArtifactsDir(dir string) { e.artifactsDir = dir }
+// readStateFor returns the session-scoped read-before-edit state.
+func (e *Engine) readStateFor(threadID string) *execution.ReadState {
+	e.readMu.Lock()
+	defer e.readMu.Unlock()
+	st := e.readStates[threadID]
+	if st == nil {
+		st = execution.NewReadState()
+		e.readStates[threadID] = st
+	}
+	return st
+}
+
+// envFor returns the session-start environment snapshot for a workspace. Git
+// is read once per workspace so normal repository changes do not invalidate
+// the prompt cache or spawn git on every model round.
+func (e *Engine) envFor(workspace string) agentcontext.EnvInfo {
+	e.envMu.Lock()
+	defer e.envMu.Unlock()
+	if env, ok := e.envCache[workspace]; ok {
+		return env
+	}
+	env := agentcontext.DetectEnv(workspace, "")
+	e.envCache[workspace] = env
+	return env
+}
+
+// SetArtifactsDir is where oversized tool output is saved. It also anchors
+// project memory, which lives beside the artifact directory.
+func (e *Engine) SetArtifactsDir(dir string) {
+	e.artifactsDir = dir
+	if e.dataDir == "" {
+		e.dataDir = filepath.Dir(dir)
+	}
+	e.memory = memory.NewStore(filepath.Join(e.dataDir, "memory"))
+}
+
+// SetDataDir overrides where runtime-owned data (memory, checkpoints) lives.
+func (e *Engine) SetDataDir(dir string) {
+	e.dataDir = dir
+	e.memory = memory.NewStore(filepath.Join(dir, "memory"))
+}
+
+// ConnectMCP reads the mcp.servers setting (a JSON array of server configs)
+// and connects every enabled server. Connection failures are non-fatal: a
+// broken server must not stop the app from starting.
+func (e *Engine) ConnectMCP(ctx context.Context) map[string]error {
+	if e.mcp == nil {
+		return nil
+	}
+	raw, ok := e.store.GetSetting("mcp.servers")
+	if !ok || strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var cfg []mcp.ServerConfig
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return map[string]error{"config": err}
+	}
+	for _, server := range cfg {
+		if server.Enabled || server.Command != "" {
+			e.mcp.Add(server)
+		}
+	}
+	return e.mcp.ConnectAll(ctx)
+}
+
+// MCP returns the server manager for settings and diagnostics.
+func (e *Engine) MCP() *mcp.Manager { return e.mcp }
+
+// Tasks returns the background task registry.
+func (e *Engine) Tasks() *tasks.Registry { return e.tasks }
+
+// Skills returns the prompt-skill registry.
+func (e *Engine) Skills() *skills.Registry { return e.skills }
+
+// Memory returns the project memory store, if a data dir was configured.
+func (e *Engine) Memory() *memory.Store { return e.memory }
 
 // SetHooks installs PreToolUse/PostToolUse hooks.
 func (e *Engine) SetHooks(h ToolHooks) { e.hooks = h }
@@ -315,6 +437,9 @@ func (e *Engine) SendWithIntent(threadID, text string, intent Intent) (domain.Me
 	if err != nil {
 		return domain.Message{}, false, err
 	}
+	if e.sessions != nil {
+		_, _ = e.sessions.Resume(threadID)
+	}
 	msg, err := e.store.AppendMessage(domain.Message{
 		ThreadID: threadID,
 		Role:     domain.RoleUser,
@@ -323,6 +448,12 @@ func (e *Engine) SendWithIntent(threadID, text string, intent Intent) (domain.Me
 	})
 	if err != nil {
 		return domain.Message{}, false, err
+	}
+	if e.sessions != nil {
+		_, _ = e.sessions.Append(threadID, "", core.NewTraceID(), core.EventUserMessage, core.MessagePayload{
+			MessageID: msg.ID, Role: string(msg.Role), Text: domain.Preview(text), Parts: len(msg.Parts),
+			Status: string(msg.Status),
+		})
 	}
 	if thread.Title == "" || thread.Title == "New thread" {
 		thread.Title = domain.SummarizeTitle(text)
@@ -448,6 +579,9 @@ func (e *Engine) start(threadID string) error {
 	}
 	e.runs[threadID] = lr
 	e.mu.Unlock()
+	if e.sessions != nil {
+		_, _ = e.sessions.Resume(threadID)
+	}
 	e.notify(threadID)
 	e.wg.Add(1)
 	go func() {
@@ -575,6 +709,12 @@ func (e *Engine) StopAll() {
 	e.mu.Unlock()
 	for _, cancel := range cancels {
 		cancel()
+	}
+	if e.subagentsMgr != nil {
+		e.subagentsMgr.StopAll("system")
+	}
+	if e.mcp != nil {
+		e.mcp.Close()
 	}
 	e.wg.Wait()
 }

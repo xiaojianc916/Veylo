@@ -29,6 +29,9 @@ type Env struct {
 	CallID string
 	// Depth is 0 for the main agent and grows for subagents.
 	Depth int
+	// Mode is the collaboration posture the call runs under. Subagents use it
+	// to derive their own permission mode.
+	Mode domain.ApprovalMode
 }
 
 // Tool is one agent capability. The metadata mirrors ZCode's tool contract:
@@ -44,6 +47,14 @@ type Tool struct {
 
 	// ReadOnly tools never change the machine. Plan mode allows only these.
 	ReadOnly bool
+	// ConcurrentSafe tools may run in parallel with other concurrent-safe
+	// tools. Read-only tools default to true; writes and shells default to
+	// false. The scheduler reads this, never the tool name.
+	ConcurrentSafe bool
+	// RequiresRead asks the executor to require a fresh read of the target
+	// path before a write/edit. It is enforced only when the host enables
+	// read-before-edit; the contract still records the intent.
+	RequiresRead bool
 	// Destructive marks a tool (or a particular invocation) as hard to undo.
 	Destructive bool
 	// DestructiveFunc refines Destructive from the arguments, as a shell
@@ -104,6 +115,9 @@ func (r *Registry) Add(t Tool) {
 	}
 	if t.Safety == "" {
 		t.Safety = domain.SafetyWrite
+	}
+	if t.ReadOnly {
+		t.ConcurrentSafe = true
 	}
 	if t.Source == "" {
 		t.Source = "builtin"

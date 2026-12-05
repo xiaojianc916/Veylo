@@ -53,6 +53,11 @@ func Open(path string) (*Store, error) {
 // Path returns the database file path.
 func (s *Store) Path() string { return s.path }
 
+// DB exposes the underlying handle so sibling packages can own their own
+// tables without importing every repository. The app is single-process and
+// the pool is one connection, so this stays serialized.
+func (s *Store) DB() *sql.DB { return s.db }
+
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
@@ -190,6 +195,69 @@ CREATE INDEX IF NOT EXISTS automations_next ON automations(enabled, next_run_at)
 	`
 ALTER TABLE threads ADD COLUMN side INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS threads_side ON threads(side, updated_at DESC);
+`,
+	// 4: event-sourced agent runtime. The session event log is the append-only
+	// source of truth for turn/tool/permission/compact/subagent facts; the
+	// messages table stays the materialized conversation the UI renders.
+	`
+CREATE TABLE IF NOT EXISTS session_events (
+	id         TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	turn_id    TEXT NOT NULL DEFAULT '',
+	type       TEXT NOT NULL,
+	timestamp  INTEGER NOT NULL,
+	trace_id   TEXT NOT NULL DEFAULT '',
+	sequence   INTEGER NOT NULL,
+	payload    TEXT NOT NULL DEFAULT '',
+	visibility TEXT NOT NULL DEFAULT '',
+	source     TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS session_events_seq ON session_events(session_id, sequence);
+CREATE INDEX IF NOT EXISTS session_events_turn ON session_events(turn_id);
+
+CREATE TABLE IF NOT EXISTS session_checkpoints (
+	id         TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	message_id TEXT NOT NULL DEFAULT '',
+	sequence   INTEGER NOT NULL DEFAULT 0,
+	path       TEXT NOT NULL DEFAULT '',
+	files      INTEGER NOT NULL DEFAULT 0,
+	created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_checkpoints_session ON session_checkpoints(session_id, sequence);
+
+CREATE TABLE IF NOT EXISTS permission_rules (
+	id         TEXT PRIMARY KEY,
+	scope      TEXT NOT NULL,
+	project    TEXT NOT NULL DEFAULT '',
+	tool       TEXT NOT NULL DEFAULT '',
+	pattern    TEXT NOT NULL DEFAULT '',
+	decision   TEXT NOT NULL,
+	reason     TEXT NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS permission_rules_lookup ON permission_rules(scope, project, tool);
+
+CREATE TABLE IF NOT EXISTS runtime_tasks (
+	id          TEXT PRIMARY KEY,
+	parent_thread TEXT NOT NULL,
+	kind        TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	title       TEXT NOT NULL DEFAULT '',
+	output_path TEXT NOT NULL DEFAULT '',
+	error       TEXT NOT NULL DEFAULT '',
+	started_at  INTEGER NOT NULL,
+	ended_at    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS runtime_tasks_parent ON runtime_tasks(parent_thread, started_at);
+
+CREATE TABLE IF NOT EXISTS session_meta (
+	session_id TEXT PRIMARY KEY,
+	mode       TEXT NOT NULL DEFAULT '',
+	prompt_snapshot TEXT NOT NULL DEFAULT '',
+	read_state TEXT NOT NULL DEFAULT '',
+	updated_at INTEGER NOT NULL DEFAULT 0
+);
 `,
 }
 

@@ -2,9 +2,10 @@ package agent
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"time"
+
+	"poietica/internal/agent/subagent"
 )
 
 // Subagent sessions are the in-memory transcripts behind the dock's 子代理
@@ -57,79 +58,70 @@ type SubagentInfo struct {
 	EndedAt        time.Time
 }
 
-func (e *Engine) startSubagent(session *SubagentSession) {
-	e.mu.Lock()
-	e.subagents[session.ID] = session
-	e.subagentOrder = append(e.subagentOrder, session.ID)
-	e.mu.Unlock()
-	e.notify(session.ParentThreadID)
-}
-
-func (e *Engine) finishSubagent(session *SubagentSession, status SubagentStatus, errMsg string) {
-	e.mu.Lock()
-	if current := e.subagents[session.ID]; current != nil {
-		current.Status = status
-		current.Error = errMsg
-		current.EndedAt = time.Now()
-	}
-	e.mu.Unlock()
-	e.notify(session.ParentThreadID)
-}
-
-func (e *Engine) appendSubagentMessage(session *SubagentSession, message SubagentMessage) {
-	if message.At.IsZero() {
-		message.At = time.Now()
-	}
-	e.mu.Lock()
-	if current := e.subagents[session.ID]; current != nil {
-		current.Messages = append(current.Messages, message)
-	}
-	e.mu.Unlock()
-	e.notify(session.ParentThreadID)
-}
-
 // Subagents lists one parent thread's delegated investigations, oldest first.
+// The manager is the source of truth; the dock consumes this projection.
 func (e *Engine) Subagents(parentThreadID string) []SubagentInfo {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	out := make([]SubagentInfo, 0)
-	for _, id := range e.subagentOrder {
-		session := e.subagents[id]
-		if session == nil || session.ParentThreadID != parentThreadID {
-			continue
-		}
-		out = append(out, session.info())
+	if e.subagentsMgr == nil {
+		return nil
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
+	list := e.subagentsMgr.List(parentThreadID)
+	out := make([]SubagentInfo, 0, len(list))
+	for _, info := range list {
+		out = append(out, subagentInfoFrom(info))
+	}
 	return out
 }
 
 // Subagent returns one session's transcript.
 func (e *Engine) Subagent(id string) (SubagentSession, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	session := e.subagents[id]
-	if session == nil {
+	if e.subagentsMgr == nil {
 		return SubagentSession{}, false
 	}
-	copied := *session
-	copied.Messages = append([]SubagentMessage(nil), session.Messages...)
-	return copied, true
+	session, ok := e.subagentsMgr.Get(id)
+	if !ok {
+		return SubagentSession{}, false
+	}
+	out := SubagentSession{
+		ID: session.ID, ParentThreadID: session.ParentThreadID, CallID: session.ID,
+		Title: session.Description, Task: session.Task, Status: subagentStatus(session.Status),
+		Error: session.Error, StartedAt: session.StartedAt, EndedAt: session.EndedAt,
+	}
+	for _, m := range session.Messages {
+		out.Messages = append(out.Messages, SubagentMessage{
+			Role: m.Role, Text: m.Text, Tool: m.Tool, CallID: m.CallID, Status: m.Status, At: m.At,
+		})
+	}
+	return out, true
 }
 
 // CancelSubagent stops one delegated investigation without touching the
 // parent run.
 func (e *Engine) CancelSubagent(id string) bool {
-	e.mu.Lock()
-	session := e.subagents[id]
-	if session == nil || session.Status != SubagentRunning || session.cancel == nil {
-		e.mu.Unlock()
+	if e.subagentsMgr == nil {
 		return false
 	}
-	cancel := session.cancel
-	e.mu.Unlock()
-	cancel()
-	return true
+	return e.subagentsMgr.Stop(id, "user")
+}
+
+func subagentInfoFrom(info subagent.Info) SubagentInfo {
+	return SubagentInfo{
+		ID: info.ID, ParentThreadID: info.ParentThreadID, CallID: info.ID,
+		Title: info.Description, Task: info.Task, Status: subagentStatus(info.Status),
+		Error: info.Error, StartedAt: info.StartedAt, EndedAt: info.EndedAt,
+	}
+}
+
+func subagentStatus(s subagent.Status) SubagentStatus {
+	switch s {
+	case subagent.Completed:
+		return SubagentCompleted
+	case subagent.Failed:
+		return SubagentFailed
+	case subagent.Cancelled:
+		return SubagentCancelled
+	default:
+		return SubagentRunning
+	}
 }
 
 func (s *SubagentSession) info() SubagentInfo {
