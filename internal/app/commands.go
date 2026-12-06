@@ -19,12 +19,6 @@ func (a *App) commandPalette(c *ui.Context) {
 	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Alt, ui.KeyC) {
 		a.router.Push("/chat")
 	}
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyE) {
-		a.router.Push("/workspace")
-	}
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyG) {
-		a.router.Push("/review")
-	}
 	if !c.FocusTakesText() && (c.Shortcut(ui.Cmd, ui.KeyBackquote) || c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)) {
 		a.router.Push("/terminal")
 	}
@@ -49,8 +43,6 @@ func (a *App) commandItems() []command.Item {
 		{ID: "proxy", Title: locales.WbNavProxy(), Detail: locales.WbCmdProxyDetail(), Keywords: "proxy reverse"},
 		{ID: "automations", Title: locales.WbAutomations(), Detail: locales.WbCmdAutomationsDetail(), Keywords: "schedule cron"},
 		{ID: "new-automation", Title: locales.AutoNew(), Keywords: "schedule cron"},
-		{ID: "workspace", Title: locales.WbWorkspace(), Detail: locales.WbCmdWorkspaceDetail(), Keywords: "files tree project"},
-		{ID: "review", Title: locales.WbReview(), Detail: locales.WbCmdReviewDetail(), Keywords: "git diff status"},
 		{ID: "terminal", Title: locales.WbTerminal(), Detail: locales.WbCmdTerminalDetail(), Keywords: "shell terminal"},
 		{ID: "folder", Title: locales.WbCmdOpenData(), Keywords: "storage database"},
 		{ID: "plugins-folder", Title: locales.WbCmdOpenPlugins(), Keywords: "extensions folder"},
@@ -95,10 +87,6 @@ func (a *App) runCommand(id string) {
 	case "new-automation":
 		a.router.Push("/automations")
 		a.openAutomationForm()
-	case "workspace":
-		a.router.Push("/workspace")
-	case "review":
-		a.router.Push("/review")
 	case "terminal":
 		a.router.Push("/terminal")
 	case "folder":

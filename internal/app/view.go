@@ -100,8 +100,7 @@ func (a *App) sidebarModel() *chatview.Sidebar {
 	return &chatview.Sidebar{
 		Nav: []chatview.SidebarNav{
 			{Label: locales.WbNewChat(), Icon: iconset.Compose, Active: path == "/chat" || path == "/", OnClick: func() { a.router.Push("/chat") }},
-			{Label: locales.WbWorkspace(), Icon: iconset.Folder, Active: strings.HasPrefix(path, "/workspace"), OnClick: func() { a.router.Push("/workspace") }},
-			{Label: locales.WbReview(), Icon: iconset.Git, Active: strings.HasPrefix(path, "/review"), OnClick: func() { a.router.Push("/review") }},
+			{Label: locales.WbPlugins(), Icon: iconset.Plugins, Active: strings.HasPrefix(path, "/plugins"), OnClick: func() { a.router.Push("/plugins") }},
 			{Label: locales.WbAutomations(), Icon: iconset.Clock, Active: strings.HasPrefix(path, "/automations"), OnClick: func() { a.router.Push("/automations") }},
 		},
 		Projects: locales.WbProjects(), SearchHint: "Search threads",

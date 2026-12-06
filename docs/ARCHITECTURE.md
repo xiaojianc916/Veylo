@@ -291,7 +291,9 @@ look:
   radii, 1 px hairline frames, Veylo's sidebar accent selection, 32 DIP
   thread rows, 768 px content column, 512 px user bubbles, and the blue
   Emotion-Ball mascot on the entry page.
-- **Navigation and copy**: 新建对话 / 代码审查 / 自动化 in a 280 DIP sidebar;
+- **Navigation and copy**: 新建对话 / 插件 / 自动化 in a 280 DIP sidebar;
+  the workspace and code review pages stay reachable from the terminal page's
+  tabs and the auxiliary dock, not from the sidebar;
   the conversation header is a left-aligned title menu plus a right-hand
   panel control; the composer toolbar is ＋ / 批准方式 / 模型 / 发送, with a
   project + branch metadata strip below the entry composer. The visible

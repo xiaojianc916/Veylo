@@ -36,7 +36,7 @@ Source: `packages/workbench/src/layout.ts`, `styles.css`, `parts.css`,
 | custom window controls, close `#c42b1c` | 46×36 titlebar buttons; `TitleBarHidden` + `HideWindowButtons` |
 | sidebar nav rows: 32 high, 12 px, 8 inset, 10 radius, `#e7e8e8`/`#313131` selection | `pNavRow` |
 | footer: 28 px help + settings icon buttons | settings/help buttons at the sidebar footer |
-| nav labels 新建对话 / 代码审查 / 自动化 | same labels and order |
+| nav labels 新建对话 / 代码审查 / 自动化 | 新建对话 / 插件 / 自动化; 插件 replaces the reference's code review entry |
 
 ## Thread list
 
