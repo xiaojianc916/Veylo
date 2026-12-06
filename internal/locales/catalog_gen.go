@@ -554,6 +554,376 @@ func (msgs Messages) ConvAllowAll() string {
 	return Catalog.Format(msgs.locale, "convAllowAll", nil)
 }
 
+// ConvToggleDock says "Toggle auxiliary panel"
+// in the language the app shows.
+func ConvToggleDock() string { return In(i18n.Locale()).ConvToggleDock() }
+
+// ConvToggleDock says "Toggle auxiliary panel"
+// in the language of msgs.
+func (msgs Messages) ConvToggleDock() string {
+	return Catalog.Format(msgs.locale, "convToggleDock", nil)
+}
+
+// ConvThreadActions says "Thread actions"
+// in the language the app shows.
+func ConvThreadActions() string { return In(i18n.Locale()).ConvThreadActions() }
+
+// ConvThreadActions says "Thread actions"
+// in the language of msgs.
+func (msgs Messages) ConvThreadActions() string {
+	return Catalog.Format(msgs.locale, "convThreadActions", nil)
+}
+
+// ConvPinThread says "Pin thread"
+// in the language the app shows.
+func ConvPinThread() string { return In(i18n.Locale()).ConvPinThread() }
+
+// ConvPinThread says "Pin thread"
+// in the language of msgs.
+func (msgs Messages) ConvPinThread() string {
+	return Catalog.Format(msgs.locale, "convPinThread", nil)
+}
+
+// ConvUnpinThread says "Unpin thread"
+// in the language the app shows.
+func ConvUnpinThread() string { return In(i18n.Locale()).ConvUnpinThread() }
+
+// ConvUnpinThread says "Unpin thread"
+// in the language of msgs.
+func (msgs Messages) ConvUnpinThread() string {
+	return Catalog.Format(msgs.locale, "convUnpinThread", nil)
+}
+
+// ConvRename says "Rename"
+// in the language the app shows.
+func ConvRename() string { return In(i18n.Locale()).ConvRename() }
+
+// ConvRename says "Rename"
+// in the language of msgs.
+func (msgs Messages) ConvRename() string {
+	return Catalog.Format(msgs.locale, "convRename", nil)
+}
+
+// ConvExportThread says "Export thread"
+// in the language the app shows.
+func ConvExportThread() string { return In(i18n.Locale()).ConvExportThread() }
+
+// ConvExportThread says "Export thread"
+// in the language of msgs.
+func (msgs Messages) ConvExportThread() string {
+	return Catalog.Format(msgs.locale, "convExportThread", nil)
+}
+
+// ConvDeleteThread says "Delete thread"
+// in the language the app shows.
+func ConvDeleteThread() string { return In(i18n.Locale()).ConvDeleteThread() }
+
+// ConvDeleteThread says "Delete thread"
+// in the language of msgs.
+func (msgs Messages) ConvDeleteThread() string {
+	return Catalog.Format(msgs.locale, "convDeleteThread", nil)
+}
+
+// ConvDockAuxChat says "Side chat"
+// in the language the app shows.
+func ConvDockAuxChat() string { return In(i18n.Locale()).ConvDockAuxChat() }
+
+// ConvDockAuxChat says "Side chat"
+// in the language of msgs.
+func (msgs Messages) ConvDockAuxChat() string {
+	return Catalog.Format(msgs.locale, "convDockAuxChat", nil)
+}
+
+// ConvDockAuxChatDetail says "Ask about this thread without acting"
+// in the language the app shows.
+func ConvDockAuxChatDetail() string { return In(i18n.Locale()).ConvDockAuxChatDetail() }
+
+// ConvDockAuxChatDetail says "Ask about this thread without acting"
+// in the language of msgs.
+func (msgs Messages) ConvDockAuxChatDetail() string {
+	return Catalog.Format(msgs.locale, "convDockAuxChatDetail", nil)
+}
+
+// ConvDockFiles says "Files"
+// in the language the app shows.
+func ConvDockFiles() string { return In(i18n.Locale()).ConvDockFiles() }
+
+// ConvDockFiles says "Files"
+// in the language of msgs.
+func (msgs Messages) ConvDockFiles() string {
+	return Catalog.Format(msgs.locale, "convDockFiles", nil)
+}
+
+// ConvDockFilesDetail says "Browse the workspace files"
+// in the language the app shows.
+func ConvDockFilesDetail() string { return In(i18n.Locale()).ConvDockFilesDetail() }
+
+// ConvDockFilesDetail says "Browse the workspace files"
+// in the language of msgs.
+func (msgs Messages) ConvDockFilesDetail() string {
+	return Catalog.Format(msgs.locale, "convDockFilesDetail", nil)
+}
+
+// ConvDockReview says "Review"
+// in the language the app shows.
+func ConvDockReview() string { return In(i18n.Locale()).ConvDockReview() }
+
+// ConvDockReview says "Review"
+// in the language of msgs.
+func (msgs Messages) ConvDockReview() string {
+	return Catalog.Format(msgs.locale, "convDockReview", nil)
+}
+
+// ConvDockReviewDetail says "Uncommitted changes and diffs"
+// in the language the app shows.
+func ConvDockReviewDetail() string { return In(i18n.Locale()).ConvDockReviewDetail() }
+
+// ConvDockReviewDetail says "Uncommitted changes and diffs"
+// in the language of msgs.
+func (msgs Messages) ConvDockReviewDetail() string {
+	return Catalog.Format(msgs.locale, "convDockReviewDetail", nil)
+}
+
+// ConvDockTerminal says "Terminal"
+// in the language the app shows.
+func ConvDockTerminal() string { return In(i18n.Locale()).ConvDockTerminal() }
+
+// ConvDockTerminal says "Terminal"
+// in the language of msgs.
+func (msgs Messages) ConvDockTerminal() string {
+	return Catalog.Format(msgs.locale, "convDockTerminal", nil)
+}
+
+// ConvDockTerminalDetail says "Run one command and read its output"
+// in the language the app shows.
+func ConvDockTerminalDetail() string { return In(i18n.Locale()).ConvDockTerminalDetail() }
+
+// ConvDockTerminalDetail says "Run one command and read its output"
+// in the language of msgs.
+func (msgs Messages) ConvDockTerminalDetail() string {
+	return Catalog.Format(msgs.locale, "convDockTerminalDetail", nil)
+}
+
+// ConvDockBrowser says "Browser"
+// in the language the app shows.
+func ConvDockBrowser() string { return In(i18n.Locale()).ConvDockBrowser() }
+
+// ConvDockBrowser says "Browser"
+// in the language of msgs.
+func (msgs Messages) ConvDockBrowser() string {
+	return Catalog.Format(msgs.locale, "convDockBrowser", nil)
+}
+
+// ConvDockBrowserDetail says "Open a page in the built-in window"
+// in the language the app shows.
+func ConvDockBrowserDetail() string { return In(i18n.Locale()).ConvDockBrowserDetail() }
+
+// ConvDockBrowserDetail says "Open a page in the built-in window"
+// in the language of msgs.
+func (msgs Messages) ConvDockBrowserDetail() string {
+	return Catalog.Format(msgs.locale, "convDockBrowserDetail", nil)
+}
+
+// ConvDockNewTab says "New tab"
+// in the language the app shows.
+func ConvDockNewTab() string { return In(i18n.Locale()).ConvDockNewTab() }
+
+// ConvDockNewTab says "New tab"
+// in the language of msgs.
+func (msgs Messages) ConvDockNewTab() string {
+	return Catalog.Format(msgs.locale, "convDockNewTab", nil)
+}
+
+// ConvDockFullscreen says "Full screen"
+// in the language the app shows.
+func ConvDockFullscreen() string { return In(i18n.Locale()).ConvDockFullscreen() }
+
+// ConvDockFullscreen says "Full screen"
+// in the language of msgs.
+func (msgs Messages) ConvDockFullscreen() string {
+	return Catalog.Format(msgs.locale, "convDockFullscreen", nil)
+}
+
+// ConvDockExitFullscreen says "Exit full screen"
+// in the language the app shows.
+func ConvDockExitFullscreen() string { return In(i18n.Locale()).ConvDockExitFullscreen() }
+
+// ConvDockExitFullscreen says "Exit full screen"
+// in the language of msgs.
+func (msgs Messages) ConvDockExitFullscreen() string {
+	return Catalog.Format(msgs.locale, "convDockExitFullscreen", nil)
+}
+
+// ConvDockLauncher says "Auxiliary panel launcher"
+// in the language the app shows.
+func ConvDockLauncher() string { return In(i18n.Locale()).ConvDockLauncher() }
+
+// ConvDockLauncher says "Auxiliary panel launcher"
+// in the language of msgs.
+func (msgs Messages) ConvDockLauncher() string {
+	return Catalog.Format(msgs.locale, "convDockLauncher", nil)
+}
+
+// ConvDockNoPanel says "No panel is open"
+// in the language the app shows.
+func ConvDockNoPanel() string { return In(i18n.Locale()).ConvDockNoPanel() }
+
+// ConvDockNoPanel says "No panel is open"
+// in the language of msgs.
+func (msgs Messages) ConvDockNoPanel() string {
+	return Catalog.Format(msgs.locale, "convDockNoPanel", nil)
+}
+
+// ConvDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// in the language the app shows.
+func ConvDockNoPanelDetail() string { return In(i18n.Locale()).ConvDockNoPanelDetail() }
+
+// ConvDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// in the language of msgs.
+func (msgs Messages) ConvDockNoPanelDetail() string {
+	return Catalog.Format(msgs.locale, "convDockNoPanelDetail", nil)
+}
+
+// ConvDockAuxHint says "The side chat answers about this thread and changes nothing."
+// in the language the app shows.
+func ConvDockAuxHint() string { return In(i18n.Locale()).ConvDockAuxHint() }
+
+// ConvDockAuxHint says "The side chat answers about this thread and changes nothing."
+// in the language of msgs.
+func (msgs Messages) ConvDockAuxHint() string {
+	return Catalog.Format(msgs.locale, "convDockAuxHint", nil)
+}
+
+// ConvDockAuxPlaceholder says "Ask about this thread…"
+// in the language the app shows.
+func ConvDockAuxPlaceholder() string { return In(i18n.Locale()).ConvDockAuxPlaceholder() }
+
+// ConvDockAuxPlaceholder says "Ask about this thread…"
+// in the language of msgs.
+func (msgs Messages) ConvDockAuxPlaceholder() string {
+	return Catalog.Format(msgs.locale, "convDockAuxPlaceholder", nil)
+}
+
+// ConvDockBrowserPlaceholder says "Type a URL and press Enter"
+// in the language the app shows.
+func ConvDockBrowserPlaceholder() string { return In(i18n.Locale()).ConvDockBrowserPlaceholder() }
+
+// ConvDockBrowserPlaceholder says "Type a URL and press Enter"
+// in the language of msgs.
+func (msgs Messages) ConvDockBrowserPlaceholder() string {
+	return Catalog.Format(msgs.locale, "convDockBrowserPlaceholder", nil)
+}
+
+// ConvDockGo says "Open"
+// in the language the app shows.
+func ConvDockGo() string { return In(i18n.Locale()).ConvDockGo() }
+
+// ConvDockGo says "Open"
+// in the language of msgs.
+func (msgs Messages) ConvDockGo() string {
+	return Catalog.Format(msgs.locale, "convDockGo", nil)
+}
+
+// ConvDockYou says "You"
+// in the language the app shows.
+func ConvDockYou() string { return In(i18n.Locale()).ConvDockYou() }
+
+// ConvDockYou says "You"
+// in the language of msgs.
+func (msgs Messages) ConvDockYou() string {
+	return Catalog.Format(msgs.locale, "convDockYou", nil)
+}
+
+// ConvDockAssistant says "Assistant"
+// in the language the app shows.
+func ConvDockAssistant() string { return In(i18n.Locale()).ConvDockAssistant() }
+
+// ConvDockAssistant says "Assistant"
+// in the language of msgs.
+func (msgs Messages) ConvDockAssistant() string {
+	return Catalog.Format(msgs.locale, "convDockAssistant", nil)
+}
+
+// ConvDockRefresh says "Refresh"
+// in the language the app shows.
+func ConvDockRefresh() string { return In(i18n.Locale()).ConvDockRefresh() }
+
+// ConvDockRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) ConvDockRefresh() string {
+	return Catalog.Format(msgs.locale, "convDockRefresh", nil)
+}
+
+// ConvDockPickProject says "Pick a default workspace in settings, or open a project from a new chat."
+// in the language the app shows.
+func ConvDockPickProject() string { return In(i18n.Locale()).ConvDockPickProject() }
+
+// ConvDockPickProject says "Pick a default workspace in settings, or open a project from a new chat."
+// in the language of msgs.
+func (msgs Messages) ConvDockPickProject() string {
+	return Catalog.Format(msgs.locale, "convDockPickProject", nil)
+}
+
+// ConvDockChanged says "Uncommitted changes"
+// in the language the app shows.
+func ConvDockChanged() string { return In(i18n.Locale()).ConvDockChanged() }
+
+// ConvDockChanged says "Uncommitted changes"
+// in the language of msgs.
+func (msgs Messages) ConvDockChanged() string {
+	return Catalog.Format(msgs.locale, "convDockChanged", nil)
+}
+
+// ConvDockNotGit says "Not a Git repository"
+// in the language the app shows.
+func ConvDockNotGit() string { return In(i18n.Locale()).ConvDockNotGit() }
+
+// ConvDockNotGit says "Not a Git repository"
+// in the language of msgs.
+func (msgs Messages) ConvDockNotGit() string {
+	return Catalog.Format(msgs.locale, "convDockNotGit", nil)
+}
+
+// ConvDockNoChanges says "No uncommitted changes."
+// in the language the app shows.
+func ConvDockNoChanges() string { return In(i18n.Locale()).ConvDockNoChanges() }
+
+// ConvDockNoChanges says "No uncommitted changes."
+// in the language of msgs.
+func (msgs Messages) ConvDockNoChanges() string {
+	return Catalog.Format(msgs.locale, "convDockNoChanges", nil)
+}
+
+// ConvDockPickDiff says "Pick a changed file to read its diff."
+// in the language the app shows.
+func ConvDockPickDiff() string { return In(i18n.Locale()).ConvDockPickDiff() }
+
+// ConvDockPickDiff says "Pick a changed file to read its diff."
+// in the language of msgs.
+func (msgs Messages) ConvDockPickDiff() string {
+	return Catalog.Format(msgs.locale, "convDockPickDiff", nil)
+}
+
+// ConvDockCommandPlaceholder says "Type a command…"
+// in the language the app shows.
+func ConvDockCommandPlaceholder() string { return In(i18n.Locale()).ConvDockCommandPlaceholder() }
+
+// ConvDockCommandPlaceholder says "Type a command…"
+// in the language of msgs.
+func (msgs Messages) ConvDockCommandPlaceholder() string {
+	return Catalog.Format(msgs.locale, "convDockCommandPlaceholder", nil)
+}
+
+// ConvDockRun says "Run"
+// in the language the app shows.
+func ConvDockRun() string { return In(i18n.Locale()).ConvDockRun() }
+
+// ConvDockRun says "Run"
+// in the language of msgs.
+func (msgs Messages) ConvDockRun() string {
+	return Catalog.Format(msgs.locale, "convDockRun", nil)
+}
+
 // DsRemove says "Remove"
 // in the language the app shows.
 func DsRemove() string { return In(i18n.Locale()).DsRemove() }

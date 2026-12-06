@@ -47,12 +47,48 @@ func (a *App) view(c *ui.Context) {
 	a.applyPending()
 }
 
+// mainArea lays the conversation card and, beside it, the auxiliary dock. Both
+// are floating cards on the chrome ground: the same 8 DIP gap and 16 DIP
+// corner, so the pair reads as one card split in two.
 func (a *App) mainArea(c *ui.Context, leftGap float32) {
+	if a.dockOpen() {
+		if a.dockState.Fullscreen {
+			a.dockCard(c, leftGap)
+			return
+		}
+		if a.dockWidth <= 0 {
+			a.dockWidth = shell.DockWidth
+		}
+		ui.Split(c, &a.dockWidth, func() {
+			a.mainCard(c, leftGap, 0)
+		}, func() {
+			a.dockCard(c, 0)
+		}).SplitGap(shell.OuterGap).SplitSecond().SplitLimits(ui.SplitLimits{
+			FirstMin: shell.DockMainMinWidth, SecondMin: shell.DockMinWidth, SecondMax: shell.DockMaxWidth,
+		}).Fill()
+		return
+	}
+	a.mainCard(c, leftGap, shell.OuterGap)
+}
+
+// mainCard draws the floating conversation card.
+func (a *App) mainCard(c *ui.Context, start, end float32) {
 	t := theme.T(c)
-	ui.Box(c).Grow(1).Padding(0, shell.OuterGap, shell.OuterGap, leftGap).
+	ui.Box(c).Grow(1).Padding(0, end, shell.OuterGap, start).
 		Background(t.Color.Bg.Chrome).Children(func() {
 		ui.Box(c).Fill().Radius(shell.MainRadius).Clip().Background(t.Color.Bg.Canvas).Children(func() {
 			a.main(c)
+		})
+	})
+}
+
+// dockCard draws the auxiliary card beside the conversation.
+func (a *App) dockCard(c *ui.Context, start float32) {
+	t := theme.T(c)
+	ui.Box(c).Fill().Padding(0, shell.OuterGap, shell.OuterGap, start).
+		Background(t.Color.Bg.Chrome).Children(func() {
+		ui.Box(c).Fill().Radius(shell.MainRadius).Clip().Background(t.Color.Bg.Canvas).Children(func() {
+			a.dockView(c)
 		})
 	})
 }

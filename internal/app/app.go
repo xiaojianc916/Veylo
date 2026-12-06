@@ -43,6 +43,7 @@ import (
 	"poietica/internal/platform"
 	"poietica/internal/ui/theme"
 	"poietica/internal/workbench/dispatch"
+	"poietica/internal/workbench/dock"
 )
 
 // Options configures a new App.
@@ -105,6 +106,16 @@ type App struct {
 	chatPending   contract.ThreadID
 	chatThreadID  string
 	chatWorkspace string
+
+	// The auxiliary dock beside the conversation card. Its state is the
+	// panel strip (which tabs are open, which one shows), and its width,
+	// full-screen flag and the panels' own drafts live beside it.
+	dockState     dock.State
+	dockWidth     float32
+	dockAsk       string
+	dockURL       string
+	dockPage      *mygo.WebView
+	titleMenuOpen bool
 
 	// Model profiles owned by features/models.
 	models        *models.Module

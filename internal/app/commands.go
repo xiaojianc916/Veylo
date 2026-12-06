@@ -25,6 +25,10 @@ func (a *App) commandPalette(c *ui.Context) {
 	if !c.FocusTakesText() && (c.Shortcut(ui.Cmd, ui.KeyBackquote) || c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)) {
 		a.router.Push("/terminal")
 	}
+	// Cmd/Ctrl+Shift+B toggles the auxiliary panel, the old shell's binding.
+	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyB) {
+		a.toggleDock()
+	}
 	items := a.commandItems()
 	if id, chosen := command.Palette(c, &a.palette, items); chosen {
 		a.runCommand(id)
@@ -48,6 +52,7 @@ func (a *App) commandItems() []command.Item {
 		{ID: "folder", Title: "打开数据目录", Keywords: "storage database"},
 		{ID: "plugins-folder", Title: "打开插件目录", Keywords: "extensions folder"},
 		{ID: "choose-workspace", Title: "选择工作区…", Keywords: "folder cwd project"},
+		{ID: "toggle-dock", Title: "切换辅助面板", Detail: "会话右侧的辅助面板", Keywords: "dock panel side auxiliary"},
 	}
 	if a.chatThreadID != "" {
 		if a.chatView.Projection.Running {
@@ -94,6 +99,8 @@ func (a *App) runCommand(id string) {
 		a.OpenPluginsFolder()
 	case "choose-workspace":
 		a.ChooseWorkspace()
+	case "toggle-dock":
+		a.toggleDock()
 	case "stop":
 		a.stopChat()
 	case "rename":

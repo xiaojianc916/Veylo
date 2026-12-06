@@ -189,20 +189,38 @@ func (a *App) initChat() {
 
 // initChatView wires the view callbacks once.
 func (a *App) initChatView() {
-	a.chatView = chatview.Model{
+	a.chatView = a.newChatView()
+}
+
+// newChatView builds the conversation view state with its callbacks. The
+// thread-specific callbacks (pin, rename, export, delete) are filled by
+// chatThread, which knows which thread is open.
+func (a *App) newChatView() chatview.Model {
+	return chatview.Model{
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
-		OnSend:      a.sendChat,
-		OnStop:      a.stopChat,
-		OnRespond:   a.respondChat,
-		OnAdd:       a.ChooseWorkspace,
-		OnWorkspace: a.ChooseWorkspace,
+		TitleMenuOpen: &a.titleMenuOpen,
+		OnSend:        a.sendChat,
+		OnStop:        a.stopChat,
+		OnRespond:     a.respondChat,
+		OnAdd:         a.ChooseWorkspace,
+		OnWorkspace:   a.ChooseWorkspace,
+		OnToggleDock:  a.toggleDock,
 		OnLink: func(url string) {
 			_ = mygo.Shell.OpenExternal(url)
 		},
 	}
+}
+
+// toggleDock opens or closes the auxiliary panel beside the conversation.
+func (a *App) toggleDock() {
+	a.dockState.Open = !a.dockState.Open
+	if !a.dockState.Open {
+		a.dockState.Fullscreen = false
+	}
+	a.invalidate()
 }
 
 // openChatSession opens one session on the new runtime, with the active
@@ -449,6 +467,13 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	model.ModelBand = a.modelBand()
 	model.Workspace = a.chatWorkspace
 	model.Branch = a.chatBranch
+	// Every frame restates the header's controls: the view state is rebuilt
+	// when a thread opens, and a nil callback silently drops the control
+	// (this is how the dock toggle once disappeared on every conversation).
+	model.DockOpen = a.dockState.Open
+	model.OnToggleDock = a.toggleDock
+	model.TitleMenuOpen = &a.titleMenuOpen
+	a.fillThreadActions(model, id)
 	a.refreshBranch(id, a.chatWorkspace)
 	if a.chatSession == nil && !a.chatOpening {
 		model.Empty = "对话尚未打开"
@@ -480,14 +505,10 @@ func (a *App) ensureChatThread(id string) {
 	a.chatErr = ""
 	a.closeChatSubscription()
 	a.chatSession = nil
-	a.chatView = chatview.Model{
-		Draft: &a.chatDraft, Expanded: map[string]bool{},
-		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
-		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
-		OnSend: a.sendChat, OnStop: a.stopChat, OnRespond: a.respondChat,
-		OnAdd: a.ChooseWorkspace,
-	}
-	a.chatView.Draft = &a.chatDraft
+	// Rebuilding the view must keep every callback: this used to drop the
+	// header's dock toggle and the title menu, so an opened thread had no way
+	// back to the auxiliary panel.
+	a.chatView = a.newChatView()
 	go func() {
 		ctx := context.Background()
 		sess, err := a.conv.Session(ctx, contract.ThreadID(id))
@@ -903,4 +924,21 @@ func firstLine(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// fillThreadActions wires the title menu of one thread: pin, rename, export
+// and delete, each the same operation the sidebar row's menu runs.
+func (a *App) fillThreadActions(model *chatview.Model, id string) {
+	pinned := false
+	for _, t := range a.convThreads {
+		if string(t.ID) == id {
+			pinned = t.Pinned
+			break
+		}
+	}
+	model.Pinned = pinned
+	model.OnPin = func(next bool) { a.SetThreadPinned(id, next) }
+	model.OnRename = func() { a.requestAction("rename", id, 0) }
+	model.OnExport = func() { a.ExportThread(id) }
+	model.OnDelete = func() { a.requestAction("delete", id, 0) }
 }

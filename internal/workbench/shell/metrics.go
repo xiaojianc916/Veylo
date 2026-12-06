@@ -14,6 +14,8 @@ const (
 	OuterGap float32 = 8
 	// StatusBarHeight is the bottom status strip.
 	StatusBarHeight float32 = 26
+	// DockWidth is the auxiliary dock's default width, as the old shell's 560.
+	DockWidth float32 = 560
 	// DockMinWidth and DockMaxWidth bound the resizable dock.
 	DockMinWidth     float32 = 360
 	DockMaxWidth     float32 = 900

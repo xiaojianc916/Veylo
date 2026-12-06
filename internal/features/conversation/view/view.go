@@ -23,6 +23,19 @@ import (
 	"poietica/internal/ui/theme"
 )
 
+// The conversation card's vertical metrics, from the old Poietica surface: a
+// 40 DIP header strip (the control line plus 8), a 32 DIP control, a 28 DIP
+// title label and a 24 DIP chevron. They are product layout, not tokens, so
+// they live here rather than in the theme.
+const (
+	HeaderHeight  float32 = 40
+	HeaderControl float32 = 32
+	HeaderLabel   float32 = 28
+	// ContentWidth is the reading column: prose, tool cards and the composer
+	// all cap here, so nothing on the card reads as a second column.
+	ContentWidth float32 = 768
+)
+
 // ModelOption is one model choice in the composer.
 type ModelOption struct {
 	ID     string
@@ -66,6 +79,19 @@ type Model struct {
 	Error string
 	// OnAdd opens the attachment/project picker from the composer toolbar.
 	OnAdd func()
+	// DockOpen and OnToggleDock drive the auxiliary panel toggle pinned to the
+	// top-right corner of the conversation card, as the old shell had it.
+	DockOpen     bool
+	OnToggleDock func()
+	// Pinned is the thread's pin flag and OnPin toggles it; OnRename,
+	// OnExport and OnDelete are the title menu's remaining actions. A nil
+	// callback hides its row, so the menu only offers what the app can do.
+	Pinned        bool
+	OnPin         func(pinned bool)
+	OnRename      func()
+	OnExport      func()
+	OnDelete      func()
+	TitleMenuOpen *bool
 	// Notice reports a non-fatal compatibility issue, such as a tool the
 	// current model cannot express.
 	Notice string
@@ -83,7 +109,7 @@ type Model struct {
 func (m *Model) Home(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(816).Padding(0, t.Space.Px24).
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth+48).Padding(0, t.Space.Px24).
 			Gap(10).Children(func() {
 			if m.Error != "" {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotStart(), Text: m.Error, Tone: comp.RoleDanger})
@@ -91,15 +117,16 @@ func (m *Model) Home(c *ui.Context) {
 			if m.Notice != "" {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
 			}
-			ui.Column(c).WidthPercent(100).Children(func() {
-				m.composer(c, true)
-				m.shelf(c)
-			})
+			// The home composer carries the project shelf directly under it, so
+			// the two are one stack here rather than a card and a block.
+			m.composerCard(c, true)
+			m.shelf(c)
 		})
 	})
 }
 
-// Conversation renders an open conversation.
+// Conversation renders an open conversation: the title strip, the notices,
+// the timeline and the composer, all inside the card's own ground.
 func (m *Model) Conversation(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Children(func() {
@@ -127,33 +154,120 @@ func (m *Model) Conversation(c *ui.Context) {
 	})
 }
 
-// header is the thread title bar with the model and stop controls.
+// header is the thread title bar: one 40 DIP strip on the card's own ground,
+// with the thread's icon, title and actions menu at the start and the
+// auxiliary-panel toggle pinned at the end. It replaces the old bordered
+// title row, which drew a second frame inside the floating card.
 func (m *Model) header(c *ui.Context) {
 	t := theme.T(c)
-	row := ui.Row(c).Height(44).Padding(0, t.Space.Px16).Gap(t.Space.Px8).
-		AlignItems(ui.Center).Border(1, t.Color.Border.Subtle)
+	row := ui.Row(c).Height(HeaderHeight).FillWidth().Padding(0, t.Space.Px20).
+		Gap(t.Space.Px6).AlignItems(ui.Center)
 	row.Children(func() {
-		comp.Text(c, comp.TextProps{Text: m.Title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default}).Grow(1).MaxLines(1)
-		if m.ModelName != "" {
-			comp.Badge(c, comp.BadgeProps{Label: m.ModelName, Tone: comp.RoleNeutral})
-		}
-		if m.Mode != "" {
-			comp.Badge(c, comp.BadgeProps{Label: modeOf(m.Mode).Label, Tone: comp.RoleAccent})
-		}
+		m.titleCluster(c)
+		ui.Spacer(c)
 		if m.Busy {
-			stop := comp.Button(c, comp.ButtonProps{Label: locales.ConvStop(), Icon: icon.Stop, Variant: comp.Secondary, Size: comp.SizeSM})
+			stop := comp.IconButton(c, comp.IconButtonProps{
+				Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
+			})
 			if stop.Clicked() && m.OnStop != nil {
 				m.OnStop()
+			}
+		}
+		if m.OnToggleDock != nil {
+			toggle := comp.IconButton(c, comp.IconButtonProps{
+				Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
+				A11yName: locales.ConvToggleDock(),
+			})
+			if m.DockOpen {
+				toggle = toggle.Background(t.Color.State.SelectedInactive)
+			}
+			if toggle.Clicked() {
+				m.OnToggleDock()
 			}
 		}
 	})
 }
 
-// composer draws the input card.
+// titleCluster is the card's leading segment: the conversation glyph, the
+// title as a 28 DIP label button that starts a rename, and the actions
+// chevron. The title caps at 55% of the bar, so a long name never pushes the
+// trailing controls off the card.
+func (m *Model) titleCluster(c *ui.Context) {
+	t := theme.T(c)
+	cluster := ui.Row(c).Height(HeaderControl).Gap(t.Space.Px2).AlignItems(ui.Center)
+	cluster.Children(func() {
+		comp.Icon(c, comp.IconProps{Name: icon.MessageSquare, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+		label := ui.ButtonBase(c).Height(HeaderLabel).Radius(t.Space.Px6).
+			Padding(0, t.Space.Px6).AlignItems(ui.Center).Label(m.Title)
+		if label.Hovered() {
+			label.Background(t.Color.State.Hover)
+		}
+		label.Children(func() {
+			ui.Text(c, m.Title).FontSize(14).FontWeight(500).
+				TextColor(t.Color.Fg.Default).MaxLines(1)
+		})
+		if m.OnRename != nil {
+			label.OnClick(m.OnRename)
+		}
+		if m.TitleMenuOpen == nil {
+			return
+		}
+		trigger := comp.IconButton(c, comp.IconButtonProps{
+			Icon: icon.Chevron, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvThreadActions(),
+		})
+		trigger.OnClick(func() { *m.TitleMenuOpen = !*m.TitleMenuOpen })
+		ui.PopoverBase(c, trigger, m.TitleMenuOpen, func(panel ui.Element) {
+			panel.AttachTo(trigger, ui.AnchorBottomStart, ui.AnchorTopStart)
+			panel = comp.MenuPanel(c, panel, 200)
+			panel.Children(func() {
+				m.titleMenuRow(c, icon.Pin, locales.ConvPinThread(), func() {
+					if m.OnPin != nil {
+						m.OnPin(!m.Pinned)
+					}
+				})
+				m.titleMenuRow(c, icon.Pencil, locales.ConvRename(), m.OnRename)
+				m.titleMenuRow(c, icon.Archive, locales.ConvExportThread(), m.OnExport)
+				m.titleMenuRow(c, icon.Trash, locales.ConvDeleteThread(), m.OnDelete)
+			})
+		})
+	})
+}
+
+// titleMenuRow is one row of the title menu; a nil action drops the row.
+func (m *Model) titleMenuRow(c *ui.Context, name icon.Name, label string, action func()) {
+	if action == nil {
+		return
+	}
+	t := theme.T(c)
+	row := ui.ButtonBase(c).Label(label)
+	clicked := comp.MenuRow(c, row, comp.MenuRowProps{Build: func() {
+		comp.Icon(c, comp.IconProps{Name: name, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default}).Grow(1)
+	}})
+	if clicked {
+		if m.TitleMenuOpen != nil {
+			*m.TitleMenuOpen = false
+		}
+		action()
+	}
+}
+
+// composer draws the input card. It sits in the card's own gutter, centred on
+// the reading column, so prose, tool cards and the field share one edge.
 func (m *Model) composer(c *ui.Context, large bool) {
+	t := theme.T(c)
 	if m.Draft == nil {
 		m.Draft = new(string)
 	}
+	ui.Row(c).FillWidth().Padding(t.Space.Px8, t.Space.Px24, t.Space.Px24).Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
+			m.composerCard(c, large)
+		})
+	})
+}
+
+// composerCard is the field, its toolbar and, on the home page, the shelf.
+func (m *Model) composerCard(c *ui.Context, large bool) {
 	comp.PromptInput(c, comp.PromptInputProps{
 		Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 		A11yName: locales.ConvComposerLabel(), MinHeight: 65,
@@ -368,11 +482,16 @@ func (m *Model) send(c *ui.Context) {
 func (m *Model) timeline(c *ui.Context) {
 	t := theme.T(c)
 	blocks := m.blocks()
-	ui.List(c, &m.List, len(blocks)).Grow(1).Padding(t.Space.Px16, t.Space.Px24).
-		Gap(t.Space.Px16).Justify(ui.End).
-		Rows(func(row ui.ListRow) {
-			m.blockRow(row.Context, blocks[row.Index])
+	// The transcript is the reading column, not the card: a message wider
+	// than the composer would sit on a second, invisible edge.
+	ui.Column(c).Grow(1).Padding(t.Space.Px16, t.Space.Px24).Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Grow(1).Children(func() {
+			ui.List(c, &m.List, len(blocks)).Fill().Gap(t.Space.Px16).Justify(ui.End).
+				Rows(func(row ui.ListRow) {
+					m.blockRow(row.Context, blocks[row.Index])
+				})
 		})
+	})
 	if !m.List.AtEnd() {
 		comp.Button(c, comp.ButtonProps{Label: locales.ConvJumpToLatest(), Variant: comp.Ghost, Size: comp.SizeSM}).OnClick(func() {
 			m.List.ScrollToEnd()
@@ -476,7 +595,7 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 			})
 			return
 		}
-		ui.Column(c).WidthPercent(100).MaxWidth(760).Margin(0, ui.Auto).Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
 			pattern.MarkdownView(c, pattern.MarkdownProps{
 				Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
 			})

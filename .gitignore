@@ -10,4 +10,5 @@ mygo_windows_*.syso
 Thumbs.db
 .DS_Store
 /.shots/
+/.shots2/
 /.commit_msg.txt
