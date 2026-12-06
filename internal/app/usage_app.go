@@ -2,12 +2,13 @@ package app
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/contract"
 	usageview "poietica/internal/features/usage/view"
+	"poietica/internal/locales"
+	"poietica/internal/ui/comp"
 	"poietica/internal/ui/theme"
 )
 
@@ -44,7 +45,6 @@ func (a *App) refreshUsageNew() {
 	a.usageNewLoading = true
 	go func() {
 		sum, err := a.usageMod.Summary(context.Background(), 30)
-		today, _ := a.usageMod.Today(context.Background())
 		a.uiPost(func() {
 			a.usageNewLoading = false
 			if err != nil {
@@ -66,64 +66,27 @@ func (a *App) refreshUsageNew() {
 					Name: m.Model, Input: m.Input, Output: m.Output, Calls: m.Calls, Cost: m.Cost,
 				})
 			}
-			a.usageToday = today
 			a.usageNewLoaded = true
 			a.invalidate()
 		})
 	}()
 }
 
-// usageNewPage renders the usage page from the new module.
-func (a *App) usageNewPage(c *ui.Context) {
+// usageSettingsPage renders usage inside the settings frame, where the
+// settings navigation's 用量 section lives.
+func (a *App) usageSettingsPage(c *ui.Context) {
 	if a.usageMod == nil {
 		return
 	}
 	if !a.usageNewLoaded && !a.usageNewLoading {
 		a.refreshUsageNew()
 	}
-	p := &usageview.Page{Data: a.usageData, OnRefresh: a.refreshUsageNew}
-	if a.uiTheme != nil {
-		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
-	}
-	p.View(c)
-}
-
-// usageBadge is the shell footer's status indicator. It mirrors the
-// shell.statusbar.item contribution until the workbench shell is wired.
-func (a *App) usageBadge(c *ui.Context) {
-	if a.usageMod == nil {
-		return
-	}
-	today := a.usageToday
-	if !a.usageNewLoaded {
-		if v, ok := a.usageMod.TodayCached(); ok {
-			today = v
-		}
-	}
-	label := "今日 " + shortTokenCount(today.InputTokens+today.OutputTokens) + " tokens"
 	t := theme.T(c)
-	btn := ui.ButtonBase(c).Height(t.Size.HitTarget).Padding(0, t.Space.Px6).
-		Radius(t.Radius.Control).Label(label)
-	btn.Children(func() {
-		ui.Text(c, label).FontSize(t.Text.Caption.Size).TextColor(t.Color.Fg.Muted)
+	p := &usageview.Page{Data: a.usageData, OnRefresh: a.refreshUsageNew}
+	a.settingsPage(c, locales.UsageTitle(), func() {
+		comp.Text(c, comp.TextProps{
+			Text: locales.UsageSubtitle(p.Data.Days), Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
+		})
+		p.Body(c)
 	})
-	if btn.Hovered() {
-		btn.Background(t.Color.State.Hover)
-	}
-	if btn.Clicked() {
-		a.router.Push("/usage")
-	}
-}
-
-func shortTokenCount(n int) string {
-	switch {
-	case n >= 1_000_000:
-		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
-	case n >= 1000:
-		return fmt.Sprintf("%.1fk", float64(n)/1000)
-	default:
-		return fmt.Sprintf("%d", n)
-	}
 }

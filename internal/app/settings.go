@@ -50,7 +50,7 @@ func settingsGroups() [][]settingsSection {
 func (a *App) settingsSidebar(c *ui.Context) {
 	t := theme.T(c)
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
-	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Sunken).Children(func() {
+	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Chrome).Children(func() {
 		ui.Row(c).Padding(t.Space.Px8).Children(func() {
 			back := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
 				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(locales.WbBack())
@@ -77,8 +77,9 @@ func (a *App) settingsSidebar(c *ui.Context) {
 				}
 			})
 		})
-		ui.Row(c).Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8).
-			Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
+		// The footer matches the chat sidebar's padding exactly, so switching
+		// between the two sidebars never moves the icon buttons.
+		ui.Row(c).Padding(t.Space.Px8).Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
 			ui.Spacer(c)
 			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
 				section == "about", func() { a.router.Push("/settings/about") })
@@ -94,9 +95,9 @@ func (a *App) settingsPage(c *ui.Context, title string, body func()) {
 	t := theme.T(c)
 	ui.Scroll(c).Fill().Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(t.Space.Px24, t.Space.Px32, t.Space.Px48, t.Space.Px32).
+			Padding(28, 32, 56, 32).
 			Gap(t.Space.Px24).Children(func() {
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
+			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
 			body()
 		})
 	})
@@ -115,19 +116,19 @@ func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec
 		if title != "" {
 			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Padding(0, t.Space.Px2)
 		}
-		surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
-			Border(t.Border.Default, t.Color.Border.Subtle).Clip()
+		surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(10).
+			Border(t.Border.Default, t.Color.Border.Card).Clip()
 		surface.Children(func() {
 			for i, row := range rows {
 				if i > 0 {
 					ui.Box(c).Height(t.Border.Default).FillWidth().
-						Background(shellDivider(c)).Margin(0, t.Space.Px16)
+						Background(t.Color.Border.Divider).Margin(0, 14)
 				}
 				row := row
-				ui.Row(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px16).
+				ui.Row(c).Padding(11, 14).Gap(16).
 					AlignItems(ui.Center).Children(func() {
 					ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-						ui.Text(c, row.label).FontSize(t.Text.Body.Size).FontWeight(t.Text.Label.Weight).
+						ui.Text(c, row.label).FontSize(13).FontWeight(500).
 							TextColor(t.Color.Fg.Default)
 						if row.desc != "" {
 							ui.Text(c, row.desc).FontSize(t.Text.Caption.Size).TextColor(t.Color.Fg.Muted)
@@ -147,6 +148,8 @@ func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec
 func (a *App) settings(c *ui.Context, section string) {
 	section = strings.Split(section, "/")[0]
 	switch section {
+	case "usage":
+		a.usageSettingsPage(c)
 	case "archived":
 		a.archivedPage(c)
 	}

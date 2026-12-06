@@ -233,6 +233,18 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 	return sess, nil
 }
 
+// SetThreadMode switches a thread's permission posture. The next turn reads
+// the stored mode, so an in-flight turn keeps the posture it started with.
+func (m *Module) SetThreadMode(ctx context.Context, id contract.ThreadID, mode contract.Mode) error {
+	if !mode.Valid() {
+		return errs.Newf(errs.ErrInvalid, "unknown mode %q", mode)
+	}
+	_, err := m.deps.DB.Write().ExecContext(ctx,
+		`UPDATE threads SET mode = ?, updated_at = ? WHERE id = ?`,
+		string(mode), m.deps.Time().Unix(), string(id))
+	return db.Classify(err)
+}
+
 // SetRunState records whether the thread has a turn in flight. A subscription
 // to the session's turn events calls it.
 func (m *Module) SetRunState(ctx context.Context, id contract.ThreadID, state string) error {

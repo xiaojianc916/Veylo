@@ -42,7 +42,7 @@ func Input(c *ui.Context, p InputProps) ui.Element {
 	case st.Hovered:
 		border = t.Color.Border.Strong
 	}
-	bg := t.Color.Bg.Surface
+	bg := t.Color.Bg.Input
 	if p.Disabled {
 		bg = t.Color.Bg.Sunken
 	}
@@ -60,6 +60,9 @@ type TextAreaProps struct {
 	Disabled    bool
 	MinHeight   float32
 	A11yName    string
+	// Bare removes the field frame so a surrounding card owns the border, as
+	// the composer does.
+	Bare bool
 }
 
 // TextArea is a multi-line text field.
@@ -73,11 +76,18 @@ func TextArea(c *ui.Context, p TextAreaProps) ui.Element {
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
-	e = e.MinHeight(min).Padding(t.Space.Px8, t.Space.Px12).Radius(t.Radius.Control).
-		FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
-		TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
-		PlaceholderColor(t.Color.Fg.Disabled).Background(t.Color.Bg.Surface).
-		Border(t.Border.Default, t.Color.Border.Default)
+	if p.Bare {
+		e = e.MinHeight(min).Padding(t.Space.Px16, t.Space.Px12, 0, t.Space.Px12).
+			FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
+			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
+			PlaceholderColor(t.Color.Fg.Subtle).Background(ui.Transparent)
+	} else {
+		e = e.MinHeight(min).Padding(t.Space.Px8, t.Space.Px12).Radius(t.Radius.Control).
+			FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
+			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
+			PlaceholderColor(t.Color.Fg.Disabled).Background(t.Color.Bg.Input).
+			Border(t.Border.Default, t.Color.Border.Default)
+	}
 	if p.A11yName != "" {
 		e = e.Label(p.A11yName)
 	}

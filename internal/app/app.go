@@ -150,7 +150,6 @@ type App struct {
 	// Usage feature.
 	usageMod        *usage.Module
 	usageData       usageview.PageData
-	usageToday      contract.TokenUsage
 	usageNewLoaded  bool
 	usageNewLoading bool
 
@@ -186,6 +185,11 @@ type App struct {
 
 	homeWorkspace string
 	homeDraft     string
+	homeMode      contract.Mode
+	homeBranch    string
+	chatBranch    string
+	modeMenuOpen  bool
+	branchKey     string
 
 	renameOpen bool
 	renameID   string
@@ -239,6 +243,10 @@ func New(opts Options) (*App, error) {
 	a.initChat()
 	a.initBundled()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
+	a.homeMode = contract.ModeAsk
+	if saved := contract.Mode(a.prefString("default_mode", "")); saved.Valid() {
+		a.homeMode = saved
+	}
 	return a, nil
 }
 

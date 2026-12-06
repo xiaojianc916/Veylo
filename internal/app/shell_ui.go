@@ -81,7 +81,7 @@ func shellInput(c *ui.Context, value *string, placeholder, label string) ui.Elem
 	t := theme.T(c)
 	e := ui.TextInputBase(c, value).Height(t.Size.ControlMD).Radius(t.Radius.Control).
 		Padding(0, t.Space.Px8).FontSize(t.Text.Body.Size)
-	e.Background(t.Color.Bg.Surface)
+	e.Background(t.Color.Bg.Input)
 	border := t.Color.Border.Default
 	if e.Focused() {
 		border = t.Color.Border.Focus

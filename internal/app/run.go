@@ -74,7 +74,10 @@ func Run(ctx context.Context, opts RunOptions) int {
 			StateKey:          layout.WindowKey(),
 			TitleBarStyle:     mygo.TitleBarHidden,
 			HideWindowButtons: true,
-			Content:           ui.View(a.View()),
+			// The window paints the product's ground before the first frame,
+			// so a resize or a slow first paint never shows the system color.
+			BackgroundColor: "light-dark(#ffffff, #181818)",
+			Content:         ui.View(a.View()),
 		})
 		a.AttachWindow(win)
 	})

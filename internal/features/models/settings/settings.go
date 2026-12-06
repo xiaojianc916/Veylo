@@ -219,9 +219,9 @@ func (m *Model) rolesPage(c *ui.Context) {
 			{models.RoleCompact, locales.ModelRoleCompact(), locales.ModelRoleCompactDescription()},
 			{models.RoleSubagent, locales.ModelRoleSubagent(), locales.ModelRoleSubagentDescription()},
 		}
-		for _, row := range rows {
+		for i, row := range rows {
 			row := row
-			pattern.SettingsRow(c, pattern.SettingsRowProps{Title: row.title, Description: row.desc, Control: func() {
+			pattern.SettingsRow(c, pattern.SettingsRowProps{Title: row.title, Description: row.desc, Divider: i > 0, Control: func() {
 				selected := m.Roles[row.role]
 				comp.Select(c, comp.SelectProps[string]{
 					Selected: &selected, Options: options, A11yName: row.title,

@@ -64,7 +64,7 @@ func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 	}
 	a.router.Push("/chat")
 	tt := ui.NewTester(a.View(), 1200, 800)
-	if !tt.HasText("开始新的对话") {
+	if !tt.HasText("请求批准") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	// The default test profile has no API key, so the page explains what is
@@ -173,7 +173,7 @@ func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
 	}
 }
 
-func TestUsagePageAndBadgeUseNewRecords(t *testing.T) {
+func TestUsageSettingsPageUsesNewRecords(t *testing.T) {
 	a := newTestApp(t)
 	bus.Publish(a.convBus, contract.TurnFinished{
 		Thread: "t-usage", Turn: "turn-1", Status: contract.TurnCompleted,
@@ -188,17 +188,12 @@ func TestUsagePageAndBadgeUseNewRecords(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	a.router.Push("/usage")
+	a.router.Push("/settings/usage")
 	tt := ui.NewTester(a.View(), 1200, 800)
 	for _, want := range []string{"用量", "按日期", "1.5k", "500"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
-	}
-	a.router.Push("/")
-	tt = ui.NewTester(a.View(), 1200, 800)
-	if !tt.HasText("今日 2.0k tokens") {
-		t.Fatalf("badge missing: %q", tt.Texts())
 	}
 }
 

@@ -612,7 +612,10 @@ func localesAllowed(pkg string) bool {
 	case "ui", "workbench", "plugin-view", "app":
 		return true
 	case "feature", "bundled":
-		return strings.Contains(pkg, "/view") || strings.HasSuffix(pkg, "/view")
+		// Settings packages are views too; the plan's boundary is "no copy in
+		// domain code", and these packages only render.
+		return strings.Contains(pkg, "/view") || strings.HasSuffix(pkg, "/view") ||
+			strings.Contains(pkg, "/settings")
 	}
 	return false
 }

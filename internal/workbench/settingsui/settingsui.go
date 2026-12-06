@@ -63,15 +63,21 @@ func (b *Builder) Page(c *ui.Context, pageID string, title, description string) 
 	if b.State == nil {
 		b.State = NewState()
 	}
-	col := ui.Column(c).Gap(t.Space.Px4).Padding(t.Space.Px24)
-	col.Children(func() {
-		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-		if description != "" {
-			comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-		}
-		b.rows(c, pageID)
+	scroll := ui.Scroll(c).Fill()
+	scroll.Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
+			Padding(28, 32, 56, 32).
+			Gap(t.Space.Px24).Children(func() {
+			ui.Column(c).Gap(t.Space.Px2).Children(func() {
+				comp.Text(c, comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
+				if description != "" {
+					comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				}
+			})
+			b.rows(c, pageID)
+		})
 	})
-	return col
+	return scroll
 }
 
 // Body renders only the generated rows of a page, for pages that draw their
@@ -81,21 +87,33 @@ func (b *Builder) Body(c *ui.Context, pageID string) ui.Element {
 	if b.State == nil {
 		b.State = NewState()
 	}
-	col := ui.Column(c).Gap(t.Space.Px4)
+	col := ui.Column(c).Gap(t.Space.Px24)
 	col.Children(func() { b.rows(c, pageID) })
 	return col
 }
 
-// rows renders the definitions of pageID, grouped by their Group.
+// rows renders the definitions of pageID, grouped by their Group. Each group
+// is one titled card; rows after the first carry the inset divider.
 func (b *Builder) rows(c *ui.Context, pageID string) {
 	defs := b.Registry.DefinitionsForPage(pageID)
-	group := ""
+	var order []string
+	byGroup := map[string][]setting.Definition{}
 	for _, def := range defs {
-		if def.Group != group {
-			group = def.Group
-			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: sectionTitle(group)})
+		if _, ok := byGroup[def.Group]; !ok {
+			order = append(order, def.Group)
 		}
-		b.row(c, def)
+		byGroup[def.Group] = append(byGroup[def.Group], def)
+	}
+	for _, group := range order {
+		rows := byGroup[group]
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+			Title: sectionTitle(group),
+			Build: func() {
+				for i, def := range rows {
+					b.row(c, def, i > 0)
+				}
+			},
+		})
 	}
 }
 
@@ -107,7 +125,7 @@ func sectionTitle(group string) string {
 }
 
 // row renders one definition with the control its kind calls for.
-func (b *Builder) row(c *ui.Context, def setting.Definition) {
+func (b *Builder) row(c *ui.Context, def setting.Definition, divider bool) {
 	t := theme.T(c)
 	ws := setting.Workspace{}
 	if b.Workspace != nil {
@@ -120,6 +138,7 @@ func (b *Builder) row(c *ui.Context, def setting.Definition) {
 	pattern.SettingsRow(c, pattern.SettingsRowProps{
 		Title:       def.Title,
 		Description: description(def),
+		Divider:     divider,
 		Control: func() {
 			if msg := b.State.Errors[def.Key]; msg != "" {
 				comp.Text(c, comp.TextProps{Text: msg, Style: t.Text.Caption, Color: t.Color.Danger.Fg})

@@ -254,11 +254,11 @@ func (msgs Messages) ConvStop() string {
 	return Catalog.Format(msgs.locale, "convStop", nil)
 }
 
-// ConvComposerPlaceholder says "Message the Agent…"
+// ConvComposerPlaceholder says "Ask me anything, type / for commands"
 // in the language the app shows.
 func ConvComposerPlaceholder() string { return In(i18n.Locale()).ConvComposerPlaceholder() }
 
-// ConvComposerPlaceholder says "Message the Agent…"
+// ConvComposerPlaceholder says "Ask me anything, type / for commands"
 // in the language of msgs.
 func (msgs Messages) ConvComposerPlaceholder() string {
 	return Catalog.Format(msgs.locale, "convComposerPlaceholder", nil)
@@ -272,6 +272,126 @@ func ConvComposerLabel() string { return In(i18n.Locale()).ConvComposerLabel() }
 // in the language of msgs.
 func (msgs Messages) ConvComposerLabel() string {
 	return Catalog.Format(msgs.locale, "convComposerLabel", nil)
+}
+
+// ConvAddAttachment says "Add project or attachment"
+// in the language the app shows.
+func ConvAddAttachment() string { return In(i18n.Locale()).ConvAddAttachment() }
+
+// ConvAddAttachment says "Add project or attachment"
+// in the language of msgs.
+func (msgs Messages) ConvAddAttachment() string {
+	return Catalog.Format(msgs.locale, "convAddAttachment", nil)
+}
+
+// ConvApprovalMode says "Approval mode"
+// in the language the app shows.
+func ConvApprovalMode() string { return In(i18n.Locale()).ConvApprovalMode() }
+
+// ConvApprovalMode says "Approval mode"
+// in the language of msgs.
+func (msgs Messages) ConvApprovalMode() string {
+	return Catalog.Format(msgs.locale, "convApprovalMode", nil)
+}
+
+// ConvModeAsk says "Ask first"
+// in the language the app shows.
+func ConvModeAsk() string { return In(i18n.Locale()).ConvModeAsk() }
+
+// ConvModeAsk says "Ask first"
+// in the language of msgs.
+func (msgs Messages) ConvModeAsk() string {
+	return Catalog.Format(msgs.locale, "convModeAsk", nil)
+}
+
+// ConvModeAskDetail says "Ask before writing files or running commands"
+// in the language the app shows.
+func ConvModeAskDetail() string { return In(i18n.Locale()).ConvModeAskDetail() }
+
+// ConvModeAskDetail says "Ask before writing files or running commands"
+// in the language of msgs.
+func (msgs Messages) ConvModeAskDetail() string {
+	return Catalog.Format(msgs.locale, "convModeAskDetail", nil)
+}
+
+// ConvModeAutoEdit says "Approve edits for me"
+// in the language the app shows.
+func ConvModeAutoEdit() string { return In(i18n.Locale()).ConvModeAutoEdit() }
+
+// ConvModeAutoEdit says "Approve edits for me"
+// in the language of msgs.
+func (msgs Messages) ConvModeAutoEdit() string {
+	return Catalog.Format(msgs.locale, "convModeAutoEdit", nil)
+}
+
+// ConvModeAutoEditDetail says "Workspace edits run automatically; other actions still ask"
+// in the language the app shows.
+func ConvModeAutoEditDetail() string { return In(i18n.Locale()).ConvModeAutoEditDetail() }
+
+// ConvModeAutoEditDetail says "Workspace edits run automatically; other actions still ask"
+// in the language of msgs.
+func (msgs Messages) ConvModeAutoEditDetail() string {
+	return Catalog.Format(msgs.locale, "convModeAutoEditDetail", nil)
+}
+
+// ConvModeAuto says "Full access"
+// in the language the app shows.
+func ConvModeAuto() string { return In(i18n.Locale()).ConvModeAuto() }
+
+// ConvModeAuto says "Full access"
+// in the language of msgs.
+func (msgs Messages) ConvModeAuto() string {
+	return Catalog.Format(msgs.locale, "convModeAuto", nil)
+}
+
+// ConvModeAutoDetail says "No approval prompts, full access (irreversible)"
+// in the language the app shows.
+func ConvModeAutoDetail() string { return In(i18n.Locale()).ConvModeAutoDetail() }
+
+// ConvModeAutoDetail says "No approval prompts, full access (irreversible)"
+// in the language of msgs.
+func (msgs Messages) ConvModeAutoDetail() string {
+	return Catalog.Format(msgs.locale, "convModeAutoDetail", nil)
+}
+
+// ConvModePlan says "Plan mode"
+// in the language the app shows.
+func ConvModePlan() string { return In(i18n.Locale()).ConvModePlan() }
+
+// ConvModePlan says "Plan mode"
+// in the language of msgs.
+func (msgs Messages) ConvModePlan() string {
+	return Catalog.Format(msgs.locale, "convModePlan", nil)
+}
+
+// ConvModePlanDetail says "Read-only exploration and a plan before acting"
+// in the language the app shows.
+func ConvModePlanDetail() string { return In(i18n.Locale()).ConvModePlanDetail() }
+
+// ConvModePlanDetail says "Read-only exploration and a plan before acting"
+// in the language of msgs.
+func (msgs Messages) ConvModePlanDetail() string {
+	return Catalog.Format(msgs.locale, "convModePlanDetail", nil)
+}
+
+// ConvProject says "Project"
+// in the language the app shows.
+func ConvProject() string { return In(i18n.Locale()).ConvProject() }
+
+// ConvProject says "Project"
+// in the language of msgs.
+func (msgs Messages) ConvProject() string {
+	return Catalog.Format(msgs.locale, "convProject", nil)
+}
+
+// ConvBranch says "Branch"
+// in the language the app shows.
+func ConvBranch() string { return In(i18n.Locale()).ConvBranch() }
+
+// ConvBranch says "Branch"
+// in the language of msgs.
+func (msgs Messages) ConvBranch() string {
+	return Catalog.Format(msgs.locale, "convBranch", nil)
 }
 
 // ConvSend says "Send"
@@ -638,11 +758,11 @@ func (msgs Messages) UsageEmptyTitle() string {
 	return Catalog.Format(msgs.locale, "usageEmptyTitle", nil)
 }
 
-// UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends it appears here and in the status bar."
+// UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends its tokens appear here."
 // in the language the app shows.
 func UsageEmptyDescription() string { return In(i18n.Locale()).UsageEmptyDescription() }
 
-// UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends it appears here and in the status bar."
+// UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends its tokens appear here."
 // in the language of msgs.
 func (msgs Messages) UsageEmptyDescription() string {
 	return Catalog.Format(msgs.locale, "usageEmptyDescription", nil)

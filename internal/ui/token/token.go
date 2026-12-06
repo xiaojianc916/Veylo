@@ -58,7 +58,10 @@ type BgColors struct {
 	Canvas  ui.Color // the window / main content card
 	Surface ui.Color // panes and cards above the canvas
 	Raised  ui.Color // menus, popovers, floating cards
+	Input   ui.Color // text fields and the composer card
 	Sunken  ui.Color // inset shelves, user bubbles, code wells
+	Shelf   ui.Color // the strip tucked under the composer
+	Chrome  ui.Color // title bar and sidebar
 	Overlay ui.Color // panels over content, dock surfaces
 	Inverse ui.Color // tooltips and toasts
 }
@@ -72,6 +75,11 @@ type FgColors struct {
 	OnAccent  ui.Color
 	OnInverse ui.Color
 	Link      ui.Color
+	// Model and ModelBand are the composer's model chip: the model name and
+	// its reasoning level. They stay quieter than body text so the chip reads
+	// as metadata.
+	Model     ui.Color
+	ModelBand ui.Color
 }
 
 // BorderColors are hairline and framing colors.
@@ -80,6 +88,10 @@ type BorderColors struct {
 	Subtle  ui.Color
 	Strong  ui.Color
 	Focus   ui.Color
+	// Card frames settings and content cards; Divider is the inset rule
+	// between rows.
+	Card    ui.Color
+	Divider ui.Color
 }
 
 // StateColors are the translucent overlays that communicate interaction
@@ -106,6 +118,13 @@ type Colors struct {
 	Selection ui.Color
 	Scrim     ui.Color
 	Scrollbar ui.Color
+	// Alert is the ink for irreversible or dangerous choices, such as the
+	// composer's full-access posture. It is stronger than Warning.Fg, which is
+	// a text-on-subtle color, and reads the same in both appearances.
+	Alert ui.Color
+	// AccentIdle is the fill of a disabled accent control, such as the send
+	// button before there is anything to send.
+	AccentIdle ui.Color
 }
 
 // TextStyle is one typographic role.
@@ -127,6 +146,7 @@ type TextStyles struct {
 	Prose      TextStyle // message content
 	Title      TextStyle // panel titles
 	Heading    TextStyle // page headings
+	PageTitle  TextStyle // settings and content page titles
 	Code       TextStyle // code blocks
 	CodeInline TextStyle // inline code
 }

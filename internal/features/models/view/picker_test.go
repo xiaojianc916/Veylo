@@ -1,12 +1,19 @@
 package view_test
 
 import (
+	"os"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/features/models/view"
 )
+
+func TestMain(m *testing.M) {
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
+}
 
 func TestPickerListsAndSelects(t *testing.T) {
 	selected := ""

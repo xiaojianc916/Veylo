@@ -193,9 +193,12 @@ func (a *App) initChatView() {
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
+		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
 		OnSend:    a.sendChat,
 		OnStop:    a.stopChat,
 		OnRespond: a.respondChat,
+		OnAdd:     a.ChooseWorkspace,
+		OnWorkspace: a.ChooseWorkspace,
 		OnLink: func(url string) {
 			_ = mygo.Shell.OpenExternal(url)
 		},
@@ -405,11 +408,13 @@ func (a *App) chatHome(c *ui.Context) {
 	a.chatView.Thread = ""
 	a.chatView.Busy = false
 	a.chatView.Error = a.chatError()
-	a.chatView.Mode = a.chatModeLabel()
+	a.chatView.Mode = a.homeMode
 	a.chatView.Models = a.modelOptions()
 	a.chatView.ActiveModelID = a.modelActiveID
-	a.chatView.ModelMenuOpen = &a.modelMenuOpen
-	a.chatView.OnModelSelect = a.selectModel
+	a.chatView.ModelBand = a.modelBand()
+	a.chatView.Workspace = a.homeWorkspace
+	a.chatView.Branch = a.homeBranch
+	a.refreshBranch("", a.homeWorkspace)
 	a.renderChat(c, a.chatView.Home)
 }
 
@@ -438,11 +443,13 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	if model.Busy {
 		model.Live = a.chatLive
 	}
-	model.Mode = a.chatModeLabel()
+	model.Mode = a.chatMode()
 	model.Models = a.modelOptions()
 	model.ActiveModelID = a.modelActiveID
-	model.ModelMenuOpen = &a.modelMenuOpen
-	model.OnModelSelect = a.selectModel
+	model.ModelBand = a.modelBand()
+	model.Workspace = a.chatWorkspace
+	model.Branch = a.chatBranch
+	a.refreshBranch(id, a.chatWorkspace)
 	if a.chatSession == nil && !a.chatOpening {
 		model.Empty = "对话尚未打开"
 	} else {
@@ -478,6 +485,7 @@ func (a *App) ensureChatThread(id string) {
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		OnSend: a.sendChat, OnStop: a.stopChat, OnRespond: a.respondChat,
+		OnAdd: a.ChooseWorkspace,
 	}
 	a.chatView.Draft = &a.chatDraft
 	go func() {
@@ -594,6 +602,7 @@ func (a *App) startAndSend(text string) {
 		Workspace: contract.WorkspaceID(a.defaultWorkspace()),
 		Origin:    contract.OriginUser,
 		Title:     title,
+		Mode:      a.homeMode,
 	})
 	if err != nil {
 		a.uiPost(func() {
@@ -671,11 +680,80 @@ func (a *App) chatTitle(id string) string {
 	return "对话"
 }
 
-func (a *App) chatModeLabel() string {
-	if a.chatView.Projection.Mode != "" {
-		return a.chatView.Projection.Mode
+// chatMode is the open thread's permission posture, or the home default when
+// the thread has not reported one.
+func (a *App) chatMode() contract.Mode {
+	if mode := contract.Mode(a.chatView.Projection.Mode); mode.Valid() {
+		return mode
 	}
-	return "ask"
+	return a.homeMode
+}
+
+// setChatMode switches the posture: the home default for a new chat, the
+// thread's mode for an open one.
+func (a *App) setChatMode(mode contract.Mode) {
+	if a.chatThreadID != "" && a.conv != nil {
+		if err := a.conv.SetThreadMode(context.Background(), contract.ThreadID(a.chatThreadID), mode); err != nil {
+			a.chatErr = err.Error()
+			a.invalidate()
+			return
+		}
+		a.chatView.Projection.Mode = string(mode)
+		a.invalidate()
+		return
+	}
+	a.homeMode = mode
+	if a.settingsStore != nil {
+		_ = a.settingsStore.SetUser(context.Background(), "default_mode", string(mode))
+	}
+	a.invalidate()
+}
+
+// modelBand is the active model's reasoning level, shown next to its name.
+func (a *App) modelBand() string {
+	for _, profile := range a.modelProfiles {
+		if profile.ID == a.modelActiveID {
+			return effortLabel(profile.DefaultReasoning)
+		}
+	}
+	return ""
+}
+
+// effortLabel is the reasoning level's display form: "high" reads "High" and
+// "xhigh" reads "X-High".
+func effortLabel(effort string) string {
+	switch effort {
+	case "":
+		return ""
+	case "xhigh":
+		return "X-High"
+	}
+	runes := []rune(effort)
+	return strings.ToUpper(string(runes[0])) + string(runes[1:])
+}
+
+// refreshBranch reads the workspace's git branch in the background, once per
+// workspace change. threadID is empty for the home composer.
+func (a *App) refreshBranch(threadID, workspace string) {
+	key := threadID + "|" + workspace
+	if workspace == "" || key == a.branchKey {
+		return
+	}
+	a.branchKey = key
+	go func() {
+		branch := ""
+		if a.wsMod != nil {
+			branch = a.wsMod.Branch(context.Background(), workspace)
+		}
+		a.uiPost(func() {
+			if threadID == "" {
+				a.homeBranch = branch
+			} else if a.chatThreadID == threadID {
+				a.chatBranch = branch
+			}
+			a.invalidate()
+		})
+	}()
 }
 
 func (a *App) chatError() string {
@@ -761,7 +839,7 @@ func (a *App) reloadModels() {
 	}
 	for _, profile := range profiles {
 		if profile.ID == active {
-			a.chatView.ModelName = profile.Name
+			a.chatView.ModelName = modelLabel(profile.Name)
 		}
 	}
 }
@@ -771,10 +849,24 @@ func (a *App) modelOptions() []chatview.ModelOption {
 	out := make([]chatview.ModelOption, 0, len(a.modelProfiles))
 	for _, profile := range a.modelProfiles {
 		out = append(out, chatview.ModelOption{
-			ID: profile.ID, Name: profile.Name, Detail: profile.Model, Active: profile.ID == a.modelActiveID,
+			ID: profile.ID, Name: modelLabel(profile.Name), Detail: profile.Model,
+			Active: profile.ID == a.modelActiveID,
 		})
 	}
 	return out
+}
+
+// modelLabel is the name the composer and picker show: the profile's own name
+// without the provider prefix it was registered under
+// ("WorkBuddy · DeepSeek-V4.1-Flash" reads "DeepSeek-V4.1-Flash").
+func modelLabel(name string) string {
+	name = strings.TrimSpace(name)
+	if i := strings.LastIndex(name, " · "); i >= 0 {
+		if rest := strings.TrimSpace(name[i+len(" · "):]); rest != "" {
+			return rest
+		}
+	}
+	return name
 }
 
 // selectModel makes a profile the active model.

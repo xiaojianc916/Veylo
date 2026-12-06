@@ -274,15 +274,10 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 
 // appearancePage draws the preview above the generated rows.
 func (m *Module) appearancePage(c *ui.Context, info PageInfo) ui.Element {
-	t := theme.T(c)
-	col := ui.Column(c).Padding(t.Space.Px24).Gap(t.Space.Px16)
-	col.Children(func() {
-		comp.Text(c, comp.TextProps{Text: info.Title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-		comp.Text(c, comp.TextProps{Text: info.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+	return m.pageFrame(c, info, func() {
 		m.preview(c)
 		m.builder.Body(c, PageAppearance)
 	})
-	return col
 }
 
 // preview shows a sample card in both appearances of the current theme.
@@ -319,24 +314,40 @@ func (m *Module) preview(c *ui.Context) {
 
 // aboutPage shows version, data directory and runtime information.
 func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
-	t := theme.T(c)
-	col := ui.Column(c).Padding(t.Space.Px24).Gap(t.Space.Px16)
-	col.Children(func() {
-		comp.Text(c, comp.TextProps{Text: info.Title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-		comp.Text(c, comp.TextProps{Text: info.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-		pattern.KeyValue(c, pattern.KeyValueProps{Rows: []pattern.KeyValueRow{
-			{Key: "版本", Value: orDefault(m.deps.Version, "开发构建")},
-			{Key: "数据目录", Value: orDefault(m.deps.DataDir, "—")},
-			{Key: "运行时", Value: runtime.Version() + " · " + runtime.GOOS + "/" + runtime.GOARCH},
-			{Key: "界面", Value: "MyGo Native UI"},
-		}})
-		pattern.Banner(c, pattern.BannerProps{
-			Title: "迁移进行中",
-			Text:  "通用、外观、高级与关于已由新设置模块渲染；模型、插件、技能等页面仍由旧设置页提供，迁移完成后一并替换。",
-			Tone:  comp.RoleInfo,
+	return m.pageFrame(c, info, func() {
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+			Title: "构建信息",
+			Build: func() {
+				pattern.KeyValue(c, pattern.KeyValueProps{Rows: []pattern.KeyValueRow{
+					{Key: "版本", Value: orDefault(m.deps.Version, "开发构建")},
+					{Key: "数据目录", Value: orDefault(m.deps.DataDir, "—")},
+					{Key: "运行时", Value: runtime.Version() + " · " + runtime.GOOS + "/" + runtime.GOARCH},
+					{Key: "界面", Value: "MyGo Native UI"},
+				}})
+			},
 		})
 	})
-	return col
+}
+
+// pageFrame is the settings page geometry: a scrolling 720 DIP column with
+// the title, optional description and the page body.
+func (m *Module) pageFrame(c *ui.Context, info PageInfo, body func()) ui.Element {
+	t := theme.T(c)
+	scroll := ui.Scroll(c).Fill()
+	scroll.Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
+			Padding(28, 32, 56, 32).
+			Gap(t.Space.Px24).Children(func() {
+			ui.Column(c).Gap(t.Space.Px2).Children(func() {
+				comp.Text(c, comp.TextProps{Text: info.Title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
+				if info.Description != "" {
+					comp.Text(c, comp.TextProps{Text: info.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				}
+			})
+			body()
+		})
+	})
+	return scroll
 }
 
 func orDefault(value, fallback string) string {

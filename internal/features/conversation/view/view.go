@@ -9,6 +9,7 @@ package view
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -41,17 +42,30 @@ type Model struct {
 	List       ui.ListState
 	// Expanded tracks tool cards the user opened.
 	Expanded map[string]bool
-	// ModelName and Mode label the composer.
+	// ModelName is the header's model badge; Mode is the composer's permission
+	// posture and ModelBand its reasoning level.
 	ModelName string
-	Mode      string
+	ModelBand string
+	Mode      contract.Mode
+	// ModeMenuOpen is the caller-owned posture menu state and OnModeSelect
+	// switches the posture.
+	ModeMenuOpen *bool
+	OnModeSelect func(mode contract.Mode)
 	// Models populates the picker; ActiveModelID marks the current one and
 	// ModelMenuOpen is the caller-owned menu state.
 	Models        []ModelOption
 	ActiveModelID string
 	ModelMenuOpen *bool
 	OnModelSelect func(id string)
+	// Workspace and Branch feed the shelf under the composer; OnWorkspace
+	// opens the project picker.
+	Workspace   string
+	Branch      string
+	OnWorkspace func()
 	// Error is shown above the composer.
 	Error string
+	// OnAdd opens the attachment/project picker from the composer toolbar.
+	OnAdd func()
 	// Notice reports a non-fatal compatibility issue, such as a tool the
 	// current model cannot express.
 	Notice string
@@ -64,23 +78,23 @@ type Model struct {
 	OnLink    func(url string)
 }
 
-// Home renders the new-chat page: a title and the composer.
+// Home renders the new-chat page: the composer, its project shelf and any
+// blocking notice. The composer is the page; there is no heading.
 func (m *Model) Home(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Width(720).Gap(t.Space.Px16).Children(func() {
-			comp.Text(c, comp.TextProps{Text: locales.ConvHomeTitle(), Style: t.Text.Heading, Color: t.Color.Fg.Default})
-			comp.Text(c, comp.TextProps{
-				Text:  locales.ConvHomeSubtitle(),
-				Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-			})
+		ui.Column(c).WidthPercent(100).MaxWidth(816).Padding(0, t.Space.Px24).
+			Gap(10).Children(func() {
 			if m.Error != "" {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotStart(), Text: m.Error, Tone: comp.RoleDanger})
 			}
 			if m.Notice != "" {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
 			}
-			m.composer(c, true)
+			ui.Column(c).WidthPercent(100).Children(func() {
+				m.composer(c, true)
+				m.shelf(c)
+			})
 		})
 	})
 }
@@ -124,7 +138,7 @@ func (m *Model) header(c *ui.Context) {
 			comp.Badge(c, comp.BadgeProps{Label: m.ModelName, Tone: comp.RoleNeutral})
 		}
 		if m.Mode != "" {
-			comp.Badge(c, comp.BadgeProps{Label: m.Mode, Tone: comp.RoleAccent})
+			comp.Badge(c, comp.BadgeProps{Label: modeOf(m.Mode).Label, Tone: comp.RoleAccent})
 		}
 		if m.Busy {
 			stop := comp.Button(c, comp.ButtonProps{Label: locales.ConvStop(), Icon: icon.Stop, Variant: comp.Secondary, Size: comp.SizeSM})
@@ -137,38 +151,165 @@ func (m *Model) header(c *ui.Context) {
 
 // composer draws the input card.
 func (m *Model) composer(c *ui.Context, large bool) {
-	t := theme.T(c)
 	if m.Draft == nil {
 		m.Draft = new(string)
 	}
-	minHeight := float32(96)
-	if large {
-		minHeight = 120
-	}
-	card := ui.Column(c).FillWidth().Gap(t.Space.Px6).Padding(t.Space.Px8).
-		Radius(t.Radius.Card).Background(t.Color.Bg.Surface).
-		Border(t.Border.Default, t.Color.Border.Default)
-	card.Children(func() {
-		area := comp.TextArea(c, comp.TextAreaProps{
-			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(), MinHeight: minHeight,
-			A11yName: locales.ConvComposerLabel(),
-		})
-		_ = area
-		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-			comp.Text(c, comp.TextProps{Text: m.Mode, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+	comp.PromptInput(c, comp.PromptInputProps{
+		Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
+		A11yName: locales.ConvComposerLabel(), MinHeight: 65,
+		Toolbar: func() {
+			if m.OnAdd != nil {
+				comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
+					Icon: icon.Plus, A11yName: locales.ConvAddAttachment(), OnClick: m.OnAdd,
+				})
+			}
+			m.modePicker(c)
 			ui.Spacer(c)
 			m.modelPicker(c)
-			send := comp.IconButton(c, comp.IconButtonProps{
-				Icon: icon.Send, Variant: comp.Primary, A11yName: locales.ConvSend(), Disabled: m.Busy,
+			// The home composer needs a project before it can send; an open
+			// thread already has one.
+			disabled := trimSpace(*m.Draft) == "" || (large && m.Workspace == "")
+			comp.PromptSend(c, comp.PromptSendProps{
+				Disabled: disabled, A11yName: locales.ConvSend(),
+				OnClick: func() { m.send(c) },
 			})
-			if send.Clicked() {
-				m.send(c)
+		},
+	})
+}
+
+// modeOption is one permission posture in the composer chip and its menu.
+type modeOption struct {
+	Mode   contract.Mode
+	Label  string
+	Detail string
+	Icon   icon.Name
+	Alert  bool
+}
+
+func modeOptions() []modeOption {
+	return []modeOption{
+		{contract.ModeAsk, locales.ConvModeAsk(), locales.ConvModeAskDetail(), icon.Hand, false},
+		{contract.ModeAutoEdit, locales.ConvModeAutoEdit(), locales.ConvModeAutoEditDetail(), icon.ShieldCheck, false},
+		{contract.ModeAuto, locales.ConvModeAuto(), locales.ConvModeAutoDetail(), icon.ShieldAlert, true},
+		{contract.ModePlan, locales.ConvModePlan(), locales.ConvModePlanDetail(), icon.Sparkles, false},
+	}
+}
+
+func modeOf(mode contract.Mode) modeOption {
+	options := modeOptions()
+	for _, opt := range options {
+		if opt.Mode == mode {
+			return opt
+		}
+	}
+	return options[0]
+}
+
+// modePicker draws the posture chip and, when the caller owns the state, its
+// menu. The panel is the permission menu of the old UI: 336 wide, 44 DIP rows
+// with the icon, the label and the one-line consequence.
+func (m *Model) modePicker(c *ui.Context) {
+	t := theme.T(c)
+	opt := modeOf(m.Mode)
+	chip := comp.PromptModeChip(c, comp.PromptModeChipProps{
+		Icon: opt.Icon, Label: opt.Label, Alert: opt.Alert,
+		A11yName: locales.ConvApprovalMode(),
+	})
+	if m.ModeMenuOpen == nil || m.OnModeSelect == nil {
+		return
+	}
+	chip.OnClick(func() { *m.ModeMenuOpen = !*m.ModeMenuOpen })
+	ui.PopoverBase(c, chip, m.ModeMenuOpen, func(panel ui.Element) {
+		sh := t.Elevation.Overlay
+		panel.Background(t.Color.Bg.Raised).Radius(t.Radius.Control).
+			Border(t.Border.Default, t.Color.Border.Default).Padding(t.Space.Px4).
+			Width(336).Shadow(sh.X, sh.Y, sh.Blur, sh.Spread, sh.Color)
+		panel.Children(func() {
+			for _, option := range modeOptions() {
+				option := option
+				row := ui.ButtonBase(c).Height(44).FillWidth().Radius(6).Padding(4, 8).
+					Gap(8).AlignItems(ui.Center).Label(option.Label)
+				if row.Hovered() {
+					row.Background(t.Color.State.Hover)
+				}
+				row.Children(func() {
+					ink := t.Color.Fg.Default
+					if option.Alert {
+						ink = t.Color.Alert
+					}
+					comp.Icon(c, comp.IconProps{Name: option.Icon, Size: t.Size.IconMD, Color: ink})
+					ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
+						ui.Text(c, option.Label).FontSize(14).TextColor(ink)
+						ui.Text(c, option.Detail).FontSize(12).TextColor(t.Color.Fg.Subtle)
+					})
+					if option.Mode == m.Mode {
+						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+					}
+				})
+				row.OnClick(func() {
+					m.OnModeSelect(option.Mode)
+					*m.ModeMenuOpen = false
+				})
 			}
 		})
 	})
 }
 
-// modelPicker is the composer's model menu.
+// shelf is the project and branch strip tucked under the home composer. It
+// sits one radius behind the card, so the card's rounded bottom edge stays
+// visible above it.
+func (m *Model) shelf(c *ui.Context) {
+	if m.Workspace == "" {
+		return
+	}
+	t := theme.T(c)
+	label := baseName(m.Workspace)
+	if label == "" {
+		label = m.Workspace
+	}
+	ui.Row(c).FillWidth().Background(t.Color.Bg.Shelf).Radius(0, 0, 18, 18).
+		Margin(-18, 0, 0, 0).ZIndex(-1).
+		Padding(22, 10, 4, 10).MinHeight(58).Gap(6).
+		AlignItems(ui.Center).Children(func() {
+		project := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
+			AlignItems(ui.Center).Label(locales.ConvProject())
+		if project.Hovered() {
+			project.Background(t.Color.State.Hover)
+		}
+		project.Children(func() {
+			comp.Icon(c, comp.IconProps{Name: icon.Folder, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+			ui.Text(c, label).FontSize(13).TextColor(t.Color.Fg.Default).SingleLine()
+		})
+		if m.OnWorkspace != nil {
+			project.OnClick(m.OnWorkspace)
+		}
+		if m.Branch == "" {
+			return
+		}
+		branch := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
+			AlignItems(ui.Center).Label(locales.ConvBranch())
+		if branch.Hovered() {
+			branch.Background(t.Color.State.Hover)
+		}
+		branch.Children(func() {
+			comp.Icon(c, comp.IconProps{Name: icon.Git, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+			ui.Text(c, m.Branch).FontSize(13).TextColor(t.Color.Fg.Default).SingleLine()
+		})
+	})
+}
+
+// baseName is the last path element of a workspace root.
+func baseName(path string) string {
+	path = strings.TrimRight(path, `/\`)
+	if i := strings.LastIndexAny(path, `/\`); i >= 0 {
+		return path[i+1:]
+	}
+	return path
+}
+
+// modelPicker is the composer's model menu: the chip shows the model and its
+// reasoning level; the panel is the compact 224 DIP list of the old UI, with
+// the current model checked on the right.
 func (m *Model) modelPicker(c *ui.Context) {
 	t := theme.T(c)
 	if len(m.Models) == 0 {
@@ -184,26 +325,41 @@ func (m *Model) modelPicker(c *ui.Context) {
 			activeName = option.Name
 		}
 	}
-	items := make([]comp.MenuAction, 0, len(m.Models))
-	for _, option := range m.Models {
-		opt := option
-		checked := opt.Active
-		items = append(items, comp.MenuAction{
-			Label: opt.Name + " · " + opt.Detail, Checked: &checked,
-			OnClick: func() {
-				if m.OnModelSelect != nil {
-					m.OnModelSelect(opt.ID)
+	chip := comp.PromptModelChip(c, comp.PromptModelChipProps{
+		Name: activeName, Band: m.ModelBand, A11yName: locales.ConvChooseModel(),
+	})
+	chip.OnClick(func() { *m.ModelMenuOpen = !*m.ModelMenuOpen })
+	ui.PopoverBase(c, chip, m.ModelMenuOpen, func(panel ui.Element) {
+		sh := t.Elevation.Overlay
+		panel.AttachTo(chip, ui.AnchorBottomEnd, ui.AnchorTopEnd)
+		panel.Background(t.Color.Bg.Raised).Radius(t.Radius.Control).
+			Border(t.Border.Default, t.Color.Border.Default).Padding(t.Space.Px4).
+			Width(224).Shadow(sh.X, sh.Y, sh.Blur, sh.Spread, sh.Color)
+		panel.Children(func() {
+			for _, option := range m.Models {
+				option := option
+				item := ui.ButtonBase(c).Height(29).FillWidth().Radius(6).
+					Padding(0, t.Space.Px8).Gap(t.Space.Px8).
+					AlignItems(ui.Center).Label(option.Name)
+				if item.Hovered() {
+					item.Background(t.Color.State.Hover)
 				}
-			},
+				item.Children(func() {
+					comp.Text(c, comp.TextProps{
+						Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
+					}).Grow(1).MaxLines(1)
+					if option.Active {
+						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+					}
+				})
+				item.OnClick(func() {
+					if m.OnModelSelect != nil {
+						m.OnModelSelect(option.ID)
+					}
+					*m.ModelMenuOpen = false
+				})
+			}
 		})
-	}
-	comp.Menu(c, comp.MenuProps{
-		Open: m.ModelMenuOpen, Width: 280,
-		Trigger: func() {
-			comp.Text(c, comp.TextProps{Text: activeName, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-			comp.Icon(c, comp.IconProps{Name: icon.Chevron, Size: t.Size.IconSM})
-		},
-		Items: items,
 	})
 }
 

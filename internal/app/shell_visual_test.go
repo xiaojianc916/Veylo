@@ -21,26 +21,33 @@ func TestShellScreenshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newTestApp(t)
-	tt := ui.NewTester(a.View(), 1280, 820)
+	// The home composer's shelf shows a project and its branch; point it at
+	// this repository so the shot has both.
+	a.homeWorkspace = "D:\\MyGo"
+	a.homeBranch = "main"
 	shots := []struct {
 		name, route string
 	}{
 		{"home", "/chat"},
 		{"settings", "/settings/general"},
 		{"proxy", "/settings/proxy"},
-		{"usage", "/usage"},
+		{"usage", "/settings/usage"},
 		{"dark-home", "/chat"},
+		{"dark-models", "/chat"},
 	}
 	for _, shot := range shots {
-		if shot.name == "dark-home" {
+		if shot.name == "dark-home" || shot.name == "dark-models" {
 			if err := a.settingsStore.SetUser(context.Background(), "appearance.theme", "dark"); err != nil {
 				t.Fatal(err)
 			}
 			a.reloadAppearance()
 		}
+		if shot.name == "dark-models" {
+			a.modelMenuOpen = true
+		}
 		a.router.Push(shot.route)
+		tt := ui.NewTester(a.View(), 1280, 820)
 		tt.Advance(200 * 1e6)
-		tt.Frame()
 		tt.Frame()
 		img := tt.Image()
 		if img == nil {

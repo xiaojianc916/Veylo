@@ -74,7 +74,7 @@ func (a *App) runCommand(id string) {
 	case "plugins":
 		a.router.Push("/plugins")
 	case "usage":
-		a.router.Push("/usage")
+		a.router.Push("/settings/usage")
 	case "proxy":
 		a.router.Push("/settings/proxy")
 	case "automations":

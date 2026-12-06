@@ -54,7 +54,8 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 		e = e.Disabled(true)
 	}
 	st := StateOf(e)
-	e = buttonStyle(t, p.Variant, st).apply(e)
+	style := buttonStyle(t, p.Variant, st)
+	e = style.apply(e)
 	e = e.Height(height).Padding(0, pad).Gap(t.Space.Px6).
 		AlignItems(ui.Center).Justify(ui.Center).Radius(t.Radius.Control)
 	if p.Grow {
@@ -84,16 +85,21 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 	return e
 }
 
+// buttonIconSize is the glyph size in text buttons. The product has always
+// drawn button glyphs one step below the 16 DIP icon standard; keeping the
+// value here stops a button size change from resizing its icon.
+const buttonIconSize float32 = 15
+
 // buttonMetrics returns the text style, height, horizontal padding and icon
 // size for a control size.
 func buttonMetrics(t *token.Set, s Size) (token.TextStyle, float32, float32, float32) {
 	switch s {
 	case SizeSM:
-		return t.Text.Label, heightForSize(t, t.Size.ControlSM, t.Text.Label), t.Space.Px8, t.Size.IconSM
+		return t.Text.Label, heightForSize(t, t.Size.ControlSM, t.Text.Label), t.Space.Px8, buttonIconSize
 	case SizeLG:
-		return t.Text.Body, heightForSize(t, t.Size.ControlLG, t.Text.Body), t.Space.Px16, t.Size.IconMD
+		return t.Text.Body, heightForSize(t, t.Size.ControlLG, t.Text.Body), t.Space.Px16, buttonIconSize
 	}
-	return t.Text.Body, heightForSize(t, t.Size.ControlMD, t.Text.Body), t.Space.Px12, t.Size.IconSM
+	return t.Text.Body, heightForSize(t, t.Size.ControlMD, t.Text.Body), t.Space.Px12, buttonIconSize
 }
 
 // buttonStyle is the whole visual matrix of a button: every variant in every
@@ -157,10 +163,11 @@ type IconButtonProps struct {
 	A11yName string
 }
 
-// IconButton is a square icon-only button.
+// IconButton is a square icon-only button. Its glyph stays at the 16 DIP
+// standard at every hit-area size, as the shell's icon controls always did.
 func IconButton(c *ui.Context, p IconButtonProps) ui.Element {
 	t := theme.T(c)
-	_, height, _, iconSize := buttonMetrics(t, p.Size)
+	_, height, _, _ := buttonMetrics(t, p.Size)
 	if p.Size == SizeSM {
 		height = t.Size.HitTarget
 	}
@@ -169,11 +176,12 @@ func IconButton(c *ui.Context, p IconButtonProps) ui.Element {
 		e = e.Disabled(true)
 	}
 	st := StateOf(e)
-	e = buttonStyle(t, p.Variant, st).apply(e)
+	style := buttonStyle(t, p.Variant, st)
+	e = style.apply(e)
 	e = e.Width(height).Height(height).AlignItems(ui.Center).Justify(ui.Center).
 		Radius(t.Radius.Control).Label(p.A11yName)
 	e.Children(func() {
-		Icon(c, IconProps{Name: p.Icon, Size: iconSize})
+		Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: style.fg})
 	})
 	return e
 }

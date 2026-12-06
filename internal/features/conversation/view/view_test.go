@@ -34,7 +34,7 @@ func approvalInteraction(t *testing.T) core.Interaction {
 func TestHomeRendersComposer(t *testing.T) {
 	m := &view.Model{Draft: new(string), Mode: "ask"}
 	tt := ui.NewTester(m.Home, 900, 700)
-	for _, want := range []string{"开始新的对话", "消息", "发送"} {
+	for _, want := range []string{"请求批准", "消息", "发送"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
@@ -132,10 +132,10 @@ func TestComposerModelPicker(t *testing.T) {
 		t.Fatalf("Click trigger: %v", err)
 	}
 	tt.Frame()
-	if !tt.HasText("Claude · claude-x") {
+	if !tt.HasText("Claude") {
 		t.Fatalf("menu texts = %q", tt.Texts())
 	}
-	if err := tt.Click("Claude · claude-x"); err != nil {
+	if err := tt.Click("Claude"); err != nil {
 		t.Fatalf("Click option: %v", err)
 	}
 	tt.Frame()

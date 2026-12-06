@@ -412,13 +412,13 @@ func (u *UI) row(c *ui.Context, title, desc string, control func()) {
 func (u *UI) settingsCard(c *ui.Context, build func()) {
 	t := theme.T(c)
 	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
-		Border(t.Border.Default, t.Color.Border.Default).Clip()
+		Border(t.Border.Default, t.Color.Border.Card).Clip()
 	card.Children(build)
 }
 
 func (u *UI) divider(c *ui.Context) {
 	t := theme.T(c)
-	ui.Box(c).Height(t.Border.Default).FillWidth().Background(t.Color.Border.Subtle).Margin(0, t.Space.Px16)
+	ui.Box(c).Height(t.Border.Default).FillWidth().Background(t.Color.Border.Divider).Margin(0, 14)
 }
 
 func (u *UI) textButton(c *ui.Context, label string, disabled bool, onClick func()) {

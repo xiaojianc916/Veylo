@@ -73,6 +73,13 @@ func parseBranch(raw string) string {
 	return strings.TrimSpace(raw)
 }
 
+// Branch returns the checked-out branch, or "" when root is not a git work
+// tree. It is the cheap query behind the composer's project shelf.
+func (m *Module) Branch(ctx context.Context, root string) string {
+	_, branch := gitInfo(ctx, root)
+	return branch
+}
+
 // GitDiff returns a unified diff for path, or the file's text when it is
 // untracked.
 func (m *Module) GitDiff(ctx context.Context, root, path string) (string, error) {

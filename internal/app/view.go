@@ -29,7 +29,7 @@ func (a *App) view(c *ui.Context) {
 	}
 	t := theme.T(c)
 	a.syncRoute()
-	ui.Column(c).Fill().Background(t.Color.Bg.Sunken).Children(func() {
+	ui.Column(c).Fill().Background(t.Color.Bg.Chrome).Children(func() {
 		a.titleBar(c)
 		ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
 			if a.sidebarOpen {
@@ -50,7 +50,7 @@ func (a *App) view(c *ui.Context) {
 func (a *App) mainArea(c *ui.Context, leftGap float32) {
 	t := theme.T(c)
 	ui.Box(c).Grow(1).Padding(0, shell.OuterGap, shell.OuterGap, leftGap).
-		Background(t.Color.Bg.Sunken).Children(func() {
+		Background(t.Color.Bg.Chrome).Children(func() {
 		ui.Box(c).Fill().Radius(shell.MainRadius).Clip().Background(t.Color.Bg.Canvas).Children(func() {
 			a.main(c)
 		})
@@ -59,7 +59,7 @@ func (a *App) mainArea(c *ui.Context, leftGap float32) {
 
 func (a *App) syncRoute() {
 	path := a.router.Path()
-	if path == "/usage" {
+	if path == "/settings/usage" {
 		a.refreshUsageNew()
 	}
 }
@@ -88,9 +88,6 @@ func (a *App) main(c *ui.Context) {
 			case r.Match("/plugins"):
 				r.Title("插件")
 				a.integrationsNewPage(c, "plugins")
-			case r.Match("/usage"):
-				r.Title("用量")
-				a.usageNewPage(c)
 			case r.Match("/automations"):
 				r.Title("自动化")
 				a.automationsNewPage(c)
@@ -119,7 +116,7 @@ func (a *App) main(c *ui.Context) {
 
 func (a *App) titleBar(c *ui.Context) {
 	t := theme.T(c)
-	bar := ui.Row(c).Height(shell.ChromeHeight).FillWidth().Background(t.Color.Bg.Sunken).
+	bar := ui.Row(c).Height(shell.ChromeHeight).FillWidth().Background(t.Color.Bg.Chrome).
 		Padding(0, 0, 0, shell.OuterGap).AlignItems(ui.Center).DragWindow()
 	bar.Children(func() {
 		shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.sidebarOpen, func() {
@@ -150,8 +147,8 @@ func (a *App) windowButton(c *ui.Context, iconName, label string, closeButton bo
 	color := t.Color.Fg.Default
 	switch {
 	case b.Hovered() && closeButton:
-		b.Background(t.Color.Danger.Solid)
-		color = t.Color.Danger.OnSolid
+		b.Background(t.Color.CloseHover)
+		color = ui.Hex("#ffffff")
 	case b.Hovered():
 		b.Background(t.Color.State.Hover)
 	}
@@ -170,7 +167,7 @@ func (a *App) sidebar(c *ui.Context) {
 		a.settingsSidebar(c)
 		return
 	}
-	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Sunken).Children(func() {
+	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Chrome).Children(func() {
 		ui.Column(c).Padding(t.Space.Px8).Gap(t.Space.Px2).Children(func() {
 			shellNavRow(c, locales.WbNewChat(), "compose", path == "/chat" || path == "/", func() { a.router.Push("/chat") })
 			shellNavRow(c, locales.WbWorkspace(), "folder", strings.HasPrefix(path, "/workspace"), func() {
@@ -321,7 +318,6 @@ func (a *App) sidebar(c *ui.Context) {
 		}
 
 		ui.Row(c).FillWidth().Padding(8).Gap(4).AlignItems(ui.Center).Children(func() {
-			a.usageBadge(c)
 			ui.Spacer(c)
 			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {

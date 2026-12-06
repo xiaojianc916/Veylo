@@ -219,6 +219,10 @@ type MenuProps struct {
 	Trigger func()
 	Items   []MenuAction
 	Width   float32
+	// TriggerHeight and TriggerRadius override the trigger frame. Zero keeps
+	// the default control size.
+	TriggerHeight float32
+	TriggerRadius float32
 }
 
 // Menu is a dropdown menu anchored to its trigger.
@@ -226,7 +230,15 @@ func Menu(c *ui.Context, p MenuProps) ui.Element {
 	t := theme.T(c)
 	parts := ui.MenuBase(c, p.Open)
 	trigger := parts.Trigger
-	trigger.Height(t.Size.ControlMD).Padding(0, t.Space.Px8).Radius(t.Radius.Control)
+	height := t.Size.ControlMD
+	if p.TriggerHeight > 0 {
+		height = p.TriggerHeight
+	}
+	radius := t.Radius.Control
+	if p.TriggerRadius > 0 {
+		radius = p.TriggerRadius
+	}
+	trigger.Height(height).Padding(0, t.Space.Px8).Radius(radius)
 	trigger.Children(func() {
 		if p.Trigger != nil {
 			p.Trigger()

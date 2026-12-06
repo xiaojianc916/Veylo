@@ -85,46 +85,62 @@ func (p *Page) View(c *ui.Context) {
 		}
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).WidthPercent(100).MaxWidth(900).Margin(0, ui.Auto).
-				Padding(0, t.Space.Px24, t.Space.Px24, t.Space.Px24).Gap(t.Space.Px16).Children(func() {
-				ui.Row(c).Gap(t.Space.Px12).Wrap().Children(func() {
-					statCard(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
-					statCard(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
-					statCard(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
-					if p.Data.Cost > 0 {
-						statCard(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
-					}
-				})
-				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByDate()})
-				tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
-				for _, day := range p.Data.Daily {
-					row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8)
-					row.Children(func() {
-						cell(c, day.Label, dayCol, ui.Start)
-						cell(c, formatTokens(day.Input), numCol, ui.End)
-						cell(c, formatTokens(day.Output), numCol, ui.End)
-						cell(c, formatTokens(day.CacheRead), numCol, ui.End)
-						cell(c, formatTokens(day.Calls), callsCol, ui.End)
-						cell(c, formatCost(day.Cost), numCol, ui.End)
-					})
-				}
-				if len(p.Data.Models) > 0 {
-					pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByModel()})
-					for _, model := range p.Data.Models {
-						row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8).AlignItems(ui.Center)
-						row.Children(func() {
-							cell(c, model.Name, 0, ui.Start)
-							ui.Spacer(c)
-							comp.Text(c, comp.TextProps{
-								Text: fmt.Sprintf("%s in · %s out · %s calls%s",
-									formatTokens(model.Input), formatTokens(model.Output),
-									formatTokens(model.Calls), costSuffix(model.Cost)),
-								Style: t.Text.Caption, Color: t.Color.Fg.Muted,
-							})
-						})
-					}
-				}
+				Padding(0, t.Space.Px24, t.Space.Px24, t.Space.Px24).Children(func() {
+				p.Body(c)
 			})
 		})
+	})
+}
+
+// Body renders the stats and tables without the page frame, so the settings
+// usage section can embed them in its own column.
+func (p *Page) Body(c *ui.Context) {
+	t := theme.T(c)
+	if p.Data.Calls == 0 {
+		pattern.EmptyState(c, pattern.EmptyStateProps{
+			Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
+			Description: locales.UsageEmptyDescription(),
+		})
+		return
+	}
+	ui.Column(c).WidthPercent(100).Gap(t.Space.Px16).Children(func() {
+		ui.Row(c).Gap(t.Space.Px12).Wrap().Children(func() {
+			statCard(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
+			statCard(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
+			statCard(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
+			if p.Data.Cost > 0 {
+				statCard(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
+			}
+		})
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByDate()})
+		tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
+		for _, day := range p.Data.Daily {
+			row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8)
+			row.Children(func() {
+				cell(c, day.Label, dayCol, ui.Start)
+				cell(c, formatTokens(day.Input), numCol, ui.End)
+				cell(c, formatTokens(day.Output), numCol, ui.End)
+				cell(c, formatTokens(day.CacheRead), numCol, ui.End)
+				cell(c, formatTokens(day.Calls), callsCol, ui.End)
+				cell(c, formatCost(day.Cost), numCol, ui.End)
+			})
+		}
+		if len(p.Data.Models) > 0 {
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByModel()})
+			for _, model := range p.Data.Models {
+				row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8).AlignItems(ui.Center)
+				row.Children(func() {
+					cell(c, model.Name, 0, ui.Start)
+					ui.Spacer(c)
+					comp.Text(c, comp.TextProps{
+						Text: fmt.Sprintf("%s in · %s out · %s calls%s",
+							formatTokens(model.Input), formatTokens(model.Output),
+							formatTokens(model.Calls), costSuffix(model.Cost)),
+						Style: t.Text.Caption, Color: t.Color.Fg.Muted,
+					})
+				})
+			}
+		}
 	})
 }
 

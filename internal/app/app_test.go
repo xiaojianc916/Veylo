@@ -27,7 +27,7 @@ func newTestApp(t *testing.T) *App {
 func TestHomeAndSettingsRender(t *testing.T) {
 	a := newTestApp(t)
 	tt := ui.NewTester(a.View(), 1220, 820)
-	if !tt.HasText("开始新的对话") || !tt.HasText("发送") {
+	if !tt.HasText("请求批准") || !tt.HasText("发送") {
 		t.Fatalf("home texts = %q", tt.Texts())
 	}
 
@@ -55,7 +55,7 @@ func TestHomeAndSettingsRender(t *testing.T) {
 		t.Fatalf("proxy texts = %q", tt.Texts())
 	}
 
-	a.router.Push("/usage")
+	a.router.Push("/settings/usage")
 	tt.Frame()
 	if !tt.HasText("用量") {
 		t.Fatalf("usage texts = %q", tt.Texts())

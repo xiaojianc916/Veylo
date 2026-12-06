@@ -25,7 +25,7 @@ func defaultRadii() token.Radii {
 func defaultSizes() token.Sizes {
 	return token.Sizes{
 		ControlSM: 28, ControlMD: 32, ControlLG: 40,
-		IconSM: 14, IconMD: 18, IconLG: 22,
+		IconSM: 14, IconMD: 16, IconLG: 22,
 		HitTarget: 24,
 	}
 }
@@ -39,6 +39,7 @@ func defaultText() token.TextStyles {
 		Prose:      token.TextStyle{Size: 16, LineHeight: 1.625, Weight: 400, Family: token.UIFont},
 		Title:      token.TextStyle{Size: 16, LineHeight: 1.4, Weight: 600, Family: token.UIFont},
 		Heading:    token.TextStyle{Size: 20, LineHeight: 1.3, Weight: 600, Family: token.UIFont},
+		PageTitle:  token.TextStyle{Size: 19, LineHeight: 1.25, Weight: 640, Family: token.UIFont},
 		Code:       token.TextStyle{Size: 13, LineHeight: 1.5, Weight: 400, Family: token.CodeFont},
 		CodeInline: token.TextStyle{Size: 13, LineHeight: 1.4, Weight: 400, Family: token.CodeFont},
 	}
@@ -146,21 +147,25 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 
 	var c token.Colors
 	if app == token.Dark {
-		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Sunken: n[2], Overlay: n[1], Inverse: n[11]}
+		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: ui.Hex("#2a2a2a"), Sunken: n[2], Shelf: ui.Hex("#1f1f1f"), Chrome: n[1], Overlay: n[1], Inverse: n[11]}
 		c.Fg = token.FgColors{
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
-			Link: a[10],
+			Link:      a[10],
+			Model:     ui.RGBA(255, 255, 255, 0.72),
+			ModelBand: ui.RGBA(255, 255, 255, 0.42),
 		}
-		c.Border = token.BorderColors{Subtle: n[1], Default: n[3], Strong: n[5], Focus: a[8]}
+		c.Border = token.BorderColors{Subtle: n[1], Default: n[3], Strong: n[5], Focus: a[8], Card: n[4], Divider: n[4]}
 	} else {
-		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Sunken: n[2], Overlay: n[1], Inverse: n[11]}
+		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: n[0], Sunken: n[2], Shelf: n[2], Chrome: n[1], Overlay: n[1], Inverse: n[11]}
 		c.Fg = token.FgColors{
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
-			Link: a[10],
+			Link:      a[10],
+			Model:     ui.Hex("#61666b"),
+			ModelBand: ui.Hex("#adb2b8"),
 		}
-		c.Border = token.BorderColors{Subtle: n[4], Default: n[6], Strong: n[7], Focus: a[8]}
+		c.Border = token.BorderColors{Subtle: n[4], Default: n[6], Strong: n[7], Focus: a[8], Card: n[4], Divider: n[4]}
 	}
 	c.Accent = roleFromScale(a, app)
 	c.Danger = role(28, 0.20)
@@ -179,6 +184,14 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 		c.Scrim = ui.RGBA(0, 0, 0, 0.55)
 	}
 	c.Scrollbar = n[3]
+	c.Alert = ui.Hex("#e46620")
+	// A disabled accent control keeps the accent's hue at about a third of its
+	// strength over the surface behind it.
+	idleBase := c.Bg.Canvas
+	if app == token.Dark {
+		idleBase = c.Bg.Chrome
+	}
+	c.AccentIdle = idleBase.Mix(c.Accent.Solid, 0.35)
 	return c
 }
 
@@ -327,7 +340,10 @@ func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Se
 		"bg.canvas":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Canvas },
 		"bg.surface": func(s *token.Set) *ui.Color { return &s.Color.Bg.Surface },
 		"bg.raised":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Raised },
+		"bg.input":   func(s *token.Set) *ui.Color { return &s.Color.Bg.Input },
 		"bg.sunken":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Sunken },
+		"bg.shelf":   func(s *token.Set) *ui.Color { return &s.Color.Bg.Shelf },
+		"bg.chrome":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Chrome },
 		"bg.overlay": func(s *token.Set) *ui.Color { return &s.Color.Bg.Overlay },
 		"bg.inverse": func(s *token.Set) *ui.Color { return &s.Color.Bg.Inverse },
 
@@ -338,20 +354,26 @@ func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Se
 		"fg.onAccent":  func(s *token.Set) *ui.Color { return &s.Color.Fg.OnAccent },
 		"fg.onInverse": func(s *token.Set) *ui.Color { return &s.Color.Fg.OnInverse },
 		"fg.link":      func(s *token.Set) *ui.Color { return &s.Color.Fg.Link },
+		"fg.model":     func(s *token.Set) *ui.Color { return &s.Color.Fg.Model },
+		"fg.modelBand": func(s *token.Set) *ui.Color { return &s.Color.Fg.ModelBand },
 
 		"border.default": func(s *token.Set) *ui.Color { return &s.Color.Border.Default },
 		"border.subtle":  func(s *token.Set) *ui.Color { return &s.Color.Border.Subtle },
 		"border.strong":  func(s *token.Set) *ui.Color { return &s.Color.Border.Strong },
 		"border.focus":   func(s *token.Set) *ui.Color { return &s.Color.Border.Focus },
+		"border.card":    func(s *token.Set) *ui.Color { return &s.Color.Border.Card },
+		"border.divider": func(s *token.Set) *ui.Color { return &s.Color.Border.Divider },
 
 		"state.hover":            func(s *token.Set) *ui.Color { return &s.Color.State.Hover },
 		"state.pressed":          func(s *token.Set) *ui.Color { return &s.Color.State.Pressed },
 		"state.selected":         func(s *token.Set) *ui.Color { return &s.Color.State.Selected },
 		"state.selectedInactive": func(s *token.Set) *ui.Color { return &s.Color.State.SelectedInactive },
 
-		"selection": func(s *token.Set) *ui.Color { return &s.Color.Selection },
-		"scrim":     func(s *token.Set) *ui.Color { return &s.Color.Scrim },
-		"scrollbar": func(s *token.Set) *ui.Color { return &s.Color.Scrollbar },
+		"selection":   func(s *token.Set) *ui.Color { return &s.Color.Selection },
+		"scrim":       func(s *token.Set) *ui.Color { return &s.Color.Scrim },
+		"scrollbar":   func(s *token.Set) *ui.Color { return &s.Color.Scrollbar },
+		"alert":       func(s *token.Set) *ui.Color { return &s.Color.Alert },
+		"accent.idle": func(s *token.Set) *ui.Color { return &s.Color.AccentIdle },
 	}
 	roleTargets := func(name string, get func(*token.Set) *token.Role) {
 		colors[name+".solid"] = func(s *token.Set) *ui.Color { return &get(s).Solid }

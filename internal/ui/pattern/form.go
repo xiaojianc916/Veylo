@@ -53,23 +53,38 @@ func FormField(c *ui.Context, p FormFieldProps) ui.Element {
 type SettingsSectionProps struct {
 	Title       string
 	Description string
-	// Build fills the section.
+	// Action builds a header control, aligned with the row controls.
+	Action func()
+	// Build fills the card surface.
 	Build func()
 }
 
-// SettingsSection is a titled group of settings rows.
+// SettingsSection is a titled group of settings rows. The title sits above a
+// card surface, as the product's settings pages have always looked.
 func SettingsSection(c *ui.Context, p SettingsSectionProps) ui.Element {
 	t := theme.T(c)
-	section := ui.Column(c).Gap(t.Space.Px12).PaddingBottom(t.Space.Px24)
+	section := ui.Column(c).Gap(t.Space.Px8)
 	section.Children(func() {
-		ui.Column(c).Gap(t.Space.Px2).Children(func() {
-			comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Title, Color: t.Color.Fg.Default})
-			if p.Description != "" {
-				comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			}
-		})
+		if p.Title != "" || p.Action != nil {
+			header := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px12).Padding(0, 2)
+			header.Children(func() {
+				if p.Title != "" {
+					comp.Text(c, comp.TextProps{
+						Text: p.Title, Style: t.Text.Caption, Color: t.Color.Fg.Muted,
+					}).FontSize(11).FontWeight(600).Grow(1)
+				}
+				if p.Action != nil {
+					p.Action()
+				}
+			})
+		}
+		if p.Description != "" {
+			comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		}
 		if p.Build != nil {
-			p.Build()
+			surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(10).
+				Border(t.Border.Default, t.Color.Border.Card).Clip()
+			surface.Children(p.Build)
 		}
 	})
 	return section
@@ -83,30 +98,40 @@ type SettingsRowProps struct {
 	Control func()
 	// Danger tints the title.
 	Danger bool
+	// Divider draws the inset rule above this row. The second and later rows
+	// of a section set it.
+	Divider bool
 }
 
 // SettingsRow is one setting: title and description on the left, control on
-// the right.
+// the right. It is meant to be built inside a SettingsSection surface.
 func SettingsRow(c *ui.Context, p SettingsRowProps) ui.Element {
 	t := theme.T(c)
-	row := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px16).
-		Padding(t.Space.Px8, 0).MinHeight(t.Size.ControlLG)
-	row.Children(func() {
-		ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-			color := t.Color.Fg.Default
-			if p.Danger {
-				color = t.Color.Danger.Fg
-			}
-			comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Body, Color: color})
-			if p.Description != "" {
-				comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+	col := ui.Column(c).FillWidth()
+	col.Children(func() {
+		if p.Divider {
+			ui.Box(c).Height(t.Border.Default).FillWidth().
+				Background(t.Color.Border.Divider).Margin(0, 14)
+		}
+		row := ui.Row(c).AlignItems(ui.Center).Gap(16).
+			Padding(11, 14)
+		row.Children(func() {
+			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
+				color := t.Color.Fg.Default
+				if p.Danger {
+					color = t.Color.Danger.Fg
+				}
+				comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Body, Color: color}).FontSize(13).FontWeight(500)
+				if p.Description != "" {
+					comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				}
+			})
+			if p.Control != nil {
+				p.Control()
 			}
 		})
-		if p.Control != nil {
-			p.Control()
-		}
 	})
-	return row
+	return col
 }
 
 // SearchBarProps configures SearchBar.
