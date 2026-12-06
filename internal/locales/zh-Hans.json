@@ -72,6 +72,7 @@
   "convDockBrowserDetail": "在内置窗口里打开网页",
   "convDockLauncher": "辅助面板启动器",
   "wbDockNewTab": "新建标签页",
+  "wbDockCloseTab": "关闭标签页",
   "wbDockFullscreen": "全屏显示",
   "wbDockExitFullscreen": "退出全屏显示",
   "wbDockNoPanel": "还没有打开的面板",

@@ -17,7 +17,10 @@ import (
 func (a *App) settingsSidebar(c *ui.Context) {
 	t := theme.T(c)
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
-	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Chrome).Children(func() {
+	// The nav is part of the window ground, like the conversation sidebar: it
+	// inherits the shell's sunken background instead of painting its own
+	// chrome tone, which left a visible seam under the title bar in dark mode.
+	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Children(func() {
 		ui.Row(c).Padding(t.Space.Px8).Children(func() {
 			back := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
 				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(locales.WbBack())

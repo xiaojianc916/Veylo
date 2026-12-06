@@ -119,7 +119,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.SideChat != nil {
 		_ = r.Add(workbench.Contribution{
 			ID: "conversation.dock.side-chat", Slot: contract.SlotDockPanel,
-			Title: convview.DockChatTitle(), Rank: 10, When: "dock.surface",
+			Title: convview.DockChatTitle(), Icon: "message-square",
+			Rank: 10, When: "dock.surface",
 			Source: workbench.Builtin,
 			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
 				return m.deps.SideChat().View(c)

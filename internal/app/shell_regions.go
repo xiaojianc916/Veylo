@@ -77,6 +77,9 @@ func (a *App) initShell() {
 			})
 		},
 		ChromeEnd: a.windowControls,
+		// A pane the shell opens from its launcher or add menu has the same
+		// first-use load as a shortcut that reaches the app directly.
+		OnDockTabOpen: a.loadDockPanel,
 		Overlays: func(c *ui.Context) {
 			a.commandPalette(c)
 			a.dialogs(c)
@@ -341,9 +344,9 @@ func (a *App) registerSidebarContributions() {
 // registerDockContributions puts every dock panel in shell.dock.panel. Plugin
 // panels are added and removed as plugins change.
 func (a *App) registerDockContributions() {
-	add := func(id, title string, rank int, render func(*ui.Context)) {
+	add := func(id, title, iconName string, rank int, render func(*ui.Context)) {
 		_ = a.slots.Add(slot.Contribution{
-			ID: id, Slot: contract.SlotDockPanel, Title: title, Rank: rank,
+			ID: id, Slot: contract.SlotDockPanel, Title: title, Icon: iconName, Rank: rank,
 			When: "dock.surface", Source: slot.Builtin,
 			Render: func(c *ui.Context, _ slot.Context) ui.Element {
 				render(c)
@@ -353,7 +356,7 @@ func (a *App) registerDockContributions() {
 	}
 	// The conversation and workspace panes are registered by their own
 	// modules; the browser is the app's, because it needs a window web view.
-	add("app.dock.browser", locales.ConvDockBrowser(), 50, a.dockBrowser)
+	add("app.dock.browser", locales.ConvDockBrowser(), "globe", 50, a.dockBrowser)
 }
 
 // dockPanelIndex returns the index of a dock panel contribution.
@@ -366,11 +369,12 @@ func (a *App) dockPanelIndex(id string) int {
 	return -1
 }
 
-// openDockPanel focuses a dock panel, opening the dock if needed.
+// openDockPanel opens (or focuses) a dock pane, opening the dock if needed.
 func (a *App) openDockPanel(id string) {
-	if index := a.dockPanelIndex(id); index >= 0 {
-		a.shellState.ActiveDockTab = index
+	if a.dockPanelIndex(id) < 0 {
+		return
 	}
+	a.shellState.OpenDockTab(id)
 	a.dockWanted = true
 	a.syncShellState()
 	a.loadDockPanel(id)

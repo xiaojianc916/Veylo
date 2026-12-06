@@ -101,7 +101,7 @@ func TestDockScreenshots(t *testing.T) {
 		a.syncShellState()
 		a.shellState.DockFullscreen = shot.full
 		if shot.tab != "" {
-			a.shellState.ActiveDockTab = a.dockPanelIndex(shot.tab)
+			a.shellState.OpenDockTab(shot.tab)
 		}
 		tt := ui.NewTester(a.View(), 1600, 900)
 		tt.Advance(200 * 1e6)
@@ -138,7 +138,7 @@ func TestDockScreenshots(t *testing.T) {
 		a.dockWanted = shot.dock
 		a.syncShellState()
 		if shot.tab != "" {
-			a.shellState.ActiveDockTab = a.dockPanelIndex(shot.tab)
+			a.shellState.OpenDockTab(shot.tab)
 		}
 		tt := ui.NewTester(a.View(), 1600, 900)
 		tt.Advance(200 * 1e6)

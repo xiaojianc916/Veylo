@@ -754,6 +754,16 @@ func (msgs Messages) WbDockNewTab() string {
 	return Catalog.Format(msgs.locale, "wbDockNewTab", nil)
 }
 
+// WbDockCloseTab says "Close tab"
+// in the language the app shows.
+func WbDockCloseTab() string { return In(i18n.Locale()).WbDockCloseTab() }
+
+// WbDockCloseTab says "Close tab"
+// in the language of msgs.
+func (msgs Messages) WbDockCloseTab() string {
+	return Catalog.Format(msgs.locale, "wbDockCloseTab", nil)
+}
+
 // WbDockFullscreen says "Full screen"
 // in the language the app shows.
 func WbDockFullscreen() string { return In(i18n.Locale()).WbDockFullscreen() }

@@ -25,8 +25,11 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 		t.Fatal("toggle did not open the dock")
 	}
 	a.openDockPanel("workspace.dock.files")
-	if got := a.shellState.ActiveDockTab; got != a.dockPanelIndex("workspace.dock.files") {
-		t.Fatalf("active tab = %d, files at %d", got, a.dockPanelIndex("workspace.dock.files"))
+	if got := a.shellState.DockTabs; len(got) != 1 || got[0] != "workspace.dock.files" {
+		t.Fatalf("dock tabs = %v", got)
+	}
+	if a.shellState.ActiveDockTab != 0 {
+		t.Fatalf("active tab = %d, want the files tab", a.shellState.ActiveDockTab)
 	}
 	a.toggleDock()
 	if a.shellState.DockOpen || a.dockWanted {
@@ -119,24 +122,30 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	}
 }
 
-// TestDockTabClicksSwitchPanels drives the shell's tab strip: every panel is a
-// tab, and clicking one focuses it.
-func TestDockTabClicksSwitchPanels(t *testing.T) {
+// TestDockLauncherOpensAPanel drives the shell's dock launcher: with no pane
+// open the launcher offers every pane, and choosing one opens it as the first
+// tab.
+func TestDockLauncherOpensAPanel(t *testing.T) {
 	a := newTestApp(t)
 	a.dockWanted = true
 	a.router.Push("/chat")
 	a.syncShellState()
-	a.shellState.ActiveDockTab = a.dockPanelIndex("conversation.dock.side-chat")
 	tt := ui.NewTester(a.View(), 1400, 860)
 	tt.Frame()
+	if len(a.shellState.DockTabs) != 0 {
+		t.Fatalf("dock opened with tabs: %v", a.shellState.DockTabs)
+	}
 	if !tt.HasText("文件") {
-		t.Fatalf("tab strip texts = %q", tt.Texts())
+		t.Fatalf("launcher texts = %q", tt.Texts())
 	}
 	if err := tt.Click("文件"); err != nil {
-		t.Fatalf("Click files tab: %v", err)
+		t.Fatalf("Click files launcher row: %v", err)
 	}
 	tt.Frame()
-	if got, want := a.shellState.ActiveDockTab, a.dockPanelIndex("workspace.dock.files"); got != want {
-		t.Fatalf("active tab = %d, want files at %d", got, want)
+	if got := a.shellState.DockTabs; len(got) != 1 || got[0] != "workspace.dock.files" {
+		t.Fatalf("dock tabs = %v", got)
+	}
+	if a.shellState.ActiveDockTab != 0 {
+		t.Fatalf("active tab = %d, want the files pane", a.shellState.ActiveDockTab)
 	}
 }

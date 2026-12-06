@@ -34,10 +34,40 @@ type State struct {
 	DockFullscreen bool
 	// DockWidth is the resizable dock width.
 	DockWidth float32
-	// ActiveDockTab is the selected dock panel index.
+	// DockTabs are the panes the user opened, by contribution ID, in tab
+	// order. An empty list shows the launcher.
+	DockTabs []string
+	// ActiveDockTab is the selected index in DockTabs; -1 means no pane is
+	// open and the launcher shows.
 	ActiveDockTab int
 	// Statusbar shows the bottom strip when true.
 	Statusbar bool
+}
+
+// OpenDockTab opens a pane in the dock, or focuses it when it is already open.
+func (s *State) OpenDockTab(id string) {
+	for i, tab := range s.DockTabs {
+		if tab == id {
+			s.ActiveDockTab = i
+			return
+		}
+	}
+	s.DockTabs = append(s.DockTabs, id)
+	s.ActiveDockTab = len(s.DockTabs) - 1
+}
+
+// closeDockTab removes a pane and keeps its neighbour selected.
+func (s *State) closeDockTab(id string) {
+	for i, tab := range s.DockTabs {
+		if tab != id {
+			continue
+		}
+		s.DockTabs = append(s.DockTabs[:i:i], s.DockTabs[i+1:]...)
+		if s.ActiveDockTab > i || s.ActiveDockTab == len(s.DockTabs) {
+			s.ActiveDockTab--
+		}
+		return
+	}
 }
 
 // Shell builds the window.
@@ -61,12 +91,16 @@ type Shell struct {
 	ChromeStart func(c *ui.Context)
 	// ChromeEnd builds the window controls at the right of the title bar.
 	ChromeEnd func(c *ui.Context)
+	// OnDockTabOpen runs when the user opens a pane from the dock's launcher
+	// or add menu, so the app can load that pane's data.
+	OnDockTabOpen func(id string)
 	// Overlays builds dialogs, popovers and toasts after the shell.
 	Overlays func(c *ui.Context)
 	// Palette is the command palette state. Nil disables the palette.
 	Palette *icommand.State
 
 	footerMore bool
+	dockAdd    bool
 }
 
 // View builds the window at the current route.
@@ -128,16 +162,19 @@ func (s *Shell) currentContext() slot.Context {
 // controls; the title stays centered when neither pushes it.
 func (s *Shell) chrome(c *ui.Context) {
 	t := theme.T(c)
-	bar := ui.Row(c).Height(ChromeHeight).Padding(0, 12).AlignItems(ui.Center).
+	bar := ui.Row(c).Height(ChromeHeight).AlignItems(ui.Center).
 		Background(t.Color.Bg.Sunken).DragWindow()
 	bar.Children(func() {
 		if s.ChromeStart != nil {
-			s.ChromeStart(c)
-			if s.Title != "" {
-				comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
-			} else {
-				ui.Spacer(c).Grow(1)
-			}
+			lead := ui.Row(c).Grow(1).Padding(0, 12).AlignItems(ui.Center)
+			lead.Children(func() {
+				s.ChromeStart(c)
+				if s.Title != "" {
+					comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
+				} else {
+					ui.Spacer(c).Grow(1)
+				}
+			})
 		} else {
 			ui.Row(c).Width(72) // keeps the title centered next to the controls
 			comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
@@ -270,62 +307,233 @@ func (s *Shell) page(c *ui.Context) {
 	})
 }
 
-// dock draws the tab strip and the active panel.
+// dock draws the auxiliary dock: a 40 DIP strip over the active pane, or the
+// launcher when the user has not opened a pane yet. The strip lists the panes
+// the user opened, not every pane the slots offer; the launcher and the add
+// menu are where panes come from.
 func (s *Shell) dock(c *ui.Context) {
-	t := theme.T(c)
 	panels := s.Slots.Contributions(contract.SlotDockPanel, s.currentContext())
+	byID := make(map[string]slot.Contribution, len(panels))
+	for _, p := range panels {
+		byID[p.ID] = p
+	}
+	s.syncDockTabs(byID)
+
 	col := ui.Column(c).Fill()
 	col.Children(func() {
-		tabs := ui.Row(c).Height(DockTabsHeight).Padding(0, 8).Gap(t.Space.Px2).
-			AlignItems(ui.Center).Background(t.Color.Bg.Surface)
-		tabs.Children(func() {
-			if len(panels) == 0 {
-				ui.Row(c).Grow(1)
-			}
-			for i, panel := range panels {
-				index := i
-				label := tabLabel(panel)
-				tab := ui.ButtonBase(c)
-				tab.Padding(t.Space.Px6, t.Space.Px8).Radius(t.Space.Px6).Gap(t.Space.Px4).
-					AlignItems(ui.Center)
-				if s.State.ActiveDockTab == index {
-					tab.Background(t.Color.Bg.Canvas).TextColor(t.Color.Fg.Default)
-				} else {
-					tab.TextColor(t.Color.Fg.Muted)
-				}
-				if tab.Hovered() {
-					tab.Background(t.Color.State.Hover)
-				}
-				tab.Children(func() {
-					comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Label})
-				})
-				if tab.Clicked() {
-					s.State.ActiveDockTab = index
-				}
-			}
-			ui.Row(c).Grow(1)
-			full := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Maximize2, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbToggleDockSize()})
-			if full.Clicked() {
-				s.State.DockFullscreen = !s.State.DockFullscreen
-			}
-			closeBtn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbCloseDock()})
-			if closeBtn.Clicked() {
-				s.State.DockOpen = false
-			}
-		})
-		if s.State.ActiveDockTab < 0 || s.State.ActiveDockTab >= len(panels) {
-			s.State.ActiveDockTab = 0
+		s.dockStrip(c, panels, byID)
+		if len(s.State.DockTabs) == 0 {
+			s.dockLauncher(c, panels)
+			return
 		}
-		if len(panels) == 0 {
-			pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.Component, Title: locales.WbNoPanels()})
+		active := byID[s.State.DockTabs[s.State.ActiveDockTab]]
+		if active.Render == nil {
 			return
 		}
 		ui.Box(c).Grow(1).Clip().Children(func() {
-			if active := panels[s.State.ActiveDockTab]; active.Render != nil {
-				active.Render(c, s.currentContext())
+			active.Render(c, s.currentContext())
+		})
+	})
+}
+
+// syncDockTabs drops tabs whose pane went away (a plugin unloaded) and keeps
+// the selection on a real tab. No tabs mean the launcher.
+func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
+	kept := s.State.DockTabs[:0]
+	for _, id := range s.State.DockTabs {
+		if _, ok := byID[id]; ok {
+			kept = append(kept, id)
+		}
+	}
+	s.State.DockTabs = kept
+	switch {
+	case len(kept) == 0:
+		s.State.ActiveDockTab = -1
+	case s.State.ActiveDockTab < 0 || s.State.ActiveDockTab >= len(kept):
+		s.State.ActiveDockTab = 0
+	}
+}
+
+// dockStrip draws the tab strip: the open tabs, the add and fullscreen
+// controls, and the dock's own toggle at the trailing edge. With no pane open
+// the strip holds only the toggle, above the launcher.
+func (s *Shell) dockStrip(c *ui.Context, panels []slot.Contribution, byID map[string]slot.Contribution) {
+	t := theme.T(c)
+	strip := ui.Row(c).Height(DockTabsHeight).FillWidth().
+		Padding(0, t.Space.Px16, 0, t.Space.Px12).Gap(t.Space.Px4).AlignItems(ui.Center)
+	strip.Children(func() {
+		if len(s.State.DockTabs) == 0 {
+			ui.Row(c).Grow(1)
+		} else {
+			ui.ScrollHorizontal(c).Grow(1).Children(func() {
+				ui.Row(c).Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
+					for i, id := range s.State.DockTabs {
+						s.dockTab(c, i, byID[id])
+					}
+				})
+			})
+			s.dockAddButton(c, panels)
+			s.dockFullscreenButton(c)
+		}
+		toggle := comp.IconButton(c, comp.IconButtonProps{
+			Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
+			A11yName: locales.WbCloseDock(),
+		})
+		if toggle.Clicked() {
+			s.State.DockOpen = false
+		}
+	})
+}
+
+// dockTab is one open pane: icon and label, the active face, and a close
+// control that appears under the pointer.
+func (s *Shell) dockTab(c *ui.Context, index int, p slot.Contribution) {
+	t := theme.T(c)
+	title := tabLabel(p)
+	active := s.State.ActiveDockTab == index
+	row := ui.Row(c).Height(DockTabHeight).MinWidth(DockTabMinWidth).MaxWidth(DockTabMaxWidth).
+		Radius(t.Space.Px6).Padding(0, t.Space.Px2).Gap(t.Space.Px2).AlignItems(ui.Center)
+	switch {
+	case active:
+		row.Background(t.Color.State.SelectedInactive)
+	case row.Hovered():
+		row.Background(t.Color.State.Hover)
+	}
+	row.Children(func() {
+		color := t.Color.Fg.Muted
+		if active {
+			color = t.Color.Fg.Default
+		}
+		selectTab := ui.ButtonBase(c).Height(DockTabHeight).Grow(1).Radius(t.Space.Px4).
+			Padding(0, t.Space.Px4).Gap(t.Space.Px4).AlignItems(ui.Center).Label(title)
+		selectTab.Children(func() {
+			comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM, Color: color})
+			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: color, MaxLines: 1})
+		})
+		if selectTab.Clicked() {
+			s.State.ActiveDockTab = index
+		}
+		if row.Hovered() {
+			closeTab := ui.ButtonBase(c).Size(DockTabClose, DockTabClose).
+				Radius(t.Space.Px4).Center().Label(locales.WbDockCloseTab())
+			closeTab.Children(func() {
+				comp.Icon(c, comp.IconProps{Name: icon.Close, Size: t.Size.IconSM, Color: color})
+			})
+			if closeTab.Clicked() {
+				s.State.closeDockTab(p.ID)
+			}
+		}
+	})
+}
+
+// dockAddButton opens the add menu: the panes that are not open yet.
+func (s *Shell) dockAddButton(c *ui.Context, panels []slot.Contribution) {
+	t := theme.T(c)
+	btn := comp.IconButton(c, comp.IconButtonProps{
+		Icon: icon.Plus, Size: comp.SizeSM, Variant: comp.Ghost,
+		A11yName: locales.WbDockNewTab(),
+	})
+	if btn.Clicked() {
+		s.dockAdd = !s.dockAdd
+	}
+	if !s.dockAdd {
+		return
+	}
+	open := make(map[string]bool, len(s.State.DockTabs))
+	for _, id := range s.State.DockTabs {
+		open[id] = true
+	}
+	ui.PopoverBase(c, btn, &s.dockAdd, func(panel ui.Element) {
+		panel = comp.MenuPanel(c, panel, 0)
+		panel.Children(func() {
+			list := comp.MenuRowList(c)
+			list.Children(func() {
+				for _, p := range panels {
+					if open[p.ID] {
+						continue
+					}
+					p := p
+					title := tabLabel(p)
+					row := ui.ButtonBase(c).Label(title)
+					row.Children(func() {
+						comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM})
+						comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label})
+					})
+					if comp.MenuRow(c, row, comp.MenuRowProps{}) {
+						s.dockAdd = false
+						s.openDockTab(p.ID)
+					}
+				}
+			})
+		})
+	})
+}
+
+// dockFullscreenButton toggles the dock between the side card and the card
+// that takes the conversation's width.
+func (s *Shell) dockFullscreenButton(c *ui.Context) {
+	name := icon.Maximize2
+	label := locales.WbDockFullscreen()
+	if s.State.DockFullscreen {
+		name = icon.Minimize2
+		label = locales.WbDockExitFullscreen()
+	}
+	btn := comp.IconButton(c, comp.IconButtonProps{
+		Icon: name, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: label,
+	})
+	if btn.Clicked() {
+		s.State.DockFullscreen = !s.State.DockFullscreen
+	}
+}
+
+// dockLauncher is the no-pane state: the centred column of 44 DIP offers.
+func (s *Shell) dockLauncher(c *ui.Context, panels []slot.Contribution) {
+	t := theme.T(c)
+	if len(panels) == 0 {
+		pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.Component, Title: locales.WbNoPanels()})
+		return
+	}
+	ui.Column(c).Fill().Center().Padding(t.Space.Px24).Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(DockLauncherWidth).Gap(t.Space.Px2).Children(func() {
+			for _, p := range panels {
+				p := p
+				title := tabLabel(p)
+				row := ui.ButtonBase(c).Height(DockLauncherRowHeight).FillWidth().
+					Radius(t.Radius.Control).Padding(t.Space.Px8, t.Space.Px12).
+					Gap(t.Space.Px12).AlignItems(ui.Center).Label(title)
+				if row.Hovered() {
+					row.Background(t.Color.State.Hover)
+				} else {
+					row.Background(t.Color.Bg.Shelf)
+				}
+				row.Children(func() {
+					comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+					comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Body, MaxLines: 1})
+				})
+				if row.Clicked() {
+					s.openDockTab(p.ID)
+				}
 			}
 		})
 	})
+}
+
+// openDockTab opens a pane the user chose and tells the app to load it.
+func (s *Shell) openDockTab(id string) {
+	s.State.OpenDockTab(id)
+	if s.OnDockTabOpen != nil {
+		s.OnDockTabOpen(id)
+	}
+}
+
+// dockIcon is the pane's icon, with the generic pane glyph as a fallback for a
+// contribution (a plugin, say) that names none.
+func dockIcon(p slot.Contribution) icon.Name {
+	name := icon.Name(p.Icon)
+	if icon.SVG(name) == nil {
+		return icon.Component
+	}
+	return name
 }
 
 // tabLabel is the contribution's tab title: its ID's last segment when it has

@@ -35,4 +35,15 @@ const (
 	NavRowHeight float32 = 32
 	// ChromeButtonWidth is a window-control cell in the title bar.
 	ChromeButtonWidth float32 = 46
+	// DockTabHeight is one open tab in the dock's strip.
+	DockTabHeight float32 = 24
+	// DockTabMinWidth and DockTabMaxWidth bound a tab; longer labels clip.
+	DockTabMinWidth float32 = 96
+	DockTabMaxWidth float32 = 176
+	// DockTabClose is the close control a tab reveals under the pointer.
+	DockTabClose float32 = 16
+	// DockLauncherWidth is the centred launcher column, and
+	// DockLauncherRowHeight is one pane offer in it.
+	DockLauncherWidth     float32 = 320
+	DockLauncherRowHeight float32 = 44
 )

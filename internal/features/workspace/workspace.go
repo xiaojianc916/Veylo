@@ -96,18 +96,18 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.Dock == nil {
 		return
 	}
-	add := func(id, title string, rank int, render func(*wsview.Model, *ui.Context) ui.Element) {
+	add := func(id, title, iconName string, rank int, render func(*wsview.Model, *ui.Context) ui.Element) {
 		_ = r.Add(workbench.Contribution{
-			ID: id, Slot: contract.SlotDockPanel, Title: title, Rank: rank,
+			ID: id, Slot: contract.SlotDockPanel, Title: title, Icon: iconName, Rank: rank,
 			When: "dock.surface", Source: workbench.Builtin,
 			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
 				return render(m.deps.Dock(), c)
 			},
 		})
 	}
-	add("workspace.dock.files", wsview.DockTitleFiles(), 20, (*wsview.Model).DockFiles)
-	add("workspace.dock.review", wsview.DockTitleReview(), 30, (*wsview.Model).DockReview)
-	add("workspace.dock.terminal", wsview.DockTitleTerminal(), 40, (*wsview.Model).DockTerminal)
+	add("workspace.dock.files", wsview.DockTitleFiles(), "folder", 20, (*wsview.Model).DockFiles)
+	add("workspace.dock.review", wsview.DockTitleReview(), "git-diff", 30, (*wsview.Model).DockReview)
+	add("workspace.dock.terminal", wsview.DockTitleTerminal(), "terminal", 40, (*wsview.Model).DockTerminal)
 }
 
 // Start implements the module contract.

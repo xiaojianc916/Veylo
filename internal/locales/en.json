@@ -72,6 +72,7 @@
   "convDockBrowserDetail": "Open a page in the built-in window",
   "convDockLauncher": "Auxiliary panel launcher",
   "wbDockNewTab": "New tab",
+  "wbDockCloseTab": "Close tab",
   "wbDockFullscreen": "Full screen",
   "wbDockExitFullscreen": "Exit full screen",
   "wbDockNoPanel": "No panel is open",
