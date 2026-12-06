@@ -64,7 +64,7 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 // module's backfill. It is the only place usage data leaves this module.
 func (m *Module) UsageEvents(ctx context.Context) ([]contract.TurnFinished, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
-		`SELECT session, turn, at, payload FROM agent_session_events
+		`SELECT session, turn, at, payload FROM session_events
 		 WHERE type = ? ORDER BY at`, string(core.TypeTurnEnded))
 	if err != nil {
 		return nil, db.Classify(err)

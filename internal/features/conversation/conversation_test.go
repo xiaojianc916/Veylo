@@ -180,7 +180,7 @@ func TestStartMarksInterrupted(t *testing.T) {
 	h := openDB(t)
 	ctx := context.Background()
 	if _, err := h.DB.Write().ExecContext(ctx,
-		`INSERT INTO conv_threads (id, title, workspace, run_state, created_at, updated_at) VALUES ('t1','x','',?,0,0)`,
+		`INSERT INTO threads (id, title, workspace, run_state, created_at, updated_at) VALUES ('t1','x','',?,0,0)`,
 		"running"); err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestStartMarksInterrupted(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	var state string
-	_ = h.DB.Read().QueryRowContext(ctx, `SELECT run_state FROM conv_threads WHERE id='t1'`).Scan(&state)
+	_ = h.DB.Read().QueryRowContext(ctx, `SELECT run_state FROM threads WHERE id='t1'`).Scan(&state)
 	if state != "interrupted" {
 		t.Fatalf("run_state = %q", state)
 	}

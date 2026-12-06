@@ -90,8 +90,8 @@ func (a *App) usageNewPage(c *ui.Context) {
 	p.View(c)
 }
 
-// usageBadge is the legacy shell's status indicator, replaced by the
-// shell.statusbar.item contribution once the workbench shell is wired.
+// usageBadge is the shell footer's status indicator. It mirrors the
+// shell.statusbar.item contribution until the workbench shell is wired.
 func (a *App) usageBadge(c *ui.Context) {
 	if a.usageMod == nil {
 		return

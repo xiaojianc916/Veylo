@@ -456,7 +456,7 @@ func (a *App) applyPending() {
 	case "export":
 		a.ExportThread(act.id)
 	case "delete":
-		if !a.prefBool(preferences.KeyConfirmDelete, "confirm.delete", true) {
+		if !a.prefBool(preferences.KeyConfirmDelete, true) {
 			a.DeleteThread(act.id)
 			return
 		}

@@ -89,7 +89,7 @@ func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) 
 }
 
 // decodeOutput decodes child output as UTF-8, falling back to the active
-// Windows code page when the bytes are not valid UTF-8. Legacy tools still
+// Windows code page when the bytes are not valid UTF-8. Some tools still
 // write in the OEM/ANSI code page; without the fallback their output would be
 // unreadable in the transcript.
 func decodeOutput(b []byte) string {

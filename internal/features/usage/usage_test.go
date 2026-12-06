@@ -12,10 +12,6 @@ import (
 	"poietica/internal/features/usage"
 )
 
-type legacy struct{ rows []usage.LegacyRecord }
-
-func (l legacy) LegacyUsage() []usage.LegacyRecord { return l.rows }
-
 type turns struct{ events []contract.TurnFinished }
 
 func (t turns) UsageEvents(context.Context) ([]contract.TurnFinished, error) { return t.events, nil }
@@ -54,13 +50,9 @@ func setup(t *testing.T, deps usage.Deps) (*usage.Module, *bus.Bus) {
 	return m, b
 }
 
-func TestImportsLegacyAndBackfillsTurns(t *testing.T) {
+func TestBackfillsTurns(t *testing.T) {
 	now := time.Now()
 	m, _ := setup(t, usage.Deps{
-		Legacy: legacy{rows: []usage.LegacyRecord{
-			{ID: "l1", Thread: "t1", Model: "old", Usage: contract.TokenUsage{InputTokens: 10, OutputTokens: 5}, At: now.Add(-time.Hour)},
-			{ID: "l2", Thread: "t1", Model: "old", Usage: contract.TokenUsage{InputTokens: 7, OutputTokens: 3}, At: now.Add(-30 * time.Minute)},
-		}},
 		Turns: turns{events: []contract.TurnFinished{{
 			Thread: "t2", Turn: "turn-1", Status: contract.TurnCompleted,
 			Usage: contract.TokenUsage{InputTokens: 100, OutputTokens: 50}, Model: "priced", At: now,
@@ -71,18 +63,18 @@ func TestImportsLegacyAndBackfillsTurns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Summary: %v", err)
 	}
-	if sum.Calls != 3 || sum.Input != 117 || sum.Output != 58 {
+	if sum.Calls != 1 || sum.Input != 100 || sum.Output != 50 {
 		t.Fatalf("summary = %+v", sum)
 	}
 	// One priced turn: 100 input * 1/M + 50 output * 2/M.
 	if sum.Cost != 0.0002 {
 		t.Fatalf("cost = %v", sum.Cost)
 	}
-	if len(sum.ByDay) != 1 || len(sum.ByModel) < 1 {
+	if len(sum.ByDay) != 1 || len(sum.ByModel) != 1 {
 		t.Fatalf("summary rows = %+v", sum)
 	}
-	u, calls, err := m.ThreadSummary(context.Background(), "t1")
-	if err != nil || calls != 2 || u.InputTokens != 17 {
+	u, calls, err := m.ThreadSummary(context.Background(), "t2")
+	if err != nil || calls != 1 || u.InputTokens != 100 {
 		t.Fatalf("thread summary = %+v, %d, %v", u, calls, err)
 	}
 }

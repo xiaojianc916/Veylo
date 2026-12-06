@@ -43,9 +43,6 @@ type Deps struct {
 	DB      *db.DB
 	Secrets *secret.Store
 	Bus     *bus.Bus
-	// Legacy supplies profiles from the pre-refactor store during the
-	// migration; nil once the old settings page is gone.
-	Legacy LegacySource
 }
 
 // Module owns model profiles and role mapping.
@@ -67,13 +64,8 @@ func (m *Module) Name() string { return "models" }
 // Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Start imports legacy profiles once and caches the list.
+// Start seeds a default profile on a fresh database and caches the list.
 func (m *Module) Start(ctx context.Context) error {
-	if m.deps.Legacy != nil {
-		if err := m.SyncLegacy(ctx); err != nil {
-			return err
-		}
-	}
 	if err := m.ensureDefault(ctx); err != nil {
 		return err
 	}

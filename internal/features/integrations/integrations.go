@@ -5,7 +5,7 @@
 //
 // The package does not execute plugin code or connect MCP servers itself; the
 // composition root supplies those ports. That keeps the feature free of the UI
-// and of the legacy goja host while P5 replaces it with the WASM host.
+// and of the plugin host while P5 adds the WASM host.
 package integrations
 
 import (
@@ -18,7 +18,6 @@ import (
 
 	"poietica/internal/base/db"
 	"poietica/internal/kit/errs"
-	"poietica/internal/kit/id"
 )
 
 //go:embed migrations/*.sql
@@ -64,8 +63,7 @@ type Plugin struct {
 	Settings string
 }
 
-// PluginSource is the headless plugin host. The legacy goja manager implements
-// it through an app adapter; P5's WASM host will implement the same methods.
+// PluginSource is the headless plugin host. P5's WASM host implements it.
 type PluginSource interface {
 	List() []Plugin
 	Dir() string
@@ -88,12 +86,6 @@ type MCPStatusSource interface {
 	Status() map[string]MCPStatus
 }
 
-// LegacyMCP reads the pre-refactor server list for the one-time import. It is
-// removed with the legacy engine.
-type LegacyMCP interface {
-	LegacyMCPServers() []MCPServer
-}
-
 // Deps are the module's collaborators.
 type Deps struct {
 	DB *db.DB
@@ -105,8 +97,6 @@ type Deps struct {
 	// MCPStatus reports live connection state; nil means all servers are
 	// shown as disconnected.
 	MCPStatus MCPStatusSource
-	// LegacyMCP imports the old mcp.servers setting once.
-	LegacyMCP LegacyMCP
 	// OnServersChanged runs after an MCP server is created, updated or
 	// deleted, so the composition root can mirror the list to the runtime.
 	OnServersChanged func([]MCPServer)
@@ -126,33 +116,8 @@ func (m *Module) Name() string { return "integrations" }
 // Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Start imports the legacy MCP server list when the new table is empty.
-func (m *Module) Start(ctx context.Context) error {
-	if m.deps.DB == nil || m.deps.LegacyMCP == nil {
-		return nil
-	}
-	var count int
-	if err := m.deps.DB.Read().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM integration_mcp_servers`).Scan(&count); err != nil {
-		return db.Classify(err)
-	}
-	if count > 0 {
-		return nil
-	}
-	var first error
-	for _, server := range m.deps.LegacyMCP.LegacyMCPServers() {
-		if err := validateMCP(server); err != nil {
-			continue
-		}
-		server.ID = string(id.New())
-		now := time.Now()
-		server.CreatedAt, server.UpdatedAt = now, now
-		if err := m.insertMCPServer(ctx, server); err != nil && first == nil {
-			first = err
-		}
-	}
-	return first
-}
+// Start implements the module contract.
+func (m *Module) Start(context.Context) error { return nil }
 
 // Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }

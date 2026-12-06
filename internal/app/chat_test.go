@@ -261,7 +261,7 @@ func TestMigratedPreferencesDriveConsumers(t *testing.T) {
 	if err := a.settingsStore.SetUser(ctx, preferences.KeyConfirmDelete, false); err != nil {
 		t.Fatalf("SetUser confirm: %v", err)
 	}
-	if a.prefBool(preferences.KeyConfirmDelete, "confirm.delete", true) {
+	if a.prefBool(preferences.KeyConfirmDelete, true) {
 		t.Fatal("confirm_delete preference not read")
 	}
 }

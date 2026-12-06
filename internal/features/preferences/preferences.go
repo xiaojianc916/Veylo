@@ -3,15 +3,14 @@
 // custom parts (appearance preview, about) on the design system.
 //
 // The values live in base/setting: user values in the database, workspace
-// overrides only where declared and trusted. The legacy settings page keeps
-// the not-yet-migrated sections; the keys here are the source of truth for the
-// new surfaces (theme mode, contrast, workspace and notification defaults).
+// overrides only where declared and trusted. The keys here are the source of
+// truth for the settings pages (theme, workspace, notifications, agent limits
+// and the custom text areas).
 package preferences
 
 import (
 	"context"
 	"runtime"
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -95,12 +94,6 @@ func Handles(page string) bool {
 	return false
 }
 
-// LegacySettings reads the pre-refactor settings store for the one-time
-// import. It is removed with the old settings page.
-type LegacySettings interface {
-	LegacySetting(key string) (string, bool)
-}
-
 // Deps are the module's collaborators.
 type Deps struct {
 	Registry *setting.Registry
@@ -108,7 +101,6 @@ type Deps struct {
 	Themes   *theme.Resolver
 	Version  string
 	DataDir  string
-	Legacy   LegacySettings
 	// Workspace supplies workspace overrides; nil means user scope only.
 	Workspace func() setting.Workspace
 	// OnChanged runs after a value is stored, so the app can apply it.
@@ -227,66 +219,14 @@ func (m *Module) Register() error {
 	return nil
 }
 
-// Start imports the matching legacy values.
+// Start loads the values that use a text area.
 func (m *Module) Start(ctx context.Context) error {
-	if err := m.SyncLegacy(ctx); err != nil {
-		return err
-	}
 	m.loadCustom(ctx)
 	return nil
 }
 
 // Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }
-
-// SyncLegacy copies the keys that existed before the refactor, without
-// overwriting a value the user already set in the new store.
-func (m *Module) SyncLegacy(ctx context.Context) error {
-	if m.deps.Legacy == nil {
-		return nil
-	}
-	pairs := [][2]string{
-		{KeyTheme, "appearance.theme"},
-		{KeyWorkspace, "default_workspace"},
-		{KeyConfirmDelete, "confirm.delete"},
-		{KeyNotifyDone, "notify.on_complete"},
-		{KeyShowArchived, "ui.show_archived"},
-	}
-	for _, pair := range pairs {
-		newKey, oldKey := pair[0], pair[1]
-		if _, set, err := m.deps.Store.User(ctx, newKey); err != nil || set {
-			continue
-		}
-		raw, ok := m.deps.Legacy.LegacySetting(oldKey)
-		if !ok || raw == "" {
-			continue
-		}
-		def, ok := m.deps.Registry.Lookup(newKey)
-		if !ok {
-			continue
-		}
-		value, err := coerceLegacy(def, raw)
-		if err != nil {
-			continue
-		}
-		if err := m.deps.Store.SetUser(ctx, newKey, value); err != nil {
-			continue // an old value that no longer validates is skipped
-		}
-	}
-	return nil
-}
-
-// coerceLegacy converts a legacy string value to the declared kind.
-func coerceLegacy(def setting.Definition, raw string) (any, error) {
-	switch def.Kind {
-	case setting.KindBool:
-		return strconv.ParseBool(raw)
-	case setting.KindInt:
-		return strconv.Atoi(raw)
-	default:
-		return raw, nil
-	}
-}
 
 // Contribute registers one settings page per page this module renders.
 func (m *Module) Contribute(r *workbench.Registry) {

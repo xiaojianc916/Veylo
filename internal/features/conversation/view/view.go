@@ -385,7 +385,7 @@ func (m *Model) pendingInteractions(c *ui.Context) {
 }
 
 // InteractionCard renders an approval or question. It is exported so the
-// card can be tested on its own and reused by the legacy shell while the
+// card can be tested on its own and reused by the conversation view while the
 // migration finishes.
 func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.InteractionID, core.Response)) {
 	t := theme.T(c)

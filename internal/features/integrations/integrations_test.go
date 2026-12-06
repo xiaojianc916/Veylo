@@ -31,10 +31,6 @@ func (p *pluginSource) Reload(id string) error {
 }
 func (p *pluginSource) ReloadAll() { p.all++ }
 
-type legacyMCP struct{ servers []integrations.MCPServer }
-
-func (l legacyMCP) LegacyMCPServers() []integrations.MCPServer { return l.servers }
-
 type statusSource struct {
 	status map[string]integrations.MCPStatus
 }
@@ -129,30 +125,6 @@ func TestMCPValidation(t *testing.T) {
 		if _, err := m.SaveMCPServer(ctx, server); err == nil {
 			t.Errorf("case %d accepted: %+v", i, server)
 		}
-	}
-}
-
-func TestLegacyMCPImport(t *testing.T) {
-	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
-		Path: filepath.Join(t.TempDir(), "l.db"), Migrations: integrations.Migrations(),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer h.Close()
-	m := integrations.New(integrations.Deps{
-		DB: h.DB, UserDir: t.TempDir(),
-		LegacyMCP: legacyMCP{servers: []integrations.MCPServer{
-			{Name: "old", Command: "old-mcp", Enabled: true},
-			{Name: "bad name", Command: "x"},
-		}},
-	})
-	if err := m.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	list, err := m.ListMCPServers(context.Background())
-	if err != nil || len(list) != 1 || list[0].Name != "old" || list[0].ID == "" {
-		t.Fatalf("imported = %+v, %v", list, err)
 	}
 }
 

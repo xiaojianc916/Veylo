@@ -84,7 +84,7 @@ func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 }
 
 // initChat prepares the conversation module and the new agent runtime. A
-// failure here disables the new chat surface without breaking the legacy app.
+// failure here disables the chat surface without breaking the rest of the app.
 func (a *App) initChat() {
 	toolsReg := tool.NewRegistry()
 	if err := tools.Register(toolsReg); err != nil {
@@ -152,11 +152,6 @@ func (a *App) initChat() {
 	if err := a.conv.Start(context.Background()); err != nil {
 		a.logger.Warn("start conversation module", "err", err)
 	}
-	if n, err := a.conv.ImportLegacy(context.Background(), sqlLegacyConversations{a: a}); err != nil {
-		a.logger.Warn("import legacy threads", "err", err)
-	} else if n > 0 {
-		a.logger.Info("imported legacy threads", "count", n)
-	}
 	a.usageMod = usage.New(usage.Deps{
 		DB: convDB.DB, Bus: a.convBus,
 		Turns:     a.conv,
@@ -185,7 +180,7 @@ func (a *App) initChat() {
 	if err := a.integrations.Start(context.Background()); err != nil {
 		a.logger.Warn("start integrations module", "err", err)
 	}
-	a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
+	a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
 	a.refreshUsageNew()
 	a.initChatView()
 	a.reloadConvThreads()
@@ -290,7 +285,7 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 }
 
 // appearancePrefs reads the migrated appearance settings, falling back to the
-// legacy store during the transition.
+// current appearance settings.
 func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
 	mode, contrast, follow = "system", "system", true
 	if a.prefs != nil {
@@ -353,7 +348,7 @@ func (a *App) chatThread(c *ui.Context, id string) {
 }
 
 // renderChat enters the design-system scope for the new surface, which the
-// legacy shell does not do.
+// current shell does not do.
 func (a *App) renderChat(c *ui.Context, build func(c *ui.Context)) {
 	if a.uiTheme == nil {
 		build(c)

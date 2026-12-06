@@ -19,24 +19,23 @@ func (a *App) preferencesChanged(key string) {
 			a.applyTheme()
 		}
 	case key == preferences.KeyShowArchived:
-		a.showArchived = a.prefBool(preferences.KeyShowArchived, "ui.show_archived", false)
+		a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
 	}
 	a.invalidate()
 }
 
-// prefBool reads a migrated setting, falling back to the legacy store during
-// the transition.
-func (a *App) prefBool(key, legacyKey string, def bool) bool {
+// prefBool reads a boolean setting.
+func (a *App) prefBool(key string, def bool) bool {
 	if a.settingsStore != nil {
 		if v, err := setting.GetBool(context.Background(), a.settingsStore, setting.Workspace{}, key); err == nil {
 			return v
 		}
 	}
-	return a.settingBool(legacyKey, def)
+	return def
 }
 
-// prefString reads a migrated string setting.
-func (a *App) prefString(key, legacyKey, def string) string {
+// prefString reads a string setting.
+func (a *App) prefString(key, def string) string {
 	if a.settingsStore != nil {
 		if v, err := setting.GetString(context.Background(), a.settingsStore, setting.Workspace{}, key); err == nil {
 			return v
@@ -45,8 +44,8 @@ func (a *App) prefString(key, legacyKey, def string) string {
 	return def
 }
 
-// renderSettingsPage draws a migrated settings page. It reports false for a
-// section this build has not migrated, so the caller can use the legacy page.
+// renderSettingsPage draws a feature-owned settings page. It reports false for
+// a section no feature claims.
 func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
 	if a.renderModelsSettingsPage(c, section) {
 		return true

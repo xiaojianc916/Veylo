@@ -62,7 +62,6 @@ Not done:
   callback but nothing supplies the model yet).
 - Subagents on the new runtime (`task` tool, child sessions), MCP (moved to P5
   by the plan).
-- The app still runs the legacy agent; `agent.New` remains.
 
 The plan's completion criterion ("agent imports neither store nor mygo; golden
 trajectory and crash-injection tests pass") is partially met: the new packages
@@ -71,7 +70,7 @@ are not written; recovery is tested directly.
 
 ## P4 — feature slices
 
-Started:
+Done (teardown); the P1 palette switch and the WorkBuddy bundled move remain:
 
 - `features/conversation`: module contract (`Name`/`Migrations`/`Contribute`/
   `Start`/`Stop`), thread table and CRUD, event log / snapshot / draft
@@ -85,7 +84,7 @@ Started:
   home. Tested with `ui.NewTester`.
 - `features/models`: profiles and role mapping in `model_profiles` /
   `model_roles`, capabilities and pricing, credential references (`secret://
-  model/<id>`) with a one-time import from the legacy profile store, the
+  model/<id>`) with a default editable profile on a fresh database, the
   provider factory that builds OpenAI-compatible and Anthropic adapters, and
   the composer slot contribution (`models.picker`). Selecting a profile makes
   it the main role; an idle open thread is reopened so its next turn uses it.
@@ -107,12 +106,11 @@ Started:
   banner. Tested with real directories, a git repository and command
   execution.
 - `features/integrations`: the management surface for extensions. Plugins are
-  listed through a headless `PluginSource` port (the app adapts the legacy
-  goja manager), with enable/disable, reload, reload-all, official settings and
-  permissions. MCP servers live in `integration_mcp_servers` with validated
-  `[a-z0-9-]{1,24}` names, args/env JSON, enable state, live status from the
-  runtime, one-time import from `mcp.servers`, and a mirror back to the legacy
-  engine. Skills are discovered from `<data>/skills` and the workspace's
+  listed through a headless `PluginSource` port (empty until the P5 WASM host),
+  with enable/disable, reload, reload-all, official settings and permissions.
+  MCP servers live in `integration_mcp_servers` with validated
+  `[a-z0-9-]{1,24}` names, args/env JSON, enable state and live status from the
+  runtime. Skills are discovered from `<data>/skills` and the workspace's
   `.zcode`, `.claude`, `.agents` and `.poietica` roots, support `SKILL.md`
   folders and flat Markdown, persist per-path enable state in
   `integration_skill_state`, and feed the new runtime's system prompt through
@@ -127,15 +125,15 @@ Started:
   (appearance mode/contrast/follow-accent, default workspace, delete
   confirmation, notifications, archived visibility), generates the pages with
   `workbench/settingsui`, and adds a custom appearance page with live light/dark
-  previews and an about page. Legacy values are imported once. `/settings/
-  general`, `/settings/appearance`, `/settings/advanced` and `/settings/about`
-  now render this module; the appearance values feed the theme resolver and the
-  native appearance, the workspace default feeds new chats, and delete /
-  notification / archived preferences are read by the app. Other settings
-  sections still use the legacy page.
+  previews and an about page. `/settings/general`, `/settings/appearance`,
+  `/settings/advanced`, `/settings/about`, `/settings/agent`, `/settings/memory`,
+  `/settings/persona`, `/settings/capabilities` and `/settings/storage` render
+  this module; the appearance values feed the theme resolver and the native
+  appearance, the workspace default feeds new chats, and delete / notification /
+  archived preferences are read by the app.
 - `features/usage`: `usage_records` keyed by (thread, turn), fed by
   `contract.TurnFinished` (conversation publishes it for every ended turn) and
-  backfilled from the event log plus the legacy usage table; prices come from
+  backfilled from the event log; prices come from
   the models module through a consumer-defined `PriceSource`. The `usage` page
   is now the new module's page (totals, daily table, model table, cost) and the
   sidebar footer carries today's token badge; the module also contributes
@@ -152,8 +150,11 @@ All seven planned feature slices now exist, and the P4 teardown is done:
 
 - The old transcript, `/threads/{id}` page, dock, plugin-panel renderer and the
   remaining settings pages were removed from `App`. `/threads/{id}` now renders
-  the conversation module, and legacy threads/messages are imported once
-  directly from the old SQLite tables (`conv_imports` marker).
+  the conversation module. There is no compatibility path and no data
+  migration: the app writes only the new tables (`threads`, `session_events`,
+  `session_snapshots`, `session_drafts`, `settings`, `model_profiles`,
+  `model_roles`, `usage_records`, `automation_jobs`, `workspaces`,
+  `integration_*`, `workbuddy_state`).
 - `internal/agent`'s legacy engine, `internal/store`, `internal/domain`,
   `internal/tools` and the goja host `internal/plugins` are deleted. The agent
   tree now contains only the v2 runtime packages and the facade.
@@ -169,7 +170,9 @@ All seven planned feature slices now exist, and the P4 teardown is done:
 
 `App` is now the composition root and shell (window, sidebar, routes, theme
 scope, per-feature view state); it no longer owns the legacy store, engine,
-thread transcript or plugin host. Locales are still absent.
+thread transcript or plugin host. The running shell still uses the P1 palette
+helpers in `design.go`; replacing them with `ui/comp`/`ui/theme` is the last
+P1/P4 UI task. Locales are still absent.
 
 ## P5 — extensions
 
@@ -191,8 +194,9 @@ is empty until this phase lands.
 
 ## What to do next, in order
 
-1. Move the WorkBuddy page/service to `bundled/workbuddy` and clear the last 17
-   workbuddy global-var baseline entries.
+1. Move the WorkBuddy page/service to `bundled/workbuddy`, switch the shell to
+   the design-system components/theme, and clear the last 17 workbuddy
+   global-var baseline entries.
 2. Finish P3 leftovers (instruction/memory prompt sources, more tools, subagents
    on the new runtime, rate limits).
 3. Build `internal/locales` and move user-visible strings into it.

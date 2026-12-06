@@ -1,6 +1,5 @@
 // Package settings renders the model profiles and role mapping pages. It is
-// part of features/models so the pages use the module's own types and never
-// reach into the legacy store.
+// part of features/models so the pages use the module's own types.
 package settings
 
 import (

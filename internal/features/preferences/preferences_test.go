@@ -16,14 +16,7 @@ import (
 	"poietica/internal/workbench/slot"
 )
 
-type legacy map[string]string
-
-func (l legacy) LegacySetting(key string) (string, bool) {
-	v, ok := l[key]
-	return v, ok
-}
-
-func setup(t *testing.T, old legacy) (*preferences.Module, *setting.Store) {
+func setup(t *testing.T) (*preferences.Module, *setting.Store) {
 	t.Helper()
 	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path: filepath.Join(t.TempDir(), "p.db"), Migrations: setting.Migrations(),
@@ -39,7 +32,7 @@ func setup(t *testing.T, old legacy) (*preferences.Module, *setting.Store) {
 		t.Fatalf("themes: %v", err)
 	}
 	m := preferences.New(preferences.Deps{
-		Registry: reg, Store: store, Legacy: old,
+		Registry: reg, Store: store,
 		Themes:  theme.NewResolver(themes),
 		Version: "test-version", DataDir: t.TempDir(),
 	})
@@ -53,47 +46,8 @@ func setup(t *testing.T, old legacy) (*preferences.Module, *setting.Store) {
 	return m, store
 }
 
-func TestLegacyImport(t *testing.T) {
-	m, store := setup(t, legacy{
-		"appearance.theme":   "dark",
-		"default_workspace":  "/work",
-		"confirm.delete":     "false",
-		"notify.on_complete": "true",
-		"ui.show_archived":   "true",
-	})
-	ctx := context.Background()
-	mode, _, follow, err := m.Appearance(ctx)
-	if err != nil || mode != "dark" || !follow {
-		t.Fatalf("appearance = %q, %v, %v", mode, follow, err)
-	}
-	if v, _ := setting.GetString(ctx, store, setting.Workspace{}, preferences.KeyWorkspace); v != "/work" {
-		t.Fatalf("workspace = %q", v)
-	}
-	if v, _ := setting.GetBool(ctx, store, setting.Workspace{}, preferences.KeyConfirmDelete); v {
-		t.Fatal("confirm_delete imported as true")
-	}
-	if v, _ := setting.GetBool(ctx, store, setting.Workspace{}, preferences.KeyShowArchived); !v {
-		t.Fatal("show_archived not imported")
-	}
-}
-
-func TestNewValueWinsOverLegacy(t *testing.T) {
-	m, store := setup(t, legacy{"appearance.theme": "dark"})
-	ctx := context.Background()
-	if err := store.SetUser(ctx, preferences.KeyTheme, "light"); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.SyncLegacy(ctx); err != nil {
-		t.Fatal(err)
-	}
-	mode, _, _, _ := m.Appearance(ctx)
-	if mode != "light" {
-		t.Fatalf("mode = %q", mode)
-	}
-}
-
 func TestPagesRender(t *testing.T) {
-	m, _ := setup(t, nil)
+	m, _ := setup(t)
 	for _, page := range []string{preferences.PageGeneral, preferences.PageAppearance, preferences.PageAdvanced, preferences.PageAbout} {
 		p := page
 		tt := ui.NewTester(func(c *ui.Context) { _ = m.Page(c, p) }, 900, 800)
@@ -113,7 +67,7 @@ func pageTitle(id string) string {
 }
 
 func TestContributeSettingsPages(t *testing.T) {
-	m, _ := setup(t, nil)
+	m, _ := setup(t)
 	reg := slot.New()
 	if err := reg.Declare(contract.SlotSettingsPage, slot.Spec{}); err != nil {
 		t.Fatal(err)
@@ -135,7 +89,7 @@ func TestContributeSettingsPages(t *testing.T) {
 }
 
 func TestAppearanceValidation(t *testing.T) {
-	_, store := setup(t, nil)
+	_, store := setup(t)
 	if err := store.SetUser(context.Background(), preferences.KeyTheme, "sepia"); err == nil {
 		t.Fatal("invalid theme accepted")
 	}

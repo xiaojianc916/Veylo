@@ -54,20 +54,6 @@ type Record struct {
 	At     time.Time
 }
 
-// LegacyRecord is a row from the pre-refactor usage table.
-type LegacyRecord struct {
-	ID     string
-	Thread string
-	Model  string
-	Usage  contract.TokenUsage
-	At     time.Time
-}
-
-// LegacySource supplies old usage rows once.
-type LegacySource interface {
-	LegacyUsage() []LegacyRecord
-}
-
 // TurnSource supplies all finished turns from the event log, for backfill.
 type TurnSource interface {
 	UsageEvents(ctx context.Context) ([]contract.TurnFinished, error)
@@ -82,7 +68,6 @@ type PriceSource interface {
 type Deps struct {
 	DB     *db.DB
 	Bus    *bus.Bus
-	Legacy LegacySource
 	Turns  TurnSource
 	Prices PriceSource
 	// OnChanged runs after a turn is recorded, so the UI can refresh.
@@ -124,17 +109,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	})
 }
 
-// Start imports legacy rows, backfills from the turn source and subscribes to
-// new turns.
+// Start backfills from the event log and subscribes to new turns.
 func (m *Module) Start(ctx context.Context) error {
-	if m.deps.Legacy != nil {
-		for _, row := range m.deps.Legacy.LegacyUsage() {
-			_ = m.record(ctx, Record{
-				Thread: contract.ThreadID(row.Thread), Turn: "legacy:" + row.ID,
-				Model: row.Model, Status: "completed", Usage: row.Usage, At: row.At,
-			})
-		}
-	}
 	if m.deps.Turns != nil {
 		if events, err := m.deps.Turns.UsageEvents(ctx); err == nil {
 			for _, ev := range events {

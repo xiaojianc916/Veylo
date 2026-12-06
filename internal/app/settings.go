@@ -1,13 +1,10 @@
 package app
 
 import (
-	"context"
 	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-
-	"poietica/internal/base/setting"
 )
 
 // settingsSection is one settings navigation row.
@@ -142,7 +139,7 @@ func settingsDivider(p *palette) ui.Color {
 	return p.CardBorder
 }
 
-// settings renders the two pages that still need the legacy palette helpers.
+// settings renders the two pages that still use the app palette helpers.
 // The other sections are owned by features/models, features/preferences and
 // features/integrations and never reach this switch.
 func (a *App) settings(c *ui.Context, section string) {
@@ -153,18 +150,6 @@ func (a *App) settings(c *ui.Context, section string) {
 	case "proxy":
 		a.workbuddyPage(c)
 	}
-}
-
-// settingBool reads a boolean preference.
-func (a *App) settingBool(key string, def bool) bool {
-	if a.settingsStore == nil {
-		return def
-	}
-	value, err := setting.GetBool(context.Background(), a.settingsStore, setting.Workspace{}, key)
-	if err != nil {
-		return def
-	}
-	return value
 }
 
 // applyTheme resolves appearance.theme and hands it to MyGo. It is safe

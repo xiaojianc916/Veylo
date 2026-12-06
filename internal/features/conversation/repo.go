@@ -18,7 +18,7 @@ import (
 func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
-		 FROM conv_threads WHERE id = ?`, string(id))
+		 FROM threads WHERE id = ?`, string(id))
 	t, err := scanThread(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Thread{}, errs.Newf(errs.ErrNotFound, "thread %s", id)
@@ -29,7 +29,7 @@ func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, erro
 // ListThreads returns threads newest first.
 func (m *Module) ListThreads(ctx context.Context, includeArchived bool) ([]Thread, error) {
 	query := `SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
-	          FROM conv_threads`
+	          FROM threads`
 	if !includeArchived {
 		query += ` WHERE archived = 0`
 	}
@@ -53,7 +53,7 @@ func (m *Module) ListThreads(ctx context.Context, includeArchived bool) ([]Threa
 // Rename updates a thread's title.
 func (m *Module) Rename(ctx context.Context, id contract.ThreadID, title string) error {
 	res, err := m.deps.DB.Write().ExecContext(ctx,
-		`UPDATE conv_threads SET title = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE threads SET title = ?, updated_at = ? WHERE id = ?`,
 		title, m.deps.Time().Unix(), string(id))
 	if err != nil {
 		return db.Classify(err)
@@ -73,12 +73,12 @@ func (m *Module) Delete(ctx context.Context, id contract.ThreadID) error {
 	}
 	m.mu.Unlock()
 	return m.deps.DB.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_session_events WHERE session = ?`, string(id)); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM session_events WHERE session = ?`, string(id)); err != nil {
 			return err
 		}
-		_, _ = tx.ExecContext(ctx, `DELETE FROM agent_session_snapshots WHERE session = ?`, string(id))
-		_, _ = tx.ExecContext(ctx, `DELETE FROM agent_session_drafts WHERE session = ?`, string(id))
-		_, err := tx.ExecContext(ctx, `DELETE FROM conv_threads WHERE id = ?`, string(id))
+		_, _ = tx.ExecContext(ctx, `DELETE FROM session_snapshots WHERE session = ?`, string(id))
+		_, _ = tx.ExecContext(ctx, `DELETE FROM session_drafts WHERE session = ?`, string(id))
+		_, err := tx.ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, string(id))
 		return err
 	})
 }
@@ -121,7 +121,7 @@ func (l *EventLog) Append(ctx context.Context, sessionID core.SessionID, events 
 	return l.db.Tx(ctx, func(tx *sql.Tx) error {
 		for _, e := range events {
 			_, err := tx.ExecContext(ctx,
-				`INSERT INTO agent_session_events (session, seq, type, v, turn, step, at, payload)
+				`INSERT INTO session_events (session, seq, type, v, turn, step, at, payload)
 				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 				string(e.Session), int64(e.Seq), string(e.Type), int(e.V), string(e.Turn), e.Step,
 				e.At.Format(time.RFC3339Nano), string(e.Payload))
@@ -136,7 +136,7 @@ func (l *EventLog) Append(ctx context.Context, sessionID core.SessionID, events 
 // Read returns events after afterSeq.
 func (l *EventLog) Read(ctx context.Context, sessionID core.SessionID, afterSeq uint64, limit int) ([]core.SessionEvent, error) {
 	query := `SELECT session, seq, type, v, turn, step, at, payload
-	          FROM agent_session_events WHERE session = ? AND seq > ? ORDER BY seq`
+	          FROM session_events WHERE session = ? AND seq > ? ORDER BY seq`
 	args := []any{string(sessionID), int64(afterSeq)}
 	if limit > 0 {
 		query += ` LIMIT ?`
@@ -162,7 +162,7 @@ func (l *EventLog) Read(ctx context.Context, sessionID core.SessionID, afterSeq 
 func (l *EventLog) Head(ctx context.Context, sessionID core.SessionID) (uint64, error) {
 	var seq int64
 	err := l.db.Read().QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(seq), 0) FROM agent_session_events WHERE session = ?`, string(sessionID)).Scan(&seq)
+		`SELECT COALESCE(MAX(seq), 0) FROM session_events WHERE session = ?`, string(sessionID)).Scan(&seq)
 	if err != nil {
 		return 0, db.Classify(err)
 	}
@@ -172,13 +172,13 @@ func (l *EventLog) Head(ctx context.Context, sessionID core.SessionID) (uint64, 
 // Delete removes a session's log.
 func (l *EventLog) Delete(ctx context.Context, sessionID core.SessionID) error {
 	return l.db.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_session_events WHERE session = ?`, string(sessionID)); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM session_events WHERE session = ?`, string(sessionID)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_session_snapshots WHERE session = ?`, string(sessionID)); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM session_snapshots WHERE session = ?`, string(sessionID)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM agent_session_drafts WHERE session = ?`, string(sessionID))
+		_, err := tx.ExecContext(ctx, `DELETE FROM session_drafts WHERE session = ?`, string(sessionID))
 		return err
 	})
 }
@@ -215,7 +215,7 @@ var _ store.SnapshotStore = (*Snapshots)(nil)
 // Load returns the newest snapshot of the requested projection version.
 func (s *Snapshots) Load(ctx context.Context, sessionID core.SessionID, projVersion int) (store.Snapshot, error) {
 	row := s.db.Read().QueryRowContext(ctx,
-		`SELECT session, seq, proj_version, data FROM agent_session_snapshots
+		`SELECT session, seq, proj_version, data FROM session_snapshots
 		 WHERE session = ? AND proj_version = ?`, string(sessionID), projVersion)
 	var snap store.Snapshot
 	var session, data string
@@ -235,7 +235,7 @@ func (s *Snapshots) Load(ctx context.Context, sessionID core.SessionID, projVers
 // Save upserts a snapshot.
 func (s *Snapshots) Save(ctx context.Context, snapshot store.Snapshot) error {
 	_, err := s.db.Write().ExecContext(ctx,
-		`INSERT INTO agent_session_snapshots (session, seq, proj_version, data) VALUES (?, ?, ?, ?)
+		`INSERT INTO session_snapshots (session, seq, proj_version, data) VALUES (?, ?, ?, ?)
 		 ON CONFLICT(session) DO UPDATE SET seq = excluded.seq, proj_version = excluded.proj_version, data = excluded.data`,
 		string(snapshot.Session), int64(snapshot.Seq), snapshot.ProjVersion, string(snapshot.Data))
 	return db.Classify(err)
@@ -252,7 +252,7 @@ var _ store.DraftStore = (*Drafts)(nil)
 // Put overwrites the session's draft.
 func (d *Drafts) Put(ctx context.Context, draft store.Draft) error {
 	_, err := d.db.Write().ExecContext(ctx,
-		`INSERT INTO agent_session_drafts (session, step, text, updated_at) VALUES (?, ?, ?, ?)
+		`INSERT INTO session_drafts (session, step, text, updated_at) VALUES (?, ?, ?, ?)
 		 ON CONFLICT(session) DO UPDATE SET step = excluded.step, text = excluded.text, updated_at = excluded.updated_at`,
 		string(draft.Session), draft.Step, draft.Text, time.Now().Unix())
 	return db.Classify(err)
@@ -261,7 +261,7 @@ func (d *Drafts) Put(ctx context.Context, draft store.Draft) error {
 // Get returns the session's draft.
 func (d *Drafts) Get(ctx context.Context, sessionID core.SessionID) (store.Draft, bool, error) {
 	row := d.db.Read().QueryRowContext(ctx,
-		`SELECT step, text FROM agent_session_drafts WHERE session = ?`, string(sessionID))
+		`SELECT step, text FROM session_drafts WHERE session = ?`, string(sessionID))
 	var draft store.Draft
 	if err := row.Scan(&draft.Step, &draft.Text); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -275,7 +275,7 @@ func (d *Drafts) Get(ctx context.Context, sessionID core.SessionID) (store.Draft
 
 // Clear removes the session's draft.
 func (d *Drafts) Clear(ctx context.Context, sessionID core.SessionID) error {
-	_, err := d.db.Write().ExecContext(ctx, `DELETE FROM agent_session_drafts WHERE session = ?`, string(sessionID))
+	_, err := d.db.Write().ExecContext(ctx, `DELETE FROM session_drafts WHERE session = ?`, string(sessionID))
 	return db.Classify(err)
 }
 

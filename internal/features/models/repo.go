@@ -79,6 +79,12 @@ func (m *Module) Save(ctx context.Context, p Profile) error {
 	if p.Temperature == 0 {
 		p.Temperature = 0.7
 	}
+	// A profile without any explicit capability is a normal chat endpoint:
+	// tools and parallel tool calls are its defaults.
+	if !p.Caps.Tools && !p.Caps.Vision && !p.Caps.PromptCache && len(p.Caps.ReasoningLevels) == 0 && p.Caps.SchemaDialect == "" {
+		p.Caps.Tools = true
+		p.Caps.ParallelTools = true
+	}
 	caps, _ := json.Marshal(p.Caps)
 	pricing, _ := json.Marshal(p.Pricing)
 	levels, _ := json.Marshal(p.ReasoningLevels)
@@ -149,55 +155,6 @@ func (m *Module) ActiveID(ctx context.Context) (string, error) {
 		return "", db.Classify(err)
 	}
 	return id, nil
-}
-
-// SyncLegacy copies profiles from the pre-refactor store once, moving API keys
-// into the credential store. Existing profiles are updated from the legacy row
-// but their stored keys are not overwritten with empty values.
-func (m *Module) SyncLegacy(ctx context.Context) error {
-	if m.deps.Legacy == nil {
-		return nil
-	}
-	active := ""
-	for _, lp := range m.deps.Legacy.LegacyProfiles() {
-		family := "openai-chat"
-		if lp.Kind == "anthropic" {
-			family = "anthropic"
-		}
-		p := Profile{
-			ID: lp.ID, Name: lp.Name, Family: family, BaseURL: lp.BaseURL, Model: lp.Model,
-			ContextWindow: 128000, MaxOutput: lp.MaxTokens, Temperature: lp.Temperature,
-			ReasoningLevels: lp.Efforts, DefaultReasoning: lp.DefaultEffort,
-			Caps: Caps{Tools: true, ParallelTools: true, ReasoningLevels: lp.Efforts},
-		}
-		if lp.APIKey != "" && m.deps.Secrets != nil {
-			ref := secretRef(p.ID)
-			if err := m.deps.Secrets.Set(ref, []byte(lp.APIKey)); err == nil {
-				p.SecretRef = ref.String()
-			}
-		}
-		if err := m.Save(ctx, p); err != nil {
-			return err
-		}
-		if lp.Active {
-			active = p.ID
-		}
-		// The old settings page keeps the key; a second sync must not lose the
-		// reference we already stored.
-		if p.SecretRef == "" {
-			existing, err := m.Profile(ctx, p.ID)
-			if err == nil && existing.SecretRef != "" {
-				p.SecretRef = existing.SecretRef
-				_ = m.Save(ctx, p)
-			}
-		}
-	}
-	if active != "" {
-		if id, _ := m.ActiveID(ctx); id == "" {
-			_ = m.SetRole(ctx, RoleMain, active)
-		}
-	}
-	return m.Reload(ctx)
 }
 
 // Provider builds the adapter for a profile, reading its key from the

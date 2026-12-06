@@ -95,7 +95,7 @@ func (m *Module) Name() string { return "conversation" }
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
 // Contribute implements the module contract. The timeline, composer and
-// interaction cards are still in the legacy shell until P4 finishes; until
+// interaction cards are rendered by the conversation view; until
 // then this module has no UI contribution to register.
 func (m *Module) Contribute(*workbench.Registry) {}
 
@@ -103,7 +103,7 @@ func (m *Module) Contribute(*workbench.Registry) {}
 // repair happens when the session actor opens them.
 func (m *Module) Start(ctx context.Context) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
-		`UPDATE conv_threads SET run_state = 'interrupted' WHERE run_state = 'running'`)
+		`UPDATE threads SET run_state = 'interrupted' WHERE run_state = 'running'`)
 	return db.Classify(err)
 }
 
@@ -137,7 +137,7 @@ func (m *Module) StartThread(ctx context.Context, spec contract.StartSpec) (cont
 		mode = "ask"
 	}
 	if _, err := m.deps.DB.Write().ExecContext(ctx,
-		`INSERT INTO conv_threads (id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at)
+		`INSERT INTO threads (id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at)
 		 VALUES (?, ?, ?, '', 0, 0, 0, ?, ?, 'idle', ?, ?)`,
 		string(id), title, string(spec.Workspace), mode, boolInt(spec.Headless), now.Unix(), now.Unix(),
 	); err != nil {
@@ -237,7 +237,7 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 // to the session's turn events calls it.
 func (m *Module) SetRunState(ctx context.Context, id contract.ThreadID, state string) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
-		`UPDATE conv_threads SET run_state = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE threads SET run_state = ?, updated_at = ? WHERE id = ?`,
 		state, m.deps.Time().Unix(), string(id))
 	return db.Classify(err)
 }

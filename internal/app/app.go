@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -196,8 +195,7 @@ type App struct {
 	commands     []command.Item
 	palette      command.State
 
-	syncScheduled atomic.Bool
-	closing       context.CancelFunc
+	closing context.CancelFunc
 }
 
 // New opens the store, seeds plugins and wires the runtime.
@@ -237,7 +235,7 @@ func New(opts Options) (*App, error) {
 	a.palette = command.State{Label: "Commands"}
 
 	a.initChat()
-	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "default_workspace", "")
+	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
 	a.workbuddy = workbuddy.New(workbuddy.Deps{
 		DB:     a.convDB.DB,
 		Logger: opts.Logger,
@@ -487,7 +485,7 @@ func (a *App) defaultWorkspace() string {
 	if a.chatThreadID != "" && a.chatWorkspace != "" {
 		return a.chatWorkspace
 	}
-	return a.prefString(preferences.KeyWorkspace, "default_workspace", "")
+	return a.prefString(preferences.KeyWorkspace, "")
 }
 
 func relativeTime(t time.Time) string {

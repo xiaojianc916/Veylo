@@ -25,8 +25,8 @@ removed as phases complete. The final phase deletes the baseline and runs
 
 | Plan section | Package | State |
 | --- | --- | --- |
-| 3.2 skeleton, 3.5 lifecycle | `cmd/poietica`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging are wired. The composition root still constructs the legacy app objects during the migration. |
-| 3.3 dependency rules | `scripts/archcheck` | Enforced. 53 legacy violations are baselined (old `internal/agent/*`, old app globals). New code introduces none. |
+| 3.2 skeleton, 3.5 lifecycle | `cmd/poietica`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging and the module wiring live here. The composition root constructs only the current modules and the shell. |
+| 3.3 dependency rules | `scripts/archcheck` | Enforced. The baseline is down to 17 workbuddy package globals; the old agent, store, domain, tools and plugin packages are deleted. |
 | 3.4 contract layer | `internal/contract` | Thread, workspace, model and usage contracts plus the slot table. |
 | 3.6 UI dispatcher | `internal/workbench/dispatch` | Implemented and tested: one main-thread drain per frame. |
 | 3.7 bus and backpressure | `internal/base/bus` | Bounded queues, DropOldest with Lagged, Coalesce by key; publishing never blocks. |
@@ -35,15 +35,15 @@ removed as phases complete. The final phase deletes the baseline and runs
 | 3.10 secrets | `internal/base/secret` | Keychain, encrypted large values with a keychain-held data key, explicit memory/file fallback, env override, redaction. |
 | 3.11 i18n | — | **Not implemented.** The app still ships hardcoded Chinese copy; `internal/locales` does not exist yet. |
 | 4 tokens and themes | `internal/ui/token`, `internal/ui/theme` | Three token layers, JSON themes with whitelist validation, OKLCH seed derivation, explicit overrides, contrast repair, accessibility transforms, immutable `Resolved`, LRU cache, token scope stack. |
-| 4 components | `internal/ui/comp`, `internal/ui/pattern`, `internal/ui/gallery` | Core components and patterns with pure style functions and state matrices; gallery renders both appearances at two text scales. The legacy shell still uses its own `p*` helpers until P4. |
+| 4 components | `internal/ui/comp`, `internal/ui/pattern`, `internal/ui/gallery` | Core components and patterns with pure style functions and state matrices; gallery renders both appearances at two text scales. The app shell still uses its `p*` helpers; replacing them is the last P1 task. |
 | 4 icons | `internal/ui/icon` | Typed names generated from the existing Lucide-style paths. |
 | 4.8 slots | `internal/workbench/slot` | Declarations, deterministic ordering, cardinalities, compiled `When`, plugin-safe add/remove, diagnostics. |
 | 4.9 plugin panels | — | **Not implemented** (P5). |
 | 4.10 timeline | — | **Not implemented** as a feature; the agent history/transcript projections it needs exist. |
-| 5.1 agent DAG | `internal/agent/{core,llm,tool,policy,hook,store,prompt,change,exec,loop,session,tools}` | Implemented as a pure library. The legacy ZCode-shaped agent still powers the running app until P4. |
-| 5.2 facade | `internal/agent.NewRuntime` | New `Runtime` facade; the legacy `agent.New` remains for the app. |
+| 5.1 agent DAG | `internal/agent/{core,llm,tool,policy,hook,store,prompt,change,exec,loop,session,tools}` | Implemented as a pure library and the only agent; the legacy engine was deleted in P4. |
+| 5.2 facade | `internal/agent.NewRuntime` | The only facade; the app opens sessions through it. |
 | 5.3 actor | `internal/agent/session` | Single writer, command serialization, idle state, ring buffer, merged live state, cursor subscriptions, forks. |
-| 5.4 events | `internal/agent/core` | v2 dotted vocabulary (`Type*` constants) alongside the legacy event types; payload versions field present. |
+| 5.4 events | `internal/agent/core` | v2 dotted wire vocabulary (`Type*` constants); payload versions field present. |
 | 5.5 backpressure | `internal/agent/session`, `internal/agent/store` | Cursor reads plus `LiveState`; `Lag` and drop semantics on the app bus. |
 | 5.6 turn loop | `internal/agent/loop` | Prepare/request/stream/tools/finish with steer, step limit, stream-interruption policy, opaque persistence. |
 | 5.7 models | `internal/agent/llm` (+ `openai`, `anthropic`) | Normalized stream, retry classification, opaque blocks replayed only to the same family/model, deterministic provider call IDs. Per-provider rate limiting and schema dialect conversion are not yet implemented. |
@@ -57,28 +57,25 @@ removed as phases complete. The final phase deletes the baseline and runs
 | 5.15 rollback | `internal/agent/change` | L1 exact pre-images, L2 shadow Git snapshot, L3 irreversibility report, conflict detection, TOCTOU verify. |
 | 5.16 context | `internal/agent/prompt` | Cache-friendly order, deferred tool index, repair pairing, microcompaction, summary compaction. The skill catalog is wired from `features/integrations` through `prompt.SkillSource`; instruction and memory sources are still open. |
 | 5.17/5.18 subagents, memory, skills | `features/integrations` | Skill discovery/listing and subagent definition management are implemented; child sessions on the new runtime and memory tools are not. |
-| 3.2 features (slices so far) | `internal/features/conversation` (+ `view`), `internal/features/models` (+ `view`), `internal/features/usage` (+ `view`), `internal/features/preferences`, `internal/features/workspace` (+ `view`), `internal/features/automation` (+ `view`), `internal/features/integrations` (+ `view`) | Conversation: module contract, thread table, SQLite event log/snapshots/drafts, service, interactor, timeline, composer, approval cards, new-chat home. Models: profiles, roles, capabilities, pricing, secret refs, legacy import, provider factory, composer picker. Usage: per-turn usage rows, event backfill and legacy import, usage page and today badge/statusbar contribution. Preferences: settings declarations, generated pages, appearance preview, about, legacy import, and appearance/workspace/notification settings wired to consumers. Workspace: trust state, symlink-safe tree/preview, Git status/diff, trusted command runner, and the file/review/terminal panes. Automation: interval/daily jobs, headless thread starts through the contract, scheduler and editor. Integrations: plugin management through a headless port (empty until P5), MCP server CRUD, skill discovery with per-path enable state and prompt listing, subagent discovery, and the migrated plugins/skills/MCP/subagents settings pages. The old transcript, dock, plugin panels, legacy engine and legacy packages are gone; `/threads/{id}` renders the conversation module and old threads are imported from the legacy tables once. App is now composition root + shell. WorkBuddy remains an app page until P5. |
+| 3.2 features (slices so far) | `internal/features/conversation` (+ `view`), `internal/features/models` (+ `view`), `internal/features/usage` (+ `view`), `internal/features/preferences`, `internal/features/workspace` (+ `view`), `internal/features/automation` (+ `view`), `internal/features/integrations` (+ `view`) | Conversation: module contract, thread table, SQLite event log/snapshots/drafts, service, interactor, timeline, composer, approval cards, new-chat home. Models: profiles, roles, capabilities, pricing, secret refs, a seeded default profile, provider factory, composer picker and settings page. Usage: per-turn usage rows, event backfill, usage page and today badge/statusbar contribution. Preferences: settings declarations, generated pages, appearance preview, about, agent/memory/persona/capabilities/storage pages, and appearance/workspace/notification settings wired to consumers. Workspace: trust state, symlink-safe tree/preview, Git status/diff, trusted command runner, and the file/review/terminal panes. Automation: interval/daily jobs, headless thread starts through the contract, scheduler and editor. Integrations: plugin management through a headless port (empty until P5), MCP server CRUD, skill discovery with per-path enable state and prompt listing, subagent discovery, and the migrated plugins/skills/MCP/subagents settings pages. The old transcript, dock, plugin panels, legacy engine and legacy packages are gone; `/threads/{id}` renders the conversation module. There is no compatibility path or data migration; the app writes only the canonical new tables. App is composition root + shell. WorkBuddy remains an app page until P5. |
 | 6 plugins | — | **Not implemented.** The goja host was removed with the P4 teardown; WASM/MCP host, sdk and examples land in P5. |
 | 7 other | partially | proc (process tree, env sanitization, Windows decoding), logx (rotation, redaction), command registry, routes, schema settings pages. |
 
 ## Deviations from the plan, and why
 
-- The legacy agent and the new agent coexist. The plan's phases replace code in
-  place; doing that in one step would leave the app broken for a long time, so
-  the new mechanisms were built and tested first, with the app still on the old
-  engine. `archcheck` keeps the boundary honest: nothing new imports the legacy
-  packages, and the legacy violations are explicitly baselined.
-- The new event vocabulary uses `Type*` identifiers (`TypeToolFinished`) instead
-  of `Event*` because the legacy core already owns those names. The wire values
-  are exactly the plan's dotted names.
-- `agent.NewRuntime` is the v2 facade; `agent.New` is the legacy constructor.
-  The app opens `NewRuntime` for `/chat`; the legacy engine still serves the
-  old thread pages until the rest of P4 lands.
-- The new tables are prefixed because the legacy engine owns the unprefixed
-  ones in the same database: `conv_threads`, `agent_session_events`,
-  `agent_session_snapshots`, `agent_session_drafts`, `app_settings` and
-  `app_setting_workspace_confirm`. The prefixes disappear when the legacy
-  packages are deleted.
+- The rewrite was staged, not a single cut-over: the new runtime and modules
+  were built and tested first, then the legacy engine and packages were
+  deleted. There is no coexistence layer left. `archcheck` enforces the
+  boundaries; the only baseline left is 17 workbuddy globals.
+- The event constants use `Type*` identifiers (`TypeToolFinished`) rather than
+  `Event*`; the wire values are exactly the plan's dotted names.
+- `agent.NewRuntime` is the only facade; `agent.New` no longer exists.
+- Tables use the plan's canonical names (`threads`, `session_events`,
+  `session_snapshots`, `session_drafts`, `settings`); the earlier prefixes
+  were removed together with the legacy engine, and no migration from old
+  tables is kept because the app has no existing users.
+- WorkBuddy stays in `internal/workbuddy` with its page in `internal/app`
+  during P4; P5 moves the service and page to `bundled/workbuddy`.
 
 ## Status
 

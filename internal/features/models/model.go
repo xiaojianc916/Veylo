@@ -93,25 +93,3 @@ func (p Profile) Info() llm.ModelInfo {
 	}
 	return info
 }
-
-// LegacyProfile is the pre-refactor profile shape the app can hand over during
-// the migration. The module copies it into its own table and the credential
-// store, then stops looking at it.
-type LegacyProfile struct {
-	ID            string
-	Name          string
-	Kind          string // openai | anthropic | demo
-	BaseURL       string
-	Model         string
-	APIKey        string
-	MaxTokens     int
-	Temperature   float64
-	Efforts       []string
-	DefaultEffort string
-	Active        bool
-}
-
-// LegacySource is implemented by the app over the old profile store.
-type LegacySource interface {
-	LegacyProfiles() []LegacyProfile
-}
