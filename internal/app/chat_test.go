@@ -208,7 +208,9 @@ func TestMigratedSettingsPages(t *testing.T) {
 	}
 	a.router.Push("/settings/appearance")
 	tt.Frame()
-	for _, want := range []string{"外观", "主题", "浅色预览", "深色预览"} {
+	// The appearance page is its setting rows: the theme, contrast and accent
+	// controls. It has no preview card.
+	for _, want := range []string{"外观", "主题", "对比度", "跟随系统强调色"} {
 		if !tt.HasText(want) {
 			t.Errorf("appearance missing %q in %q", want, tt.Texts())
 		}

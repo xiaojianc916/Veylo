@@ -1,6 +1,6 @@
 // Package preferences is the settings feature: it declares the keys this build
 // supports, generates their pages with workbench/settingsui, and draws the
-// custom parts (appearance preview, about) on the design system.
+// custom parts (about, the agent and memory editors) on the design system.
 //
 // The values live in base/setting: user values in the database, workspace
 // overrides only where declared and trusted. The keys here are the source of
@@ -18,10 +18,8 @@ import (
 	"poietica/internal/base/db"
 	"poietica/internal/base/setting"
 	"poietica/internal/contract"
-	"poietica/internal/ui/comp"
 	"poietica/internal/ui/pattern"
 	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
 	"poietica/internal/workbench"
 	"poietica/internal/workbench/settingsui"
 )
@@ -260,8 +258,6 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 	switch id {
 	case PageAbout:
 		return m.aboutPage(c, info)
-	case PageAppearance:
-		return m.appearancePage(c, info)
 	case PageAgent:
 		return m.agentPage(c, info)
 	case PageMemory:
@@ -270,46 +266,6 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 		return m.storagePage(c, info)
 	}
 	return m.builder.Page(c, id, info.Title, info.Description)
-}
-
-// appearancePage draws the preview above the generated rows.
-func (m *Module) appearancePage(c *ui.Context, info PageInfo) ui.Element {
-	return m.pageFrame(c, info, func() {
-		m.preview(c)
-		m.builder.Body(c, PageAppearance)
-	})
-}
-
-// preview shows a sample card in both appearances of the current theme.
-func (m *Module) preview(c *ui.Context) {
-	if m.deps.Themes == nil {
-		return
-	}
-	t := theme.T(c)
-	row := ui.Row(c).Gap(t.Space.Px12).FillWidth()
-	row.Children(func() {
-		for _, app := range []struct {
-			name string
-			app  token.Appearance
-		}{{"浅色", token.Light}, {"深色", token.Dark}} {
-			app := app
-			scope := func() {
-				t := theme.T(c)
-				card := ui.Column(c).Gap(t.Space.Px4).Padding(t.Space.Px12).Width(240).
-					Radius(t.Radius.Card).Background(t.Color.Bg.Canvas).
-					Border(t.Border.Default, t.Color.Border.Default)
-				card.Children(func() {
-					comp.Text(c, comp.TextProps{Text: app.name + "预览", Style: t.Text.Label, Color: t.Color.Fg.Default})
-					comp.Text(c, comp.TextProps{Text: "正文、辅助文字与按钮在两种外观下的样子。", Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-					ui.Row(c).Gap(t.Space.Px6).Children(func() {
-						comp.Button(c, comp.ButtonProps{Label: "主要", Variant: comp.Primary, Size: comp.SizeSM})
-						comp.Button(c, comp.ButtonProps{Label: "次要", Variant: comp.Secondary, Size: comp.SizeSM})
-					})
-				})
-			}
-			m.deps.Themes.ScopeLocal(c, theme.DefaultThemeID, app.app, scope)
-		}
-	})
 }
 
 // aboutPage shows version, data directory and runtime information.
