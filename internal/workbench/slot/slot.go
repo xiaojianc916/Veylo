@@ -45,7 +45,6 @@ type Cardinality struct {
 	N int
 }
 
-// Kind is the cardinality shape.
 type Kind uint8
 
 const (
@@ -60,7 +59,6 @@ const (
 	PerKey
 )
 
-// Spec is what the slot's owner declares.
 type Spec struct {
 	// Groups are the groups contributions may name, in display order. An
 	// empty list allows only the default group.
@@ -84,7 +82,6 @@ func (c Context) Get(key string) string {
 	return c.Values[key]
 }
 
-// Contribution is one thing a module puts in a slot.
 type Contribution struct {
 	// ID is globally unique: <owner>.<name>.
 	ID     string
@@ -118,7 +115,6 @@ type Diagnostic struct {
 	Message string
 }
 
-// Registry holds slot declarations and contributions.
 type Registry struct {
 	mu     sync.RWMutex
 	specs  map[contract.SlotID]Spec
@@ -128,7 +124,6 @@ type Registry struct {
 	diags  []Diagnostic
 }
 
-// New returns an empty registry.
 func New() *Registry {
 	return &Registry{
 		specs:  map[contract.SlotID]Spec{},
@@ -157,7 +152,6 @@ func (r *Registry) Declare(id contract.SlotID, spec Spec) error {
 	return nil
 }
 
-// Spec returns the declaration of id.
 func (r *Registry) Spec(id contract.SlotID) (Spec, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -331,7 +325,6 @@ func contains(list []string, want string) bool {
 	return false
 }
 
-// ContextFrom builds a Context from thread, workspace and values.
 func ContextFrom(thread contract.ThreadID, workspace contract.WorkspaceID, values map[string]string) Context {
 	return Context{Thread: thread, Workspace: workspace, Values: values}
 }

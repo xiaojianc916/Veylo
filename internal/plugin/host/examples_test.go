@@ -16,10 +16,6 @@ import (
 	"veylo/internal/plugin/grant"
 )
 
-// TestExamplePluginsRun is the P5 acceptance test: it builds the three example
-// plugins with the real build script, installs them, and calls what each one
-// contributes. A plugin that builds but cannot run, or a host that special-cases
-// an example, fails here.
 func TestExamplePluginsRun(t *testing.T) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -68,7 +64,6 @@ func TestExamplePluginsRun(t *testing.T) {
 		}
 	}
 
-	// greet: one tool and one command.
 	greet, ok := registry.Get(ToolID("example.greet", "greet"))
 	if !ok {
 		t.Fatalf("greet tool missing: %v", registry.IDs())

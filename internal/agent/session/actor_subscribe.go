@@ -7,7 +7,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// SubOptions configures a subscription.
 type SubOptions struct {
 	// From is the cursor: events with Seq > From are delivered. Zero replays
 	// the whole log.
@@ -25,7 +24,7 @@ type Batch struct {
 }
 
 // Subscription is a cursor over the log plus a view of live state. Slow
-// subscribers lag; they never lose persistent events because the cursor reads
+// subscribers lag but never lose persistent events, because the cursor reads
 // the log, not a queue.
 type Subscription struct {
 	actor      *Actor
@@ -36,7 +35,6 @@ type Subscription struct {
 	notify     chan struct{}
 }
 
-// Subscribe opens a subscription.
 func (a *Actor) Subscribe(opts SubOptions) *Subscription {
 	sub := &Subscription{
 		actor: a, cursor: opts.From, latestOnly: opts.LatestOnly,
@@ -65,8 +63,8 @@ func (s *Subscription) signal() {
 	}
 }
 
-// Next blocks until there is something to deliver: new persistent events, a
-// changed live snapshot, or the context ending. It returns io.EOF after Close.
+// Next blocks until there is new persistent state or the context ends; it
+// returns errs.ErrClosed after Close.
 func (s *Subscription) Next(ctx context.Context) (Batch, error) {
 	for {
 		if s.closed {
@@ -92,7 +90,7 @@ func (s *Subscription) Next(ctx context.Context) (Batch, error) {
 }
 
 // fetch reads from the ring when the cursor is inside it, otherwise from the
-// log. It returns events, the live state if it changed, and its version.
+// log; it also returns changed live state and its version.
 func (s *Subscription) fetch(ctx context.Context) ([]core.SessionEvent, *LiveState, uint64) {
 	s.actor.mu.Lock()
 	ring := s.actor.ring
@@ -126,7 +124,6 @@ func (s *Subscription) fetch(ctx context.Context) ([]core.SessionEvent, *LiveSta
 	return events, result, liveVersion
 }
 
-// Close ends the subscription. The actor's log is unaffected.
 func (s *Subscription) Close() {
 	s.actor.mu.Lock()
 	s.closed = true

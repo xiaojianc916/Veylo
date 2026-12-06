@@ -58,7 +58,6 @@ func OK(stop <-chan struct{}) bool {
 // key" work where the key changes at run time. It is safe for concurrent use.
 type Once struct{ done chan struct{} }
 
-// NewOnce returns an un-fired Once.
 func NewOnce() *Once { return &Once{done: make(chan struct{})} }
 
 // Do runs fn unless the Once has already fired, and closes the done channel
@@ -73,7 +72,6 @@ func (o *Once) Do(fn func()) {
 	fn()
 }
 
-// Done reports whether the Once has fired.
 func (o *Once) Done() bool {
 	select {
 	case <-o.done:

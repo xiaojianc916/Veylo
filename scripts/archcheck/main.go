@@ -1,11 +1,9 @@
-// Command archcheck enforces the architecture rules of the v2 plan.
+// Command archcheck enforces the architecture rules: the dependency table
+// layer by layer, token literals, locale ownership and package-level state.
 //
-// It loads every package of the main module, checks the dependency table layer
-// by layer, inspects syntax for token literals, locale ownership and
-// package-level state, and compares the result with a baseline of known
-// violations inherited from the pre-refactor code. New violations fail the
-// command; as phases complete, entries are removed from the baseline, and
-// `-strict` (used from the final phase on) ignores it entirely.
+// It compares the result with a baseline of known violations. New violations
+// fail the command; as a violation is fixed, its entry must leave the baseline,
+// and `-strict` ignores the baseline entirely.
 //
 // Run:
 //
@@ -30,7 +28,6 @@ import (
 
 const modulePath = "veylo"
 
-// violation is one rule break.
 type violation struct {
 	Pkg    string `json:"package"`
 	Rule   string `json:"rule"`
@@ -177,7 +174,6 @@ func writeBaselineFile(path string, vs []violation) error {
 	return os.WriteFile(path, data, 0o644)
 }
 
-// check loads the module and applies every rule.
 func check(root string) ([]violation, error) {
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedImports |
@@ -224,7 +220,6 @@ func hasPrefix(path string, prefixes ...string) bool {
 	return false
 }
 
-// layerOf classifies a package path.
 func layerOf(pkg string) string {
 	switch {
 	case pkg == "veylo/internal/kit", strings.HasPrefix(pkg, "veylo/internal/kit/"):
@@ -259,7 +254,6 @@ func layerOf(pkg string) string {
 	return "other"
 }
 
-// checkImports applies the dependency table to one package.
 func checkImports(pkg *packages.Package) []violation {
 	var out []violation
 	layer := layerOf(pkg.PkgPath)
@@ -277,7 +271,6 @@ func checkImports(pkg *packages.Package) []violation {
 	return out
 }
 
-// importAllowed decides one import edge.
 func importAllowed(layer, pkg, imp string) (bool, string) {
 	if isStd(imp) {
 		return true, ""
@@ -308,7 +301,7 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 
 	case "locales":
 		// The generated catalog imports mygo's own translated control
-		// strings, which is the one dependency the plan allows besides i18n.
+		// strings, the one dependency locales allows besides i18n.
 		return imp == "github.com/egoist/mygo/i18n" ||
 			strings.HasPrefix(imp, "github.com/egoist/mygo/locales/"), "locales-purity"
 
@@ -345,8 +338,7 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 
 	case "plugin-view":
 		// This is the one package that may see both the plugin host and the
-		// widget toolkit (plan §6.2), so it is allowed the same mygo access as
-		// the feature views.
+		// widget toolkit, so it gets the same mygo access as the feature views.
 		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/workbench", m+"/internal/ui",
 			m+"/sdk", m+"/internal/locales", m+"/internal/kit", m+"/internal/contract",
 			m+"/internal/base") || strings.HasPrefix(imp, "github.com/egoist/mygo") {
@@ -357,7 +349,7 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 	case "plugin":
 		// The headless plugin host. Its own subpackages are the plugin system;
 		// veylo/sdk is the ABI it implements; wazero is the sanctioned sandbox
-		// (plan §6.1) and only plugin/wasm may import it.
+		// and only plugin/wasm may import it.
 		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/agent", m+"/internal/base",
 			m+"/internal/contract", m+"/internal/kit", m+"/sdk") {
 			return true, ""
@@ -621,11 +613,11 @@ func localesAllowed(pkg string) bool {
 	case "ui", "workbench", "plugin-view", "app":
 		return true
 	case "feature", "bundled":
-		// Settings packages are views too; the plan's boundary is "no copy in
-		// domain code", and these packages only render. The preferences module
-		// is the settings surface itself: its module code declares the settings
-		// metadata and draws the custom pages, so its copy comes from the
-		// catalog like a view's.
+		// Settings packages are views too; the boundary is "no copy in domain
+		// code", and these packages only render. The preferences module is the
+		// settings surface itself: its module code declares the settings metadata
+		// and draws the custom pages, so its copy comes from the catalog like a
+		// view's.
 		return strings.Contains(pkg, "/view") || strings.HasSuffix(pkg, "/view") ||
 			strings.Contains(pkg, "/settings") || pkg == modulePath+"/internal/features/preferences"
 	}

@@ -1,9 +1,5 @@
 package workbuddy
 
-// Session is one account's channel to WorkBuddy: it keeps the credentials
-// current, prepares every chat, renews once on a 401, and repairs the two 400
-// refusals WorkBuddy is known to make of agent clients.
-
 import (
 	"bytes"
 	"context"
@@ -15,7 +11,6 @@ import (
 	"sync"
 )
 
-// ChatResult is one successful or failed attempt at WorkBuddy.
 type ChatResult struct {
 	Response *http.Response
 	Names    map[string]string
@@ -32,6 +27,9 @@ func NewSession(c *client, salt, accountID string, store *extraStore, creds Cred
 	return &Session{client: c, salt: salt, accountID: accountID, extras: store, creds: creds, update: onUpdate}
 }
 
+// Session is one account's channel to WorkBuddy: it keeps the credentials
+// current, prepares every chat, renews once on a 401, and repairs the two 400
+// refusals WorkBuddy is known to make of agent clients.
 type Session struct {
 	client    *client
 	salt      string
@@ -47,7 +45,6 @@ type Session struct {
 	models   []Model
 }
 
-// Credentials returns the account's current tokens.
 func (s *Session) Credentials() Credentials {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,7 +97,6 @@ func (s *Session) effortList(ctx context.Context, creds Credentials) []Model {
 	return list
 }
 
-// Fetch sends one OpenAI chat request as this account.
 func (s *Session) Fetch(ctx context.Context, raw []byte, session string) (*ChatResult, error) {
 	creds, err := s.fresh(ctx)
 	if err != nil {
@@ -245,7 +241,6 @@ func signInResponse(message, signIn string) *http.Response {
 	}
 }
 
-// Usage reads the account's credits.
 func (s *Session) Usage(ctx context.Context) (Usage, error) {
 	creds, err := s.fresh(ctx)
 	if err != nil {
@@ -254,7 +249,6 @@ func (s *Session) Usage(ctx context.Context) (Usage, error) {
 	return s.client.Usage(ctx, creds, s.save)
 }
 
-// Checkin claims the account's daily credits.
 func (s *Session) Checkin(ctx context.Context) (Checkin, error) {
 	creds, err := s.fresh(ctx)
 	if err != nil {

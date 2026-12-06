@@ -94,7 +94,6 @@ func Build(src, out string) ([]string, error) {
 	return ids, nil
 }
 
-// buildWasm compiles one example module for wasip1.
 func buildWasm(dir, out string) error {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -110,7 +109,6 @@ func buildWasm(dir, out string) error {
 	return nil
 }
 
-// fileExists reports whether path exists.
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -170,7 +168,6 @@ func copyResources(src, dest string) error {
 	})
 }
 
-// copyFile copies one file.
 func copyFile(src, dest string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {

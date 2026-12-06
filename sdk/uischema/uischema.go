@@ -14,8 +14,8 @@ import (
 	"strings"
 )
 
-// Limits are the hard caps from the plan (§4.9). A tree beyond them is
-// truncated by the host, never trusted as-is.
+// Limits are the host's hard caps. A tree beyond them is truncated, never
+// trusted as-is.
 const (
 	MaxNodes    = 2000
 	MaxDepth    = 32
@@ -76,10 +76,8 @@ type Node struct {
 
 	// Value is the initial value of a form control. Form values the user edits
 	// live in the host, keyed by ID; this field is only the fallback.
-	Value string `json:"value,omitempty"`
-	// Checked is the state of a checkbox.
-	Checked bool `json:"checked,omitempty"`
-	// Options are the choices of a select.
+	Value   string   `json:"value,omitempty"`
+	Checked bool     `json:"checked,omitempty"`
 	Options []Option `json:"options,omitempty"`
 	// Rows is the content of a table; the first row is the header.
 	Rows [][]string `json:"rows,omitempty"`

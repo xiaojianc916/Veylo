@@ -16,7 +16,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Job is one automation row.
 type Job struct {
 	ID              string
 	Title           string
@@ -32,7 +31,6 @@ type Job struct {
 	RunCount        int
 }
 
-// Form is the editor's state.
 type Form struct {
 	ID        string
 	Title     string
@@ -46,7 +44,6 @@ type Form struct {
 	Mode int
 }
 
-// ModeOption is one permission mode in the form's order.
 type ModeOption struct {
 	Value string
 	Label string
@@ -62,7 +59,6 @@ func ModeOptions() []ModeOption {
 	}
 }
 
-// Model is the automations view state.
 type Model struct {
 	Jobs     []Job
 	Loaded   bool
@@ -81,7 +77,6 @@ type Model struct {
 	OnDismiss func()
 }
 
-// Page renders the list and the editor.
 func (m *Model) Page(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Children(func() {
@@ -137,7 +132,6 @@ func (m *Model) banners(c *ui.Context) {
 	}
 }
 
-// jobCard is one automation row.
 func (m *Model) jobCard(c *ui.Context, job Job) {
 	t := theme.T(c)
 	card := ui.Column(c).FillWidth().Gap(t.Space.Px6).Padding(t.Space.Px12).
@@ -186,7 +180,6 @@ func (m *Model) jobCard(c *ui.Context, job Job) {
 	})
 }
 
-// form renders the create/edit editor.
 func (m *Model) form(c *ui.Context) {
 	t := theme.T(c)
 	card := ui.Column(c).FillWidth().Gap(t.Space.Px8).Padding(t.Space.Px16).
@@ -239,7 +232,6 @@ func (m *Model) form(c *ui.Context) {
 	})
 }
 
-// scheduleLabel renders the schedule compactly.
 func scheduleLabel(job Job) string {
 	if job.Schedule == "daily" {
 		if job.DailyTime == "" {

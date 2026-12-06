@@ -20,7 +20,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -39,14 +38,12 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB      *db.DB
 	Secrets *secret.Store
 	Bus     *bus.Bus
 }
 
-// Module owns model profiles and role mapping.
 type Module struct {
 	deps Deps
 
@@ -60,15 +57,12 @@ type Module struct {
 	limiters map[string]*llm.Limiter
 }
 
-// New returns the module.
 func New(deps Deps) *Module {
 	return &Module{deps: deps, limiters: map[string]*llm.Limiter{}}
 }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "models" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
 // Start seeds a default profile on a fresh database and caches the list.
@@ -98,7 +92,6 @@ func (m *Module) ensureDefault(ctx context.Context) error {
 	return m.SetRole(ctx, RoleMain, profile.ID)
 }
 
-// Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }
 
 // Contribute registers the composer's model picker. The picker keeps the
@@ -130,7 +123,6 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	_ = err
 }
 
-// Reload refreshes the cache from the database.
 func (m *Module) Reload(ctx context.Context) error {
 	profiles, err := m.Profiles(ctx)
 	if err != nil {
@@ -165,7 +157,6 @@ func (m *Module) EffectiveEffortCached(id string) string {
 	return ""
 }
 
-// ActiveCached returns the cached active profile.
 func (m *Module) ActiveCached() (Profile, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -195,7 +186,6 @@ func (m *Module) SetActive(ctx context.Context, id string) error {
 	return nil
 }
 
-// Active resolves the main role.
 func (m *Module) Active(ctx context.Context) (Profile, error) {
 	p, err := m.Resolve(ctx, RoleMain)
 	if err == nil {

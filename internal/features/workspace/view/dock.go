@@ -12,13 +12,12 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// The dock tab labels this module contributes.
 func DockTitleFiles() string    { return locales.WsDockFiles() }
 func DockTitleReview() string   { return locales.WsDockReview() }
 func DockTitleTerminal() string { return locales.WsDockTerminal() }
 
-// DockFiles draws the workspace tree, its selected preview and the branch. It
-// is the file pane of the auxiliary dock; the shell owns the tab around it.
+// DockFiles draws the workspace tree, its selected preview and the branch in
+// the auxiliary dock; the shell owns the tab around it.
 func (m *Model) DockFiles(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	root := ui.Column(c).Fill().Padding(t.Space.Px12).Gap(t.Space.Px8)
@@ -62,7 +61,6 @@ func (m *Model) DockFiles(c *ui.Context) ui.Element {
 	return root
 }
 
-// dockTreeRows renders one loaded directory, indented by depth.
 func (m *Model) dockTreeRows(c *ui.Context, dir string, depth int) {
 	t := theme.T(c)
 	key := dir
@@ -105,7 +103,6 @@ func (m *Model) dockTreeRows(c *ui.Context, dir string, depth int) {
 	}
 }
 
-// DockReview lists the changed files over the selected diff.
 func (m *Model) DockReview(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	root := ui.Column(c).Fill().Padding(t.Space.Px12).Gap(t.Space.Px8)
@@ -155,7 +152,6 @@ func (m *Model) DockReview(c *ui.Context) ui.Element {
 	return root
 }
 
-// DockTerminal runs one command in the workspace and reads its output.
 func (m *Model) DockTerminal(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	root := ui.Column(c).Fill().Padding(t.Space.Px12).Gap(t.Space.Px8)
@@ -200,7 +196,6 @@ func (m *Model) DockTerminal(c *ui.Context) ui.Element {
 	return root
 }
 
-// reviewTone colors a changed file's status code.
 func reviewTone(code string) comp.Role {
 	switch {
 	case strings.Contains(code, "?"), strings.Contains(code, "A"):
@@ -211,7 +206,6 @@ func reviewTone(code string) comp.Role {
 	return comp.RoleWarning
 }
 
-// baseName is a path's last segment, for the dock header.
 func baseName(path string) string {
 	path = strings.TrimRight(path, "/\\")
 	if i := strings.LastIndexAny(path, "/\\"); i >= 0 {

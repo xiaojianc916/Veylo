@@ -8,9 +8,8 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// analyzePOSIX parses script with a real bash grammar and walks every simple
-// command, including those inside pipelines, substitutions and compound
-// statements.
+// analyzePOSIX parses with a real bash grammar and visits every simple command,
+// including nested ones.
 func analyzePOSIX(script string) Result {
 	parser := syntax.NewParser(syntax.Variant(syntax.LangBash))
 	file, err := parser.Parse(strings.NewReader(script), "cmd")
@@ -29,8 +28,6 @@ func analyzePOSIX(script string) Result {
 	return r
 }
 
-// analyzeStmt handles one statement: its redirections and, when it is a simple
-// command, its argv.
 func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 	heredoc := false
 	for _, redir := range stmt.Redirs {
@@ -73,7 +70,6 @@ func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 		r.Reasons = append(r.Reasons, "a here-document is fed to an interpreter")
 	}
 
-	// Wrappers and -c literals are peeled until the real command remains.
 	argv, inner, dynamic, reason := unwrap(argv, dynamic)
 	if reason != "" {
 		r.Reasons = append(r.Reasons, reason)
@@ -111,9 +107,8 @@ func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 	})
 }
 
-// callArgv extracts the words of a call. A non-literal word (a parameter, a
-// substitution, an arithmetic expansion) makes the command dynamic and leaves
-// the literal prefix for diagnostics.
+// callArgv extracts the words of a call; a non-literal word makes the command
+// dynamic and leaves the literal prefix for diagnostics.
 func callArgv(call *syntax.CallExpr) (argv []string, dynamic bool, reason string) {
 	for _, word := range call.Args {
 		lit, ok := wordLiteral(word)
@@ -155,7 +150,6 @@ func wordLiteral(w *syntax.Word) (string, bool) {
 	return b.String(), true
 }
 
-// partLiteral handles the parts that may appear inside double quotes.
 func partLiteral(part syntax.WordPart) (string, bool) {
 	switch p := part.(type) {
 	case *syntax.Lit:
@@ -206,7 +200,7 @@ func isInterpreter(argv []string) bool {
 	return false
 }
 
-// unwrap peels known wrappers and -c literals. It returns the remaining argv,
+// unwrap peels known wrappers and -c literals, returning the remaining argv,
 // an inner script to analyze recursively, whether the result is dynamic, and a
 // reason.
 func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
@@ -255,7 +249,6 @@ func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
 	return argv, "", dynamic, ""
 }
 
-// dropOptions removes leading options from rest.
 func dropOptions(rest []string) []string {
 	for len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
 		rest = rest[1:]

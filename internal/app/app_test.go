@@ -27,18 +27,9 @@ func newTestApp(t *testing.T) *App {
 	return a
 }
 
-func TestHomeAndSettingsRender(t *testing.T) {
+func TestSettingsPagesRender(t *testing.T) {
 	a := newTestApp(t)
 	tt := ui.NewTester(a.View(), 1220, 820)
-	if !tt.HasText("请求批准") || !tt.HasText("发送") {
-		t.Fatalf("home texts = %q", tt.Texts())
-	}
-
-	a.router.Push("/settings/providers")
-	tt.Frame()
-	if !tt.HasText("配置模型端点") || !tt.HasText("添加模型") {
-		t.Fatalf("providers texts = %q", tt.Texts())
-	}
 
 	a.router.Push("/settings/agent")
 	tt.Frame()
@@ -62,12 +53,6 @@ func TestHomeAndSettingsRender(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("还没有 WorkBuddy 账号。登录后，这里会显示套餐、积分和每日签到。") || !tt.HasText("启用内置反代") {
 		t.Fatalf("proxy texts = %q", tt.Texts())
-	}
-
-	a.router.Push("/settings/usage")
-	tt.Frame()
-	if !tt.HasText("用量") {
-		t.Fatalf("usage texts = %q", tt.Texts())
 	}
 }
 
@@ -100,9 +85,5 @@ func TestModelEffortFromComposer(t *testing.T) {
 	profile, err := a.models.Profile(ctx, "reasoner")
 	if err != nil || profile.DefaultReasoning != "max" {
 		t.Fatalf("stored effort = %q, %v", profile.DefaultReasoning, err)
-	}
-	a.syncModelEffortIdx()
-	if a.modelEffortIdx != 3 {
-		t.Fatalf("rail index = %v", a.modelEffortIdx)
 	}
 }

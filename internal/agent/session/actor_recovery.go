@@ -8,17 +8,10 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// recover repairs a session whose process died in the middle of a turn.
-//
-// The rules depend on tool.started being written before execution and the
-// database committing synchronously:
-//
-//   - no tool.started means the call never ran;
-//   - tool.started without tool.finished means it may have run.
-//
-// The repaired history always pairs every tool call with a result, which every
-// provider requires, and the repair never retries anything: a call that may
-// have had effects is the model's decision to repeat, after checking state.
+// recover repairs a session whose process died in the middle of a turn. A
+// tool call with no tool.started never ran; tool.started without
+// tool.finished means it may have run. The repair always pairs every call
+// with a result and never retries a call that may have had effects.
 func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
@@ -30,7 +23,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 	}
 	var repairs []string
 
-	// 1. Keep the streamed draft, text only.
 	if a.deps.Drafts != nil {
 		draft, ok, err := a.deps.Drafts.Get(ctx, a.id)
 		if err == nil && ok && len(draft.Text) > 0 {
@@ -50,7 +42,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 		}
 	}
 
-	// 2. Settle calls that never finished.
 	calls, started, finished := turnCalls(events, turn)
 	children := spawnedChildren(events)
 	for _, call := range calls {
@@ -88,7 +79,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 		}
 	}
 
-	// 3. Expire pending interactions.
 	for _, id := range pendingInteractions(events, turn) {
 		if err := a.Append(ctx, core.SessionEvent{
 			Type: core.TypeInteractionResolved, Turn: turn,
@@ -99,7 +89,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 		repairs = append(repairs, "expired a pending interaction")
 	}
 
-	// 4. End the turn.
 	if err := a.Append(ctx, core.SessionEvent{
 		Type: core.TypeTurnEnded, Turn: turn,
 		Payload: must(core.TurnEndedData{Status: "interrupted", Reason: "the process ended during this turn"}),
@@ -108,7 +97,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 	}
 	repairs = append(repairs, "ended the interrupted turn")
 
-	// 5. Record what was repaired.
 	if len(repairs) > 0 {
 		if err := a.Append(ctx, core.SessionEvent{
 			Type: core.TypeRecoveryApplied, Turn: turn,
@@ -120,7 +108,6 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 	return nil
 }
 
-// spawnedChildren maps a task tool call to the child session it started.
 func spawnedChildren(events []core.SessionEvent) map[core.CallID]core.SessionID {
 	out := map[core.CallID]core.SessionID{}
 	for _, e := range events {
@@ -135,8 +122,8 @@ func spawnedChildren(events []core.SessionEvent) map[core.CallID]core.SessionID 
 	return out
 }
 
-// childReport returns the newest assistant text in a child session, so a
-// parent repair can attach what the subagent managed to say.
+// childReport returns the newest assistant text in a child session so a parent
+// repair can attach what the subagent managed to say.
 func childReport(ctx context.Context, log interface {
 	Read(context.Context, core.SessionID, uint64, int) ([]core.SessionEvent, error)
 }, child core.SessionID) string {
@@ -165,7 +152,6 @@ func childReport(ctx context.Context, log interface {
 	return ""
 }
 
-// openTurn finds the last turn.started with no turn.ended after it.
 func openTurn(events []core.SessionEvent) (core.TurnID, bool) {
 	ended := map[core.TurnID]bool{}
 	for _, e := range events {
@@ -191,8 +177,6 @@ type callInfo struct {
 	effects string
 }
 
-// turnCalls collects the tool calls a turn made, the calls that started, and
-// the calls that finished.
 func turnCalls(events []core.SessionEvent, turn core.TurnID) (calls []callInfo, started map[core.CallID]bool, finished map[core.CallID]bool) {
 	started = map[core.CallID]bool{}
 	finished = map[core.CallID]bool{}
@@ -235,7 +219,6 @@ func turnCalls(events []core.SessionEvent, turn core.TurnID) (calls []callInfo, 
 	return calls, started, finished
 }
 
-// pendingInteractions returns unresolved interactions requested in the turn.
 func pendingInteractions(events []core.SessionEvent, turn core.TurnID) []core.InteractionID {
 	pending := map[core.InteractionID]bool{}
 	for _, e := range events {

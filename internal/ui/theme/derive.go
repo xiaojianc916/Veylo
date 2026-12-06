@@ -135,7 +135,6 @@ func defaultTerminal(app token.Appearance) token.ANSI {
 	}
 }
 
-// deriveColors builds the semantic colors from two seed colors.
 func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 	n := makeScale(srgbToOklch(neutral), app == token.Dark, 0.03)
 	a := makeScale(srgbToOklch(accent), app == token.Dark, 0.16)
@@ -198,7 +197,6 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 	return c
 }
 
-// roleFromScale maps a twelve-step scale onto a Role.
 func roleFromScale(s [12]ui.Color, app token.Appearance) token.Role {
 	return token.Role{
 		Solid:        s[8],
@@ -249,7 +247,6 @@ func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Se
 	set.Diff = defaultDiff(app)
 	set.Terminal = defaultTerminal(app)
 
-	// Explicit values from the variant.
 	if err := applyOverrides(set, variant.Overrides); err != nil {
 		return nil, fmt.Errorf("theme %q %s: %w", f.ID, app, err)
 	}
@@ -286,7 +283,6 @@ func applyHighContrastAlgorithm(s *token.Set) {
 	s.Color.Border.Focus.A = 255
 }
 
-// applyOverrides writes explicit colors into set.
 func applyOverrides(s *token.Set, o Overrides) error {
 	colors, syntax, diff, terminal := overrideTargets()
 	for key, value := range o.Colors {

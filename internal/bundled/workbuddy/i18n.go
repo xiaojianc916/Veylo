@@ -8,15 +8,14 @@ import (
 )
 
 // The extension's messages live here rather than in the app's catalog, so the
-// extension can leave the repository unchanged (plan §3.11). The language
-// follows the app's, and a missing key shows as the key rather than as nothing.
+// extension can leave the repository unchanged. The language follows the app's,
+// and a missing key shows as the key rather than as nothing.
 //
 //go:embed locales/*.json
 var localeFS embed.FS
 
 // newCatalog loads the extension's messages. The files are embedded and tested,
-// so a parse error is a build-time mistake, not a runtime condition; a nil
-// catalog falls back to the raw keys.
+// so a parse error is a build-time mistake, not a runtime condition.
 func newCatalog() (*i18n.Catalog, error) {
 	files, err := fs.Sub(localeFS, "locales")
 	if err != nil {
@@ -41,7 +40,6 @@ func (u *UI) text(key string) string {
 	return key
 }
 
-// textf returns key with its placeholders filled.
 func (u *UI) textf(key string, args map[string]any) string {
 	if u.catalog == nil {
 		return key

@@ -51,7 +51,6 @@ func (m *Module) ListAgents(workspace string) []AgentDefinition {
 	return out
 }
 
-// Agent returns one definition by name.
 func (m *Module) Agent(workspace, name string) (AgentDefinition, bool) {
 	for _, def := range m.ListAgents(workspace) {
 		if strings.EqualFold(def.Name, name) {
@@ -128,7 +127,6 @@ func parseAgent(raw, path, fallback, source string) AgentDefinition {
 	}
 }
 
-// builtinAgents returns the definitions compiled into the binary.
 func builtinAgents() []AgentDefinition {
 	return []AgentDefinition{
 		{

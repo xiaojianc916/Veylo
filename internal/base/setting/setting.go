@@ -1,12 +1,7 @@
-// Package setting is the settings registry: each module declares its keys,
-// their types, defaults and scopes; this package validates values, stores user
-// values, reads a trusted workspace's overrides, and resolves the effective
-// value.
-//
-// Scope order is default < user < workspace. A workspace may only override
-// keys marked WorkspaceOverridable, and keys marked Restricted can only ever
-// be tightened from a workspace file: allowing something there (widening) needs
-// a trusted workspace and an explicit, per-file confirmation.
+// Package setting is the settings registry: modules declare keys, types, defaults
+// and scopes; this package validates and stores user values, reads a trusted
+// workspace's overrides and resolves the effective value. Scope order is
+// default < user < workspace, and Restricted keys can only be tightened there.
 package setting
 
 import (
@@ -29,7 +24,6 @@ import (
 	"veylo/internal/kit/jsonx"
 )
 
-// Kind is the value type of a setting.
 type Kind string
 
 const (
@@ -74,15 +68,14 @@ type Definition struct {
 	Validate func(v any) error
 }
 
-// Registry holds the declared settings. Registration happens during startup;
-// after Freeze the registry is read-only and safe for concurrent readers.
+// Registry holds the declared settings. After Freeze it is read-only and safe
+// for concurrent readers.
 type Registry struct {
 	mu     sync.RWMutex
 	defs   map[string]Definition
 	frozen bool
 }
 
-// NewRegistry returns an empty registry.
 func NewRegistry() *Registry { return &Registry{defs: map[string]Definition{}} }
 
 // Register adds def. It rejects duplicate keys, unknown kinds and defaults of
@@ -116,14 +109,12 @@ func (r *Registry) Register(def Definition) error {
 	return nil
 }
 
-// Freeze makes the registry read-only. Later registrations are rejected.
 func (r *Registry) Freeze() {
 	r.mu.Lock()
 	r.frozen = true
 	r.mu.Unlock()
 }
 
-// Lookup returns the definition of key.
 func (r *Registry) Lookup(key string) (Definition, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -178,8 +169,8 @@ func validKind(k Kind) bool {
 	return false
 }
 
-// coerce checks that v has the declared type (or can be converted from the
-// JSON shapes a settings file produces) and returns the canonical value.
+// coerce checks that v has the declared type, including the JSON shapes a
+// settings file produces, and returns the canonical value.
 func coerce(def Definition, v any) (any, error) {
 	switch def.Kind {
 	case KindString:
@@ -265,13 +256,11 @@ CREATE TABLE IF NOT EXISTS setting_workspace_confirm (
 	}}
 }
 
-// Store reads and writes settings for a registry.
 type Store struct {
 	reg *Registry
 	db  *db.DB
 }
 
-// NewStore binds reg to the database.
 func NewStore(reg *Registry, d *db.DB) *Store { return &Store{reg: reg, db: d} }
 
 // User returns the user-scope value of key, and whether it was set.
@@ -294,7 +283,6 @@ func (s *Store) User(ctx context.Context, key string) (any, bool, error) {
 	return v, true, nil
 }
 
-// SetUser validates and stores a user-scope value.
 func (s *Store) SetUser(ctx context.Context, key string, value any) error {
 	def, ok := s.reg.Lookup(key)
 	if !ok {
@@ -320,7 +308,6 @@ func (s *Store) SetUser(ctx context.Context, key string, value any) error {
 	return db.Classify(err)
 }
 
-// ResetUser removes the user value, restoring the default.
 func (s *Store) ResetUser(ctx context.Context, key string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, key)
 	return db.Classify(err)
@@ -346,16 +333,13 @@ func decodeValue(def Definition, raw string) (any, error) {
 	return coerce(def, v)
 }
 
-// Workspace describes a workspace and its trust state.
 type Workspace struct {
-	// Root is the workspace directory.
 	Root string
 	// Trusted reports whether the user trusted this workspace. Untrusted
 	// workspaces contribute only tightening values.
 	Trusted bool
 }
 
-// WorkspaceFile returns the path of a workspace's settings overrides.
 func WorkspaceFile(root string) string {
 	return filepath.Join(root, ".veylo", "settings.json")
 }
@@ -363,9 +347,9 @@ func WorkspaceFile(root string) string {
 // workspaceFile is the on-disk shape: a flat map of key to JSON value.
 type workspaceFile map[string]json.RawMessage
 
-// readWorkspace reads and validates the workspace file. It returns the raw
-// values, the file hash (for confirmations) and warnings for ignored keys.
-// A missing file is not an error.
+// readWorkspace reads and validates the workspace file, returning the raw
+// values, the file hash (for confirmations) and warnings for ignored keys. A
+// missing file is not an error.
 func (s *Store) readWorkspace(ws Workspace) (workspaceFile, string, []string, error) {
 	if ws.Root == "" {
 		return nil, "", nil, nil
@@ -411,8 +395,6 @@ func (s *Store) ConfirmWorkspace(ctx context.Context, ws Workspace) error {
 	return db.Classify(err)
 }
 
-// WorkspaceConfirmed reports whether the workspace file's current hash has
-// been confirmed.
 func (s *Store) WorkspaceConfirmed(ctx context.Context, ws Workspace) (bool, error) {
 	_, hash, _, err := s.readWorkspace(ws)
 	if err != nil || hash == "" {
@@ -444,7 +426,6 @@ func (s *Store) Effective(ctx context.Context, ws Workspace, key string) (any, e
 	return v, nil
 }
 
-// Warnings are the problems found while resolving a workspace's values.
 type Warnings struct {
 	// Ignored lists workspace keys that were not applied, with the reason.
 	Ignored []string
@@ -459,7 +440,6 @@ func (s *Store) EffectiveAll(ctx context.Context, ws Workspace) (map[string]any,
 	return out, err
 }
 
-// Resolve is EffectiveAll with diagnostics.
 func (s *Store) Resolve(ctx context.Context, ws Workspace) (map[string]any, Warnings, error) {
 	defs := s.reg.Definitions()
 	out := make(map[string]any, len(defs))
@@ -557,7 +537,6 @@ func (s *Store) Resolve(ctx context.Context, ws Workspace) (map[string]any, Warn
 	return out, warnings, nil
 }
 
-// String reads an effective string setting through a small typed helper.
 func GetString(ctx context.Context, s *Store, ws Workspace, key string) (string, error) {
 	v, err := s.Effective(ctx, ws, key)
 	if err != nil {
@@ -567,7 +546,6 @@ func GetString(ctx context.Context, s *Store, ws Workspace, key string) (string,
 	return str, nil
 }
 
-// Bool reads an effective bool setting.
 func GetBool(ctx context.Context, s *Store, ws Workspace, key string) (bool, error) {
 	v, err := s.Effective(ctx, ws, key)
 	if err != nil {
@@ -577,7 +555,6 @@ func GetBool(ctx context.Context, s *Store, ws Workspace, key string) (bool, err
 	return b, nil
 }
 
-// Int reads an effective int setting.
 func GetInt(ctx context.Context, s *Store, ws Workspace, key string) (int, error) {
 	v, err := s.Effective(ctx, ws, key)
 	if err != nil {

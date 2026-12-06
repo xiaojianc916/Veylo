@@ -16,14 +16,12 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Tab selects one workspace pane.
 const (
 	TabFiles = iota
 	TabReview
 	TabTerminal
 )
 
-// Entry is one row of the file tree.
 type Entry struct {
 	Name string
 	Path string
@@ -31,7 +29,6 @@ type Entry struct {
 	Size int64
 }
 
-// Preview is the selected file's content.
 type Preview struct {
 	Path      string
 	Size      int64
@@ -40,13 +37,11 @@ type Preview struct {
 	Truncated bool
 }
 
-// GitFile is one changed file in the review pane.
 type GitFile struct {
 	Code string
 	Path string
 }
 
-// Model is the workspace view state.
 type Model struct {
 	Root    string
 	Name    string
@@ -81,7 +76,6 @@ type Model struct {
 	OnClear        func()
 }
 
-// Page renders the whole workspace surface.
 func (m *Model) Page(c *ui.Context) {
 	t := theme.T(c)
 	if m.Entries == nil {
@@ -131,7 +125,6 @@ func (m *Model) Page(c *ui.Context) {
 	})
 }
 
-// header shows the root, branch, trust state and refresh.
 func (m *Model) header(c *ui.Context) {
 	t := theme.T(c)
 	row := ui.Row(c).Height(48).Padding(0, t.Space.Px16).Gap(t.Space.Px8).AlignItems(ui.Center)
@@ -155,7 +148,6 @@ func (m *Model) header(c *ui.Context) {
 	})
 }
 
-// tabs switches the pane.
 func (m *Model) tabs(c *ui.Context) {
 	t := theme.T(c)
 	row := ui.Row(c).Padding(0, t.Space.Px16).Gap(t.Space.Px4).Height(36).AlignItems(ui.Center).
@@ -180,7 +172,6 @@ func (m *Model) tabs(c *ui.Context) {
 	})
 }
 
-// files draws the tree and preview panes.
 func (m *Model) files(c *ui.Context) {
 	t := theme.T(c)
 	ui.Row(c).Grow(1).Padding(t.Space.Px12).Gap(t.Space.Px12).Children(func() {
@@ -234,7 +225,6 @@ func (m *Model) files(c *ui.Context) {
 	})
 }
 
-// treeRows renders one loaded directory recursively.
 func (m *Model) treeRows(c *ui.Context, dir string, depth int) {
 	t := theme.T(c)
 	key := dir
@@ -277,7 +267,6 @@ func (m *Model) treeRows(c *ui.Context, dir string, depth int) {
 	}
 }
 
-// review draws the changed files and the diff.
 func (m *Model) review(c *ui.Context) {
 	t := theme.T(c)
 	ui.Row(c).Grow(1).Padding(t.Space.Px12).Gap(t.Space.Px12).Children(func() {
@@ -358,7 +347,6 @@ func statusTone(code string) comp.Role {
 	return comp.RoleWarning
 }
 
-// terminal draws the command runner.
 func (m *Model) terminal(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Grow(1).Padding(t.Space.Px12).Children(func() {

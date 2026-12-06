@@ -5,8 +5,8 @@ package contract
 import "context"
 
 // SlotID names a place in the interface that several modules may extend. The
-// owner of the region declares the ID; the contributions and their ranking are
-// described in workbench/slot.
+// region's owner declares the ID; contributions and ranking are described in
+// workbench/slot.
 type SlotID string
 
 // The slot table. Adding a slot is a contract change: its owner, kind and
@@ -84,7 +84,6 @@ type MentionQuery struct {
 	Limit     int
 }
 
-// Mention is one candidate.
 type Mention struct {
 	// Kind lets the owner group candidates; providers use their own names.
 	Kind string
@@ -114,13 +113,11 @@ type MentionProvider interface {
 	Resolve(ctx context.Context, m Mention) (Attachment, error)
 }
 
-// SlashQuery asks for slash commands matching a prefix.
 type SlashQuery struct {
 	Prefix string
 	Thread ThreadID
 }
 
-// SlashCommand is one command in the composer's slash menu.
 type SlashCommand struct {
 	Name        string
 	Description string
@@ -128,7 +125,6 @@ type SlashCommand struct {
 	Insert string
 }
 
-// SlashProvider supplies slash commands.
 type SlashProvider interface {
 	Commands(ctx context.Context, q SlashQuery) ([]SlashCommand, error)
 }

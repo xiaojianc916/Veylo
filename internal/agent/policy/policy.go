@@ -2,10 +2,9 @@
 // user, or is denied.
 //
 // The decision is a pure function of the permission mode, the plan's
-// structured targets, the stored rules and any hook verdict. Rules match
-// Targets (a parsed command's argv, a normalized path, a host), never raw
-// argument text, which is what makes a rule for "git status" unable to approve
-// "rm -rf ~ ; git status".
+// structured targets, stored rules and any hook verdict. Rules match Targets
+// (a command's argv, a normalized path, a host), never raw argument text, so a
+// rule for "git status" cannot approve "rm -rf ~ ; git status".
 package policy
 
 import (
@@ -27,7 +26,6 @@ const (
 	ModeAuto
 )
 
-// String names the mode.
 func (m Mode) String() string {
 	switch m {
 	case ModePlan:
@@ -42,7 +40,6 @@ func (m Mode) String() string {
 	return "ask"
 }
 
-// ParseMode parses a stored mode.
 func ParseMode(s string) (Mode, error) {
 	switch s {
 	case "plan":
@@ -69,7 +66,6 @@ const (
 	Deny
 )
 
-// String names the decision.
 func (d Decision) String() string {
 	switch d {
 	case Allow:
@@ -80,7 +76,6 @@ func (d Decision) String() string {
 	return "deny"
 }
 
-// Stricter returns the stricter of a and b.
 func Stricter(a, b Decision) Decision {
 	if a > b {
 		return a
@@ -99,7 +94,6 @@ type Verdict struct {
 	Reason string
 }
 
-// Action is what a rule says.
 type Action uint8
 
 const (
@@ -108,7 +102,6 @@ const (
 	ActionDeny
 )
 
-// Scope is where a rule was defined.
 type Scope uint8
 
 const (
@@ -117,7 +110,6 @@ const (
 	ScopeUser
 )
 
-// Rule is one stored permission rule.
 type Rule struct {
 	ID     string
 	Text   string // the rule's syntax, such as shell(git status)
@@ -146,7 +138,6 @@ type Boundaries struct {
 	Protected []string
 }
 
-// Input is everything Decide needs about one call.
 type Input struct {
 	Mode Mode
 	// ToolName is the model-facing name used by rules.
@@ -163,11 +154,10 @@ type Input struct {
 	HookDeny bool
 }
 
-// Decide computes the verdict.
 func Decide(in Input) Verdict {
 	final := Verdict{Decision: Allow, Source: "mode"}
 
-	// 1. Hard boundaries apply first and cannot be widened.
+	// Hard boundaries apply first and cannot be widened.
 	for _, t := range in.Plan.Targets {
 		if t.Kind != tool.TargetPath {
 			continue
@@ -185,16 +175,15 @@ func Decide(in Input) Verdict {
 		}
 	}
 
-	// 2. Rules override the mode per target. A target with no matching rule
-	// falls back to the mode default; the strictest result wins.
+	// Rules override the mode per target; the strictest result wins.
 	final = stricter(final, decideTargets(in))
 
-	// 3. Dynamic targets cannot be allowed by a rule alone.
+	// A rule alone cannot allow a dynamic target.
 	if final.Decision == Allow && final.Source == "rule" && hasDynamic(in.Plan.Targets) {
 		final = Verdict{Decision: Ask, Source: "boundary", Reason: "the target cannot be determined statically"}
 	}
 
-	// 4. Hooks may only tighten, except that a user-level hook can relax Ask.
+	// Hooks may only tighten, except that a user-level hook can relax Ask.
 	if in.HookDeny {
 		return Verdict{Decision: Deny, Source: "hook", Reason: "a hook denied the call"}
 	}
@@ -214,7 +203,6 @@ func stricter(a, b Verdict) Verdict {
 	return a
 }
 
-// hasAny reports whether e has any of mask's bits.
 func hasAny(e, mask tool.Effects) bool { return e&mask != 0 }
 
 func hasDynamic(targets []tool.Target) bool {
@@ -264,7 +252,6 @@ func matchToolWide(in Input) (Verdict, bool) {
 	return out, matched
 }
 
-// matchTarget applies every rule that matches one target.
 func matchTarget(in Input, target tool.Target) (Verdict, bool) {
 	out := Verdict{Decision: Allow, Source: "mode"}
 	matched := false
@@ -350,7 +337,6 @@ func allExecTargetsReadOnly(targets []tool.Target) bool {
 	return commands > 0
 }
 
-// outsideRoots reports whether abs is outside root and every authorized root.
 func outsideRoots(abs, root string, authorized []string) bool {
 	if root == "" {
 		return false

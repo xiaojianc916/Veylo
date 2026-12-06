@@ -1,12 +1,8 @@
-// Package llm is the model layer: the provider interface, the registry, the
-// normalized stream, retry classification and the cross-provider message
-// encoding rules.
-//
-// Providers differ in wire format, not in meaning. Adapters decode their
-// streams into one Chunk type and keep proprietary data (Anthropic thinking
-// signatures, OpenAI reasoning items) in core.Opaque, unchanged, so a
-// conversation can move between models without losing what those models
-// require for their next request.
+// Package llm is the model layer: the provider interface, registry, normalized
+// stream, retry classification and cross-provider encoding rules. Adapters
+// decode their wire format into one Chunk and keep proprietary data (Anthropic
+// thinking signatures, OpenAI reasoning items) in core.Opaque unchanged, so a
+// conversation can move between models without losing it.
 package llm
 
 import (
@@ -26,7 +22,6 @@ import (
 // Family names a wire protocol.
 type Family = core.Family
 
-// Caps are a model's optional capabilities.
 type Caps struct {
 	Tools           bool
 	ParallelTools   bool
@@ -43,7 +38,6 @@ type Pricing struct {
 	Currency      string
 }
 
-// ModelInfo describes one model.
 type ModelInfo struct {
 	ID            string
 	Family        Family
@@ -54,14 +48,12 @@ type ModelInfo struct {
 	Pricing       Pricing
 }
 
-// ToolSchema is one tool as the model sees it.
 type ToolSchema struct {
 	Name        string
 	Description string
 	Parameters  json.RawMessage
 }
 
-// Request is one model call.
 type Request struct {
 	Model       string
 	System      string
@@ -73,7 +65,6 @@ type Request struct {
 	Reasoning string
 }
 
-// StreamKind is the kind of a chunk.
 type StreamKind uint8
 
 const (
@@ -84,7 +75,6 @@ const (
 	StreamDone
 )
 
-// CallDelta is an incremental tool call.
 type CallDelta struct {
 	Index int
 	// ID is the provider's call id, complete on the first delta.
@@ -94,7 +84,6 @@ type CallDelta struct {
 	Args string
 }
 
-// Chunk is one normalized stream event.
 type Chunk struct {
 	Kind  StreamKind
 	Text  string
@@ -105,21 +94,18 @@ type Chunk struct {
 	Opaque *core.Opaque
 }
 
-// Stream is a normalized model response.
 type Stream interface {
 	// Recv returns the next chunk or io.EOF at the end.
 	Recv() (Chunk, error)
 	Close() error
 }
 
-// Provider is one protocol adapter.
 type Provider interface {
 	Family() Family
 	Models(ctx context.Context) ([]ModelInfo, error)
 	Stream(ctx context.Context, req Request) (Stream, error)
 }
 
-// APIError is a provider error with a retry classification.
 type APIError struct {
 	Status    int
 	Code      string
@@ -127,7 +113,6 @@ type APIError struct {
 	Retryable bool
 }
 
-// Error implements error.
 func (e *APIError) Error() string {
 	if e.Code != "" {
 		return fmt.Sprintf("%s: %s (HTTP %d)", e.Code, e.Message, e.Status)
@@ -155,19 +140,16 @@ func Retryable(err error) bool {
 
 type longError struct{ error }
 
-// Registry holds the providers by family and the known models.
 type Registry struct {
 	mu        sync.RWMutex
 	providers map[Family]Provider
 	models    map[Family][]ModelInfo
 }
 
-// NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
 	return &Registry{providers: map[Family]Provider{}, models: map[Family][]ModelInfo{}}
 }
 
-// Register adds a provider and its models.
 func (r *Registry) Register(p Provider, models []ModelInfo) error {
 	if p == nil || p.Family() == "" {
 		return errs.Newf(errs.ErrInvalid, "provider has no family")
@@ -179,10 +161,9 @@ func (r *Registry) Register(p Provider, models []ModelInfo) error {
 	return nil
 }
 
-// Use adds a provider that reports its models dynamically.
+// Use adds a provider that reports its models dynamically, with no static list.
 func (r *Registry) Use(p Provider) { _ = r.Register(p, nil) }
 
-// Provider returns the adapter for a family.
 func (r *Registry) Provider(family Family) (Provider, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -207,7 +188,6 @@ func (r *Registry) Models() []ModelInfo {
 	return out
 }
 
-// Lookup finds a model's info.
 func (r *Registry) Lookup(family Family, model string) (ModelInfo, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -227,12 +207,10 @@ type Calls struct {
 	names map[int]string
 }
 
-// NewCalls returns an accumulator.
 func NewCalls() *Calls {
 	return &Calls{byIdx: map[int]*core.ToolCall{}, args: map[int]*strings.Builder{}, names: map[int]string{}}
 }
 
-// Add applies one delta.
 func (c *Calls) Add(d CallDelta) {
 	call, ok := c.byIdx[d.Index]
 	if !ok {
@@ -264,7 +242,7 @@ func (c *Calls) Complete() []core.ToolCall {
 	return out
 }
 
-// RetryPolicy bounds retries.
+// RetryPolicy bounds retries. Zero fields take the defaults below.
 type RetryPolicy struct {
 	// MaxAttempts includes the first attempt. Zero means 3.
 	MaxAttempts int

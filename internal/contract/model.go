@@ -4,8 +4,8 @@ package contract
 
 import "time"
 
-// ModelRef names a model and the profile that reaches it. It is the only way
-// other features refer to a model: adapter details stay inside the model layer.
+// ModelRef names a model and the profile that reaches it. Other features refer
+// to models only through it, so adapter details stay in the model layer.
 type ModelRef struct {
 	ProfileID string
 	Provider  string
@@ -14,10 +14,8 @@ type ModelRef struct {
 	Role string
 }
 
-// IsZero reports whether no model was chosen.
 func (m ModelRef) IsZero() bool { return m.Model == "" && m.ProfileID == "" }
 
-// ModelInfo is the description the UI and the agent need.
 type ModelInfo struct {
 	Ref           ModelRef
 	DisplayName   string
@@ -27,7 +25,6 @@ type ModelInfo struct {
 	Pricing       Pricing
 }
 
-// ModelCaps are the optional capabilities of a model.
 type ModelCaps struct {
 	Tools         bool
 	ParallelTools bool
@@ -46,20 +43,18 @@ type Pricing struct {
 	Currency      string
 }
 
-// ModelCatalog is what other features query for the picker and for defaults.
+// ModelCatalog is what the picker and default resolution query.
 type ModelCatalog interface {
 	Models() []ModelInfo
 	Resolve(role string, threadProfileID string) (ModelRef, bool)
 }
 
-// ModelChanged is published when a thread's model changes.
 type ModelChanged struct {
 	Thread ThreadID
 	Model  ModelRef
 	At     time.Time
 }
 
-// TokenUsage is token accounting for a turn or a request.
 type TokenUsage struct {
 	InputTokens      int
 	OutputTokens     int
@@ -68,7 +63,6 @@ type TokenUsage struct {
 	Cost             float64
 }
 
-// Add returns u plus v.
 func (u TokenUsage) Add(v TokenUsage) TokenUsage {
 	return TokenUsage{
 		InputTokens:      u.InputTokens + v.InputTokens,
@@ -79,7 +73,6 @@ func (u TokenUsage) Add(v TokenUsage) TokenUsage {
 	}
 }
 
-// Total returns the number of billed tokens.
 func (u TokenUsage) Total() int {
 	return u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
 }

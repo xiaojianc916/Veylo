@@ -125,19 +125,16 @@ func TestRuntimeRunsATurn(t *testing.T) {
 	}
 }
 
-// fakeStaticSource implements prompt.StaticSource.
 type fakeStaticSource struct{ blocks []string }
 
 func (f fakeStaticSource) Static(string) []string { return f.blocks }
 
-// fakeSkillCatalog implements prompt.SkillSource.
 type fakeSkillCatalog struct{}
 
 func (fakeSkillCatalog) Listing(string) string {
 	return "Available skills:\n- deploy: ship it\n"
 }
 
-// fakeSkillLoader implements tool.SkillLoader.
 type fakeSkillLoader map[string]string
 
 func (f fakeSkillLoader) LoadSkill(_, name string) (string, bool) {

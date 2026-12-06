@@ -59,7 +59,6 @@ func TestLimiterCooldownAfter429(t *testing.T) {
 	if _, err := l.Acquire(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("cooldown did not block: %v", err)
 	}
-	// After the cooldown the next request proceeds.
 	time.Sleep(60 * time.Millisecond)
 	release, err := l.Acquire(context.Background())
 	if err != nil {

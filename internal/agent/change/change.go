@@ -1,15 +1,8 @@
 // Package change records what a tool call is about to do so a turn can be
-// rolled back, at the level each tool can actually support.
-//
-//	L1 exact    files named by the plan are copied into the blob store
-//	            byte-for-byte before the call runs
-//	L2 snapshot a shadow Git repository (its own GIT_DIR) snapshots the
-//	            workspace before the first snapshot-level call of a turn
-//	L3 none     network calls, writes outside the workspace and external
-//	            systems cannot be undone, and the UI says so
-//
-// The shadow repository never touches the user's own .git and does not require
-// the workspace to be a Git repository.
+// rolled back at the level each tool supports: exact file pre-images, a
+// workspace snapshot in a shadow Git repo, or a report for effects that cannot
+// be undone. The shadow repo uses its own GIT_DIR and never touches the user's
+// .git, so the workspace does not have to be a Git repository.
 package change
 
 import (
@@ -33,17 +26,14 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Options configures a Tracker.
 type Options struct {
 	Blobs store.BlobStore
 	// WorkspaceRoot is the root the plans refer to.
 	WorkspaceRoot string
-	// ShadowDir is the shadow repository's directory.
-	ShadowDir string
+	ShadowDir     string
 	// MaxFiles degrades snapshot tracking to detection above this count.
 	MaxFiles int
-	// Clock is the time source.
-	Clock interface{ Now() time.Time }
+	Clock    interface{ Now() time.Time }
 }
 
 // PreImage is one file before a call.
@@ -55,7 +45,6 @@ type PreImage struct {
 	Existed bool
 }
 
-// Entry is one recorded change.
 type Entry struct {
 	Turn     core.TurnID
 	Call     core.CallID
@@ -66,14 +55,12 @@ type Entry struct {
 	At       time.Time
 }
 
-// Deps are the collaborators.
 type Deps struct {
 	Options
 	// Emit records a change.recorded event through the session actor.
 	Emit func(ctx context.Context, session core.SessionID, data core.ChangeRecordedData)
 }
 
-// Tracker records and restores changes.
 type Tracker struct {
 	deps Deps
 
@@ -86,7 +73,6 @@ type Tracker struct {
 	gitMu    sync.Mutex
 }
 
-// New returns a tracker.
 func New(deps Deps) *Tracker {
 	if deps.MaxFiles <= 0 {
 		deps.MaxFiles = 50_000
@@ -105,8 +91,8 @@ func (t *Tracker) now() time.Time {
 	return time.Now()
 }
 
-// Before implements exec.Tracker. It records exactly what the plan claims,
-// never more, so the ledger matches what the tool said it would touch.
+// Before records exactly what the plan claims, never more, so the ledger
+// matches what the tool said it would touch.
 func (t *Tracker) Before(ctx context.Context, session core.SessionID, turn core.TurnID, call tool.Call, plan tool.Plan, env tool.Env) error {
 	switch plan.Tracking.Level {
 	case tool.TrackingExact:
@@ -161,8 +147,8 @@ func (t *Tracker) After(ctx context.Context, call tool.Call, plan tool.Plan) err
 	return nil
 }
 
-// Verify implements exec.Tracker: it asks the read state whether a file the
-// plan depends on changed while the call waited for approval.
+// Verify asks the read state whether a file the plan depends on changed while
+// the call waited for approval.
 func (t *Tracker) Verify(ctx context.Context, call tool.Call, plan tool.Plan, env tool.Env) error {
 	if plan.Tracking.Level != tool.TrackingExact || env.ReadStates == nil {
 		return nil
@@ -175,7 +161,6 @@ func (t *Tracker) Verify(ctx context.Context, call tool.Call, plan tool.Plan, en
 	return nil
 }
 
-// abs resolves a plan path against the workspace root.
 func (t *Tracker) abs(path string) string {
 	if filepath.IsAbs(path) || t.deps.WorkspaceRoot == "" {
 		return path
@@ -183,7 +168,6 @@ func (t *Tracker) abs(path string) string {
 	return filepath.Join(t.deps.WorkspaceRoot, path)
 }
 
-// snapshotFile stores a pre-image and returns its descriptor.
 func (t *Tracker) snapshotFile(ctx context.Context, path, abs string) (PreImage, error) {
 	info, err := os.Stat(abs)
 	if err != nil {
@@ -204,7 +188,6 @@ func (t *Tracker) snapshotFile(ctx context.Context, path, abs string) (PreImage,
 	return PreImage{Path: path, Hash: ref.Hash, Mode: info.Mode(), Existed: true}, nil
 }
 
-// record appends an entry and emits change.recorded.
 func (t *Tracker) record(session core.SessionID, e Entry) {
 	t.mu.Lock()
 	t.entries[e.Turn] = append(t.entries[e.Turn], e)
@@ -233,7 +216,6 @@ type Conflict struct {
 	PostHash    string
 }
 
-// FileRestore is one file the rollback can put back.
 type FileRestore struct {
 	Path string
 	Pre  PreImage
@@ -250,13 +232,11 @@ type RestorePlan struct {
 	// is available.
 	Degraded bool
 	// Conflicts are exact files changed by the user after the agent wrote them.
-	Conflicts []Conflict
-	// Irreversible describes effects that cannot be undone.
+	Conflicts    []Conflict
 	Irreversible []string
 }
 
-// PlanRestore computes a restore plan for a turn. It reads files; it does not
-// modify anything.
+// PlanRestore computes a restore plan for a turn without modifying anything.
 func (t *Tracker) PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error) {
 	t.mu.Lock()
 	entries := append([]Entry(nil), t.entries[turn]...)
@@ -323,15 +303,14 @@ func effectNames(e tool.Effects) []string {
 	return out
 }
 
-// RestoreResult reports what a rollback did.
 type RestoreResult struct {
 	Restored []string
 	Skipped  []string
 }
 
 // Restore restores a turn's exact pre-images and, when one exists, the
-// workspace snapshot. Exact conflict policy: the caller decides per conflict;
-// this method restores only paths not listed in keep.
+// workspace snapshot. It restores only paths not listed in keep, leaving the
+// conflict decision to the caller.
 func (t *Tracker) Restore(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error) {
 	plan, err := t.PlanRestore(ctx, turn)
 	if err != nil {
@@ -432,7 +411,6 @@ func (t *Tracker) snapshotWorkspace(ctx context.Context, turn core.TurnID) (stri
 	return rev, nil
 }
 
-// ensureRepo initializes the shadow repository once.
 func (t *Tracker) ensureRepo(root string) error {
 	if err := os.MkdirAll(t.deps.ShadowDir, 0o755); err != nil {
 		return err
@@ -447,8 +425,8 @@ func (t *Tracker) ensureRepo(root string) error {
 	return err
 }
 
-// git runs a git command against the shadow repository. ctx may be nil for
-// setup commands.
+// git runs a command against the shadow repository; ctx may be nil for setup
+// commands.
 func (t *Tracker) git(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{
 		"--git-dir", t.deps.ShadowDir,
@@ -487,7 +465,6 @@ func (t *Tracker) git(ctx context.Context, args ...string) (string, error) {
 	return string(out), nil
 }
 
-// restoreSnapshot checks out a snapshot's tree into the workspace.
 func (t *Tracker) restoreSnapshot(ctx context.Context, rev string) error {
 	t.gitMu.Lock()
 	defer t.gitMu.Unlock()
@@ -495,7 +472,6 @@ func (t *Tracker) restoreSnapshot(ctx context.Context, rev string) error {
 	return err
 }
 
-// degrade turns off snapshot tracking for a turn.
 func (t *Tracker) degrade(turn core.TurnID) {
 	t.mu.Lock()
 	t.degraded[turn] = true
@@ -508,8 +484,8 @@ func (t *Tracker) isDegraded(turn core.TurnID) bool {
 	return t.degraded[turn]
 }
 
-// snapshots per turn are stored with the entries, but kept separately so a
-// turn with several snapshot calls commits only once.
+// Snapshot revisions are kept outside entries so a turn with several snapshot
+// calls commits only once.
 func (t *Tracker) snapshotRev(turn core.TurnID) (string, bool) {
 	if !t.snapped[turn] {
 		return "", false
@@ -525,7 +501,6 @@ func (t *Tracker) snapshotRevStore(turn core.TurnID, rev string) {
 	t.snapped[turn] = true
 }
 
-// countFiles walks root until limit+1 files are seen.
 func countFiles(root string, limit int) (int, error) {
 	count := 0
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
@@ -547,7 +522,6 @@ func countFiles(root string, limit int) (int, error) {
 	return count, err
 }
 
-// hashFile returns the sha256 of a file, or an error when it is missing.
 func hashFile(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {

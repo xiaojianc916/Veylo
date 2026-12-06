@@ -1,7 +1,6 @@
 package view_test
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 
@@ -109,7 +108,6 @@ func TestEmptyThreadShowsPrompt(t *testing.T) {
 	if !tt.HasText("还没有消息") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	_ = context.Background()
 }
 
 func TestComposerModelPicker(t *testing.T) {

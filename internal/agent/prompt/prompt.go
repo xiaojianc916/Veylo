@@ -1,14 +1,7 @@
 // Package prompt assembles the model's context in a cache-friendly order:
-//
-//	[System]   identity, mode and safety rules
-//	[Tools]    tool schemas, sorted by model name; deferred ones by name only
-//	[Static]   AGENTS.md, memory index, skill catalog
-//	[History]  messages after the latest compaction boundary
-//	[Dynamic]  reminders: todos, environment changes, background results
-//
-// The order matters for prompt caching: the least variable parts come first.
-// Compaction only changes the History projection; it never rewrites the event
-// log, so the UI keeps the full transcript.
+// system identity and rules, sorted tool schemas, stable workspace blocks,
+// history after the latest compaction boundary, then dynamic reminders.
+// Compaction only changes the History projection, never the event log.
 package prompt
 
 import (
@@ -21,20 +14,19 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// SkillSource supplies the model-facing skill directory for a workspace.
-// features/integrations implements it; nil disables the skills block.
+// SkillSource supplies the model-facing skill directory for a workspace; nil
+// disables the skills block.
 type SkillSource interface {
 	Listing(workspace string) string
 }
 
 // StaticSource supplies the stable prompt blocks that change with the
-// workspace but not with the turn: project instructions and the memory index.
-// features/integrations implements it; nil disables the blocks.
+// workspace but not with the turn (project instructions, memory index); nil
+// disables the blocks.
 type StaticSource interface {
 	Static(workspace string) []string
 }
 
-// ToolDef is one tool schema as the context sees it.
 type ToolDef struct {
 	Name        string
 	Description string
@@ -42,7 +34,6 @@ type ToolDef struct {
 	Deferred    bool
 }
 
-// Input is everything Assemble needs.
 type Input struct {
 	System  string
 	Tools   []ToolDef
@@ -53,7 +44,6 @@ type Input struct {
 	ToolIndexBudget int
 }
 
-// Prompt is the assembled request context.
 type Prompt struct {
 	System   string
 	Tools    []ToolDef
@@ -125,7 +115,6 @@ func joinNonEmpty(a, b string) string {
 	return a + "\n\n" + b
 }
 
-// truncateRunes cuts s to n runes without splitting one.
 func truncateRunes(s string, n int) string {
 	runes := []rune(s)
 	if len(runes) <= n {
@@ -134,8 +123,8 @@ func truncateRunes(s string, n int) string {
 	return string(runes[:n])
 }
 
-// Estimate returns a rough token count: four characters per token, plus a
-// fixed overhead per message. It is only used for budget decisions.
+// Estimate is a rough token count (four characters per token plus per-message
+// overhead), only for budget decisions.
 func Estimate(messages []core.Message) int {
 	tokens := 0
 	for _, m := range messages {
@@ -161,7 +150,6 @@ const (
 	SummaryThreshold = 0.85
 )
 
-// Action is what the budget calls for.
 type Action uint8
 
 const (
@@ -170,7 +158,6 @@ const (
 	ActionSummary
 )
 
-// Decide returns the compaction action for used/budget.
 func Decide(used, budget int) Action {
 	if budget <= 0 {
 		return ActionNone
@@ -185,9 +172,9 @@ func Decide(used, budget int) Action {
 	return ActionNone
 }
 
-// Microcompaction replaces the text of old tool results with a placeholder.
-// It keeps the last keepResults results intact and returns how many it
-// changed, which the caller records as compact.micro.
+// Microcompact replaces the text of old tool results with a placeholder. It
+// keeps the last keepResults results intact and returns how many it changed
+// for the caller to record as compact.micro.
 func Microcompact(messages []core.Message, keepResults int) ([]core.Message, int) {
 	if keepResults < 0 {
 		keepResults = 0
@@ -224,7 +211,6 @@ func Microcompact(messages []core.Message, keepResults int) ([]core.Message, int
 	return out, changed
 }
 
-// Summary is the result of a summary compaction.
 type Summary struct {
 	Text string
 	// Messages is the compacted history: a system summary followed by the

@@ -7,13 +7,12 @@ import (
 )
 
 // oklch is a perceptual color: lightness 0..1, chroma 0..~0.4, hue in degrees.
-// Seeds arrive as sRGB, are converted here for scale generation, and converted
-// back so every token stays an ordinary ui.Color.
+// Seeds arrive as sRGB and every token is converted back to an ordinary
+// ui.Color.
 type oklch struct {
 	L, C, H float64
 }
 
-// clamp01 bounds v into [0, 1].
 func clamp01(v float64) float64 {
 	if v < 0 {
 		return 0
@@ -24,7 +23,6 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-// srgbToOklch converts a ui.Color to OKLCH.
 func srgbToOklch(c ui.Color) oklch {
 	r := toLinear(float64(c.R) / 255)
 	g := toLinear(float64(c.G) / 255)
@@ -48,9 +46,8 @@ func srgbToOklch(c ui.Color) oklch {
 	return oklch{L: L, C: C, H: H}
 }
 
-// oklchToColor converts back to sRGB in gamut, clipping once at the end. The
-// clipping is what similar tools do; an out-of-gamut seed simply loses a
-// little chroma at the extremes of its scale.
+// oklchToColor converts back to sRGB, clipping once at the end; an
+// out-of-gamut seed simply loses a little chroma at the extremes of its scale.
 func oklchToColor(v oklch) ui.Color {
 	h := v.H * math.Pi / 180
 	a := v.C * math.Cos(h)
@@ -96,10 +93,9 @@ func cbrt(v float64) float64 {
 }
 
 // scaleLightness and scaleLightnessDark are the lightness curves of the
-// twelve-step scales. Light steps 1–2 are backgrounds, 3–5 interaction fills,
-// 6–8 borders, 9–10 solid fills, 11–12 text. Dark scales are designed
-// separately rather than inverted: backgrounds stay low, text stays high, and
-// the interaction fills sit between.
+// twelve-step scales. Light steps 1-2 are backgrounds, 3-5 interaction fills,
+// 6-8 borders, 9-10 solid fills, 11-12 text. Dark scales are designed
+// separately rather than inverted.
 func scaleLightness() [12]float64 {
 	return [12]float64{
 		0.995, 0.982, 0.963, 0.944, 0.924, 0.905, 0.874, 0.825,
@@ -123,8 +119,6 @@ func scaleChroma() [12]float64 {
 	}
 }
 
-// makeScale derives a twelve-step scale from seed. A neutral seed produces the
-// gray scale; an accent seed a hue's.
 func makeScale(seed oklch, dark bool, maxChroma float64) [12]ui.Color {
 	var out [12]ui.Color
 	lightness := scaleLightness()
@@ -169,8 +163,8 @@ func contrastRatio(a, b ui.Color) float64 {
 }
 
 // ensureContrast moves fg along the lightness axis toward black or white until
-// it reaches ratio against bg, measuring translucent colors as they appear when
-// drawn over bg. It preserves alpha in the returned color; the caller decides
+// it reaches ratio against bg, measuring translucent colors as they appear
+// over bg. Alpha is preserved in the returned color; the caller decides
 // whether to keep transparency.
 func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 	measure := func(c ui.Color) float64 { return contrastRatio(over(c, bg), bg) }

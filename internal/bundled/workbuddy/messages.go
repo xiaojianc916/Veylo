@@ -3,8 +3,8 @@ package workbuddy
 // Message keys the service stores and the page translates.
 //
 // Stored rows keep the key instead of a sentence, so switching the app's
-// language does not require re-reading every account, and an old row that holds
-// plain text still renders: the page shows an unknown key as it is.
+// language needs no re-read of every account; an old row that holds plain text
+// still renders, since the page shows an unknown key as it is.
 const (
 	msgNeedSignIn        = "wbMsgNeedSignIn"
 	msgAccountRestricted = "wbMsgAccountRestricted"

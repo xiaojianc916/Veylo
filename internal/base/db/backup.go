@@ -12,9 +12,9 @@ import (
 	"veylo/internal/kit/fsx"
 )
 
-// Backup copies the database to dir as backups/veylo-<time>.db and keeps
-// the newest keep files. It uses VACUUM INTO, which produces a consistent
-// single-file snapshot without stopping writers for long.
+// Backup copies the database to dir as veylo-<time>.db and keeps the newest
+// keep files. VACUUM INTO gives a consistent single-file snapshot without
+// stopping writers for long.
 func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
 	if d.readOnly {
 		return "", fmt.Errorf("db: backup of a read-only database")
@@ -39,7 +39,6 @@ func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
 	return dst, nil
 }
 
-// pruneBackups removes all but the newest keep backups in dir.
 func pruneBackups(dir string, keep int) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

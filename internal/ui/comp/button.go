@@ -19,7 +19,6 @@ const (
 	Danger
 )
 
-// Size is a control size.
 type Size uint8
 
 const (
@@ -40,11 +39,9 @@ type ButtonProps struct {
 	// A11yName names a button whose label is empty, which is required for icon
 	// buttons and reported in development builds.
 	A11yName string
-	// Grow makes the button fill its row.
-	Grow bool
+	Grow     bool
 }
 
-// Button builds a button and reports whether it was clicked this frame.
 func Button(c *ui.Context, p ButtonProps) ui.Element {
 	t := theme.T(c)
 	labelStyle, height, pad, iconSize := buttonMetrics(t, p.Size)
@@ -90,8 +87,6 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 // value here stops a button size change from resizing its icon.
 const buttonIconSize float32 = 15
 
-// buttonMetrics returns the text style, height, horizontal padding and icon
-// size for a control size.
 func buttonMetrics(t *token.Set, s Size) (token.TextStyle, float32, float32, float32) {
 	switch s {
 	case SizeSM:
@@ -153,7 +148,6 @@ func buttonStyle(t *token.Set, v Variant, s State) style {
 	return out
 }
 
-// IconButtonProps configures IconButton.
 type IconButtonProps struct {
 	Icon     icon.Name
 	Size     Size
@@ -163,8 +157,8 @@ type IconButtonProps struct {
 	A11yName string
 }
 
-// IconButton is a square icon-only button. Its glyph stays at the 16 DIP
-// standard at every hit-area size, as the shell's icon controls always did.
+// IconButton is a square icon-only button. Its glyph stays at the fixed icon
+// size at every hit-area size.
 func IconButton(c *ui.Context, p IconButtonProps) ui.Element {
 	t := theme.T(c)
 	_, height, _, _ := buttonMetrics(t, p.Size)

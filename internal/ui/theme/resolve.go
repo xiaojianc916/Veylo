@@ -55,7 +55,6 @@ type Resolved struct {
 	Warnings []string
 }
 
-// Resolver resolves Inputs to Resolved and caches the last few results.
 type Resolver struct {
 	reg *Registry
 
@@ -68,7 +67,6 @@ type Resolver struct {
 // theme previews) count too.
 const CacheSize = 8
 
-// NewResolver returns a resolver over reg.
 func NewResolver(reg *Registry) *Resolver {
 	return &Resolver{reg: reg, cache: map[string]*Resolved{}}
 }
@@ -170,7 +168,6 @@ func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 	}
 }
 
-// appearanceFor applies Mode over the system appearance.
 func appearanceFor(in Inputs) token.Appearance {
 	switch in.Mode {
 	case ModeLight:
@@ -184,7 +181,6 @@ func appearanceFor(in Inputs) token.Appearance {
 	return token.Light
 }
 
-// highContrast combines the settings override with the desktop preference.
 func highContrast(in Inputs) bool {
 	switch in.HighContrast {
 	case HCOn:
@@ -242,7 +238,6 @@ func applyReduceMotion(s *token.Set, reduce bool) {
 	s.Motion.Slow = 0
 }
 
-// applyReduceTransparency composites translucency onto the surfaces behind it.
 func applyReduceTransparency(s *token.Set, reduce bool) {
 	if !reduce {
 		return

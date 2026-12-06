@@ -39,8 +39,8 @@ func memorySchema() json.RawMessage {
 }
 
 // memoryTool is the write half of the memory system: the prompt carries the
-// index, and detailed notes are read or written here. Writes also rebuild the
-// index so the next turn can find the note.
+// index, and notes are read or written here. Writes rebuild the index so the
+// next turn can find the note.
 type memoryTool struct{}
 
 func (memoryTool) Spec() tool.Spec { return memorySpec() }
@@ -118,8 +118,6 @@ func (memoryTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	return tool.ErrorResult("action must be read, write or list"), nil
 }
 
-// memoryLocation validates action-specific arguments and returns the scope and
-// canonical note name.
 func memoryLocation(env tool.Env, m map[string]any) (string, string, error) {
 	scope := strings.ToLower(strings.TrimSpace(stringArg(m, "scope")))
 	if scope == "" {
@@ -144,8 +142,8 @@ func memoryLocation(env tool.Env, m map[string]any) (string, string, error) {
 	return scope, name, nil
 }
 
-// memoryName rejects anything that could escape the memory directory. Names
-// are flat: no separators, no parent references, .md appended when missing.
+// memoryName rejects anything that could escape the memory directory; names are
+// flat, with no separators or parent references.
 func memoryName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {

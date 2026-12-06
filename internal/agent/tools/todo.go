@@ -73,7 +73,6 @@ func (todoTool) Run(_ context.Context, _ tool.Env, call tool.Call, _ tool.Plan) 
 	return tool.TextResult(b.String()), nil
 }
 
-// parseTodos validates the list shape.
 func parseTodos(raw json.RawMessage) ([]core.TodoItem, error) {
 	var args struct {
 		Todos []core.TodoItem `json:"todos"`

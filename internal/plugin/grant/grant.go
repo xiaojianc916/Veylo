@@ -1,9 +1,7 @@
-// Package grant records plugin permission consent.
-//
-// Consent is per plugin and per version. An update that asks for permissions
-// the user has not approved yet is not run: the old version keeps working until
-// the user agrees (plan §6.5). The store keeps the approved set as data, so the
-// diff is a set operation and not a string comparison.
+// Package grant records plugin permission consent, per plugin and per version.
+// An update that asks for permissions the user has not approved is not run: the
+// old version keeps working until the user agrees (plan §6.5). The approved set
+// is stored as data, so the diff is a set operation, not a string comparison.
 package grant
 
 import (
@@ -21,7 +19,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this package's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -40,7 +37,6 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Grant is one plugin's consent.
 type Grant struct {
 	PluginID    string
 	Version     string
@@ -48,13 +44,12 @@ type Grant struct {
 	GrantedAt   time.Time
 }
 
-// Store persists consent.
 type Store struct {
 	db    *db.DB
 	clock clock.Clock
 }
 
-// New returns a store. A nil clock uses wall time.
+// New returns a store; a nil clock uses wall time.
 func New(d *db.DB, c clock.Clock) *Store {
 	if c == nil {
 		c = clock.Real{}
@@ -63,8 +58,8 @@ func New(d *db.DB, c clock.Clock) *Store {
 }
 
 // Approve records consent for a version and its permission set, replacing any
-// earlier row. Approving a smaller set is how a user revokes a permission the
-// plugin no longer needs.
+// earlier row. Approving a smaller set revokes permissions the plugin no longer
+// needs.
 func (s *Store) Approve(ctx context.Context, pluginID, version string, permissions []string) error {
 	if pluginID == "" {
 		return errors.New("grant: empty plugin id")
@@ -84,7 +79,6 @@ func (s *Store) Approve(ctx context.Context, pluginID, version string, permissio
 	return err
 }
 
-// Get returns a plugin's consent, if any.
 func (s *Store) Get(ctx context.Context, pluginID string) (Grant, bool, error) {
 	var (
 		g       Grant
@@ -107,9 +101,8 @@ func (s *Store) Get(ctx context.Context, pluginID string) (Grant, bool, error) {
 	return g, true, nil
 }
 
-// Pending returns the permissions of a candidate version that the user has not
-// approved yet, in the order the manifest declared them. An empty result means
-// the new version may run.
+// Pending returns the candidate version's permissions the user has not approved
+// yet, in manifest order; an empty result means the new version may run.
 func (s *Store) Pending(ctx context.Context, pluginID, version string, permissions []string) ([]string, error) {
 	g, ok, err := s.Get(ctx, pluginID)
 	if err != nil {
@@ -131,13 +124,12 @@ func (s *Store) Pending(ctx context.Context, pluginID, version string, permissio
 	return out, nil
 }
 
-// Revoke removes consent, which an uninstall does so a reinstall asks again.
+// Revoke removes consent, as an uninstall does, so a reinstall asks again.
 func (s *Store) Revoke(ctx context.Context, pluginID string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM plugin_grants WHERE plugin_id = ?`, pluginID)
 	return err
 }
 
-// All returns every consent, for the management page.
 func (s *Store) All(ctx context.Context) ([]Grant, error) {
 	rows, err := s.db.Read().QueryContext(ctx,
 		`SELECT plugin_id, version, permissions, granted_at FROM plugin_grants ORDER BY plugin_id`)
@@ -164,7 +156,6 @@ func (s *Store) All(ctx context.Context) ([]Grant, error) {
 	return out, rows.Err()
 }
 
-// dedup removes duplicates while keeping the manifest's order.
 func dedup(list []string) []string {
 	seen := make(map[string]bool, len(list))
 	out := make([]string, 0, len(list))

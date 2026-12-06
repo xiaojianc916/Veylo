@@ -1,10 +1,8 @@
 // Package manifest parses and validates a plugin package's plugin.json.
 //
-// It is pure data: parsing never executes plugin code, so a plugin's
-// contributions (tools, commands, panels, settings, skills, agents, themes) are
-// known before its wasm module is loaded. That is what lets the host list a
-// plugin without activating it, and what makes a manifest a reviewable artifact
-// at install time.
+// Parsing never executes plugin code, so a plugin's contributions are known
+// before its wasm module loads: the host can list a plugin without activating
+// it, and a manifest is a reviewable artifact at install time.
 package manifest
 
 import (
@@ -36,8 +34,7 @@ type Plugin struct {
 	Contributes Contributions `json:"contributes"`
 
 	// Dir is the plugin's directory. It is not part of the manifest.
-	Dir string `json:"-"`
-	// Perms are the parsed permissions.
+	Dir   string           `json:"-"`
 	Perms []api.Permission `json:"-"`
 	// Localized holds the per-language message tables, when the package ships
 	// locales/*.json.
@@ -64,7 +61,6 @@ type Contributions struct {
 	Hooks      []string             `json:"hooks,omitempty"`
 }
 
-// Tool is one tool the plugin implements.
 type Tool struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
@@ -83,7 +79,6 @@ type Access struct {
 	Mode string `json:"mode"` // read or write
 }
 
-// Command is one command the plugin adds to the command registry.
 type Command struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -110,9 +105,9 @@ type Setting struct {
 	Values      []string `json:"values,omitempty"`
 }
 
-// MCPServer is an MCP server the plugin declares. A server is started by the
-// host's MCP supervisor, so a manifest-only plugin can extend the model without
-// shipping wasm.
+// MCPServer is an MCP server the plugin declares. The host's MCP supervisor
+// starts it, so a manifest-only plugin can extend the model without shipping
+// wasm.
 type MCPServer struct {
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
@@ -135,7 +130,6 @@ type Options struct {
 	ValidateWhen func(string) error
 }
 
-// Load reads and validates <dir>/plugin.json.
 func Load(dir string, o Options) (*Plugin, error) {
 	data, err := os.ReadFile(filepath.Join(dir, FileName))
 	if err != nil {
@@ -390,7 +384,6 @@ func (p *Plugin) Validate(o Options) error {
 	return nil
 }
 
-// hasPerm reports whether the manifest asks for a permission.
 func (p *Plugin) hasPerm(perm string) bool {
 	for _, got := range p.Permissions {
 		if got == perm {
@@ -400,12 +393,11 @@ func (p *Plugin) hasPerm(perm string) bool {
 	return false
 }
 
-// Allows reports whether every wanted permission is granted by the manifest.
+// Allows reports whether the manifest grants perm.
 func (p *Plugin) Allows(perm string) bool {
 	return p.hasPerm(perm)
 }
 
-// AllowsHost reports whether a net permission covers host.
 func (p *Plugin) AllowsHost(host string) bool {
 	for _, perm := range p.Perms {
 		if perm.AllowsHost(host) {
@@ -415,7 +407,6 @@ func (p *Plugin) AllowsHost(host string) bool {
 	return false
 }
 
-// ToolSchema returns the parsed schema of a declared tool.
 func (p *Plugin) ToolSchema(name string) (json.RawMessage, error) {
 	for _, tool := range p.Contributes.Tools {
 		if tool.Name != name {
@@ -434,7 +425,6 @@ func (p *Plugin) ToolSchema(name string) (json.RawMessage, error) {
 	return nil, fmt.Errorf("plugin %s declares no tool %q", p.ID, name)
 }
 
-// ResourcePaths expands a contribution glob against the plugin directory.
 func (p *Plugin) ResourcePaths(pattern string) []string {
 	matches, err := filepath.Glob(filepath.Join(p.Dir, filepath.FromSlash(pattern)))
 	if err != nil {
@@ -452,9 +442,8 @@ func (p *Plugin) ResourcePaths(pattern string) []string {
 	return out
 }
 
-// localize resolves %key% through the package's message tables. The locale
-// chosen for the app is a UI concern; the host asks for a language and falls
-// back to the key's default.
+// localize resolves %key% through the package's message tables, falling back to
+// the key; choosing the app's locale is a UI concern.
 func (p *Plugin) localize(text string) string {
 	if len(text) < 2 || !strings.HasPrefix(text, "%") || !strings.HasSuffix(text, "%") {
 		return text
@@ -468,8 +457,8 @@ func (p *Plugin) localize(text string) string {
 	return key
 }
 
-// loadLocales reads locales/<lang>.json; a broken file is ignored because the
-// manifest's default text is always usable.
+// loadLocales ignores a broken file because the manifest's default text remains
+// usable.
 func loadLocales(dir string) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	matches, _ := filepath.Glob(filepath.Join(dir, "locales", "*.json"))
@@ -491,7 +480,7 @@ func loadLocales(dir string) map[string]map[string]string {
 	return out
 }
 
-// safeJoin joins a relative path to a root and refuses to escape it.
+// safeJoin joins rel to root, refusing absolute paths and escapes.
 func safeJoin(root, rel string) (string, error) {
 	if filepath.IsAbs(rel) {
 		return "", fmt.Errorf("path %q must be relative", rel)
@@ -504,7 +493,6 @@ func safeJoin(root, rel string) (string, error) {
 	return path, nil
 }
 
-// checkGlob rejects absolute and escaping resource globs.
 func checkGlob(pattern string) error {
 	if filepath.IsAbs(pattern) || strings.HasPrefix(pattern, "/") {
 		return fmt.Errorf("resource pattern %q must be relative", pattern)
@@ -526,9 +514,8 @@ func contains(list []string, want string) bool {
 	return false
 }
 
-// CheckWhen does the syntax check the manifest can do without importing the
-// slot registry; the host compiles the expression for real when it registers
-// the contribution.
+// CheckWhen does the syntax check possible without importing the slot registry;
+// the host compiles the expression when it registers the contribution.
 func CheckWhen(expr string) error {
 	for _, r := range expr {
 		switch {

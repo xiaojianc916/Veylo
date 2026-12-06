@@ -38,7 +38,6 @@ type Tracker interface {
 	Verify(ctx context.Context, call tool.Call, plan tool.Plan, env tool.Env) error
 }
 
-// Deps are the executor's collaborators.
 type Deps struct {
 	Hooks      *hook.Set
 	Interactor core.Interactor
@@ -57,7 +56,6 @@ type Deps struct {
 	Clock          interface{ Now() time.Time }
 }
 
-// Request is one batch.
 type Request struct {
 	Session core.SessionID
 	Turn    core.TurnID
@@ -71,7 +69,6 @@ type Request struct {
 	Headless bool
 }
 
-// Outcome is the settled result of one call.
 type Outcome struct {
 	Call     tool.Call
 	Plan     tool.Plan
@@ -84,10 +81,8 @@ type Outcome struct {
 	Denied bool
 }
 
-// Executor runs batches.
 type Executor struct{ deps Deps }
 
-// New returns an executor.
 func New(deps Deps) *Executor {
 	if deps.MaxParallel <= 0 {
 		deps.MaxParallel = 8
@@ -98,7 +93,6 @@ func New(deps Deps) *Executor {
 	return &Executor{deps: deps}
 }
 
-// prepared is one call after phase one.
 type prepared struct {
 	call     tool.Call
 	tool     tool.Tool
@@ -378,7 +372,6 @@ func (e *Executor) execute(ctx context.Context, req Request, preps []*prepared) 
 	}
 }
 
-// runOne executes one prepared call.
 func (e *Executor) runOne(ctx context.Context, req Request, p *prepared) {
 	// A file that changed while approval was pending invalidates the plan.
 	if e.deps.Changes != nil {
@@ -475,7 +468,6 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	return out
 }
 
-// trim turns an over-budget result into an artifact plus a summary.
 func (e *Executor) trim(ctx context.Context, call tool.Call, result tool.Result) tool.Result {
 	text := resultText(result)
 	if len(text) <= e.deps.MaxOutputBytes {
@@ -498,7 +490,6 @@ func (e *Executor) trim(ctx context.Context, call tool.Call, result tool.Result)
 	return result
 }
 
-// partition groups calls into waves where no two conflict.
 func partition(preps []*prepared) [][]*prepared {
 	var waves [][]*prepared
 	for _, p := range preps {
@@ -517,7 +508,6 @@ func partition(preps []*prepared) [][]*prepared {
 	return waves
 }
 
-// conflicts reports whether p conflicts with any call in wave.
 func conflicts(wave []*prepared, p *prepared) bool {
 	for _, other := range wave {
 		if accessesConflict(other.plan.Access, p.plan.Access) {

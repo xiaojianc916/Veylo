@@ -16,7 +16,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -43,7 +42,6 @@ const (
 	ScheduleDaily    Schedule = "daily"
 )
 
-// Job is one scheduled automation.
 type Job struct {
 	ID              string
 	Title           string
@@ -60,11 +58,9 @@ type Job struct {
 	CreatedAt       time.Time
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB *db.DB
-	// Threads starts the thread a job runs in. features/conversation
-	// implements it.
+	// Threads starts the thread a job runs in; features/conversation implements it.
 	Threads contract.ThreadStarter
 	// AutoRun starts the 30-second scheduler. Tests leave it false and call
 	// Tick.
@@ -75,7 +71,6 @@ type Deps struct {
 	Now func() time.Time
 }
 
-// Module owns scheduled jobs.
 type Module struct {
 	deps Deps
 
@@ -83,7 +78,6 @@ type Module struct {
 	cancel context.CancelFunc
 }
 
-// New returns the module.
 func New(deps Deps) *Module {
 	if deps.Now == nil {
 		deps.Now = time.Now
@@ -91,10 +85,8 @@ func New(deps Deps) *Module {
 	return &Module{deps: deps}
 }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "automation" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
 // Start schedules due jobs when AutoRun is set.
@@ -125,7 +117,6 @@ func (m *Module) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop cancels the scheduler.
 func (m *Module) Stop(context.Context) error {
 	m.mu.Lock()
 	cancel := m.cancel
@@ -178,7 +169,6 @@ func (m *Module) List(ctx context.Context) ([]Job, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// Get returns one job.
 func (m *Module) Get(ctx context.Context, id string) (Job, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, title, prompt, workspace, mode, schedule, interval_minutes, daily_time,
@@ -228,7 +218,6 @@ func (m *Module) Update(ctx context.Context, job Job) error {
 	return nil
 }
 
-// Delete removes a job.
 func (m *Module) Delete(ctx context.Context, id string) error {
 	if _, err := m.deps.DB.Write().ExecContext(ctx, `DELETE FROM automation_jobs WHERE id = ?`, id); err != nil {
 		return db.Classify(err)

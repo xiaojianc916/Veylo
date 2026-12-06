@@ -14,9 +14,8 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// refreshContributions reconciles the tool registry with the enabled plugins.
-// It removes tools that are no longer provided and adds new ones, then tells
-// the shell to refresh; the next turn freezes the new set.
+// refreshContributions reconciles the tool registry with the enabled plugins,
+// then tells the shell; the next turn freezes the new set.
 func (h *Host) refreshContributions() {
 	h.mu.RLock()
 	live := map[string]*manifest.Plugin{}
@@ -78,7 +77,6 @@ func ToolID(pluginID, name string) tool.ID {
 	return tool.ID("plugin/" + pluginID + "/" + name)
 }
 
-// Commands returns the commands of enabled plugins in ID order.
 func (h *Host) Commands() []Command {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -96,7 +94,7 @@ func (h *Host) Commands() []Command {
 	return out
 }
 
-// Panels returns the panel contributions of enabled plugins. The view maps the
+// Panels returns the panel contributions of enabled plugins; the view maps the
 // slot string onto the contract's slot ID.
 func (h *Host) Panels() []Panel {
 	h.mu.RLock()
@@ -191,17 +189,14 @@ func (h *Host) Settings() map[string]manifest.Setting {
 	return out
 }
 
-// SkillRoots returns the directories that hold plugin skills, deduplicated.
 func (h *Host) SkillRoots() []string {
 	return h.resourceRoots(func(m *manifest.Plugin) []string { return m.Contributes.Skills })
 }
 
-// AgentRoots returns the directories that hold plugin subagent definitions.
 func (h *Host) AgentRoots() []string {
 	return h.resourceRoots(func(m *manifest.Plugin) []string { return m.Contributes.Agents })
 }
 
-// ThemeFiles returns the theme files the enabled plugins ship.
 func (h *Host) ThemeFiles() []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -255,7 +250,6 @@ func (h *Host) resourceRoots(pick func(*manifest.Plugin) []string) []string {
 	return out
 }
 
-// effectsFromNames converts ABI effect names into the agent's bit set.
 func effectsFromNames(names []string) (tool.Effects, error) {
 	var out tool.Effects
 	for _, name := range names {
@@ -281,7 +275,6 @@ func effectsFromNames(names []string) (tool.Effects, error) {
 	return out, nil
 }
 
-// convertTargets maps ABI targets onto the agent's.
 func convertTargets(list []sdk.Target) []tool.Target {
 	out := make([]tool.Target, 0, len(list))
 	for _, t := range list {
@@ -302,7 +295,6 @@ func convertTargets(list []sdk.Target) []tool.Target {
 	return out
 }
 
-// convertAccess maps ABI access entries onto the agent's.
 func convertAccess(list []sdk.Access) []tool.Access {
 	out := make([]tool.Access, 0, len(list))
 	for _, a := range list {
@@ -315,7 +307,6 @@ func convertAccess(list []sdk.Access) []tool.Access {
 	return out
 }
 
-// convertArtifacts stores a result's artifacts and returns their references.
 func (h *Host) convertArtifacts(artifacts []sdk.Artifact) []core.ArtifactRef {
 	if h.deps.PutBlob == nil || len(artifacts) == 0 {
 		return nil
@@ -347,7 +338,6 @@ type MCPServer struct {
 	URL      string
 }
 
-// MCPServers returns the servers of enabled plugins, sorted by name.
 func (h *Host) MCPServers() []MCPServer {
 	h.mu.RLock()
 	defer h.mu.RUnlock()

@@ -15,7 +15,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Form is the profile editor's state.
 type Form struct {
 	ID            string
 	Name          string
@@ -31,7 +30,6 @@ type Form struct {
 	SchemaDialect string
 }
 
-// Model is the settings view state.
 type Model struct {
 	Profiles []models.Profile
 	ActiveID string
@@ -52,10 +50,8 @@ type Model struct {
 	OnDismiss func()
 }
 
-// Handles reports whether section is a models settings page.
 func Handles(section string) bool { return section == "providers" || section == "roles" }
 
-// Page renders the providers or roles page.
 func (m *Model) Page(c *ui.Context, section string) {
 	switch section {
 	case "roles":

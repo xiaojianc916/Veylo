@@ -33,7 +33,7 @@ import (
 )
 
 // initPlugins creates the plugin host and the MCP manager and declares the
-// plugin settings. It runs after the database and the settings registry exist
+// plugin settings. It must run after the database and settings registry exist
 // and before the registry freezes.
 func (a *App) initPlugins(database *db.Handle) {
 	a.pluginGrants = grant.New(database.DB, nil)
@@ -88,7 +88,6 @@ func (a *App) initPlugins(database *db.Handle) {
 	})
 }
 
-// startPlugins launches the file watcher and connects MCP servers.
 func (a *App) startPlugins(ctx context.Context) {
 	if a.plugins == nil {
 		return
@@ -98,7 +97,6 @@ func (a *App) startPlugins(ctx context.Context) {
 	a.mcp.Start()
 }
 
-// closePlugins stops the plugin host and every MCP server.
 func (a *App) closePlugins() {
 	if a.mcp != nil {
 		a.mcp.Close()
@@ -141,7 +139,6 @@ func (a *App) registerPluginSettings() error {
 	return nil
 }
 
-// pluginIDOfSetting returns the plugin ID a setting key belongs to.
 func pluginIDOfSetting(key string) string {
 	if i := strings.LastIndex(key, "."); i > 0 {
 		return key[:i]
@@ -149,7 +146,6 @@ func pluginIDOfSetting(key string) string {
 	return key
 }
 
-// pluginSettingValues returns the declared values of one plugin.
 func (a *App) pluginSettingValues(pluginID string) map[string]any {
 	if a.settingsStore == nil || a.settingsReg == nil {
 		return nil
@@ -167,7 +163,6 @@ func (a *App) pluginSettingValues(pluginID string) map[string]any {
 	return out
 }
 
-// pluginsChanged refreshes the surfaces that read the contribution set.
 func (a *App) pluginsChanged() {
 	if a.settingsReg != nil {
 		_ = a.registerPluginSettings()
@@ -182,7 +177,6 @@ func (a *App) pluginsChanged() {
 	})
 }
 
-// notify shows a desktop notification for a plugin.
 func (a *App) notify(title, body string) {
 	a.dispatch(func() {
 		if !mygo.NotificationsSupported() {
@@ -192,8 +186,8 @@ func (a *App) notify(title, body string) {
 	})
 }
 
-// pluginEmitted forwards a plugin-defined event to the log and to the other
-// plugins' listeners is the receiver's job, not the app's.
+// pluginEmitted logs a plugin-defined event with its payload truncated to
+// 4 KiB. Delivering it to other plugins is the receiver's job, not the app's.
 func (a *App) pluginEmitted(pluginID, name string, payload []byte) {
 	if len(payload) > 4<<10 {
 		payload = payload[:4<<10]
@@ -201,7 +195,6 @@ func (a *App) pluginEmitted(pluginID, name string, payload []byte) {
 	a.logger.Info("plugin event", "plugin", pluginID, "event", name, "payload", string(payload))
 }
 
-// pluginPanelInvalidated re-renders a panel after the plugin changed its data.
 func (a *App) pluginPanelInvalidated(pluginID, panel string) {
 	if a.pluginView != nil {
 		a.pluginView.Invalidate(pluginID, panel)
@@ -212,7 +205,6 @@ func (a *App) pluginPanelInvalidated(pluginID, panel string) {
 // pluginSource adapts the plugin host to the integrations management surface.
 type pluginSource struct{ a *App }
 
-// List implements integrations.PluginSource.
 func (s pluginSource) List() []integrations.Plugin {
 	if s.a.plugins == nil {
 		return nil
@@ -230,7 +222,6 @@ func (s pluginSource) List() []integrations.Plugin {
 	return out
 }
 
-// Dir implements integrations.PluginSource.
 func (s pluginSource) Dir() string {
 	if s.a.plugins == nil {
 		return ""
@@ -238,7 +229,6 @@ func (s pluginSource) Dir() string {
 	return s.a.plugins.Dir()
 }
 
-// SetEnabled implements integrations.PluginSource.
 func (s pluginSource) SetEnabled(id string, enabled bool) error {
 	if s.a.plugins == nil {
 		return errors.New("plugin host is unavailable")
@@ -246,7 +236,6 @@ func (s pluginSource) SetEnabled(id string, enabled bool) error {
 	return s.a.plugins.SetEnabled(id, enabled)
 }
 
-// Approve implements integrations.PluginSource.
 func (s pluginSource) Approve(ctx context.Context, id string) error {
 	if s.a.plugins == nil {
 		return errors.New("plugin host is unavailable")
@@ -258,7 +247,6 @@ func (s pluginSource) Approve(ctx context.Context, id string) error {
 	return nil
 }
 
-// Reload implements integrations.PluginSource.
 func (s pluginSource) Reload(id string) error {
 	if s.a.plugins == nil {
 		return errors.New("plugin host is unavailable")
@@ -266,7 +254,6 @@ func (s pluginSource) Reload(id string) error {
 	return s.a.plugins.Reload(id)
 }
 
-// ReloadAll implements integrations.PluginSource.
 func (s pluginSource) ReloadAll() {
 	if s.a.plugins != nil {
 		s.a.plugins.ReloadAll()
@@ -276,7 +263,6 @@ func (s pluginSource) ReloadAll() {
 // mcpStatus adapts the MCP manager to the integrations page.
 type mcpStatus struct{ a *App }
 
-// Status implements integrations.MCPStatusSource.
 func (s mcpStatus) Status() map[string]integrations.MCPStatus {
 	if s.a.mcp == nil {
 		return nil
@@ -321,8 +307,6 @@ func (a *App) syncMCPServers() {
 	a.mcp.SetServers(list)
 }
 
-// pluginResourceRoots returns the plugin skill directories for the
-// integrations discovery.
 func (a *App) pluginResourceRoots() []string {
 	if a.plugins == nil {
 		return nil
@@ -330,7 +314,6 @@ func (a *App) pluginResourceRoots() []string {
 	return a.plugins.SkillRoots()
 }
 
-// pluginAgentRoots returns the plugin subagent directories.
 func (a *App) pluginAgentRoots() []string {
 	if a.plugins == nil {
 		return nil
@@ -338,7 +321,6 @@ func (a *App) pluginAgentRoots() []string {
 	return a.plugins.AgentRoots()
 }
 
-// mcpPrompts returns the server prompts for the composer's slash commands.
 func (a *App) mcpPrompts() []mcp.Prompt {
 	if a.mcp == nil {
 		return nil
@@ -375,7 +357,6 @@ func (a *App) dispatchPluginEvents(events []core.SessionEvent) {
 	}
 }
 
-// publicEvent reports whether a session event is on the ABI's public list.
 func publicEvent(name string) bool {
 	for _, want := range sdk.PublicEvents {
 		if want == name {
@@ -386,9 +367,7 @@ func publicEvent(name string) bool {
 }
 
 // pluginSettingsBody renders the settings plugins declare at the end of the
-// plugins page. They are ordinary schema-generated settings: the generator
-// draws the rows and stores the values, and a change re-activates the plugins
-// so the new values apply.
+// plugins page; a change re-activates the plugins so the new values apply.
 func (a *App) pluginSettingsBody(c *ui.Context) {
 	if a.settingsReg == nil || a.settingsStore == nil {
 		return
@@ -412,7 +391,6 @@ func (a *App) pluginSettingsBody(c *ui.Context) {
 	a.pluginSettingsUI.Body(c, "plugins")
 }
 
-// approvePlugin grants a plugin's permissions and refreshes the page.
 func (a *App) approvePlugin(id string) {
 	if a.integrations == nil {
 		return
@@ -426,7 +404,6 @@ func (a *App) approvePlugin(id string) {
 	a.invalidate()
 }
 
-// pluginCommandItems returns the palette entries plugin commands add.
 func (a *App) pluginCommandItems() []command.Item {
 	if a.plugins == nil {
 		return nil
@@ -458,7 +435,6 @@ func (a *App) runPluginCommand(id string) {
 	}()
 }
 
-// syncPluginPanels lets the plugin view register the panels in the dock slot.
 func (a *App) syncPluginPanels() {
 	if a.plugins == nil || a.slots == nil || a.pluginView == nil {
 		return
@@ -470,7 +446,6 @@ func (a *App) syncPluginPanels() {
 // module.
 type pluginSessions struct{ a *App }
 
-// List implements pluginhost.Sessions.
 func (s pluginSessions) List(limit int) ([]sdk.SessionSummary, error) {
 	if s.a.conv == nil {
 		return nil, errors.New("conversation module is unavailable")
@@ -492,7 +467,6 @@ func (s pluginSessions) List(limit int) ([]sdk.SessionSummary, error) {
 	return out, nil
 }
 
-// Get implements pluginhost.Sessions.
 func (s pluginSessions) Get(id string) (*sdk.SessionGetResult, error) {
 	if s.a.conv == nil {
 		return nil, errors.New("conversation module is unavailable")
@@ -519,7 +493,6 @@ func (s pluginSessions) Get(id string) (*sdk.SessionGetResult, error) {
 	return out, nil
 }
 
-// Send implements pluginhost.Sessions.
 func (s pluginSessions) Send(req sdk.SessionSendRequest) (string, error) {
 	if s.a.conv == nil {
 		return "", errors.New("conversation module is unavailable")
@@ -541,7 +514,6 @@ func (s pluginSessions) Send(req sdk.SessionSendRequest) (string, error) {
 	return string(id), nil
 }
 
-// pluginMessageText flattens one message for a plugin.
 func pluginMessageText(msg core.Message) string {
 	var b strings.Builder
 	for _, part := range msg.Parts {

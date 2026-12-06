@@ -12,7 +12,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Profiles lists every configured profile.
 func (m *Module) Profiles(ctx context.Context) ([]Profile, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT id, name, family, base_url, model, context_window, max_output, temperature,
@@ -33,7 +32,6 @@ func (m *Module) Profiles(ctx context.Context) ([]Profile, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// Profile returns one profile by ID.
 func (m *Module) Profile(ctx context.Context, id string) (Profile, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, name, family, base_url, model, context_window, max_output, temperature,
@@ -65,7 +63,6 @@ func scanProfile(s scanner) (Profile, error) {
 	return p, nil
 }
 
-// Save inserts or updates a profile.
 func (m *Module) Save(ctx context.Context, p Profile) error {
 	if p.ID == "" || p.Name == "" || p.Model == "" {
 		return errs.Newf(errs.ErrInvalid, "profile needs ID, name and model")
@@ -153,7 +150,6 @@ func (m *Module) Delete(ctx context.Context, id string) error {
 	})
 }
 
-// SetRole assigns a profile to a role.
 func (m *Module) SetRole(ctx context.Context, role Role, id string) error {
 	if !role.Valid() {
 		return errs.Newf(errs.ErrInvalid, "unknown role %q", role)
@@ -164,7 +160,6 @@ func (m *Module) SetRole(ctx context.Context, role Role, id string) error {
 	return db.Classify(err)
 }
 
-// Resolve returns the profile for a role.
 func (m *Module) Resolve(ctx context.Context, role Role) (Profile, error) {
 	var id string
 	err := m.deps.DB.Read().QueryRowContext(ctx,
@@ -178,7 +173,7 @@ func (m *Module) Resolve(ctx context.Context, role Role) (Profile, error) {
 	return m.Profile(ctx, id)
 }
 
-// ActiveID returns the main role's profile ID, or "".
+// ActiveID returns the main role's profile ID, or "" when unset.
 func (m *Module) ActiveID(ctx context.Context) (string, error) {
 	var id string
 	err := m.deps.DB.Read().QueryRowContext(ctx,
@@ -206,7 +201,6 @@ func (m *Module) Provider(ctx context.Context, id string) (llm.Provider, llm.Mod
 	return m.buildProvider(p, key)
 }
 
-// Roles returns the current role-to-profile mapping.
 func (m *Module) Roles(ctx context.Context) (map[Role]string, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx, `SELECT role, profile_id FROM model_roles`)
 	if err != nil {

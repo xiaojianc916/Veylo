@@ -70,7 +70,6 @@ func (s *State) closeDockTab(id string) {
 	}
 }
 
-// Shell builds the window.
 type Shell struct {
 	Title    string
 	State    *State
@@ -103,7 +102,6 @@ type Shell struct {
 	dockAdd    bool
 }
 
-// View builds the window at the current route.
 func (s *Shell) View(c *ui.Context) {
 	if s.Slots == nil || s.Resolver == nil || s.State == nil || s.Router == nil {
 		return
@@ -186,7 +184,6 @@ func (s *Shell) chrome(c *ui.Context) {
 	})
 }
 
-// sidebar draws the sections, their footer and the footer overflow.
 func (s *Shell) sidebar(c *ui.Context) {
 	t := theme.T(c)
 	col := ui.Column(c).Width(SidebarWidth).FillHeight()
@@ -227,7 +224,6 @@ func (s *Shell) sidebar(c *ui.Context) {
 	})
 }
 
-// content draws the main card and, beside it, the dock.
 func (s *Shell) content(c *ui.Context) {
 	t := theme.T(c)
 	gapStart := float32(0)
@@ -264,7 +260,6 @@ func (s *Shell) content(c *ui.Context) {
 	}).Fill()
 }
 
-// mainCard draws the floating content card.
 func (s *Shell) mainCard(c *ui.Context, start, end float32) {
 	t := theme.T(c)
 	box := ui.Box(c).Grow(1).Padding(0, end, OuterGap, start)
@@ -307,10 +302,8 @@ func (s *Shell) page(c *ui.Context) {
 	})
 }
 
-// dock draws the auxiliary dock: a 40 DIP strip over the active pane, or the
-// launcher when the user has not opened a pane yet. The strip lists the panes
-// the user opened, not every pane the slots offer; the launcher and the add
-// menu are where panes come from.
+// dock draws the auxiliary dock. The strip lists the panes the user opened, not
+// every pane the slots offer; the launcher and the add menu supply panes.
 func (s *Shell) dock(c *ui.Context) {
 	panels := s.Slots.Contributions(contract.SlotDockPanel, s.currentContext())
 	byID := make(map[string]slot.Contribution, len(panels))
@@ -354,9 +347,8 @@ func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
 	}
 }
 
-// dockStrip draws the tab strip: the open tabs, the add and fullscreen
-// controls, and the dock's own toggle at the trailing edge. With no pane open
-// the strip holds only the toggle, above the launcher.
+// dockStrip draws the tab strip with the dock's own toggle at the trailing
+// edge; with no pane open the strip holds only the toggle.
 func (s *Shell) dockStrip(c *ui.Context, panels []slot.Contribution, byID map[string]slot.Contribution) {
 	t := theme.T(c)
 	strip := ui.Row(c).Height(DockTabsHeight).FillWidth().
@@ -385,8 +377,6 @@ func (s *Shell) dockStrip(c *ui.Context, panels []slot.Contribution, byID map[st
 	})
 }
 
-// dockTab is one open pane: icon and label, the active face, and a close
-// control that appears under the pointer.
 func (s *Shell) dockTab(c *ui.Context, index int, p slot.Contribution) {
 	t := theme.T(c)
 	title := tabLabel(p)
@@ -426,7 +416,6 @@ func (s *Shell) dockTab(c *ui.Context, index int, p slot.Contribution) {
 	})
 }
 
-// dockAddButton opens the add menu: the panes that are not open yet.
 func (s *Shell) dockAddButton(c *ui.Context, panels []slot.Contribution) {
 	t := theme.T(c)
 	btn := comp.IconButton(c, comp.IconButtonProps{
@@ -469,8 +458,6 @@ func (s *Shell) dockAddButton(c *ui.Context, panels []slot.Contribution) {
 	})
 }
 
-// dockFullscreenButton toggles the dock between the side card and the card
-// that takes the conversation's width.
 func (s *Shell) dockFullscreenButton(c *ui.Context) {
 	name := icon.Maximize2
 	label := locales.WbDockFullscreen()
@@ -486,7 +473,6 @@ func (s *Shell) dockFullscreenButton(c *ui.Context) {
 	}
 }
 
-// dockLauncher is the no-pane state: the centred column of 44 DIP offers.
 func (s *Shell) dockLauncher(c *ui.Context, panels []slot.Contribution) {
 	t := theme.T(c)
 	if len(panels) == 0 {
@@ -518,7 +504,6 @@ func (s *Shell) dockLauncher(c *ui.Context, panels []slot.Contribution) {
 	})
 }
 
-// openDockTab opens a pane the user chose and tells the app to load it.
 func (s *Shell) openDockTab(id string) {
 	s.State.OpenDockTab(id)
 	if s.OnDockTabOpen != nil {
@@ -527,7 +512,7 @@ func (s *Shell) openDockTab(id string) {
 }
 
 // dockIcon is the pane's icon, with the generic pane glyph as a fallback for a
-// contribution (a plugin, say) that names none.
+// contribution that names none (a plugin, say).
 func dockIcon(p slot.Contribution) icon.Name {
 	name := icon.Name(p.Icon)
 	if icon.SVG(name) == nil {
@@ -548,7 +533,6 @@ func tabLabel(c slot.Contribution) string {
 	return c.ID
 }
 
-// statusbar draws the leading and trailing status items.
 func (s *Shell) statusbar(c *ui.Context) {
 	t := theme.T(c)
 	items := s.Slots.Contributions(contract.SlotStatusbarItem, s.currentContext())

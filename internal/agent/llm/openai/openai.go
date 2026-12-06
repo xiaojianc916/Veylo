@@ -16,7 +16,6 @@ import (
 	"veylo/internal/agent/llm"
 )
 
-// Config configures the adapter.
 type Config struct {
 	// BaseURL is the API root, without a trailing slash.
 	BaseURL string
@@ -28,12 +27,10 @@ type Config struct {
 	Headers map[string]string
 }
 
-// Adapter implements llm.Provider.
 type Adapter struct {
 	cfg Config
 }
 
-// New returns an adapter.
 func New(cfg Config) *Adapter {
 	if cfg.HTTP == nil {
 		cfg.HTTP = &http.Client{Timeout: 10 * time.Minute}
@@ -42,13 +39,10 @@ func New(cfg Config) *Adapter {
 	return &Adapter{cfg: cfg}
 }
 
-// Family implements llm.Provider.
 func (a *Adapter) Family() llm.Family { return core.FamilyOpenAIChat }
 
-// Models implements llm.Provider.
 func (a *Adapter) Models(context.Context) ([]llm.ModelInfo, error) { return a.cfg.Models, nil }
 
-// Stream implements llm.Provider.
 func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, error) {
 	body := map[string]any{
 		"model":       req.Model,
@@ -107,9 +101,8 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body)}, nil
 }
 
-// errorFromBody turns a chat-completions error body into an APIError. The
-// OpenAI shape nests the sentence under error.message; servers that return
-// plain text keep it. Without this the turn's stored failure reason is the
+// errorFromBody turns a chat-completions error body into an APIError, preferring
+// the nested error.message; otherwise the stored failure reason would be the
 // whole JSON document, which the conversation then shows to the user.
 func errorFromBody(status int, body []byte) *llm.APIError {
 	message := strings.TrimSpace(string(body))
@@ -130,7 +123,6 @@ func errorFromBody(status int, body []byte) *llm.APIError {
 	}
 }
 
-// encodeMessages renders the conversation in chat-completions shape.
 func encodeMessages(req llm.Request) []map[string]any {
 	var out []map[string]any
 	if req.System != "" {
@@ -162,7 +154,8 @@ func encodeMessages(req llm.Request) []map[string]any {
 				msg["tool_calls"] = calls
 			}
 			out = append(out, msg)
-			// Tool results follow the assistant message they answer.
+			// chat-completions requires tool results after the assistant
+			// message that requested them.
 			for _, p := range m.Parts {
 				if p.Kind == core.PartToolResult && p.Result != nil {
 					out = append(out, map[string]any{
@@ -190,7 +183,6 @@ func resultText(r *core.ToolResult) string {
 	return b.String()
 }
 
-// stream decodes the SSE response.
 type stream struct {
 	body    io.ReadCloser
 	sse     *llm.SSEReader
@@ -225,7 +217,6 @@ type wireChunk struct {
 	} `json:"error"`
 }
 
-// Recv implements llm.Stream.
 func (s *stream) Recv() (llm.Chunk, error) {
 	for {
 		if len(s.pending) > 0 {
@@ -286,5 +277,4 @@ func (s *stream) Recv() (llm.Chunk, error) {
 	}
 }
 
-// Close implements llm.Stream.
 func (s *stream) Close() error { return s.body.Close() }

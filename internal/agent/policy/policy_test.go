@@ -12,10 +12,6 @@ func cmdTarget(argv ...string) tool.Target {
 	return tool.Target{Kind: tool.TargetCommand, Value: argv[0], Argv: argv}
 }
 
-func readPlan() tool.Plan {
-	return tool.Plan{Effects: tool.EffectRead}
-}
-
 func TestModeDefaults(t *testing.T) {
 	cases := []struct {
 		mode    policy.Mode

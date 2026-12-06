@@ -15,7 +15,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// integrationsNewPage renders one integrations settings page.
 func (a *App) integrationsNewPage(c *ui.Context, section string) {
 	if !a.renderIntegrationsPage(c, section) {
 		ui.Column(c).Fill().Center().Children(func() {
@@ -65,7 +64,6 @@ func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
 	return true
 }
 
-// ensureIntegrations loads a section once.
 func (a *App) ensureIntegrations(section string) {
 	if a.integrations == nil || a.intLoaded[section] || a.intLoading[section] {
 		return
@@ -73,7 +71,6 @@ func (a *App) ensureIntegrations(section string) {
 	a.reloadIntegrations(section)
 }
 
-// refreshIntegrations reloads a section even after it was loaded.
 func (a *App) refreshIntegrations(section string) {
 	if a.intLoading[section] {
 		return
@@ -107,7 +104,6 @@ func (a *App) reloadIntegrations(section string) {
 	}()
 }
 
-// loadIntegrations reads a section and returns the UI-thread assignment.
 func (a *App) loadIntegrations(section, workspace string) (func(), error) {
 	switch section {
 	case "plugins":

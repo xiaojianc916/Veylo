@@ -34,8 +34,8 @@ var (
 	ErrReadOnly = errors.New("read only")
 )
 
-// E annotates err with context. When err is nil it returns nil, so call sites
-// can use it in the last return position without a nil check:
+// E annotates err with context. It returns nil for a nil err, so call sites can
+// use it in the last return position without a nil check:
 //
 //	return errs.E(err, "blob %s", ref)
 func E(err error, format string, args ...any) error {
@@ -55,5 +55,4 @@ func Newf(class error, format string, args ...any) error {
 // Is is errors.Is, re-exported so call sites only import this package.
 func Is(err, target error) bool { return errors.Is(err, target) }
 
-// As is errors.As.
 func As(err error, target any) bool { return errors.As(err, target) }

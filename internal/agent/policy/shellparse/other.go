@@ -6,9 +6,8 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// analyzePowerShell is the conservative fallback analyzer. A PowerShell AST
-// helper process is the preferred path; until it is verified on every target
-// platform, anything that can hide code is marked Dynamic.
+// analyzePowerShell is conservative: anything that can hide code is marked
+// Dynamic until a real PowerShell AST parser is verified on every platform.
 func analyzePowerShell(script string) Result {
 	var r Result
 	lower := strings.ToLower(script)
@@ -43,8 +42,7 @@ func analyzePowerShell(script string) Result {
 	return r
 }
 
-// normalizePSCommand lowercases and expands common aliases, so rules written
-// either way match.
+// normalizePSCommand expands common aliases, so rules written either way match.
 func normalizePSCommand(name string) string {
 	switch strings.ToLower(name) {
 	case "ls", "dir", "gci":
@@ -75,7 +73,6 @@ func isReadOnlyCmdlet(name string) bool {
 	return false
 }
 
-// splitCommands splits a script on separators outside quotes.
 func splitCommands(script string, separators string) []string {
 	var out []string
 	var cur strings.Builder
@@ -105,7 +102,7 @@ func splitCommands(script string, separators string) []string {
 	return out
 }
 
-// splitFields splits on whitespace outside quotes and removes the quotes.
+// splitFields splits on unquoted whitespace, dropping the quote characters.
 func splitFields(s string) []string {
 	var out []string
 	var cur strings.Builder
@@ -162,7 +159,6 @@ func analyzeCmd(script string) Result {
 	return r
 }
 
-// isReadOnlyCmd classifies the handful of read-only cmd builtins.
 func isReadOnlyCmd(name string) bool {
 	switch strings.ToLower(name) {
 	case "dir", "type", "echo", "where", "ver", "vol", "findstr", "more":

@@ -10,8 +10,8 @@ import (
 )
 
 // PaletteItems converts the enabled commands into the palette's item shape.
-// Disabled commands are omitted entirely: a command that cannot run in this
-// context should not appear greyed out in a palette.
+// Disabled commands are omitted: one that cannot run in this context should not
+// appear greyed out in a palette.
 func (r *Registry) PaletteItems(ctx slot.Context) []icommand.Item {
 	cmds := r.Available(ctx)
 	out := make([]icommand.Item, 0, len(cmds))
@@ -42,7 +42,6 @@ func Palette(c *ui.Context, r *Registry, ctx slot.Context, st *icommand.State) (
 	return cmd, true
 }
 
-// parseAccelerator turns "CmdOrCtrl+Shift+P" into mygo's modifiers and key.
 func parseAccelerator(accel string) (ui.Modifiers, ui.Key, bool) {
 	var mods ui.Modifiers
 	var key ui.Key
@@ -69,7 +68,6 @@ func parseAccelerator(accel string) (ui.Modifiers, ui.Key, bool) {
 	return mods, key, found
 }
 
-// keyFor maps an accelerator's final token to a mygo key.
 func keyFor(token string) (ui.Key, bool) {
 	upper := strings.ToUpper(strings.TrimSpace(token))
 	if len(upper) == 1 {

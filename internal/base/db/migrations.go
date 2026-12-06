@@ -11,9 +11,9 @@ import (
 	"veylo/internal/kit/jsonx"
 )
 
-// Migration is one versioned statement group owned by a module. Modules
-// number their own versions from 1; the migrator applies them in module order
-// and version order, so adding a module never renumbers another's history.
+// Migration is one versioned statement group owned by a module. Modules number
+// their own versions from 1; the migrator applies module order then version
+// order, so adding a module never renumbers another's history.
 type Migration struct {
 	Module  string // owns the tables; also the schema_migrations namespace
 	Version int    // starts at 1, increases by one
@@ -21,12 +21,10 @@ type Migration struct {
 	SQL     string // one or more statements, applied in a transaction
 }
 
-// Valid reports whether the migration is complete enough to apply.
 func (m Migration) Valid() bool {
 	return m.Module != "" && m.Version > 0 && m.SQL != ""
 }
 
-// Migrator applies module migrations to a database.
 type Migrator struct {
 	db   *DB
 	mods []Migration
@@ -92,7 +90,6 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 	return nil
 }
 
-// applied returns the versions already applied per module.
 func (m *Migrator) applied(ctx context.Context) (map[string]map[int]bool, error) {
 	rows, err := m.db.read.QueryContext(ctx, `SELECT module, version FROM schema_migrations`)
 	if err != nil {
@@ -114,9 +111,8 @@ func (m *Migrator) applied(ctx context.Context) (map[string]map[int]bool, error)
 	return out, Classify(rows.Err())
 }
 
-// Pending returns the migrations this build has that the database does not.
-// It returns an empty slice when the database is already current, and the full
-// list on a fresh database.
+// Pending returns the migrations this build has that the database does not: an
+// empty slice when current, everything on a fresh database.
 func (m *Migrator) Pending(ctx context.Context) ([]Migration, error) {
 	if err := m.ensureMeta(ctx); err != nil {
 		return nil, err
@@ -159,9 +155,9 @@ func (m *Migrator) NewerModules(ctx context.Context) (map[string]int, error) {
 	return out, nil
 }
 
-// Migrate applies pending migrations. Before the first one it calls backup
-// with the number of migrations about to run; a nil backup skips the copy
-// (tests do this; the app always passes one).
+// Migrate applies pending migrations. Before the first one it calls backup with
+// the number about to run; a nil backup skips the copy (tests do this; the app
+// always passes one).
 func (m *Migrator) Migrate(ctx context.Context, backup func(pending int) error) (applied []Migration, err error) {
 	pending, err := m.Pending(ctx)
 	if err != nil {

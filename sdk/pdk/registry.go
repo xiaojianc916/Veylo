@@ -18,16 +18,13 @@ type Context struct {
 	Settings  map[string]any `json:"settings,omitempty"`
 }
 
-// ToolHandler runs one tool call.
 type ToolHandler func(ctx Context, args json.RawMessage) (*api.ToolCallResult, error)
 
 // ToolPlanHandler declares a call's side effects before it runs.
 type ToolPlanHandler func(ctx Context, args json.RawMessage) (*api.ToolPlanResult, error)
 
-// CommandHandler runs one command.
 type CommandHandler func(ctx Context) (*api.CommandRunResult, error)
 
-// PanelHandler renders a panel.
 type PanelHandler func(ctx Context, req api.PanelRenderRequest) (*api.PanelResult, error)
 
 // PanelActionHandler answers a click inside a panel. It returns the raw JSON
@@ -35,10 +32,8 @@ type PanelHandler func(ctx Context, req api.PanelRenderRequest) (*api.PanelResul
 // require it.
 type PanelActionHandler func(ctx Context, req api.PanelActionRequest) ([]byte, error)
 
-// HookHandler answers one lifecycle hook.
 type HookHandler func(ctx Context, req api.HookRequest) (*api.HookResult, error)
 
-// EventHandler receives one public event.
 type EventHandler func(ctx Context, req api.EventRequest) error
 
 // Reg is the value a registration call returns, so a plugin can register from
@@ -84,7 +79,6 @@ func OnDeactivate(fn func(Context) error) *Reg {
 	return &Reg{fn: api.FnDeactivate}
 }
 
-// OnTool registers a tool implementation under its manifest name.
 func OnTool(name string, fn ToolHandler) *Reg {
 	registry.mu.Lock()
 	registry.tools[name] = fn
@@ -101,7 +95,6 @@ func OnToolPlan(name string, fn ToolPlanHandler) *Reg {
 	return &Reg{fn: api.FnToolPlan}
 }
 
-// OnCommand registers a command implementation by its manifest ID.
 func OnCommand(id string, fn CommandHandler) *Reg {
 	registry.mu.Lock()
 	registry.commands[id] = fn
@@ -109,7 +102,6 @@ func OnCommand(id string, fn CommandHandler) *Reg {
 	return &Reg{fn: api.FnCommandRun}
 }
 
-// OnPanel registers a panel renderer by its declared panel ID.
 func OnPanel(id string, fn PanelHandler) *Reg {
 	registry.mu.Lock()
 	registry.panels[id] = fn
@@ -117,7 +109,6 @@ func OnPanel(id string, fn PanelHandler) *Reg {
 	return &Reg{fn: api.FnPanelRender}
 }
 
-// OnPanelAction registers the action handler of a panel.
 func OnPanelAction(id string, fn PanelActionHandler) *Reg {
 	registry.mu.Lock()
 	registry.actions[id] = fn
@@ -133,7 +124,6 @@ func OnHook(event string, fn HookHandler) *Reg {
 	return &Reg{fn: api.FnHook}
 }
 
-// OnEvent subscribes to a public agent event by name.
 func OnEvent(name string, fn EventHandler) *Reg {
 	registry.mu.Lock()
 	registry.events[name] = append(registry.events[name], fn)

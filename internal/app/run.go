@@ -23,10 +23,8 @@ type RunOptions struct {
 }
 
 // Run is the composition root's entry point: it takes the single-instance
-// lock, resolves the data directory, opens logging, constructs the app and the
-// window, and runs the event loop until quit.
-//
-// It returns the process exit code.
+// lock, resolves the data directory, opens logging, runs the event loop until
+// quit, and returns the process exit code.
 func Run(ctx context.Context, opts RunOptions) int {
 	// One database, one writer. A second launch hands its arguments to the
 	// first instance and exits before touching anything.

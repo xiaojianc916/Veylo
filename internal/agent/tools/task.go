@@ -34,8 +34,8 @@ func taskSchema() json.RawMessage {
 }
 
 // taskTool spawns a child session. The spawner is supplied by the composition
-// root through the environment: the agent library never knows how sessions
-// are stored or which models a deployment has.
+// root through the environment, so the agent library never learns how sessions
+// are stored.
 type taskTool struct{}
 
 func (taskTool) Spec() tool.Spec { return taskSpec() }
@@ -91,7 +91,6 @@ func (taskTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	return tool.TextResult(fmt.Sprintf("Subagent %q report:\n%s", agentName, report)), nil
 }
 
-// partsText joins the text parts of a result.
 func partsText(parts []core.Part) string {
 	var b strings.Builder
 	for _, p := range parts {

@@ -3,7 +3,7 @@ package app
 import "github.com/egoist/mygo/ui"
 
 // Icons are Lucide-style SVG paths embedded in the binary. MyGo paints them
-// in the current text color, so the same icon works in every theme.
+// in the current text color, so one icon works in every theme.
 func icons() map[string]*ui.SVG {
 	return map[string]*ui.SVG{
 		"plus":           svgIcon(`<path d="M12 5v14M5 12h14"/>`),

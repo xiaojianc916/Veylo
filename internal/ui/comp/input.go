@@ -6,7 +6,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// InputProps configures Input.
 type InputProps struct {
 	Value       *string
 	Placeholder string
@@ -17,7 +16,6 @@ type InputProps struct {
 	A11yName string
 }
 
-// Input is a single-line text field.
 func Input(c *ui.Context, p InputProps) ui.Element {
 	t := theme.T(c)
 	e := ui.TextInputBase(c, p.Value)
@@ -53,7 +51,6 @@ func Input(c *ui.Context, p InputProps) ui.Element {
 	return e
 }
 
-// TextAreaProps configures TextArea.
 type TextAreaProps struct {
 	Value       *string
 	Placeholder string
@@ -65,7 +62,6 @@ type TextAreaProps struct {
 	Bare bool
 }
 
-// TextArea is a multi-line text field.
 func TextArea(c *ui.Context, p TextAreaProps) ui.Element {
 	t := theme.T(c)
 	min := p.MinHeight
@@ -94,7 +90,6 @@ func TextArea(c *ui.Context, p TextAreaProps) ui.Element {
 	return e
 }
 
-// SwitchProps configures Switch.
 type SwitchProps struct {
 	On       *bool
 	Disabled bool
@@ -114,14 +109,12 @@ func Switch(c *ui.Context, p SwitchProps) ui.Element {
 	return e
 }
 
-// CheckboxProps configures Checkbox.
 type CheckboxProps struct {
 	Checked  *bool
 	Label    string
 	Disabled bool
 }
 
-// Checkbox is a labeled check box.
 func Checkbox(c *ui.Context, p CheckboxProps) ui.Element {
 	t := theme.T(c)
 	e := ui.Checkbox(c, p.Checked, p.Label)
@@ -131,7 +124,6 @@ func Checkbox(c *ui.Context, p CheckboxProps) ui.Element {
 	return e.FontSize(t.Text.Body.Size).TextColor(t.Color.Fg.Default)
 }
 
-// RadioProps configures Radio.
 type RadioProps[T comparable] struct {
 	Selected *T
 	Value    T
@@ -139,7 +131,6 @@ type RadioProps[T comparable] struct {
 	Disabled bool
 }
 
-// Radio is one option of a radio group.
 func Radio[T comparable](c *ui.Context, p RadioProps[T]) ui.Element {
 	t := theme.T(c)
 	e := ui.Radio(c, p.Selected, p.Value, p.Label)
@@ -149,7 +140,6 @@ func Radio[T comparable](c *ui.Context, p RadioProps[T]) ui.Element {
 	return e.FontSize(t.Text.Body.Size).TextColor(t.Color.Fg.Default)
 }
 
-// SliderProps configures Slider.
 type SliderProps struct {
 	Value    *float64
 	Min, Max float64
@@ -157,7 +147,6 @@ type SliderProps struct {
 	A11yName string
 }
 
-// Slider is a value slider.
 func Slider(c *ui.Context, p SliderProps) ui.Element {
 	e := ui.Slider(c, p.Value, p.Min, p.Max)
 	if p.Disabled {
@@ -169,7 +158,6 @@ func Slider(c *ui.Context, p SliderProps) ui.Element {
 	return e
 }
 
-// SegmentedProps configures Segmented.
 type SegmentedProps struct {
 	Selected *int
 	Labels   []string
@@ -177,7 +165,6 @@ type SegmentedProps struct {
 	A11yName string
 }
 
-// Segmented is a row of mutually exclusive choices.
 func Segmented(c *ui.Context, p SegmentedProps) ui.Element {
 	t := theme.T(c)
 	e := ui.Segmented(c, p.Selected, p.Labels...)

@@ -1,15 +1,8 @@
-// Package secret keeps credentials out of the database and out of logs.
-//
-// A row stores only a reference, secret://<owner>/<name>. The value lives in
-// the OS keychain when it is small enough (mygo.Secrets, at most 2560 bytes,
-// the Windows Credential Manager's limit). Larger values are encrypted with a
-// random AES-256-GCM data key that itself lives in the keychain, which is the
-// pattern mygo documents for exactly this limit.
-//
-// When no keychain exists (Linux without a Secret Service), the store degrades
-// explicitly: values stay in memory for the session by default, or go to a
-// 0600 file only after the user consents, and the settings page keeps warning
-// about that file. A value is never encrypted with a key stored next to it.
+// Package secret keeps credentials out of the database and out of logs: rows hold
+// only secret://<owner>/<name> refs. Small values live in the OS keychain; larger
+// ones are AES-256-GCM encrypted under a random data key that itself lives in
+// the keychain. Without a keychain the store degrades explicitly to memory or,
+// after consent, a 0600 file, and never encrypts a value with a co-located key.
 package secret
 
 import (
@@ -33,7 +26,7 @@ import (
 )
 
 // Ref names one secret. The owner is a module or provider ("openai",
-// "acme.github") so that a plugin namespace cannot read another's secrets.
+// "acme.github") so one plugin namespace cannot read another's secrets.
 type Ref struct {
 	Owner string
 	Name  string
@@ -41,10 +34,8 @@ type Ref struct {
 
 func (r Ref) String() string { return "secret://" + r.Owner + "/" + r.Name }
 
-// Account returns the keychain account name.
 func (r Ref) Account() string { return r.Owner + "/" + r.Name }
 
-// Validate checks the shape a ref must have.
 func (r Ref) Validate() error {
 	if !validPart(r.Owner) || !validPart(r.Name) {
 		return errs.Newf(errs.ErrInvalid, "secret ref %q", r.String())
@@ -56,7 +47,6 @@ func validPart(s string) bool {
 	if len(s) == 0 || len(s) > 64 {
 		return false
 	}
-	// One lowercase namespace segment: letters, digits, dot, underscore, dash.
 	for i, c := range s {
 		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-' {
 			if i == 0 && (c == '.' || c == '_' || c == '-') {
@@ -69,7 +59,6 @@ func validPart(s string) bool {
 	return true
 }
 
-// Parse parses secret://owner/name.
 func Parse(s string) (Ref, error) {
 	const prefix = "secret://"
 	if !strings.HasPrefix(s, prefix) {
@@ -87,8 +76,8 @@ func Parse(s string) (Ref, error) {
 	return r, nil
 }
 
-// EnvName is the read-only environment override for a ref:
-// secret://openai/api_key reads VEYLO_OPENAI_API_KEY.
+// EnvName is the read-only environment override for a ref: secret://openai/api_key
+// reads VEYLO_OPENAI_API_KEY.
 func (r Ref) EnvName() string {
 	owner := envPart(r.Owner)
 	name := envPart(r.Name)
@@ -120,24 +109,20 @@ type Backend interface {
 	Delete(key string) error
 }
 
-// MemoryBackend is a Backend for tests and headless runs. It never touches the
-// OS keychain, which keeps unit tests from prompting for or writing real
-// credentials.
+// MemoryBackend is a Backend for tests and headless runs that never touches the
+// OS keychain, so unit tests neither prompt for nor write real credentials.
 type MemoryBackend struct {
 	mu          sync.Mutex
 	values      map[string][]byte
 	Unsupported bool
 }
 
-// NewMemoryBackend returns an empty backend.
 func NewMemoryBackend() *MemoryBackend {
 	return &MemoryBackend{values: map[string][]byte{}}
 }
 
-// Name implements Backend.
 func (m *MemoryBackend) Name() string { return "memory" }
 
-// Get implements Backend.
 func (m *MemoryBackend) Get(key string) ([]byte, error) {
 	if m.Unsupported {
 		return nil, errs.ErrUnsupported
@@ -151,7 +136,6 @@ func (m *MemoryBackend) Get(key string) ([]byte, error) {
 	return append([]byte(nil), v...), nil
 }
 
-// Set implements Backend.
 func (m *MemoryBackend) Set(key string, value []byte) error {
 	if m.Unsupported {
 		return errs.ErrUnsupported
@@ -162,7 +146,6 @@ func (m *MemoryBackend) Set(key string, value []byte) error {
 	return nil
 }
 
-// Delete implements Backend.
 func (m *MemoryBackend) Delete(key string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -170,7 +153,6 @@ func (m *MemoryBackend) Delete(key string) error {
 	return nil
 }
 
-// Fallback is what to do without a keychain.
 type Fallback uint8
 
 const (
@@ -181,7 +163,6 @@ const (
 	FallbackFile
 )
 
-// Mode reports where secrets are currently kept.
 type Mode string
 
 const (
@@ -190,7 +171,6 @@ const (
 	ModePlainFile Mode = "file (unencrypted)"
 )
 
-// Options configures Open.
 type Options struct {
 	// Service is the keychain service. Empty uses the app's identifier.
 	Service string
@@ -205,7 +185,6 @@ type Options struct {
 	Redactor *logx.Redactor
 }
 
-// Store is the credential store.
 type Store struct {
 	backend  Backend
 	dir      string
@@ -238,8 +217,8 @@ func Open(o Options) (*Store, error) {
 	return s, nil
 }
 
-// probe finds out whether the keychain works by reading the data key slot (or,
-// when a backend reports unsupported, by attempting a read). It never writes.
+// probe finds out whether the keychain works by reading the data key slot. It
+// never writes.
 func (s *Store) probe() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -274,10 +253,8 @@ func (s *Store) setWarningLocked() {
 	}
 }
 
-// Dir returns the directory holding encrypted and fallback files.
 func (s *Store) Dir() string { return s.dir }
 
-// Mode reports the backend in use.
 func (s *Store) Mode() Mode {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -299,9 +276,8 @@ func (s *Store) Warning() string {
 
 const dataKeyAccount = "veylo/data-key"
 
-// Get returns the value of ref. It checks, in order: the environment override,
-// an encrypted large-value file, the keychain, memory, and the consented
-// plaintext file.
+// Get returns the value of ref, checking in order: the environment override, an
+// encrypted file, memory, the keychain, then the consented plaintext file.
 func (s *Store) Get(ref Ref) ([]byte, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
@@ -353,7 +329,7 @@ func (s *Store) Get(ref Ref) ([]byte, error) {
 	return nil, errs.Newf(errs.ErrNotFound, "secret %s", ref)
 }
 
-// Set stores value for ref, choosing the right place for its size.
+// Set stores value for ref, choosing the backend by its size.
 func (s *Store) Set(ref Ref, value []byte) error {
 	if err := ref.Validate(); err != nil {
 		return err
@@ -406,7 +382,7 @@ func (s *Store) Set(ref Ref, value []byte) error {
 	return nil
 }
 
-// Delete removes every copy of ref.
+// Delete removes every copy of ref: memory, keychain, and both files.
 func (s *Store) Delete(ref Ref) error {
 	if err := ref.Validate(); err != nil {
 		return err
@@ -429,7 +405,6 @@ func (s *Store) Delete(ref Ref) error {
 	return first
 }
 
-// Exists reports whether any backend has a value for ref, without returning it.
 func (s *Store) Exists(ref Ref) bool {
 	if v, ok := os.LookupEnv(ref.EnvName()); ok && v != "" {
 		return true
@@ -470,7 +445,6 @@ func (s *Store) writePlain(ref Ref, value []byte) error {
 	return nil
 }
 
-// redact registers a served value with the shared redactor.
 func (s *Store) redact(v string) {
 	if s.redactor != nil {
 		s.redactor.Add(v)
@@ -564,7 +538,6 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// keychainBackend adapts mygo.Secrets.
 type keychainBackend struct{ secrets mygo.SecretsModule }
 
 func (k keychainBackend) Name() string { return "keychain" }

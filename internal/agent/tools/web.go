@@ -13,8 +13,8 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// maxFetchBytes is the hard cap on one response body. Larger pages are
-// truncated; the tool tells the model so rather than streaming forever.
+// maxFetchBytes caps one response body; larger pages are truncated and the
+// tool tells the model so rather than streaming forever.
 const maxFetchBytes = 256 << 10
 
 func fetchSpec() tool.Spec {

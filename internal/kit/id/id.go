@@ -1,9 +1,7 @@
-// Package id generates opaque identifiers shared by every module.
-//
-// An ID is 16 random bytes encoded as 26 lowercase base32 characters, so it
-// stores as plain text in SQLite and JSON, sorts arbitrarily, and never leaks
-// the kind of the row it names. Types that need their own identity alias
-// id.ID (for example contract.ThreadID) instead of defining a new string type.
+// Package id generates opaque identifiers shared by every module. An ID is 16
+// random bytes encoded as 26 lowercase base32 characters: it stores as plain
+// text in SQLite and JSON, sorts arbitrarily, and never leaks the row's kind.
+// Types needing their own identity alias id.ID instead of defining a new type.
 package id
 
 import (
@@ -23,7 +21,6 @@ func encoding() *base32.Encoding {
 	return base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
 }
 
-// decodedLen is the byte length of the value behind a well-formed ID.
 const decodedLen = 16
 
 // New returns a random ID. It panics only if the operating system cannot
@@ -55,13 +52,10 @@ func Parse(s string) (ID, error) {
 	return ID(s), nil
 }
 
-// IsZero reports whether i is the empty ID.
 func (i ID) IsZero() bool { return i == "" }
 
-// String returns the text form of i.
 func (i ID) String() string { return string(i) }
 
-// ErrEmpty is returned by Parse when the input is empty.
 var ErrEmpty = errors.New("kit/id: empty ID")
 
 // MustParse is Parse for IDs baked into code, such as fixture data.

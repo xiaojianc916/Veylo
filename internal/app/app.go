@@ -62,8 +62,8 @@ type Options struct {
 	// Redactor is shared with the credential store, which registers every
 	// value it serves so logs and events can strip it.
 	Redactor *logx.Redactor
-	// Keychain overrides the credential backend. Tests pass a memory backend so
-	// they never read or write the real OS keychain.
+	// Keychain overrides the credential backend; tests pass a memory backend so
+	// they never touch the real OS keychain.
 	Keychain secret.Backend
 }
 
@@ -82,7 +82,6 @@ type App struct {
 
 	secrets *secret.Store
 
-	// New architecture: conversation module, its runtime and the chat surface.
 	conv          *conversation.Module
 	convDB        *db.Handle
 	convBus       *bus.Bus
@@ -104,15 +103,12 @@ type App struct {
 	chatThreadID  string
 	chatWorkspace string
 
-	// The auxiliary dock beside the conversation card. Its state is the
-	// panel strip (which tabs are open, which one shows), and its width,
-	// full-screen flag and the panels' own drafts live beside it.
+	// The auxiliary dock beside the conversation card.
 	dockAsk       string
 	dockURL       string
 	dockPage      *mygo.WebView
 	titleMenuOpen bool
 
-	// Model profiles owned by features/models.
 	models        *models.Module
 	modelProfiles []models.Profile
 	modelRoles    map[models.Role]string
@@ -120,8 +116,8 @@ type App struct {
 	modelMenuOpen bool
 	modelSettings modelsettings.Model
 
-	// Preferences feature. Appearance values are cached because the shell
-	// resolves the theme every frame and must not read the database there.
+	// Appearance values are cached because the shell resolves the theme every
+	// frame and must not read the database there.
 	settingsReg      *setting.Registry
 	settingsStore    *setting.Store
 	pluginSettingsUI *settingsui.Builder
@@ -131,13 +127,11 @@ type App struct {
 	appearFollow     bool
 	appearLoaded     bool
 
-	// Automation feature.
 	autom       *automation.Module
 	autoView    automationview.Model
 	autoLoaded  bool
 	autoLoading bool
 
-	// Workspace feature.
 	wsMod          *workspace.Module
 	wsView         workspaceview.Model
 	wsWorkspace    workspace.Workspace
@@ -148,19 +142,16 @@ type App struct {
 	wsLoaded       bool
 	wsLoading      bool
 
-	// Plugin host, panel snapshots and MCP servers.
 	plugins      *pluginhost.Host
 	pluginView   *view.Model
 	mcp          *mcp.Manager
 	pluginGrants *grant.Store
 
-	// Integrations feature.
 	integrations *integrations.Module
 	intView      integrationsview.Model
 	intLoaded    map[string]bool
 	intLoading   map[string]bool
 
-	// Usage feature.
 	usageMod        *usage.Module
 	usageData       usageview.PageData
 	usageNewLoaded  bool
@@ -178,10 +169,8 @@ type App struct {
 	router *route.Router
 	win    *mygo.Window
 
-	// The shell's slot registry and its window state. Every region the plan
-	// calls a slot (route pages, settings pages, dock panels, sidebar sections)
-	// is served from here; the app registers what it owns and never keeps a
-	// parallel list.
+	// Every region is served from the slot registry; the app registers what it
+	// owns and never keeps a parallel list.
 	slots      *slot.Registry
 	shellState *shell.State
 	frame      *shell.Shell
@@ -201,9 +190,9 @@ type App struct {
 	postureOpen      bool
 	modelOpen        bool
 	// modelPane is the page the model popover shows: "band" (the effort rail)
-	// or "list" (the model choices), as Veylo's two-pane selector.
+	// or "list" (the model choices).
 	modelPane string
-	// modelEffortIdx is the rail's position, the index of the active model's
+	// modelEffortIdx is the rail's position: the index of the active model's
 	// effort in its levels.
 	modelEffortIdx float64
 
@@ -280,7 +269,6 @@ func New(opts Options) (*App, error) {
 // theme module needs a running main loop.
 func (a *App) ApplyTheme() { a.applyTheme() }
 
-// Store returns the app's store.
 func (a *App) Paths() platform.Paths { return a.paths }
 
 // AttachWindow binds the app to its window and sets the first title.
@@ -293,7 +281,6 @@ func (a *App) AttachWindow(win *mygo.Window) {
 	a.setTitle()
 }
 
-// StartBackground starts the plugin file watcher.
 func (a *App) StartBackground(ctx context.Context) {
 	var cancel context.CancelFunc
 	ctx, cancel = context.WithCancel(ctx)
@@ -305,7 +292,7 @@ func (a *App) StartBackground(ctx context.Context) {
 	a.startPlugins(ctx)
 }
 
-// Close stops runs, the watcher and the store.
+// Close stops background work and closes the database.
 func (a *App) Close() {
 	if a.closing != nil {
 		a.closing()
@@ -341,12 +328,8 @@ func (a *App) Close() {
 	}
 }
 
-// View returns the window content.
 func (a *App) View() func(c *ui.Context) { return a.view }
 
-// --- data loading -----------------------------------------------------------
-
-// ReloadThread reloads the open thread and its messages.
 func (a *App) setTitle() {
 	if a.win == nil {
 		return
@@ -358,7 +341,6 @@ func (a *App) setTitle() {
 	a.win.SetTitle(title)
 }
 
-// updateThread applies fn to the open thread and persists it.
 func (a *App) ForkThread(id string, seq int64) {
 	if a.conv == nil {
 		return
@@ -376,7 +358,6 @@ func (a *App) ForkThread(id string, seq int64) {
 	a.OpenChat(string(fork), true)
 }
 
-// SetThreadPinned toggles a thread's pin.
 func (a *App) SetThreadPinned(id string, pinned bool) {
 	if a.conv != nil {
 		_ = a.conv.SetPinned(context.Background(), contract.ThreadID(id), pinned)
@@ -385,7 +366,6 @@ func (a *App) SetThreadPinned(id string, pinned bool) {
 	a.invalidate()
 }
 
-// SetThreadArchived toggles a thread's archive flag.
 func (a *App) SetThreadArchived(id string, archived bool) {
 	if a.conv != nil {
 		_ = a.conv.SetArchived(context.Background(), contract.ThreadID(id), archived)
@@ -394,7 +374,6 @@ func (a *App) SetThreadArchived(id string, archived bool) {
 	a.invalidate()
 }
 
-// DeleteThread removes a thread and leaves its page.
 func (a *App) DeleteThread(id string) {
 	if a.conv != nil {
 		_ = a.conv.Delete(context.Background(), contract.ThreadID(id))
@@ -409,7 +388,6 @@ func (a *App) DeleteThread(id string) {
 	a.invalidate()
 }
 
-// RenameThread opens the rename dialog.
 func (a *App) RenameThread(id, current string) {
 	a.renameID = id
 	a.renameText = current
@@ -463,10 +441,8 @@ func (a *App) ChooseWorkspace() {
 
 func (a *App) OpenDataFolder() { _ = mygo.Shell.OpenPath(a.paths.Dir) }
 
-// OpenPluginsFolder opens the plugin directory.
 func (a *App) OpenPluginsFolder() { _ = mygo.Shell.OpenPath(a.paths.Plugins) }
 
-// ExportThread writes a thread as Markdown.
 func (a *App) ExportThread(id string) {
 	if a.win == nil || a.conv == nil {
 		return
@@ -508,9 +484,6 @@ func safeName(s string) string {
 	return s
 }
 
-// --- plugin bridge ----------------------------------------------------------
-
-// ListThreads implements plugins.Bridge.
 func (a *App) defaultWorkspace() string {
 	if a.chatThreadID != "" && a.chatWorkspace != "" {
 		return a.chatWorkspace
@@ -554,7 +527,6 @@ func baseName(p string) string {
 	return filepath.Base(p)
 }
 
-// invalidate asks the window to draw another frame.
 func (a *App) invalidate() {
 	if a.win != nil {
 		a.win.Invalidate()
@@ -572,5 +544,4 @@ func (a *App) dispatch(fn func()) {
 	a.pendingChatMu.Unlock()
 }
 
-// layoutPaths is the data-directory layout for this app instance.
 func layoutPaths(dataDir string) paths.Layout { return paths.New(dataDir) }

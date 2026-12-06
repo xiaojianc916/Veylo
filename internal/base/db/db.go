@@ -1,11 +1,9 @@
-// Package db owns the single SQLite database: opening it with the pragmas the
-// app relies on, a write connection plus a read pool, per-module migrations,
-// and the backup that runs before any migration.
+// Package db owns the single SQLite database: pragmas, one write connection plus
+// a read pool, per-module migrations, and the backup taken before any migration.
 //
-// WAL with synchronous=FULL is deliberate. Events are committed in batches
-// (see the session actor), so the durability cost is a few commits per second,
-// while a crash can never lose a tool.started event that the recovery rules
-// depend on.
+// WAL with synchronous=FULL is deliberate: events are committed in batches, so
+// durability costs a few commits per second while a crash cannot lose a
+// tool.started event that the recovery rules depend on.
 package db
 
 import (
@@ -25,12 +23,10 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Options configures Open.
 type Options struct {
-	// Path is the database file.
 	Path string
-	// BusyTimeout is how long a statement waits for the write lock. Zero
-	// means five seconds.
+	// BusyTimeout is how long a statement waits for the write lock. Zero means
+	// five seconds.
 	BusyTimeout time.Duration
 }
 
@@ -93,9 +89,9 @@ func openConn(path string, readPool bool, busy time.Duration, maxConns int) (*sq
 	return conn, nil
 }
 
-// OpenReadOnly opens an existing database for reading. It does not create the
-// file: a missing database is an error, because read-only mode exists for the
-// "newer schema" case where the data is already there.
+// OpenReadOnly opens an existing database for reading. A missing file is an
+// error: read-only mode exists for the "newer schema" case, where the data is
+// already there.
 func OpenReadOnly(ctx context.Context, o Options) (*DB, error) {
 	busy := o.BusyTimeout
 	if busy <= 0 {
@@ -121,22 +117,20 @@ func OpenReadOnly(ctx context.Context, o Options) (*DB, error) {
 	return &DB{path: o.Path, write: conn, read: conn, readOnly: true}, nil
 }
 
-// Path returns the database file.
 func (d *DB) Path() string { return d.path }
 
-// ReadOnly reports whether the database was opened for reading only, which
-// happens when its schema is newer than this build.
+// ReadOnly reports whether the database was opened read-only, which happens
+// when its schema is newer than this build.
 func (d *DB) ReadOnly() bool { return d.readOnly }
 
 // Write returns the write handle. Only the session actor and services may use
 // it; view code never does.
 func (d *DB) Write() *sql.DB { return d.write }
 
-// Read returns the read pool.
 func (d *DB) Read() *sql.DB { return d.read }
 
-// Tx runs fn in a write transaction, rolling back on error. It refuses to run
-// on a read-only database.
+// Tx runs fn in a write transaction, rolling back on error. On a read-only
+// database it returns errs.ErrReadOnly.
 func (d *DB) Tx(ctx context.Context, fn func(*sql.Tx) error) error {
 	if d.readOnly {
 		return errs.ErrReadOnly

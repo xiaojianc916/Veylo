@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"veylo/internal/base/db"
-	"veylo/internal/contract"
 	"veylo/internal/features/workspace"
 )
 
@@ -177,5 +176,3 @@ func TestGitStatusAndDiff(t *testing.T) {
 		t.Fatalf("git info = %+v, %v", ws, err)
 	}
 }
-
-var _ = contract.WorkspaceID("")

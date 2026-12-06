@@ -1,8 +1,8 @@
 package workbuddy
 
-// The WorkBuddy settings page and its dialogs. It is a Go port of the old
-// features/workbuddy page, drawn only with design-system tokens and
-// components so the bundled extension has no app-private visual helpers.
+// The WorkBuddy settings page and its dialogs, drawn only with design-system
+// tokens and components so the bundled extension has no app-private visual
+// helpers.
 
 import (
 	"fmt"
@@ -18,8 +18,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// UIDeps are the host services the page needs: the UI-thread dispatcher, a
-// repaint request, the browser and clipboard, and a model-list refresh.
 type UIDeps struct {
 	Dispatch      func(func())
 	Invalidate    func()
@@ -140,8 +138,6 @@ func (u *UI) Dialogs(c *ui.Context) {
 		}
 	}
 }
-
-// ---- sections ----------------------------------------------------------------------
 
 func (u *UI) errorBanner(c *ui.Context) {
 	t := theme.T(c)
@@ -396,21 +392,18 @@ func (u *UI) switchRow(c *ui.Context, title, desc string, value bool, disabled b
 	})
 }
 
-// row is one settings row: title and description on the left, controls on the
-// right. It is pattern.SettingsRow, so the page measures like every other
-// settings surface.
+// row is a settings row via pattern.SettingsRow, so the page measures like
+// every other settings surface.
 func (u *UI) row(c *ui.Context, title, desc string, control func()) {
 	pattern.SettingsRow(c, pattern.SettingsRowProps{
 		Title: title, Description: desc, Control: control,
 	})
 }
 
-// settingsCard is the surface the page's sections draw their rows on.
 func (u *UI) settingsCard(c *ui.Context, build func()) {
 	pattern.SettingsCard(c, build)
 }
 
-// divider is the inset rule between two rows of one card.
 func (u *UI) divider(c *ui.Context) {
 	pattern.SettingsDivider(c)
 }
@@ -421,8 +414,6 @@ func (u *UI) textButton(c *ui.Context, label string, disabled bool, onClick func
 		onClick()
 	}
 }
-
-// ---- actions -----------------------------------------------------------------------
 
 // run performs one page action off the UI thread and refreshes when it ends.
 func (u *UI) run(key string, fn func() error) {
@@ -539,8 +530,6 @@ func (u *UI) openURL(url string) {
 		u.deps.OpenURL(url)
 	}
 }
-
-// ---- formatting --------------------------------------------------------------------
 
 // formatNumber renders a credit count: up to two decimals, thousands
 // separators, no trailing zeros.

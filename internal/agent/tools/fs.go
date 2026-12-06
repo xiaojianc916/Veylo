@@ -15,7 +15,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// Register adds every built-in tool to reg.
 func Register(reg *tool.Registry) error {
 	for _, t := range Builtins() {
 		if err := reg.Add(t); err != nil {
@@ -25,7 +24,6 @@ func Register(reg *tool.Registry) error {
 	return nil
 }
 
-// Builtins returns the tools this package provides.
 func Builtins() []tool.Tool {
 	return []tool.Tool{
 		readTool{}, writeTool{}, editTool{}, shellTool{}, globTool{}, grepTool{},
@@ -47,7 +45,6 @@ func resolve(env tool.Env, path string) string {
 	return filepath.Join(env.WorkspaceRoot, path)
 }
 
-// decodeArgs decodes JSON arguments into a map.
 func decodeArgs(raw json.RawMessage) (map[string]any, error) {
 	if len(raw) == 0 {
 		return map[string]any{}, nil
@@ -80,17 +77,14 @@ func boolArg(m map[string]any, key string, def bool) bool {
 	return v
 }
 
-// pathTarget is the common read/ write target.
 func pathTarget(path string) tool.Target {
 	return tool.Target{Kind: tool.TargetPath, Value: path}
 }
 
-// fsAccess returns the access key for a path.
 func fsAccess(path string, mode tool.AccessMode) tool.Access {
 	return tool.Access{Key: "fs:" + filepath.ToSlash(filepath.Clean(path)), Mode: mode}
 }
 
-// readSchema is shared by the file tools.
 func readSchema() json.RawMessage {
 	return json.RawMessage(`{
 		"type":"object",
@@ -112,7 +106,6 @@ func readToolSpec() tool.Spec {
 	}
 }
 
-// readTool reads a file.
 type readTool struct{}
 
 func (readTool) Spec() tool.Spec { return readToolSpec() }
@@ -162,7 +155,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	return tool.TextResult(b.String()), nil
 }
 
-// writeTool creates or replaces a file.
 type writeTool struct{}
 
 func (writeTool) Spec() tool.Spec {
@@ -205,7 +197,6 @@ func (writeTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.P
 	return tool.TextResult(fmt.Sprintf("Wrote %d bytes to %s", len(content), path)), nil
 }
 
-// editTool replaces one exact occurrence.
 type editTool struct{}
 
 func (editTool) Spec() tool.Spec {

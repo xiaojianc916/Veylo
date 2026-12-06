@@ -1,7 +1,6 @@
 package manifest
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,7 +10,6 @@ import (
 	"veylo/sdk/api"
 )
 
-// write creates a plugin directory with a manifest and the files it names.
 func write(t *testing.T, manifest string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -222,17 +220,6 @@ func strictWhen(expr string) error {
 		return errors.New("unexpected end after operator")
 	}
 	return nil
-}
-
-// TestPublicSlotsMatchAPI keeps the manifest gate and the ABI in sync.
-func TestPublicSlotsMatchAPI(t *testing.T) {
-	if len(api.PublicSlots) == 0 {
-		t.Fatal("no public slots")
-	}
-	var payload map[string]any
-	if err := json.Unmarshal([]byte(validManifest), &payload); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func readFile(t *testing.T, path string) []byte {

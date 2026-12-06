@@ -35,9 +35,8 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// Version is the ABI major version. The host supports exactly this one until
-// it ships a compatibility path, which the plan forbids, so a mismatch is a
-// load error rather than a degraded mode.
+// Version is the ABI major version. The host supports exactly this one, so a
+// mismatch is a load error rather than a degraded mode.
 const Version = 1
 
 // HostModule is the import module a plugin declares for host functions.
@@ -106,7 +105,7 @@ var InvokeFunctions = []string{
 	FnPanelRender, FnPanelAction, FnEvent,
 }
 
-// Permission kinds from the plan (§6.5).
+// Permission kinds a manifest may name.
 const (
 	PermFSReadWorkspace  = "fs:read:workspace"
 	PermFSWriteWorkspace = "fs:write:workspace"
@@ -224,8 +223,6 @@ var PublicEvents = []string{
 	"interaction.requested", "interaction.resolved", "subagent.finished",
 	"recovery.applied",
 }
-
-// ── Payloads ──────────────────────────────────────────────────────────────
 
 // InitRequest is the argument of activate and of veylo_init.
 type InitRequest struct {

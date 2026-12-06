@@ -17,10 +17,8 @@ type ValidationError struct {
 	Arg  string
 }
 
-// Error implements error.
 func (e *ValidationError) Error() string { return "mcp: " + string(e.Code) }
 
-// ValidationCode names what is wrong with a server definition.
 type ValidationCode string
 
 const (
@@ -65,7 +63,6 @@ func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// GetMCPServer returns one server.
 func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, name, command, args, env, enabled, created_at, updated_at
@@ -103,7 +100,6 @@ func (m *Module) SaveMCPServer(ctx context.Context, server MCPServer) (MCPServer
 	return server, nil
 }
 
-// SetMCPEnabled enables or disables a server.
 func (m *Module) SetMCPEnabled(ctx context.Context, serverID string, enabled bool) error {
 	server, err := m.GetMCPServer(ctx, serverID)
 	if err != nil {
@@ -118,7 +114,6 @@ func (m *Module) SetMCPEnabled(ctx context.Context, serverID string, enabled boo
 	return nil
 }
 
-// DeleteMCPServer removes a server.
 func (m *Module) DeleteMCPServer(ctx context.Context, serverID string) error {
 	if _, err := m.deps.DB.Write().ExecContext(ctx,
 		`DELETE FROM integration_mcp_servers WHERE id = ?`, serverID); err != nil {

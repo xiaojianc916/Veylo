@@ -1,17 +1,7 @@
-// Package view turns plugin contributions into widgets.
-//
-// It is the one package that knows both the plugin host and the design system
-// (plan §6.2). Two jobs:
-//
-//   - A declarative UI tree (sdk/uischema) is drawn with tokens and components.
-//   - Panels are snapshots. The UI thread only reads a panel's current tree;
-//     a render or an action runs on the plugin's worker and posts the result
-//     back through the dispatcher, so plugin code never runs in a frame
-//     (plan §4.9).
-//
-// Slot contributions stay data: the shell maps host.Panels() onto its own dock
-// the same way it maps a built-in panel, so a plugin panel is not a special
-// case in the dock.
+// Package view turns plugin contributions into widgets. It is the one package
+// that knows both the plugin host and the design system (plan §6.2): it draws a
+// declarative sdk/uischema tree with tokens and components, and keeps panels as
+// snapshots so plugin code never runs in a frame (plan §4.9).
 package view
 
 import (
@@ -39,7 +29,6 @@ type PanelSource interface {
 	PanelAction(ctx context.Context, pluginID string, req sdk.PanelActionRequest) (sdk.PanelResult, error)
 }
 
-// Options configure a Model.
 type Options struct {
 	// Host is the plugin host panels render through.
 	Host PanelSource
@@ -63,13 +52,11 @@ type Form struct {
 	checks map[string]*bool
 }
 
-// NewForm returns an empty form. Panels create one; tests and callers that
-// render a tree without a panel use it too.
+// NewForm returns an empty form.
 func NewForm() *Form {
 	return &Form{text: map[string]*string{}, checks: map[string]*bool{}}
 }
 
-// newForm returns an empty form.
 func newForm() *Form { return NewForm() }
 
 // Text returns the value of a text node, creating it from the node's default.
@@ -96,7 +83,6 @@ func (f *Form) Checked(n uischema.Node) *bool {
 	return &value
 }
 
-// values flattens the form for an action request.
 func (f *Form) values() map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -114,7 +100,6 @@ func (f *Form) values() map[string]string {
 	return out
 }
 
-// Panel is one open panel's state.
 type Panel struct {
 	PluginID string
 	ID       string
@@ -144,7 +129,6 @@ type Snapshot struct {
 	Paused bool
 }
 
-// Model holds every open panel.
 type Model struct {
 	host     PanelSource
 	post     func(func())
@@ -156,7 +140,6 @@ type Model struct {
 	panels map[string]*Panel
 }
 
-// New returns a model.
 func New(o Options) *Model {
 	m := &Model{
 		host: o.Host, post: o.Post, run: o.Run, now: o.Now, onChange: o.OnChanged,
@@ -174,7 +157,6 @@ func New(o Options) *Model {
 	return m
 }
 
-// changed reports that a frame should redraw.
 func (m *Model) changed() {
 	if m.onChange != nil {
 		m.onChange()
@@ -200,7 +182,6 @@ func (m *Model) Open(pluginID, panelID string) *Panel {
 	return p
 }
 
-// Panel returns a panel's state, for events and tests.
 func (m *Model) Panel(key string) (*Panel, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -226,7 +207,6 @@ func (m *Model) Snapshot(key string) Snapshot {
 	return s
 }
 
-// Reload renders a panel from its manifest ID.
 func (m *Model) Reload(key string) {
 	m.mu.Lock()
 	p, ok := m.panels[key]
@@ -248,7 +228,6 @@ func (m *Model) Reload(key string) {
 	})
 }
 
-// Action forwards a click from a rendered node.
 func (m *Model) Action(key, nodeID string, node uischema.Node) {
 	m.mu.Lock()
 	p, ok := m.panels[key]
@@ -271,7 +250,6 @@ func (m *Model) Action(key, nodeID string, node uischema.Node) {
 	})
 }
 
-// Retry clears a paused panel and renders it again.
 func (m *Model) Retry(key string) {
 	m.mu.Lock()
 	if p, ok := m.panels[key]; ok {
@@ -315,7 +293,6 @@ func (m *Model) SetForm(key, nodeID, value string) {
 	p.Form.mu.Unlock()
 }
 
-// finish applies a plugin result to the snapshot.
 func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -345,7 +322,6 @@ func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 	p.err = ""
 }
 
-// formValues snapshots a panel's form.
 func (m *Model) formValues(key string) map[string]string {
 	m.mu.Lock()
 	p, ok := m.panels[key]
@@ -356,10 +332,8 @@ func (m *Model) formValues(key string) map[string]string {
 	return p.Form.values()
 }
 
-// panelID returns a panel's manifest ID.
 func panelID(p *Panel) string { return p.ID }
 
-// actionRequest builds the ABI request for a clicked node.
 func actionRequest(panelID string, node uischema.Node, nodeID string, form map[string]string) sdk.PanelActionRequest {
 	req := sdk.PanelActionRequest{Panel: panelID, Node: nodeID, Form: form}
 	if node.Action != nil {

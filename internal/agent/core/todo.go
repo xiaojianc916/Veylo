@@ -1,6 +1,5 @@
 package core
 
-// TodoStatus is one item's progress.
 type TodoStatus string
 
 const (
@@ -9,7 +8,6 @@ const (
 	TodoCompleted  TodoStatus = "completed"
 )
 
-// TodoItem is one line of the agent's task list.
 type TodoItem struct {
 	Content string     `json:"content"`
 	Status  TodoStatus `json:"status"`

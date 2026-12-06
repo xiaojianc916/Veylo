@@ -30,8 +30,8 @@ func askSchema() json.RawMessage {
 	}`)
 }
 
-// askTool asks a human. The interaction is recorded by the loop before the
-// request, so an unanswered question survives a restart as a pending card.
+// askTool asks a human. The loop records the interaction before the request,
+// so an unanswered question survives a restart as a pending card.
 type askTool struct{}
 
 func (askTool) Spec() tool.Spec { return askSpec() }
@@ -82,7 +82,6 @@ func (askTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pla
 	return tool.TextResult("The user answered: " + answer.Answer), nil
 }
 
-// stringList reads a JSON array of strings.
 func stringList(m map[string]any, key string) []string {
 	raw, ok := m[key].([]any)
 	if !ok {

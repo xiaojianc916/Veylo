@@ -11,10 +11,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// prepare creates a Job Object for the child. Assigning the child to the job
-// means TerminateJobObject kills every process it spawned, including
-// grandchildren that detached from the console; KILL_ON_JOB_CLOSE also covers
-// the case where this app crashes while the tool is still running.
+// prepare creates a Job Object for the child. TerminateJobObject then kills
+// every process it spawned, including grandchildren detached from the console;
+// KILL_ON_JOB_CLOSE also covers this app crashing while the tool runs.
 func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) (func(), error), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP,
@@ -88,9 +87,8 @@ func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) 
 	return kill, afterStart, nil
 }
 
-// decodeOutput decodes child output as UTF-8, falling back to the active
-// Windows code page when the bytes are not valid UTF-8. Some tools still
-// write in the OEM/ANSI code page; without the fallback their output would be
+// decodeOutput decodes child output as UTF-8, falling back to the active Windows
+// code page: some tools still write OEM/ANSI, which would otherwise be
 // unreadable in the transcript.
 func decodeOutput(b []byte) string {
 	if len(b) == 0 {

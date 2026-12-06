@@ -26,7 +26,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// Deps are the loop's collaborators for every turn.
 type Deps struct {
 	Provider llm.Provider
 	Model    llm.ModelInfo
@@ -64,12 +63,10 @@ type Deps struct {
 	KeepResults int
 }
 
-// Engine runs turns for a session actor.
 type Engine struct {
 	deps Deps
 }
 
-// New returns an engine.
 func New(deps Deps) *Engine {
 	if deps.MaxSteps <= 0 {
 		deps.MaxSteps = 100
@@ -167,7 +164,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 }
 
-// stream requests one model step and returns the complete message.
 func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt) (core.Message, core.TokenUsage, error) {
 	req := llm.Request{
 		Model:       e.deps.Model.ID,
@@ -258,8 +254,8 @@ func appendText(m *core.Message, kind core.PartKind, text string) {
 }
 
 // toolInteractor records ask_user and submit_plan interactions as persistent
-// events before handing them to the real interactor. Approvals are recorded by
-// the executor, so this wrapper is only for tools.
+// events before handing them to the real interactor; approvals are recorded by
+// the executor.
 func (e *Engine) toolInteractor(s *session.Actor, turn core.TurnID, step int) core.Interactor {
 	if e.deps.Interact == nil {
 		return nil
@@ -333,7 +329,6 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 	return history
 }
 
-// toolDefs converts the frozen tool set to prompt definitions.
 func (e *Engine) toolDefs() []prompt.ToolDef {
 	if e.deps.ToolSet == nil {
 		return nil

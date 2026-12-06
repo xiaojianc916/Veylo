@@ -152,7 +152,6 @@ func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName
 	s.a.appendParentReminder(context.Background(), spec.Parent, body)
 }
 
-// recordSpawned writes subagent.spawned to the parent log.
 func (s childSpawner) recordSpawned(ctx context.Context, spec tool.ChildSpec, child core.SessionID) {
 	if spec.Parent == "" || s.a.conv == nil {
 		return
@@ -171,7 +170,6 @@ func (s childSpawner) recordSpawned(ctx context.Context, spec tool.ChildSpec, ch
 	}
 }
 
-// recordSubagentFinished writes subagent.finished to the parent log.
 func (a *App) recordSubagentFinished(ctx context.Context, parent, child core.SessionID, status string) {
 	if parent == "" || a.conv == nil {
 		return
@@ -187,7 +185,6 @@ func (a *App) recordSubagentFinished(ctx context.Context, parent, child core.Ses
 	}
 }
 
-// appendParentReminder injects a message.reminder into the parent session.
 func (a *App) appendParentReminder(ctx context.Context, parent core.SessionID, text string) {
 	if parent == "" || a.conv == nil {
 		return
@@ -208,7 +205,6 @@ func (a *App) appendParentReminder(ctx context.Context, parent core.SessionID, t
 	}
 }
 
-// resultText joins the text parts of a child result.
 func resultText(parts []core.Part) string {
 	var b strings.Builder
 	for _, p := range parts {
@@ -222,7 +218,6 @@ func resultText(parts []core.Part) string {
 	return strings.TrimSpace(b.String())
 }
 
-// mustJSON marshals an event payload.
 func mustJSON(v any) []byte {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -257,7 +252,6 @@ func (a *App) subagentProvider(ctx context.Context, defModel string) (llm.Provid
 	return nil, llm.ModelInfo{}, lastErr
 }
 
-// subagentSystem builds the child's system prompt from its definition.
 func subagentSystem(def integrations.AgentDefinition) string {
 	system := strings.TrimSpace(def.SystemPrompt)
 	if system == "" {
@@ -304,7 +298,6 @@ type childRun struct {
 	sess *session.Actor
 }
 
-// Session implements tool.Child.
 func (c *childRun) Session() core.SessionID { return c.sess.ID() }
 
 // Wait blocks until the child turn ends. Cancelling the parent's context
@@ -332,7 +325,6 @@ func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
 	}
 }
 
-// lastAssistantText returns the text of the newest assistant message.
 func lastAssistantText(messages []core.Message) string {
 	for i := len(messages) - 1; i >= 0; i-- {
 		if messages[i].Role != core.RoleAssistant {

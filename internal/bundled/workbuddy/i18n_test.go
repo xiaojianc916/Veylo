@@ -35,7 +35,6 @@ func TestCatalogLoads(t *testing.T) {
 	}
 }
 
-// readMessages parses one catalog file.
 func readMessages(t *testing.T, path string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(path)

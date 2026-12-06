@@ -20,7 +20,6 @@ type DayStat struct {
 	Cost       float64
 }
 
-// ModelStat is one model's totals.
 type ModelStat struct {
 	Model  string
 	Input  int
@@ -29,7 +28,6 @@ type ModelStat struct {
 	Cost   float64
 }
 
-// Summary is the usage page's data.
 type Summary struct {
 	Input      int
 	Output     int
@@ -104,7 +102,8 @@ func (m *Module) Today(ctx context.Context) (contract.TokenUsage, error) {
 	return u, nil
 }
 
-// Summary aggregates the last days of usage, by day and by model.
+// Summary aggregates the last days of usage by day and by model; days <= 0
+// means 30.
 func (m *Module) Summary(ctx context.Context, days int) (Summary, error) {
 	if days <= 0 {
 		days = 30
@@ -159,7 +158,6 @@ func (m *Module) Summary(ctx context.Context, days int) (Summary, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// ThreadSummary returns one thread's totals.
 func (m *Module) ThreadSummary(ctx context.Context, thread contract.ThreadID) (contract.TokenUsage, int, error) {
 	var u contract.TokenUsage
 	var calls int

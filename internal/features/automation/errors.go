@@ -1,8 +1,8 @@
 package automation
 
 // ValidationCode is a stable reason a job was refused. The module owns the
-// code; the view owns the wording (plan §3.11: errors reach the UI as codes,
-// not sentences).
+// code; the view owns the wording, so errors reach the UI as codes, not
+// sentences.
 type ValidationCode string
 
 const (

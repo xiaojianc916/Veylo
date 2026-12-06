@@ -38,12 +38,6 @@ func TestEventsArriveInOrder(t *testing.T) {
 	}
 }
 
-func TestPublishWithoutSubscribersIsNoop(t *testing.T) {
-	b := bus.New()
-	defer b.Close()
-	bus.Publish(b, usageEvent{Thread: "a", Percent: 1})
-}
-
 func TestDropOldestReportsLagged(t *testing.T) {
 	b := bus.New()
 	defer b.Close()

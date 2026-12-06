@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// Origin says how a thread came to exist.
 type Origin string
 
 const (
@@ -17,7 +16,6 @@ const (
 	OriginPlugin     Origin = "plugin"
 )
 
-// TurnStatus is the outcome of one user turn.
 type TurnStatus string
 
 const (
@@ -27,8 +25,8 @@ const (
 	TurnInterrupted TurnStatus = "interrupted"
 )
 
-// ThreadCreated is published after a thread row exists and its root session
-// has been opened. Subscribers that need details query ThreadStarter's owner.
+// ThreadCreated is published after the thread row exists and its root session
+// is open. Subscribers that need details query ThreadStarter's owner.
 type ThreadCreated struct {
 	Thread    ThreadID
 	Workspace WorkspaceID
@@ -36,22 +34,20 @@ type ThreadCreated struct {
 	At        time.Time
 }
 
-// ThreadRenamed is published after a title change.
 type ThreadRenamed struct {
 	Thread ThreadID
 	Title  string
 	At     time.Time
 }
 
-// ThreadDeleted is published after the thread and its blobs are gone.
 type ThreadDeleted struct {
 	Thread ThreadID
 	At     time.Time
 }
 
 // TurnFinished reports the end of a turn, with the usage it consumed. Turn is
-// the agent's turn identity; usage uses (Thread, Turn) as its key so replayed
-// events never double-count.
+// the agent's turn identity; usage keys on (Thread, Turn) so replayed events
+// never double-count.
 type TurnFinished struct {
 	Thread ThreadID
 	Turn   string
@@ -70,13 +66,12 @@ type StartSpec struct {
 	// Prompt is an optional first user message. Empty starts an idle thread.
 	Prompt string
 	Model  ModelRef
-	// Mode is the permission posture for the thread's turns.
-	Mode Mode
+	Mode   Mode
 	// Headless marks sessions that nobody is watching: automation and tests.
 	Headless bool
 }
 
-// ThreadStarter creates threads for other features. features/conversation
+// ThreadStarter creates threads for other features; features/conversation
 // implements it.
 type ThreadStarter interface {
 	StartThread(ctx context.Context, spec StartSpec) (ThreadID, error)
@@ -90,7 +85,6 @@ type ThreadReader interface {
 	RecentThreads(ctx context.Context, limit int) ([]ThreadSummary, error)
 }
 
-// ThreadSummary is a light row for lists outside conversation.
 type ThreadSummary struct {
 	Thread    ThreadID
 	Title     string
@@ -104,7 +98,6 @@ type ThreadModelSetter interface {
 	SetThreadModel(ctx context.Context, t ThreadID, m ModelRef) error
 }
 
-// ThreadModeSetter switches a thread's permission mode.
 type ThreadModeSetter interface {
 	SetThreadMode(ctx context.Context, t ThreadID, mode Mode) error
 }
@@ -135,7 +128,6 @@ func (m Mode) Rank() int {
 	return 1
 }
 
-// Valid reports whether m is a known mode.
 func (m Mode) Valid() bool {
 	switch m {
 	case ModePlan, ModeAsk, ModeAutoEdit, ModeAuto:

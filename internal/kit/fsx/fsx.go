@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 )
 
-// EnsureDir creates dir and its parents if needed.
 func EnsureDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("fsx: create %s: %w", dir, err)
@@ -21,7 +20,6 @@ func EnsureDir(dir string) error {
 	return nil
 }
 
-// Exists reports whether path exists (of any kind).
 func Exists(path string) (bool, error) {
 	_, err := os.Lstat(path)
 	if err == nil {
@@ -44,7 +42,6 @@ func WriteAtomic(path string, data []byte, perm fs.FileMode) error {
 	})
 }
 
-// WriteAtomicFunc is WriteAtomic with the content produced by fn.
 func WriteAtomicFunc(path string, perm fs.FileMode, fn func(w io.Writer) error) (err error) {
 	dir := filepath.Dir(path)
 	if err := EnsureDir(dir); err != nil {
@@ -92,8 +89,6 @@ func ReadBounded(r io.Reader, max int64) ([]byte, bool, error) {
 	return b, false, nil
 }
 
-// Copy copies src to dst, creating parents, and returns the number of bytes
-// written.
 func Copy(dst, src string, perm fs.FileMode) (int64, error) {
 	in, err := os.Open(src)
 	if err != nil {

@@ -19,26 +19,20 @@ type Clock interface {
 	NewTimer(d time.Duration) Timer
 }
 
-// Timer is the subset of *time.Timer callers need.
 type Timer interface {
 	C() <-chan time.Time
 	Stop() bool
 	Reset(d time.Duration) bool
 }
 
-// Real reports wall-clock time.
 type Real struct{}
 
-// Now implements Clock.
 func (Real) Now() time.Time { return time.Now() }
 
-// Since implements Clock.
 func (Real) Since(t time.Time) time.Duration { return time.Since(t) }
 
-// After implements Clock.
 func (Real) After(d time.Duration) <-chan time.Time { return time.After(d) }
 
-// NewTimer implements Clock.
 func (Real) NewTimer(d time.Duration) Timer { return &realTimer{time.NewTimer(d)} }
 
 type realTimer struct{ t *time.Timer }
@@ -47,30 +41,24 @@ func (r *realTimer) C() <-chan time.Time        { return r.t.C }
 func (r *realTimer) Stop() bool                 { return r.t.Stop() }
 func (r *realTimer) Reset(d time.Duration) bool { return r.t.Reset(d) }
 
-// Fake is a manually driven clock.
 type Fake struct {
 	mu      sync.Mutex
 	now     time.Time
 	waiters []*fakeTimer
 }
 
-// NewFake returns a Fake set to t.
 func NewFake(t time.Time) *Fake { return &Fake{now: t} }
 
-// Now implements Clock.
 func (f *Fake) Now() time.Time {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.now
 }
 
-// Since implements Clock.
 func (f *Fake) Since(t time.Time) time.Duration { return f.Now().Sub(t) }
 
-// After implements Clock.
 func (f *Fake) After(d time.Duration) <-chan time.Time { return f.NewTimer(d).C() }
 
-// NewTimer implements Clock.
 func (f *Fake) NewTimer(d time.Duration) Timer {
 	f.mu.Lock()
 	defer f.mu.Unlock()

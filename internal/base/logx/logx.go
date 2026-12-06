@@ -1,9 +1,7 @@
-// Package logx configures structured logging and redaction.
-//
-// Logs rotate by size and pass through a Redactor, which replaces credential
-// values and common token shapes. The same Redactor is used for event payloads
-// and subprocess environments (see base/secret and base/proc), so a secret that
-// must not reach a log cannot reach it through another door either.
+// Package logx configures structured logging and redaction. Logs rotate by size
+// and pass through a Redactor that replaces credential values and token shapes.
+// The same Redactor covers event payloads and subprocess environments (base/secret,
+// base/proc), so a secret cannot reach a log through another door.
 package logx
 
 import (
@@ -18,10 +16,8 @@ import (
 	"sync"
 )
 
-// Redactor replaces known secret values and token-shaped substrings.
-//
-// It is safe for concurrent use. Add registers a value; Redact is cheap enough
-// to call on every log line and event payload.
+// Redactor replaces known secret values and token-shaped substrings. It is safe
+// for concurrent use, and Redact is cheap enough for every log line.
 type Redactor struct {
 	mu       sync.RWMutex
 	secrets  []string
@@ -31,14 +27,14 @@ type Redactor struct {
 	min int
 }
 
-// NewRedactor returns an empty redactor with the token-shape patterns
-// installed. The patterns live on the value, not in package state.
+// NewRedactor returns an empty redactor with the token-shape patterns installed;
+// they live on the value, not in package state.
 func NewRedactor() *Redactor {
 	return &Redactor{min: 8, patterns: tokenPatterns()}
 }
 
-// tokenPatterns matches credentials that are recognisable without knowing
-// their value.
+// tokenPatterns matches credential shapes recognisable without knowing their
+// value.
 func tokenPatterns() []*regexp.Regexp {
 	return []*regexp.Regexp{
 		regexp.MustCompile(`sk-[A-Za-z0-9_-]{12,}`),
@@ -48,12 +44,11 @@ func tokenPatterns() []*regexp.Regexp {
 	}
 }
 
-// Replacement is what Redact substitutes for a matched secret.
 const Replacement = "[redacted]"
 
 // Add registers a literal secret value. Values shorter than eight bytes are
-// ignored because replacing them would corrupt ordinary text; callers that
-// hold short secrets should keep them out of logs themselves.
+// ignored because replacing them would corrupt ordinary text; callers holding
+// short secrets must keep them out of logs themselves.
 func (r *Redactor) Add(secret string) {
 	if len(secret) < r.min {
 		return
@@ -68,7 +63,6 @@ func (r *Redactor) Add(secret string) {
 	r.secrets = append(r.secrets, secret)
 }
 
-// Redact returns s with recognised secrets replaced.
 func (r *Redactor) Redact(s string) string {
 	if s == "" {
 		return s
@@ -89,7 +83,6 @@ func (r *Redactor) Redact(s string) string {
 	return s
 }
 
-// Options configures Open.
 type Options struct {
 	// Path is the log file. Empty logs to stderr only.
 	Path string
@@ -106,7 +99,7 @@ type Options struct {
 	Redactor *Redactor
 }
 
-// Logger is the app's logger and the resources that back it.
+// Logger is the app's slog logger plus the resources backing it.
 type Logger struct {
 	*slog.Logger
 	Redactor *Redactor
@@ -121,7 +114,6 @@ func (l *Logger) Close() error {
 	return l.closer.Close()
 }
 
-// Open creates the logger described by opts.
 func Open(opts Options) (*Logger, error) {
 	level := opts.Level
 	if level == nil {
@@ -159,7 +151,6 @@ func Open(opts Options) (*Logger, error) {
 	return &Logger{Logger: l, Redactor: red, closer: closer}, nil
 }
 
-// redactHandler rewrites messages and attributes before delegating.
 type redactHandler struct {
 	inner slog.Handler
 	red   *Redactor
@@ -206,8 +197,8 @@ func redactAttr(red *Redactor, a slog.Attr) slog.Attr {
 	}
 }
 
-// rotatingWriter appends to one file and rotates by size. Writes are
-// serialised so a rotation cannot interleave with a concurrent line.
+// rotatingWriter appends to one file and rotates by size; writes are serialised
+// so a rotation cannot interleave with a concurrent line.
 type rotatingWriter struct {
 	mu       sync.Mutex
 	path     string
@@ -243,7 +234,6 @@ func (w *rotatingWriter) open() error {
 	return nil
 }
 
-// Write implements io.Writer.
 func (w *rotatingWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -257,7 +247,6 @@ func (w *rotatingWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// Close implements io.Closer.
 func (w *rotatingWriter) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -269,7 +258,6 @@ func (w *rotatingWriter) Close() error {
 	return err
 }
 
-// rotate renames path → path.1 → path.2 … and reopens a fresh file.
 func (w *rotatingWriter) rotate() error {
 	if err := w.f.Close(); err != nil {
 		return fmt.Errorf("logx: close for rotation: %w", err)

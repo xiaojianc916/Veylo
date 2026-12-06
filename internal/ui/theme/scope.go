@@ -8,13 +8,10 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Token access is scoped to the view build. mygo has no provide/inject style
+// Token access is scoped to the view build. mygo has no provide/inject
 // context values, so the stack lives here, reset at the start of every root
-// frame. It is safe because frames build serially on the main thread and a
-// scope never outlives the build that opened it.
-//
-// Components call T(c); nobody compares *ui.Theme pointers to identify a
-// theme, which is the bug this replaces.
+// frame; frames build serially on the main thread. Components call T(c) and
+// never compare *ui.Theme pointers to identify a theme.
 //
 //archcheck:ui-thread-state
 var uiScope = &scopeStack{}
@@ -26,12 +23,10 @@ type scopeStack struct {
 }
 
 // Enter begins a token scope with r at the bottom of the stack. A root view
-// calls it once per frame, after resolving; a page nested in the frame, such
-// as a bundled extension drawing its own surface, calls it too. Enter saves
-// the stack it found and Exit restores it, so a nested scope never clears the
-// frame's: everything built after the page, the shell's own bottom half
-// included, would otherwise draw the neutral fallback set, a light input in a
-// dark window.
+// calls it once per frame; a nested page that draws its own surface calls it
+// too. Enter saves the stack it found and Exit restores it, so a nested scope
+// never clears the frame's: everything built after the page would otherwise
+// draw the neutral fallback set.
 func Enter(r *Resolved) {
 	uiScope.saved = append(uiScope.saved, uiScope.frames)
 	uiScope.frames = []*Resolved{}
@@ -84,7 +79,6 @@ var fallback struct {
 // archcheck:ui-thread-state
 var FallbackHits int
 
-// fallbackTokens builds the neutral set used outside any scope.
 func fallbackTokens() *token.Set {
 	fallback.once.Do(func() {
 		neutral := &File{
@@ -110,7 +104,6 @@ func PushScope(r *Resolved) { push(r) }
 // PopScope ends the scope PushScope began.
 func PopScope() { pop() }
 
-// push and pop manage one local scope.
 func push(r *Resolved) { uiScope.frames = append(uiScope.frames, r) }
 
 func pop() {
@@ -171,8 +164,8 @@ func (res *Resolver) BeginResolved(c *ui.Context, in Inputs) *Resolved {
 	return r
 }
 
-// ScopeResolved resolves in and builds children under it. It is the local
-// counterpart of BeginResolved, for variant surfaces.
+// ScopeResolved resolves in and builds children under it, the local
+// counterpart of BeginResolved.
 func (res *Resolver) ScopeResolved(c *ui.Context, in Inputs, children func()) ui.Element {
 	r := res.Resolve(in)
 	return Scope(c, r, children)

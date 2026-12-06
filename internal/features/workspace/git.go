@@ -11,13 +11,11 @@ import (
 	"veylo/internal/base/proc"
 )
 
-// GitFile is one changed path from git status.
 type GitFile struct {
 	Code string
 	Path string
 }
 
-// GitStatus is the workspace's uncommitted state.
 type GitStatus struct {
 	IsGit  bool
 	Branch string
@@ -62,7 +60,6 @@ func (m *Module) GitStatus(ctx context.Context, root string) (GitStatus, error) 
 	return status, nil
 }
 
-// parseBranch strips tracking information from a git status branch line.
 func parseBranch(raw string) string {
 	if i := strings.Index(raw, "..."); i >= 0 {
 		raw = raw[:i]
@@ -73,8 +70,7 @@ func parseBranch(raw string) string {
 	return strings.TrimSpace(raw)
 }
 
-// Branch returns the checked-out branch, or "" when root is not a git work
-// tree. It is the cheap query behind the composer's project shelf.
+// Branch returns the checked-out branch, or "" when root is not a git work tree.
 func (m *Module) Branch(ctx context.Context, root string) string {
 	_, branch := gitInfo(ctx, root)
 	return branch
@@ -108,7 +104,6 @@ func (m *Module) GitDiff(ctx context.Context, root, path string) (string, error)
 	return "Untracked file: " + path + "\n\n" + limitString(string(data), 400<<10), nil
 }
 
-// isGitRepo reports whether root is inside a git work tree.
 func isGitRepo(ctx context.Context, root string) bool {
 	if root == "" {
 		return false
@@ -139,7 +134,6 @@ func gitInfo(ctx context.Context, root string) (bool, string) {
 	return true, strings.TrimSpace(res.Stdout)
 }
 
-// limitString truncates s with a marker.
 func limitString(s string, max int) string {
 	if len(s) <= max {
 		return s

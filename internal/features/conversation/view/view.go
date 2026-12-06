@@ -1,10 +1,7 @@
-// Package view renders a conversation: the timeline of messages, tool cards
-// and interaction cards, and the composer.
-//
-// It is a pure function of a Model that the app updates from session
-// projections; no IO, no actor calls from inside the frame. Actions are
-// callbacks the app wires to the conversation module and the interaction
-// broker.
+// Package view renders a conversation: the timeline, tool cards, interaction
+// cards and the composer. It is a pure function of a Model that the app updates
+// from session projections; no IO or actor calls from inside the frame, only
+// callbacks the app wires to the conversation module and the broker.
 package view
 
 import (
@@ -23,10 +20,9 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// The conversation card's vertical metrics, from the legacy surface: a
-// 40 DIP header strip (the control line plus 8), a 32 DIP control, a 28 DIP
-// title label and a 24 DIP chevron. They are product layout, not tokens, so
-// they live here rather than in the theme.
+// Card layout metrics: a 40 DIP header strip (the control line plus 8), a
+// 32 DIP control and a 28 DIP title label. They are product layout, not
+// tokens, so they live here rather than in the theme.
 const (
 	HeaderHeight  float32 = 40
 	HeaderControl float32 = 32
@@ -36,7 +32,6 @@ const (
 	ContentWidth float32 = 768
 )
 
-// ModelOption is one model choice in the composer.
 type ModelOption struct {
 	ID     string
 	Name   string
@@ -55,11 +50,9 @@ type Model struct {
 	Busy       bool
 	Draft      *string
 	// List is the timeline's scroll/anchor state. It is a pointer so each
-	// conversation (and the home draft) owns its own: the router builds the
-	// page leaving a transition alongside the new one, and a shared value let
-	// a stale layout node see a nil state (crash in layoutList).
-	List *ui.ListState
-	// Expanded tracks tool cards the user opened.
+	// conversation (and the home draft) owns its own; a shared value let a stale
+	// layout node see a nil state (crash in layoutList).
+	List     *ui.ListState
 	Expanded map[string]bool
 	// ModelName is the header's model badge; Mode is the composer's permission
 	// posture and ModelBand its reasoning level.
@@ -88,12 +81,9 @@ type Model struct {
 	Workspace   string
 	Branch      string
 	OnWorkspace func()
-	// Error is shown above the composer.
-	Error string
-	// OnAdd opens the attachment/project picker from the composer toolbar.
-	OnAdd func()
-	// DockOpen and OnToggleDock drive the auxiliary panel toggle pinned to the
-	// top-right corner of the conversation card, as the old shell had it.
+	Error       string
+	OnAdd       func()
+	// DockOpen and OnToggleDock drive the auxiliary panel toggle in the header.
 	DockOpen     bool
 	OnToggleDock func()
 	// Pinned is the thread's pin flag and OnPin toggles it; OnRename,
@@ -108,8 +98,7 @@ type Model struct {
 	// Notice reports a non-fatal compatibility issue, such as a tool the
 	// current model cannot express.
 	Notice string
-	// Empty is shown when the thread has no messages.
-	Empty string
+	Empty  string
 
 	OnSend    func(text string)
 	OnStop    func()
@@ -140,8 +129,7 @@ func (m *Model) Home(c *ui.Context) {
 	})
 }
 
-// Conversation renders an open conversation: the title strip, the notices,
-// the timeline and the composer, all inside the card's own ground.
+// Conversation renders an open conversation inside the card's own ground.
 func (m *Model) Conversation(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Children(func() {
@@ -170,9 +158,8 @@ func (m *Model) Conversation(c *ui.Context) {
 }
 
 // header is the thread title bar: one 40 DIP strip on the card's own ground,
-// with the thread's icon, title and actions menu at the start and the
-// auxiliary-panel toggle pinned at the end. It replaces the old bordered
-// title row, which drew a second frame inside the floating card.
+// with the icon, title and actions menu at the start and the auxiliary-panel
+// toggle at the end.
 func (m *Model) header(c *ui.Context) {
 	t := theme.T(c)
 	row := ui.Row(c).Height(HeaderHeight).FillWidth().Padding(0, t.Space.Px20).
@@ -204,9 +191,9 @@ func (m *Model) header(c *ui.Context) {
 }
 
 // titleCluster is the card's leading segment: the conversation glyph, the
-// title as a 28 DIP label button that starts a rename, and the actions
-// chevron. The title caps at 55% of the bar, so a long name never pushes the
-// trailing controls off the card.
+// title as a 28 DIP label button that starts a rename, and the actions chevron.
+// The title caps at 55% of the bar, so a long name never pushes the trailing
+// controls off the card.
 func (m *Model) titleCluster(c *ui.Context) {
 	t := theme.T(c)
 	cluster := ui.Row(c).Height(HeaderControl).Gap(t.Space.Px2).AlignItems(ui.Center)
@@ -281,7 +268,6 @@ func (m *Model) composer(c *ui.Context, large bool) {
 	})
 }
 
-// composerCard is the field, its toolbar and, on the home page, the shelf.
 func (m *Model) composerCard(c *ui.Context, large bool) {
 	comp.PromptInput(c, comp.PromptInputProps{
 		Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
@@ -306,7 +292,6 @@ func (m *Model) composerCard(c *ui.Context, large bool) {
 	})
 }
 
-// modeOption is one permission posture in the composer chip and its menu.
 type modeOption struct {
 	Mode   contract.Mode
 	Label  string
@@ -335,8 +320,8 @@ func modeOf(mode contract.Mode) modeOption {
 }
 
 // modePicker draws the posture chip and, when the caller owns the state, its
-// menu. The panel is the permission menu of the old UI: 336 wide, 44 DIP rows
-// with the icon, the label and the one-line consequence.
+// menu: 336 wide, 44 DIP rows with the icon, the label and the one-line
+// consequence.
 func (m *Model) modePicker(c *ui.Context) {
 	t := theme.T(c)
 	opt := modeOf(m.Mode)
@@ -424,7 +409,6 @@ func (m *Model) shelf(c *ui.Context) {
 	})
 }
 
-// baseName is the last path element of a workspace root.
 func baseName(path string) string {
 	path = strings.TrimRight(path, `/\`)
 	if i := strings.LastIndexAny(path, `/\`); i >= 0 {
@@ -444,9 +428,9 @@ const (
 	modelThumbSize  float32 = 28
 )
 
-// modelPicker is the composer's model selector, the two-page card of the
-// reference: the active model's effort rail, and the model list behind its
-// header. The chip shows the model and its level.
+// modelPicker is the composer's model selector: the effort rail for the active
+// model with the model list behind its header. The chip shows the model and its
+// level.
 func (m *Model) modelPicker(c *ui.Context) {
 	t := theme.T(c)
 	if len(m.Models) == 0 {
@@ -466,7 +450,7 @@ func (m *Model) modelPicker(c *ui.Context) {
 		Name: active.Name, Band: m.ModelBand, A11yName: locales.ConvChooseModel(),
 	})
 	chip.OnClick(func() {
-		// The card always opens on the rail, as the reference does.
+		// The card always opens on the rail.
 		if !*m.ModelMenuOpen && m.ModelPane != nil {
 			*m.ModelPane = "band"
 		}
@@ -523,9 +507,9 @@ func (m *Model) backToEffort(active ModelOption) bool {
 	return true
 }
 
-// effortPane is the card's first page: the level and model name centered over
-// the rail. Clicking the head opens the model list. It returns the head, the
-// page's focus target.
+// effortPane is the card's first page: level and model name over the rail.
+// Clicking the head opens the model list. It returns the head, the page's focus
+// target.
 func (m *Model) effortPane(c *ui.Context, active ModelOption) ui.Element {
 	t := theme.T(c)
 	var head ui.Element
@@ -633,9 +617,8 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 	}
 }
 
-// modelList is the card's second page: the models in a scroll capped at ten
-// rows, the current one checked. A choice closes the card. It returns the
-// first row, the page's focus target.
+// modelList is the card's second page: models in a scroll capped at ten rows,
+// the current one checked. It returns the first row, the page's focus target.
 func (m *Model) modelList(c *ui.Context, active ModelOption) ui.Element {
 	t := theme.T(c)
 	var first ui.Element
@@ -693,7 +676,6 @@ func (m *Model) send(c *ui.Context) {
 	m.OnSend(text)
 }
 
-// timeline draws the message list.
 func (m *Model) timeline(c *ui.Context) {
 	t := theme.T(c)
 	blocks := m.blocks()
@@ -720,9 +702,8 @@ func (m *Model) timeline(c *ui.Context) {
 	}
 }
 
-// block is one row of the timeline.
 type block struct {
-	kind        string // text, reasoning, tool, interaction
+	kind        string
 	key         string
 	msg         core.Message
 	text        string
@@ -808,7 +789,6 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 	return nil
 }
 
-// blockRow renders one block.
 func (m *Model) blockRow(c *ui.Context, b block) {
 	t := theme.T(c)
 	switch b.kind {
@@ -843,7 +823,6 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 	}
 }
 
-// toolCard renders one tool call and its result.
 func (m *Model) toolCard(c *ui.Context, b block) {
 	t := theme.T(c)
 	card := ui.Column(c).FillWidth().Gap(t.Space.Px4).Padding(t.Space.Px8).
@@ -878,8 +857,8 @@ func (m *Model) toolCard(c *ui.Context, b block) {
 	})
 }
 
-// pendingInteractions draws the approval and question cards above the
-// composer, where their buttons are ordinary controls rather than list rows.
+// pendingInteractions draws interaction cards above the composer, where their
+// buttons are ordinary controls rather than list rows.
 func (m *Model) pendingInteractions(c *ui.Context) {
 	if len(m.Projection.Pending) == 0 {
 		return
@@ -984,7 +963,6 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 	})
 }
 
-// approvalResponse answers every item of a batched approval.
 func approvalResponse(req core.ApprovalRequest, allow bool) core.Response {
 	resp := core.ApprovalResponse{}
 	for _, item := range req.Items {

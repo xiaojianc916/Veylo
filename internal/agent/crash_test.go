@@ -207,7 +207,6 @@ func (c *countingLog) Delete(ctx context.Context, session core.SessionID) error 
 	return c.inner.Delete(ctx, session)
 }
 
-// Count implements the optional interface runTurnWithLog reads.
 func (c *countingLog) Count() int { return c.n }
 
 // TestCrashChild is the subprocess body. It only runs when the parent sets the

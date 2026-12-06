@@ -1,10 +1,9 @@
 package workbuddy
 
 // Service owns the accounts, the rest/affinity bookkeeping, the local proxy
-// and model registration. It is the Go counterpart of the plugin's core
-// service: accounts answer one after another, failures rest an account for a
-// while, and the catalogue is written back into the model list so WorkBuddy
-// models can be selected like any other.
+// and model registration. Accounts answer one after another, failures rest an
+// account for a while, and the catalogue is written back into the model list
+// so WorkBuddy models can be selected like any other.
 
 import (
 	"context"
@@ -41,7 +40,6 @@ const (
 // beijingZone is the product's reporting timezone (UTC+8, no DST).
 func beijingZone() *time.Location { return time.FixedZone("CST", 8*3600) }
 
-// Deps wires a service to its host.
 type Deps struct {
 	DB     *db.DB
 	Logger *slog.Logger
@@ -55,7 +53,6 @@ type Deps struct {
 	RemoveModels   func() error
 }
 
-// Service is the built-in WorkBuddy plugin's runtime.
 type Service struct {
 	deps   Deps
 	repo   *repo
@@ -105,7 +102,6 @@ type loginAttempt struct {
 	cancel    context.CancelFunc
 }
 
-// New builds the service from persisted state.
 func New(deps Deps) *Service {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
@@ -143,7 +139,6 @@ func New(deps Deps) *Service {
 	return s
 }
 
-// Start launches the proxy and the check-in loop.
 func (s *Service) Start() {
 	s.mu.Lock()
 	if s.started {
@@ -173,7 +168,6 @@ func (s *Service) Start() {
 	}()
 }
 
-// Stop closes the local server and the check-in loop.
 func (s *Service) Stop() {
 	s.mu.Lock()
 	select {
@@ -199,7 +193,6 @@ func (s *Service) now() int64 {
 	return s.deps.Now()
 }
 
-// Snapshot is the page's view.
 func (s *Service) Snapshot() Snapshot {
 	s.mu.Lock()
 	records := s.orderedLocked(s.now())
@@ -256,8 +249,6 @@ func (s *Service) accountViewLocked(rec Account, preferred string) AccountView {
 	}
 	return view
 }
-
-// ---- accounts -------------------------------------------------------------------
 
 func (s *Service) orderedLocked(at int64) []Account {
 	records := append([]Account(nil), s.accounts...)
@@ -414,8 +405,6 @@ func (s *Service) removeAccountLocked(id string) {
 	s.accounts = out
 }
 
-// ---- sessions and selection -----------------------------------------------------
-
 func (s *Service) sessionFor(rec Account) *Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -431,8 +420,6 @@ func (s *Service) sessionFor(rec Account) *Session {
 	return sess
 }
 
-// deliverable is an account that is not resting or expired and whose channel
-// can be built.
 func (s *Service) deliverable(rec Account, at int64) *Session {
 	if rec.RestUntil > at || rec.Status == "expired" {
 		return nil
@@ -489,7 +476,6 @@ func (s *Service) stuckRecord(session string, at int64) *Account {
 	return nil
 }
 
-// proxyAccounts is the list handed to one proxy request.
 func (s *Service) proxyAccounts(session string) (ProxyAccounts, error) {
 	at := s.now()
 	s.mu.Lock()
@@ -539,8 +525,6 @@ func (s *Service) proxyAccounts(session string) (ProxyAccounts, error) {
 	s.mu.Unlock()
 	return ProxyAccounts{Accounts: []ProxyAccount{{ID: soonest.ID, Session: s.sessionFor(soonest)}}}, nil
 }
-
-// ---- failures --------------------------------------------------------------------
 
 func (s *Service) strikeRestMs(strikes map[string]strike, id string, at int64, base, max time.Duration) time.Duration {
 	prev, ok := strikes[id]
@@ -672,8 +656,6 @@ func (s *Service) clearRest(id string) {
 		a.RestReason = ""
 	})
 }
-
-// ---- catalogue and provider -------------------------------------------------------
 
 func (s *Service) chatModels() []Model {
 	s.mu.Lock()
@@ -900,8 +882,6 @@ func (s *Service) syncOnce() error {
 	return nil
 }
 
-// ---- login ------------------------------------------------------------------------
-
 // StartBrowserLogin begins a browser sign-in. accountID is the account to
 // replace, or "" for a new one.
 func (s *Service) StartBrowserLogin(accountID string) (string, string, string, error) {
@@ -1040,9 +1020,6 @@ func (s *Service) rememberPreferredLocked(id string) {
 	s.repo.setSetting(keyPreferred, id)
 }
 
-// ---- account actions ----------------------------------------------------------------
-
-// RemoveAccount deletes an account and its tokens from this machine.
 func (s *Service) RemoveAccount(id string) error {
 	s.mu.Lock()
 	if s.recordLocked(id) == nil {
@@ -1065,7 +1042,6 @@ func (s *Service) RemoveAccount(id string) error {
 	return s.Sync()
 }
 
-// SetPreferred marks one account as the first choice.
 func (s *Service) SetPreferred(id string) error {
 	s.mu.Lock()
 	if s.recordLocked(id) == nil {
@@ -1079,7 +1055,6 @@ func (s *Service) SetPreferred(id string) error {
 	return nil
 }
 
-// SetEnabled turns the local proxy on or off.
 func (s *Service) SetEnabled(on bool) (Snapshot, error) {
 	s.mu.Lock()
 	s.enabled = on
@@ -1090,7 +1065,6 @@ func (s *Service) SetEnabled(on bool) (Snapshot, error) {
 	return s.Snapshot(), err
 }
 
-// SetAutoCheckin turns the daily check-in loop on or off.
 func (s *Service) SetAutoCheckin(on bool) (Snapshot, error) {
 	s.mu.Lock()
 	s.auto = on
@@ -1197,7 +1171,6 @@ func (s *Service) refreshUsageRecord(rec Account) {
 	})
 }
 
-// Checkin claims one account's daily credits now.
 func (s *Service) Checkin(id string) (Checkin, error) {
 	s.checkinMu.Lock()
 	defer s.checkinMu.Unlock()
@@ -1308,11 +1281,9 @@ func boolSetting(on bool) string {
 	return "0"
 }
 
-// String names the plugin in logs.
 func (s *Service) String() string { return PluginID }
 
 // ProfileIDs returns the model profile IDs the proxy registered last time.
 func (s *Service) ProfileIDs() []string { return s.repo.profileIDs() }
 
-// SetProfileIDs records the model profile IDs the proxy registered.
 func (s *Service) SetProfileIDs(ids []string) { s.repo.setProfileIDs(ids) }

@@ -39,7 +39,6 @@ func (m *Module) Tick(ctx context.Context) error {
 	return first
 }
 
-// run starts the thread and updates the job's counters.
 func (m *Module) run(ctx context.Context, job Job) (contract.ThreadID, error) {
 	if m.deps.Threads == nil {
 		return "", errs.Newf(errs.ErrUnsupported, "automation has no thread starter")
@@ -132,7 +131,6 @@ func validate(job Job) error {
 	return nil
 }
 
-// nextRun computes the next fire time after now.
 func nextRun(job Job, now time.Time) time.Time {
 	if job.Schedule == ScheduleDaily {
 		hour, minute, err := parseDaily(job.DailyTime)

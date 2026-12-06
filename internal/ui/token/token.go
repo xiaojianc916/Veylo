@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Appearance is one of the two looks a theme variant provides.
 type Appearance uint8
 
 const (
@@ -14,7 +13,6 @@ const (
 	Dark
 )
 
-// String returns "light" or "dark".
 func (a Appearance) String() string {
 	if a == Dark {
 		return "dark"
@@ -22,7 +20,6 @@ func (a Appearance) String() string {
 	return "light"
 }
 
-// Contrast is the high-contrast variant of a theme.
 type Contrast uint8
 
 const (
@@ -75,9 +72,8 @@ type FgColors struct {
 	OnAccent  ui.Color
 	OnInverse ui.Color
 	Link      ui.Color
-	// Model and ModelBand are the composer's model chip: the model name and
-	// its reasoning level. They stay quieter than body text so the chip reads
-	// as metadata.
+	// Model and ModelBand are the composer's model chip: they stay quieter
+	// than body text so the chip reads as metadata.
 	Model     ui.Color
 	ModelBand ui.Color
 }
@@ -119,15 +115,14 @@ type Colors struct {
 	Scrim     ui.Color
 	Scrollbar ui.Color
 	// Alert is the ink for irreversible or dangerous choices, such as the
-	// composer's full-access posture. It is stronger than Warning.Fg, which is
-	// a text-on-subtle color, and reads the same in both appearances.
+	// composer's full-access posture. It is stronger than Warning.Fg and reads
+	// the same in both appearances.
 	Alert ui.Color
 	// AccentIdle is the fill of a disabled accent control, such as the send
 	// button before there is anything to send.
 	AccentIdle ui.Color
 	// CloseHover is the fill of the title bar's close control under the pointer.
-	// It is chrome rather than a status role: the platform's close red stays the
-	// same in both appearances and is never reused as an ink.
+	// It is chrome, not a status ink: platform close red in both appearances.
 	CloseHover ui.Color
 }
 
@@ -181,7 +176,6 @@ type Radii struct {
 	Pill    float32 // fully rounded
 }
 
-// Sizes are control and icon sizes.
 type Sizes struct {
 	ControlSM float32
 	ControlMD float32
@@ -192,13 +186,11 @@ type Sizes struct {
 	HitTarget float32 // the smallest clickable area
 }
 
-// BorderWidths are hairline widths.
 type BorderWidths struct {
 	Default float32
 	Strong  float32
 }
 
-// Shadow is one elevation.
 type Shadow struct {
 	X, Y, Blur, Spread float32
 	Color              ui.Color
@@ -212,13 +204,11 @@ type Elevations struct {
 	Modal   Shadow
 }
 
-// Motion holds durations and easing for animation.
 type Motion struct {
 	Fast, Base, Slow                 time.Duration
 	Standard, Emphasized, Decelerate ui.Easing
 }
 
-// Syntax colors code.
 type Syntax struct {
 	Background       ui.Color
 	InlineBackground ui.Color
@@ -239,7 +229,6 @@ type Syntax struct {
 	Link             ui.Color
 }
 
-// DiffColors color diffs.
 type DiffColors struct {
 	AddBg   ui.Color
 	DelBg   ui.Color
@@ -250,7 +239,6 @@ type DiffColors struct {
 	Gutter  ui.Color
 }
 
-// ANSI is a terminal palette.
 type ANSI struct {
 	Black, Red, Green, Yellow, Blue, Magenta, Cyan, White ui.Color
 	BrightBlack, BrightRed, BrightGreen, BrightYellow     ui.Color
@@ -258,7 +246,6 @@ type ANSI struct {
 	Foreground, Background, Cursor                        ui.Color
 }
 
-// Families are the resolved font families.
 type Families struct {
 	UI   string
 	Code string

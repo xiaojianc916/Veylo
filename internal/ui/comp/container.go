@@ -7,18 +7,14 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// CardProps configures Card.
 type CardProps struct {
 	Padding float32
 	// Sunken draws an inset card instead of a raised one.
 	Sunken bool
-	// Build fills the card.
-	Build func()
-	// Grow makes the card fill its parent.
-	Grow bool
+	Build  func()
+	Grow   bool
 }
 
-// Card is a surface grouping related content.
 func Card(c *ui.Context, p CardProps) ui.Element {
 	t := theme.T(c)
 	pad := p.Padding
@@ -42,16 +38,12 @@ func Card(c *ui.Context, p CardProps) ui.Element {
 	return e
 }
 
-// ScrollAreaProps configures ScrollArea.
 type ScrollAreaProps struct {
 	Padding float32
-	// Build fills the scrolling content.
-	Build func()
-	// Grow makes the area fill its parent.
-	Grow bool
+	Build   func()
+	Grow    bool
 }
 
-// ScrollArea scrolls its content vertically, with the themed scrollbar.
 func ScrollArea(c *ui.Context, p ScrollAreaProps) ui.Element {
 	t := theme.T(c)
 	e := ui.Scroll(c)
@@ -75,7 +67,6 @@ func ScrollArea(c *ui.Context, p ScrollAreaProps) ui.Element {
 	return e
 }
 
-// ListRowProps configures ListRow.
 type ListRowProps struct {
 	Title    string
 	Subtitle string
@@ -84,11 +75,9 @@ type ListRowProps struct {
 	Disabled bool
 	// Accessory builds trailing content, such as a badge or a menu button.
 	Accessory func()
-	// OnClick runs when the row is clicked.
-	OnClick func()
+	OnClick   func()
 }
 
-// ListRow is one selectable row of a list or sidebar.
 func ListRow(c *ui.Context, p ListRowProps) ui.Element {
 	t := theme.T(c)
 	e := ui.ButtonBase(c)
@@ -132,15 +121,14 @@ func ListRow(c *ui.Context, p ListRowProps) ui.Element {
 	return e
 }
 
-// TabsProps configures Tabs.
 type TabsProps struct {
 	Selected *int
 	Labels   []string
 	Grow     bool
 }
 
-// Tabs is a horizontal set of exclusive views with an underline on the chosen
-// one. Changing the tab writes through Selected.
+// Tabs is a horizontal set of exclusive views; changing the tab writes
+// through Selected.
 func Tabs(c *ui.Context, p TabsProps) ui.Element {
 	t := theme.T(c)
 	row := ui.Row(c).Gap(t.Space.Px4).AlignItems(ui.End)
@@ -176,7 +164,6 @@ func Tabs(c *ui.Context, p TabsProps) ui.Element {
 	return row
 }
 
-// CollapsibleProps configures Collapsible.
 type CollapsibleProps struct {
 	Open    *bool
 	Title   string
@@ -184,7 +171,6 @@ type CollapsibleProps struct {
 	Build   func()
 }
 
-// Collapsible reveals its content when opened.
 func Collapsible(c *ui.Context, p CollapsibleProps) ui.Element {
 	t := theme.T(c)
 	label := p.Title

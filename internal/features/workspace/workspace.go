@@ -29,7 +29,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -48,7 +47,6 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Workspace is one opened folder.
 type Workspace struct {
 	ID        contract.WorkspaceID
 	Root      string
@@ -60,7 +58,6 @@ type Workspace struct {
 	CreatedAt time.Time
 }
 
-// Info converts to the cross-feature description.
 func (w Workspace) Info() contract.WorkspaceInfo {
 	return contract.WorkspaceInfo{
 		ID: w.ID, Root: w.Root, Name: w.Name, Trusted: w.Trusted,
@@ -68,7 +65,6 @@ func (w Workspace) Info() contract.WorkspaceInfo {
 	}
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB  *db.DB
 	Bus *bus.Bus
@@ -77,18 +73,14 @@ type Deps struct {
 	Dock func() *wsview.Model
 }
 
-// Module is the workspace feature.
 type Module struct {
 	deps Deps
 }
 
-// New returns the module.
 func New(deps Deps) *Module { return &Module{deps: deps} }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "workspace" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
 // Contribute registers the file, review and terminal panes of the dock.
@@ -110,10 +102,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	add("workspace.dock.terminal", wsview.DockTitleTerminal(), "terminal", 40, (*wsview.Model).DockTerminal)
 }
 
-// Start implements the module contract.
 func (m *Module) Start(context.Context) error { return nil }
 
-// Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }
 
 // Open canonicalizes root, records it and returns the workspace. Trust is
@@ -167,7 +157,6 @@ func (m *Module) List(ctx context.Context) ([]Workspace, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// Get returns a workspace by ID.
 func (m *Module) Get(ctx context.Context, id contract.WorkspaceID) (Workspace, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, root, name, trusted, is_git, branch, last_opened, created_at
@@ -216,7 +205,6 @@ func (m *Module) Inside(ctx context.Context, id contract.WorkspaceID, path strin
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)), nil
 }
 
-// SetTrusted updates the trust flag and publishes the change.
 func (m *Module) SetTrusted(ctx context.Context, id contract.WorkspaceID, trusted bool) error {
 	w, err := m.Get(ctx, id)
 	if err != nil {

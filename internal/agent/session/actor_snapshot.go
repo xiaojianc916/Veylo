@@ -6,9 +6,8 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// projSnapshot is the exported form of the reducer state, for the snapshot
-// store. The live reducer uses maps and unexported fields; this keeps
-// persistence explicit and versioned.
+// projSnapshot is the exported, versioned form of the reducer state for the
+// snapshot store; the live reducer uses maps and unexported fields.
 type projSnapshot struct {
 	Base       []core.Message             `json:"base"`
 	Seqs       []uint64                   `json:"seqs"`
@@ -32,7 +31,6 @@ type toolResult struct {
 	IsError bool        `json:"is_error"`
 }
 
-// exportProjection serializes the reducer state.
 func exportProjection(p *projState) json.RawMessage {
 	s := projSnapshot{
 		Base: p.base, Seqs: p.seqs, Status: p.status, Usage: p.usage,

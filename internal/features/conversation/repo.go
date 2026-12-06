@@ -14,7 +14,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Thread returns one thread's metadata.
 func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
 		`SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
@@ -50,7 +49,6 @@ func (m *Module) ListThreads(ctx context.Context, includeArchived bool) ([]Threa
 	return out, db.Classify(rows.Err())
 }
 
-// Rename updates a thread's title.
 func (m *Module) Rename(ctx context.Context, id contract.ThreadID, title string) error {
 	res, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE threads SET title = ?, updated_at = ? WHERE id = ?`,
@@ -108,7 +106,6 @@ func scanThread(s scanner) (Thread, error) {
 // EventLog implements store.EventLog over SQLite.
 type EventLog struct{ db *db.DB }
 
-// NewEventLog returns the session event log.
 func NewEventLog(d *db.DB) *EventLog { return &EventLog{db: d} }
 
 var _ store.EventLog = (*EventLog)(nil)
@@ -158,7 +155,6 @@ func (l *EventLog) Read(ctx context.Context, sessionID core.SessionID, afterSeq 
 	return out, db.Classify(rows.Err())
 }
 
-// Head returns the last sequence.
 func (l *EventLog) Head(ctx context.Context, sessionID core.SessionID) (uint64, error) {
 	var seq int64
 	err := l.db.Read().QueryRowContext(ctx,
@@ -169,7 +165,6 @@ func (l *EventLog) Head(ctx context.Context, sessionID core.SessionID) (uint64, 
 	return uint64(seq), nil
 }
 
-// Delete removes a session's log.
 func (l *EventLog) Delete(ctx context.Context, sessionID core.SessionID) error {
 	return l.db.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM session_events WHERE session = ?`, string(sessionID)); err != nil {
@@ -207,7 +202,6 @@ func scanEvent(s scanner) (core.SessionEvent, error) {
 // Snapshots implements store.SnapshotStore over SQLite.
 type Snapshots struct{ db *db.DB }
 
-// NewSnapshots returns the projection snapshot store.
 func NewSnapshots(d *db.DB) *Snapshots { return &Snapshots{db: d} }
 
 var _ store.SnapshotStore = (*Snapshots)(nil)
@@ -244,12 +238,10 @@ func (s *Snapshots) Save(ctx context.Context, snapshot store.Snapshot) error {
 // Drafts implements store.DraftStore over SQLite.
 type Drafts struct{ db *db.DB }
 
-// NewDrafts returns the draft store.
 func NewDrafts(d *db.DB) *Drafts { return &Drafts{db: d} }
 
 var _ store.DraftStore = (*Drafts)(nil)
 
-// Put overwrites the session's draft.
 func (d *Drafts) Put(ctx context.Context, draft store.Draft) error {
 	_, err := d.db.Write().ExecContext(ctx,
 		`INSERT INTO session_drafts (session, step, text, updated_at) VALUES (?, ?, ?, ?)
@@ -258,7 +250,6 @@ func (d *Drafts) Put(ctx context.Context, draft store.Draft) error {
 	return db.Classify(err)
 }
 
-// Get returns the session's draft.
 func (d *Drafts) Get(ctx context.Context, sessionID core.SessionID) (store.Draft, bool, error) {
 	row := d.db.Read().QueryRowContext(ctx,
 		`SELECT step, text FROM session_drafts WHERE session = ?`, string(sessionID))
@@ -273,13 +264,11 @@ func (d *Drafts) Get(ctx context.Context, sessionID core.SessionID) (store.Draft
 	return draft, true, nil
 }
 
-// Clear removes the session's draft.
 func (d *Drafts) Clear(ctx context.Context, sessionID core.SessionID) error {
 	_, err := d.db.Write().ExecContext(ctx, `DELETE FROM session_drafts WHERE session = ?`, string(sessionID))
 	return db.Classify(err)
 }
 
-// encode marshals an event payload.
 func encode(v any) json.RawMessage {
 	raw, err := json.Marshal(v)
 	if err != nil {

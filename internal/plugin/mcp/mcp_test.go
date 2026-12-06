@@ -12,7 +12,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// nl is the stdio frame separator.
 const nl = '\n'
 
 // TestMain doubles as the fake server: when the helper environment variable is
@@ -25,7 +24,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// helperConfig runs this test binary as a stdio server.
 func helperConfig(t *testing.T) Config {
 	t.Helper()
 	exe, err := os.Executable()
@@ -39,7 +37,6 @@ func helperConfig(t *testing.T) Config {
 	}
 }
 
-// runHelper serves MCP until stdin closes.
 func runHelper() {
 	in := bufio.NewReader(os.Stdin)
 	out := bufio.NewWriter(os.Stdout)
@@ -134,7 +131,6 @@ func runHelper() {
 	}
 }
 
-// askClient sends one elicitation to the client and returns its raw response.
 func askClient(in *bufio.Reader, out *bufio.Writer) string {
 	const id = 9001
 	body, _ := json.Marshal(map[string]any{
@@ -163,7 +159,6 @@ func askClient(in *bufio.Reader, out *bufio.Writer) string {
 	}
 }
 
-// newTestManager returns a manager with a registry and no background retries.
 func newTestManager(t *testing.T, trusted bool) (*Manager, *tool.Registry) {
 	t.Helper()
 	registry := tool.NewRegistry()
@@ -273,7 +268,6 @@ func TestElicitationBecomesAnInteraction(t *testing.T) {
 	}
 }
 
-// fakeInteractor answers elicitations with a fixed form.
 type fakeInteractor struct {
 	seen []core.Interaction
 }

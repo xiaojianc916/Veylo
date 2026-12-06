@@ -81,7 +81,6 @@ var _ = pdk.OnPanelAction("example.snippets.panel", func(ctx pdk.Context, req ap
 	}})
 })
 
-// limitOf reads the plugin's declared setting.
 func limitOf(ctx pdk.Context) int {
 	switch v := ctx.Settings["example.snippets.limit"].(type) {
 	case float64:

@@ -26,7 +26,6 @@ type stdioTransport struct {
 	once   sync.Once
 }
 
-// newStdio starts a server command and wraps its streams.
 func newStdio(ctx context.Context, name, command string, args []string, env map[string]string, dir string, logger *slog.Logger) (*stdioTransport, error) {
 	p, err := proc.Start(ctx, proc.Spec{
 		Path: command, Args: args, Dir: dir, Env: env,
@@ -58,7 +57,6 @@ func newStdio(ctx context.Context, name, command string, args []string, env map[
 	return t, nil
 }
 
-// Send writes one message.
 func (t *stdioTransport) Send(ctx context.Context, msg []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -73,7 +71,6 @@ func (t *stdioTransport) Send(ctx context.Context, msg []byte) error {
 	return nil
 }
 
-// Recv reads the next message.
 func (t *stdioTransport) Recv() ([]byte, error) {
 	for {
 		line, err := t.reader.ReadBytes('\n')
@@ -88,14 +85,12 @@ func (t *stdioTransport) Recv() ([]byte, error) {
 	}
 }
 
-// Close stops the server.
 func (t *stdioTransport) Close() error {
 	t.close()
 	t.proc.Kill()
 	return nil
 }
 
-// close marks the transport closed once.
 func (t *stdioTransport) close() {
 	t.once.Do(func() {
 		close(t.closed)
@@ -103,7 +98,6 @@ func (t *stdioTransport) close() {
 	})
 }
 
-// trimSpace trims ASCII whitespace.
 func trimSpace(b []byte) []byte {
 	start, end := 0, len(b)
 	for start < end && isSpace(b[start]) {
@@ -115,7 +109,6 @@ func trimSpace(b []byte) []byte {
 	return b[start:end]
 }
 
-// isSpace reports ASCII whitespace.
 func isSpace(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\r' || b == '\n'
 }

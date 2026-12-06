@@ -13,24 +13,21 @@ const ProjectionVersion = 3
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.
 type Projection struct {
-	// Messages is the full transcript with tool results attached; the UI shows
-	// it.
+	// Messages is the full transcript with tool results attached, as the UI
+	// shows it.
 	Messages []core.Message
 	// History is what the model sees: the summary boundary, then messages.
 	History []core.Message
 	Usage   core.TokenUsage
-	// Pending interactions are requests nobody answered yet.
 	Pending []core.Interaction
 	Model   string
 	Mode    string
 	Running bool
 	// TurnStatus and TurnReason describe the most recently finished turn. They
-	// outlive the turn so reopening a thread still explains a failure; a turn
-	// that ends with nobody watching must not look like a message that was
-	// never answered.
-	TurnStatus string
-	TurnReason string
-	// CompactedUpto and Summary describe the latest summary boundary.
+	// outlive it so reopening a thread still explains a failure, even when a
+	// turn ended with nobody watching.
+	TurnStatus    string
+	TurnReason    string
 	CompactedUpto uint64
 	Summary       string
 	// Todos is the task list the model last wrote with the todo tool.
@@ -64,7 +61,6 @@ func newProjState() *projState {
 	}
 }
 
-// reduce applies one event.
 func (p *projState) reduce(e core.SessionEvent) {
 	switch e.Type {
 	case core.TypeSessionCreated:
@@ -143,7 +139,7 @@ func (p *projState) reduce(e core.SessionEvent) {
 }
 
 // readTodos replaces the task list from the newest todo tool call. The todo
-// tool writes the complete list every time, so the projection needs no merge.
+// tool writes the complete list every time, so no merge is needed.
 func (p *projState) readTodos(m core.Message) {
 	for _, part := range m.Parts {
 		if part.Kind != core.PartToolCall || part.Call == nil || part.Call.Name != "todo" {
@@ -158,7 +154,6 @@ func (p *projState) readTodos(m core.Message) {
 	}
 }
 
-// snapshot builds the immutable projection.
 func (p *projState) snapshot() Projection {
 	msgs := make([]core.Message, len(p.base))
 	copy(msgs, p.base)

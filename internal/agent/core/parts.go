@@ -11,16 +11,12 @@ import (
 // mapped to it and never stored.
 type CallID = id.ID
 
-// NewCallID returns a fresh call identifier.
 func NewCallID() CallID { return id.New() }
 
-// InteractionID identifies one pending human interaction.
 type InteractionID = id.ID
 
-// NewInteractionID returns a fresh interaction identifier.
 func NewInteractionID() InteractionID { return id.New() }
 
-// Role is who produced a message.
 type Role uint8
 
 const (
@@ -30,7 +26,6 @@ const (
 	RoleTool   // a tool result block, carried inside an assistant exchange
 )
 
-// PartKind is the kind of one message part.
 type PartKind uint8
 
 const (
@@ -53,7 +48,6 @@ type Opaque struct {
 	Data   json.RawMessage
 }
 
-// Family names a provider protocol family.
 type Family string
 
 const (
@@ -62,7 +56,6 @@ const (
 	FamilyOpenAIResponses Family = "openai-responses"
 )
 
-// Part is one piece of a message.
 type Part struct {
 	Kind   PartKind
 	Text   string
@@ -77,7 +70,6 @@ type Part struct {
 	Name     string
 }
 
-// ToolCall is a model's request to run a tool.
 type ToolCall struct {
 	ID   CallID
 	Name string // the model-facing name, frozen for the turn
@@ -91,7 +83,6 @@ type ToolResult struct {
 	IsError bool
 }
 
-// Message is one stored message.
 type Message struct {
 	ID        string
 	Role      Role
@@ -103,8 +94,7 @@ type Message struct {
 }
 
 // TokenUsage is token accounting for one request, including cache reads and
-// writes. It is separate from Usage, the older two-counter type the legacy
-// turn bookkeeping still uses.
+// writes.
 type TokenUsage struct {
 	InputTokens      int
 	OutputTokens     int
@@ -112,7 +102,6 @@ type TokenUsage struct {
 	CacheWriteTokens int
 }
 
-// Add returns u plus v.
 func (u TokenUsage) Add(v TokenUsage) TokenUsage {
 	return TokenUsage{
 		InputTokens:      u.InputTokens + v.InputTokens,

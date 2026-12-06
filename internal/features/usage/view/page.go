@@ -15,14 +15,12 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Column widths of the usage tables.
 const (
 	dayCol   float32 = 120
 	numCol   float32 = 100
 	callsCol float32 = 80
 )
 
-// Day is one row of the daily table.
 type Day struct {
 	Label      string
 	Input      int
@@ -33,7 +31,6 @@ type Day struct {
 	Cost       float64
 }
 
-// Model is one row of the model table.
 type Model struct {
 	Name   string
 	Input  int
@@ -42,7 +39,6 @@ type Model struct {
 	Cost   float64
 }
 
-// PageData is the usage page's data.
 type PageData struct {
 	Input, Output, CacheRead, CacheWrite int
 	Calls, Days                          int
@@ -52,14 +48,13 @@ type PageData struct {
 	Updated                              string
 }
 
-// Page renders the usage page.
 type Page struct {
 	Data      PageData
 	OnRefresh func()
 }
 
-// View builds the page. It is the settings page frame, so the usage page lines up
-// with the rest of settings.
+// View uses the settings page frame so the usage page lines up with the rest of
+// settings.
 func (p *Page) View(c *ui.Context) {
 	t := theme.T(c)
 	pattern.SettingsPage(c, pattern.SettingsPageProps{
@@ -150,7 +145,6 @@ func statCard(c *ui.Context, label, value string) {
 	})
 }
 
-// stat is one inline statistic of the summary row.
 func stat(c *ui.Context, label, value string) {
 	t := theme.T(c)
 	ui.Column(c).Gap(t.Space.Px2).Children(func() {
@@ -159,7 +153,6 @@ func stat(c *ui.Context, label, value string) {
 	})
 }
 
-// table is one titled block of the usage card: a small label, then its rows.
 func table(c *ui.Context, title string, build func()) {
 	t := theme.T(c)
 	ui.Column(c).Padding(t.Space.Px8, 0, t.Space.Px4, 0).Gap(t.Space.Px2).Children(func() {
@@ -200,7 +193,6 @@ type StatusBadge struct {
 	OnClick func()
 }
 
-// View builds the badge.
 func (b *StatusBadge) View(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	label := locales.UsageTodayBadge(formatTokens(b.Tokens.InputTokens + b.Tokens.OutputTokens))

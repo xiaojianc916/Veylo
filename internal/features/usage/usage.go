@@ -1,10 +1,6 @@
-// Package usage records token usage per finished turn, aggregates it for the
-// usage page and the status bar, and imports the pre-refactor usage rows once.
-//
-// Rows are keyed by (thread, turn), so a replayed turn or a repeated backfill
-// never double-counts. The feature listens to contract.TurnFinished on the bus
-// and reads history through a consumer-defined source; it never touches the
-// conversation tables.
+// Package usage records token usage per finished turn and aggregates it for the
+// usage page and the status bar. Rows are keyed by (thread, turn), so a replayed
+// turn or a repeated backfill never double-counts.
 package usage
 
 import (
@@ -25,7 +21,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -44,7 +39,6 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Record is one finished turn's usage.
 type Record struct {
 	Thread contract.ThreadID
 	Turn   string
@@ -64,7 +58,6 @@ type PriceSource interface {
 	Price(model string) (contract.Pricing, bool)
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB     *db.DB
 	Bus    *bus.Bus
@@ -76,7 +69,6 @@ type Deps struct {
 	OnOpenUsage func()
 }
 
-// Module owns usage rows.
 type Module struct {
 	deps Deps
 
@@ -86,17 +78,12 @@ type Module struct {
 	cancel   context.CancelFunc
 }
 
-// New returns the module.
 func New(deps Deps) *Module { return &Module{deps: deps} }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "usage" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Contribute adds the status bar badge. The workbench shell renders it; the
-// legacy shell asks the module directly in its footer.
 func (m *Module) Contribute(r *workbench.Registry) {
 	_ = r.Add(workbench.Contribution{
 		ID: "usage.today", Slot: contract.SlotStatusbarItem,
@@ -159,7 +146,6 @@ func (m *Module) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop unsubscribes.
 func (m *Module) Stop(context.Context) error {
 	m.mu.Lock()
 	cancel := m.cancel

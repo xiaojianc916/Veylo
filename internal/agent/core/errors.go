@@ -34,9 +34,9 @@ const (
 	ErrUnknown              ErrorType = "unknown_error"
 )
 
-// CoreError is a typed runtime error with recovery hints. Every layer wraps
-// failures in this shape so the turn loop can decide whether to retry, compact,
-// ask, or stop without inspecting provider-specific strings.
+// CoreError is a typed runtime error with recovery hints. The turn loop
+// decides whether to retry, compact, ask, or stop from it, without inspecting
+// provider-specific strings.
 type CoreError struct {
 	Type        ErrorType
 	Code        string
@@ -48,7 +48,7 @@ type CoreError struct {
 	Timestamp   time.Time
 }
 
-// Error implements error.
+// Error implements error; a nil receiver renders as the empty string.
 func (e *CoreError) Error() string {
 	if e == nil {
 		return ""
@@ -65,10 +65,10 @@ func (e *CoreError) Error() string {
 	return string(e.Type)
 }
 
-// Unwrap exposes the cause to errors.Is / errors.As.
 func (e *CoreError) Unwrap() error { return e.Cause }
 
-// NewError builds a typed error.
+// NewError builds a typed error; new errors are recoverable by default, and
+// retryability is derived from the type.
 func NewError(typ ErrorType, message string, cause error) *CoreError {
 	return &CoreError{
 		Type:        typ,
@@ -81,12 +81,10 @@ func NewError(typ ErrorType, message string, cause error) *CoreError {
 	}
 }
 
-// Errorf builds a typed error with a formatted message.
 func Errorf(typ ErrorType, format string, args ...any) *CoreError {
 	return NewError(typ, fmt.Sprintf(format, args...), nil)
 }
 
-// WithContext attaches structured context for diagnostics.
 func (e *CoreError) WithContext(k string, v any) *CoreError {
 	if e.Context == nil {
 		e.Context = map[string]any{}
@@ -95,7 +93,6 @@ func (e *CoreError) WithContext(k string, v any) *CoreError {
 	return e
 }
 
-// IsCoreError reports whether err is or wraps a *CoreError.
 func IsCoreError(err error) bool {
 	var ce *CoreError
 	return errors.As(err, &ce)
@@ -110,13 +107,11 @@ func ErrorTypeOf(err error) ErrorType {
 	return ErrUnknown
 }
 
-// IsRetryable reports whether err is a typed retryable error.
 func IsRetryable(err error) bool {
 	var ce *CoreError
 	return errors.As(err, &ce) && ce.Retryable
 }
 
-// IsRecoverable reports whether err is a typed recoverable error.
 func IsRecoverable(err error) bool {
 	var ce *CoreError
 	return errors.As(err, &ce) && ce.Recoverable

@@ -5,50 +5,39 @@ import (
 	"time"
 )
 
-// SessionEventType names one entry in a session log. The vocabulary is the v2
-// one: past-tense facts, dotted names. It coexists with the older EventType
-// vocabulary while the runtime is migrated; new code uses these names and
-// persistence stores them verbatim.
+// SessionEventType names one entry in a session log. Names are past-tense
+// facts in dotted form and are persisted verbatim.
 type SessionEventType string
 
 const (
-	// Session lifecycle.
 	TypeSessionCreated SessionEventType = "session.created"
 	TypeSessionForked  SessionEventType = "session.forked"
 	TypeSessionModel   SessionEventType = "session.model_set"
 	TypeSessionMode    SessionEventType = "session.mode_set"
 
-	// Turns.
 	TypeTurnStarted SessionEventType = "turn.started"
 	TypeTurnEnded   SessionEventType = "turn.ended"
 
-	// Messages.
 	TypeMessageUser      SessionEventType = "message.user"
 	TypeMessageAssistant SessionEventType = "message.assistant"
 	TypeMessageReminder  SessionEventType = "message.reminder"
 
-	// Tools.
 	TypeToolDecided  SessionEventType = "tool.decided"
 	TypeToolStarted  SessionEventType = "tool.started"
 	TypeToolFinished SessionEventType = "tool.finished"
 
-	// Interactions.
 	TypeInteractionRequested SessionEventType = "interaction.requested"
 	TypeInteractionResolved  SessionEventType = "interaction.resolved"
 
-	// Context.
 	TypeCompactBoundary SessionEventType = "compact.boundary"
 	TypeCompactMicro    SessionEventType = "compact.micro"
 
-	// Changes.
 	TypeChangeRecorded SessionEventType = "change.recorded"
 	TypeChangeRestored SessionEventType = "change.restored"
 
-	// Subagents.
 	TypeSubagentSpawned  SessionEventType = "subagent.spawned"
 	TypeSubagentFinished SessionEventType = "subagent.finished"
 
-	// Recovery.
 	TypeRecoveryApplied SessionEventType = "recovery.applied"
 )
 
@@ -67,7 +56,8 @@ type SessionEvent struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-// DecodeEventPayload decodes a payload into T.
+// DecodeEventPayload decodes a payload into T; an empty payload yields the
+// zero value.
 func DecodeEventPayload[T any](e SessionEvent) (T, error) {
 	var v T
 	if len(e.Payload) == 0 {
@@ -79,16 +69,12 @@ func DecodeEventPayload[T any](e SessionEvent) (T, error) {
 	return v, nil
 }
 
-// Payload shapes of the persistent events.
-
-// SessionCreatedData records how a session began.
 type SessionCreatedData struct {
 	Thread    string `json:"thread,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
 	Origin    string `json:"origin,omitempty"`
 }
 
-// SessionForkedData records a fork.
 type SessionForkedData struct {
 	From  SessionID `json:"from"`
 	AtSeq uint64    `json:"at_seq"`
@@ -101,7 +87,6 @@ type ModelSetData struct {
 	Family  string `json:"family,omitempty"`
 }
 
-// ModeSetData records a permission mode switch.
 type ModeSetData struct {
 	Mode string `json:"mode"`
 }
@@ -113,7 +98,6 @@ type TurnStartedData struct {
 	Mode    string `json:"mode,omitempty"`
 }
 
-// TurnEndedData records the outcome.
 type TurnEndedData struct {
 	Status string     `json:"status"`
 	Reason string     `json:"reason,omitempty"`
@@ -145,7 +129,6 @@ type ToolStartedData struct {
 	Name string `json:"name"`
 }
 
-// ToolFinishedData records a settled call.
 type ToolFinishedData struct {
 	Call     CallID       `json:"call"`
 	Name     string       `json:"name"`
@@ -163,25 +146,21 @@ const (
 	ExecutedUnknown ExecutedFlag = "unknown"
 )
 
-// InteractionRequestedData records a pending interaction.
 type InteractionRequestedData struct {
 	Interaction Interaction `json:"interaction"`
 }
 
-// InteractionResolvedData records how it ended.
 type InteractionResolvedData struct {
 	ID     InteractionID   `json:"id"`
 	By     string          `json:"by"` // user | policy | expired
 	Answer json.RawMessage `json:"answer,omitempty"`
 }
 
-// CompactBoundaryData records a summary boundary.
 type CompactBoundaryData struct {
 	UptoSeq uint64 `json:"upto_seq"`
 	Summary string `json:"summary"`
 }
 
-// CompactMicroData records a microcompaction pass.
 type CompactMicroData struct {
 	Calls int `json:"calls"`
 }
@@ -193,12 +172,10 @@ type ChangeRecordedData struct {
 	Refs  []string `json:"refs,omitempty"`
 }
 
-// ChangeRestoredData records a rollback.
 type ChangeRestoredData struct {
 	Turn TurnID `json:"turn"`
 }
 
-// SubagentData records a child session.
 type SubagentData struct {
 	Call    CallID    `json:"call"`
 	Session SessionID `json:"session"`
@@ -217,13 +194,11 @@ type SubagentSpawnedData struct {
 	Background bool      `json:"background,omitempty"`
 }
 
-// SubagentFinishedData records how a child session ended.
 type SubagentFinishedData struct {
 	Child  SessionID `json:"child"`
 	Status string    `json:"status"`
 }
 
-// RecoveryAppliedData lists the repairs a recovery pass performed.
 type RecoveryAppliedData struct {
 	Repairs []string `json:"repairs"`
 }

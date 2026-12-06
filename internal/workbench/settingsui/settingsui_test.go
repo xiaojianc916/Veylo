@@ -52,8 +52,6 @@ func TestPageGroupsAndRenders(t *testing.T) {
 	}
 }
 
-// TestOptionLabelsRenderWithoutChangingTheValue checks that a localized label is
-// drawn while the stored value stays the stable ID.
 func TestOptionLabelsRenderWithoutChangingTheValue(t *testing.T) {
 	b, store := testBuilder(t)
 	tt := ui.NewTester(func(c *ui.Context) {

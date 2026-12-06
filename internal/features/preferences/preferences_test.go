@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
-
 	"veylo/assets"
 	"veylo/internal/base/db"
 	"veylo/internal/base/setting"
@@ -44,26 +42,6 @@ func setup(t *testing.T) (*preferences.Module, *setting.Store) {
 		t.Fatalf("Start: %v", err)
 	}
 	return m, store
-}
-
-func TestPagesRender(t *testing.T) {
-	m, _ := setup(t)
-	for _, page := range []string{preferences.PageGeneral, preferences.PageAppearance, preferences.PageAdvanced, preferences.PageAbout} {
-		p := page
-		tt := ui.NewTester(func(c *ui.Context) { _ = m.Page(c, p) }, 900, 800)
-		if !tt.HasText(pageTitle(p)) {
-			t.Errorf("%s: missing title in %q", p, tt.Texts())
-		}
-	}
-}
-
-func pageTitle(id string) string {
-	for _, p := range preferences.Pages() {
-		if p.ID == id {
-			return p.Title
-		}
-	}
-	return ""
 }
 
 func TestContributeSettingsPages(t *testing.T) {

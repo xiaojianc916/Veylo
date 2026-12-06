@@ -11,7 +11,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// reloadAppearance refreshes the cached appearance values.
 func (a *App) reloadAppearance() {
 	a.appearMode, a.appearContrast, a.appearFollow = "system", "system", true
 	if a.prefs != nil {
@@ -22,7 +21,7 @@ func (a *App) reloadAppearance() {
 	a.appearLoaded = true
 }
 
-// preferencesChanged applies a setting the moment it is saved.
+// preferencesChanged applies a setting as soon as it is saved.
 func (a *App) preferencesChanged(key string) {
 	switch {
 	case strings.HasPrefix(key, "appearance."):
@@ -36,7 +35,6 @@ func (a *App) preferencesChanged(key string) {
 	a.invalidate()
 }
 
-// prefBool reads a boolean setting.
 func (a *App) prefBool(key string, def bool) bool {
 	if a.settingsStore != nil {
 		if v, err := setting.GetBool(context.Background(), a.settingsStore, setting.Workspace{}, key); err == nil {
@@ -46,7 +44,6 @@ func (a *App) prefBool(key string, def bool) bool {
 	return def
 }
 
-// prefString reads a string setting.
 func (a *App) prefString(key, def string) string {
 	if a.settingsStore != nil {
 		if v, err := setting.GetString(context.Background(), a.settingsStore, setting.Workspace{}, key); err == nil {
@@ -56,7 +53,7 @@ func (a *App) prefString(key, def string) string {
 	return def
 }
 
-// renderSettingsPage draws a feature-owned settings page. It reports false for
+// renderSettingsPage draws a feature-owned settings page and reports false for
 // a section no feature claims.
 func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
 	if a.renderModelsSettingsPage(c, section) {

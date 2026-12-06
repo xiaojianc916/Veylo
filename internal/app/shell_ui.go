@@ -1,8 +1,7 @@
 package app
 
-// The shell's small controls, built only from design tokens. They replace the
-// old palette helpers: no color or size literals live here, and every value
-// comes from the resolved token set.
+// The shell's small controls, built only from design tokens: no color or size
+// literals live here, and every value comes from the resolved token set.
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -12,7 +11,6 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-// shellButton is Veylo's compact push button in a shell page.
 func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, onClick func()) ui.Element {
 	t := theme.T(c)
 	textColor := t.Color.Fg.Default
@@ -55,8 +53,8 @@ func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, on
 	return b
 }
 
-// shellIconButton is a square icon control. size is a shell metric, not a
-// design token, because the title bar and sidebar pick their own density.
+// size is a shell metric, not a design token, because the title bar and
+// sidebar pick their own density.
 func shellIconButton(c *ui.Context, iconName, label string, size float32, active bool, onClick func()) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Size(size, size).Radius(t.Radius.Control).Center().Label(label)
@@ -76,7 +74,6 @@ func shellIconButton(c *ui.Context, iconName, label string, size float32, active
 	return b
 }
 
-// shellInput is a shell text field with the token frame.
 func shellInput(c *ui.Context, value *string, placeholder, label string) ui.Element {
 	t := theme.T(c)
 	e := ui.TextInputBase(c, value).Height(t.Size.ControlMD).Radius(t.Radius.Control).
@@ -96,7 +93,6 @@ func shellInput(c *ui.Context, value *string, placeholder, label string) ui.Elem
 	return e
 }
 
-// shellCard is the settings/content surface.
 func shellCard(c *ui.Context, padding float32, fn func()) ui.Element {
 	t := theme.T(c)
 	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
@@ -106,7 +102,6 @@ func shellCard(c *ui.Context, padding float32, fn func()) ui.Element {
 	return card
 }
 
-// shellNavRow is a sidebar or settings navigation row.
 func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick func()) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
@@ -129,7 +124,6 @@ func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick fun
 	return b
 }
 
-// shellDivider is the internal card rule.
 func shellDivider(c *ui.Context) ui.Color {
 	return theme.T(c).Color.Border.Subtle
 }

@@ -10,16 +10,13 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// EmptyStateProps configures EmptyState.
 type EmptyStateProps struct {
 	Icon        icon.Name
 	Title       string
 	Description string
-	// Action builds an optional call to action.
-	Action func()
+	Action      func()
 }
 
-// EmptyState fills a place with no content yet.
 func EmptyState(c *ui.Context, p EmptyStateProps) ui.Element {
 	t := theme.T(c)
 	col := ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).
@@ -39,18 +36,15 @@ func EmptyState(c *ui.Context, p EmptyStateProps) ui.Element {
 	return col
 }
 
-// BannerProps configures Banner.
 type BannerProps struct {
-	Title string
-	Text  string
-	Tone  comp.Role
-	// Action builds an optional button.
+	Title  string
+	Text   string
+	Tone   comp.Role
 	Action func()
 	// OnDismiss, when non-nil, shows a close button.
 	OnDismiss func()
 }
 
-// Banner is an inline message about the current surface.
 func Banner(c *ui.Context, p BannerProps) ui.Element {
 	t := theme.T(c)
 	role := comp.Role(p.Tone)
@@ -91,14 +85,12 @@ func Banner(c *ui.Context, p BannerProps) ui.Element {
 	return row
 }
 
-// SkeletonProps configures Skeleton.
 type SkeletonProps struct {
 	Width  float32
 	Height float32
 	Lines  int
 }
 
-// Skeleton is a placeholder shape shown while content loads.
 func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
 	t := theme.T(c)
 	if p.Lines > 0 {
@@ -127,7 +119,6 @@ func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
 		Background(t.Color.Bg.Sunken)
 }
 
-// KeyValueProps configures KeyValue.
 type KeyValueProps struct {
 	Rows []KeyValueRow
 	// LabelWidth is the label column. Zero uses the product's 120 DIP, wide
@@ -135,7 +126,6 @@ type KeyValueProps struct {
 	LabelWidth float32
 }
 
-// KeyValueRow is one label and value pair.
 type KeyValueRow struct {
 	Key   string
 	Value string
@@ -143,11 +133,8 @@ type KeyValueRow struct {
 	ValueColor ui.Color
 }
 
-// KeyValue is a property list for a settings card: one row per pair, the
-// label in the muted caption role, the value beside it, and the inset rule
-// between rows that every other settings card has. The rows carry the same
-// padding as SettingsRow, so a list of properties lines up with the rows
-// above and below it.
+// KeyValue is a property list for a settings card. The rows carry the same
+// padding as SettingsRow, so the list lines up with the rows around it.
 func KeyValue(c *ui.Context, p KeyValueProps) ui.Element {
 	t := theme.T(c)
 	labelWidth := p.LabelWidth

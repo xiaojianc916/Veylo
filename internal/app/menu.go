@@ -2,12 +2,8 @@ package app
 
 import "github.com/egoist/mygo"
 
-// setMenu installs the native menu. Every item calls a command the app already
-// exposes; the menu bar is a projection of those commands, not a second
-// implementation.
-//
-// This moves to app/menu.go's registry-driven projection once workbench/command
-// lands; the shape is kept so the move is mechanical.
+// setMenu installs the native menu as a projection of the app's existing
+// commands, not a second implementation.
 func setMenu(a *App) {
 	newThread := func(*mygo.MenuItem, *mygo.Window) { a.GoHome() }
 	palette := func(*mygo.MenuItem, *mygo.Window) { a.OpenPalette() }
@@ -28,11 +24,8 @@ func setMenu(a *App) {
 	}))
 }
 
-// GoHome opens the new-conversation surface.
 func (a *App) GoHome() { a.router.Push("/") }
 
-// OpenPalette opens the command palette.
 func (a *App) OpenPalette() { a.palette.Open = true }
 
-// OpenSettings opens the first settings page.
 func (a *App) OpenSettings() { a.router.Push("/settings/general") }

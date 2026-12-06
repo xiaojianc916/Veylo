@@ -38,7 +38,6 @@ func ModelName(id ID) string {
 	return capName(base, id)
 }
 
-// capName truncates base to the model name limit with a stable suffix.
 func capName(base string, id ID) string {
 	if len(base) <= MaxModelName {
 		return base
@@ -48,7 +47,6 @@ func capName(base string, id ID) string {
 	return base[:keep] + suffix
 }
 
-// hashSuffix returns a lowercase base32 prefix of the sha256 of s.
 func hashSuffix(s ID, n int) string {
 	sum := sha256.Sum256([]byte(s))
 	enc := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
@@ -75,7 +73,6 @@ func segment(s string) string {
 	return out
 }
 
-// slug is the plugin's short name: the last dot segment of its ID.
 func slug(pluginID string) string {
 	if i := strings.LastIndex(pluginID, "."); i >= 0 {
 		return pluginID[i+1:]
@@ -90,8 +87,8 @@ func reservedPluginSlug(slug string, builtinNames map[string]bool) bool {
 	return slug == "mcp" || builtinNames[slug]
 }
 
-// matchGlob matches a canonical ID against a pattern where * means any run of
-// characters. The match is on the whole string.
+// matchGlob matches a whole canonical ID against a pattern where * is any run
+// of characters.
 func matchGlob(pattern, value string) bool {
 	if pattern == "" || pattern == "*" {
 		return true
@@ -117,7 +114,6 @@ func matchGlob(pattern, value string) bool {
 	return prev[len(value)]
 }
 
-// sortedIDs returns IDs in a stable order.
 func sortedIDs(ids []ID) []ID {
 	out := append([]ID(nil), ids...)
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })

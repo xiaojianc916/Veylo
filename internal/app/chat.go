@@ -51,7 +51,6 @@ func newChatBroker() *chatBroker {
 	return &chatBroker{waiters: map[core.InteractionID]chan core.Response{}}
 }
 
-// Request implements conversation.Broker.
 func (b *chatBroker) Request(ctx context.Context, in core.Interaction) (core.Response, error) {
 	ch := make(chan core.Response, 1)
 	b.mu.Lock()
@@ -88,8 +87,8 @@ func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 	return ok
 }
 
-// initChat prepares the conversation module and the new agent runtime. A
-// failure here disables the chat surface without breaking the rest of the app.
+// initChat prepares the conversation module and the agent runtime. A failure
+// here disables the chat surface without breaking the rest of the app.
 func (a *App) initChat() {
 	toolsReg := tool.NewRegistry()
 	if err := tools.Register(toolsReg); err != nil {
@@ -207,7 +206,6 @@ func (a *App) initChat() {
 	a.reloadConvThreads()
 }
 
-// initChatView wires the view callbacks once.
 func (a *App) initChatView() {
 	a.chatView = a.newChatView()
 }
@@ -245,8 +243,8 @@ func (a *App) toggleDock() {
 	a.invalidate()
 }
 
-// openChatSession opens one session on the new runtime, with the active
-// profile's provider and the built-in tools.
+// openChatSession opens one session with the active profile's provider and the
+// built-in tools.
 func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversation.Session, error) {
 	provider, modelInfo, err := a.chatProvider()
 	if err != nil {
@@ -417,8 +415,6 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	return provider, info, nil
 }
 
-// chatThemeInputs builds the resolver inputs for the new surfaces from the
-// preferences module, the system appearance and the desktop preferences.
 func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 	in := theme.Inputs{
 		SystemDark: c.Theme().Dark,
@@ -456,7 +452,6 @@ func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
 	return a.appearMode, a.appearContrast, a.appearFollow
 }
 
-// chatHome renders the new-chat page.
 func (a *App) chatHome(c *ui.Context) {
 	a.chatView.Title = ""
 	a.chatView.Thread = ""
@@ -473,7 +468,6 @@ func (a *App) chatHome(c *ui.Context) {
 	a.renderChat(c, a.chatView.Home)
 }
 
-// setChatThread records which conversation the shell is showing.
 func (a *App) setChatThread(id string) {
 	a.chatThreadID = id
 	a.chatWorkspace = ""
@@ -485,7 +479,6 @@ func (a *App) setChatThread(id string) {
 	a.setTitle()
 }
 
-// chatThread renders the open new-engine conversation.
 func (a *App) chatThread(c *ui.Context, id string) {
 	a.setChatThread(id)
 	a.ensureChatThread(id)
@@ -508,9 +501,8 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	a.syncModelEffortIdx()
 	model.Workspace = a.chatWorkspace
 	model.Branch = a.chatBranch
-	// Every frame restates the header's controls: the view state is rebuilt
-	// when a thread opens, and a nil callback silently drops the control
-	// (this is how the dock toggle once disappeared on every conversation).
+	// Every frame restates the header's controls: a nil callback silently drops
+	// one from the built view.
 	model.DockOpen = a.shellState.DockOpen
 	model.OnToggleDock = a.toggleDock
 	model.TitleMenuOpen = &a.titleMenuOpen
@@ -546,9 +538,6 @@ func (a *App) ensureChatThread(id string) {
 	a.chatErr = ""
 	a.closeChatSubscription()
 	a.chatSession = nil
-	// Rebuilding the view must keep every callback: this used to drop the
-	// header's dock toggle and the title menu, so an opened thread had no way
-	// back to the auxiliary panel.
 	a.chatView = a.newChatView()
 	go func() {
 		ctx := context.Background()
@@ -608,7 +597,6 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 	}()
 }
 
-// closeChatSubscription stops the pump and the old session's dialogs.
 func (a *App) closeChatSubscription() {
 	if a.chatCancel != nil {
 		a.chatCancel()
@@ -659,7 +647,6 @@ func (a *App) sendChat(text string) {
 	}()
 }
 
-// startAndSend creates the thread and submits the first message.
 func (a *App) startAndSend(text string) {
 	ctx := context.Background()
 	title := firstLine(text)
@@ -696,7 +683,6 @@ func (a *App) startAndSend(text string) {
 	_ = ctx
 }
 
-// openChatThreadUI installs an already open session into the view.
 func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) {
 	a.closeChatSubscription()
 	a.chatSession = sess
@@ -709,7 +695,6 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.attachChatSubscription(sess)
 }
 
-// OpenChat navigates to a conversation thread on the new engine.
 func (a *App) OpenChat(id string, push bool) {
 	a.setChatThread(id)
 	a.ensureChatThread(id)
@@ -719,7 +704,6 @@ func (a *App) OpenChat(id string, push bool) {
 	a.invalidate()
 }
 
-// stopChat cancels the running turn.
 func (a *App) stopChat() {
 	if a.chatSession == nil {
 		return
@@ -727,7 +711,6 @@ func (a *App) stopChat() {
 	a.chatSession.Cancel("stopped by the user")
 }
 
-// respondChat answers an approval card.
 func (a *App) respondChat(id core.InteractionID, resp core.Response) {
 	if a.convBroker != nil {
 		a.convBroker.Respond(id, resp)
@@ -735,7 +718,6 @@ func (a *App) respondChat(id core.InteractionID, resp core.Response) {
 	a.invalidate()
 }
 
-// chatTitle returns the cached title of a conversation thread.
 func (a *App) chatTitle(id string) string {
 	for _, t := range a.convThreads {
 		if string(t.ID) == id {
@@ -774,7 +756,6 @@ func (a *App) setChatMode(mode contract.Mode) {
 	a.invalidate()
 }
 
-// modelBand is the active model's reasoning level, shown next to its name.
 func (a *App) modelBand() string {
 	for _, profile := range a.modelProfiles {
 		if profile.ID == a.modelActiveID {
@@ -784,7 +765,6 @@ func (a *App) modelBand() string {
 	return ""
 }
 
-// syncModelEffortIdx points the rail at the active model's effort.
 func (a *App) syncModelEffortIdx() {
 	for _, profile := range a.modelProfiles {
 		if profile.ID != a.modelActiveID {
@@ -834,8 +814,7 @@ func (a *App) setModelEffort(effort string) {
 	}()
 }
 
-// effortLabel is the reasoning level's display form: "high" reads "High" and
-// "xhigh" reads "X-High".
+// effortLabel is the display form of a reasoning level ("xhigh" reads "X-High").
 func effortLabel(effort string) string {
 	switch effort {
 	case "":
@@ -910,7 +889,6 @@ func (a *App) uiPost(fn func()) {
 	a.pendingChatMu.Unlock()
 }
 
-// drainPendingChat runs updates queued before a window existed.
 func (a *App) drainPendingChat() {
 	a.pendingChatMu.Lock()
 	fns := a.pendingChat
@@ -921,10 +899,9 @@ func (a *App) drainPendingChat() {
 	}
 }
 
-// chatSystemPrompt is the product prefix plus the agent's own identity. The
-// product name and the agent name are the same on purpose: Veylo is the app and
-// Veylo is the agent running inside it, so the model never has to guess which
-// one it is speaking as.
+// chatSystemPrompt is the product prefix plus the agent's own identity. App
+// and agent are both named Veylo on purpose, so the model never has to guess
+// which one it is speaking as.
 const chatSystemPrompt = `You are Veylo, the built-in agent of the Veylo desktop app.
 
 Veylo is a local, agent-first workbench for software work: one window, one workspace, one conversation per task. You are not a chat widget bolted onto an editor — you are the part of Veylo that reads the code, runs the commands and edits the files, and the UI shows your tool calls and approvals as you go.
@@ -951,7 +928,6 @@ func (a *App) modelError(err error) error {
 	return err
 }
 
-// agentSystemPrompt adds the user's prompt and memory preferences.
 func (a *App) agentSystemPrompt() string {
 	text := chatSystemPrompt
 	if a.settingsStore == nil {
@@ -983,7 +959,6 @@ func (a *App) agentSystemPrompt() string {
 	return text
 }
 
-// agentMaxSteps reads the turn limit preference.
 func (a *App) agentMaxSteps() int {
 	if a.settingsStore != nil {
 		if value, err := setting.GetInt(context.Background(), a.settingsStore, setting.Workspace{}, preferences.KeyMaxSteps); err == nil && value > 0 {
@@ -993,8 +968,6 @@ func (a *App) agentMaxSteps() int {
 	return 60
 }
 
-// reloadModels refreshes the cached profiles and role mapping the composer
-// and settings pages read.
 func (a *App) reloadModels() {
 	if a.models == nil {
 		return
@@ -1013,7 +986,6 @@ func (a *App) reloadModels() {
 	}
 }
 
-// modelOptions converts cached profiles for the conversation view.
 func (a *App) modelOptions() []chatview.ModelOption {
 	out := make([]chatview.ModelOption, 0, len(a.modelProfiles))
 	for _, profile := range a.modelProfiles {
@@ -1026,9 +998,9 @@ func (a *App) modelOptions() []chatview.ModelOption {
 	return out
 }
 
-// modelLabel is the name the composer and picker show: the profile's own name
-// without the provider prefix it was registered under
-// ("WorkBuddy · DeepSeek-V4.1-Flash" reads "DeepSeek-V4.1-Flash").
+// modelLabel is the name the composer and picker show: the profile name
+// without the provider prefix ("WorkBuddy · DeepSeek-V4.1-Flash" reads
+// "DeepSeek-V4.1-Flash").
 func modelLabel(name string) string {
 	name = strings.TrimSpace(name)
 	if i := strings.LastIndex(name, " · "); i >= 0 {
@@ -1039,7 +1011,6 @@ func modelLabel(name string) string {
 	return name
 }
 
-// selectModel makes a profile the active model.
 func (a *App) selectModel(id string) {
 	go func() {
 		if err := a.models.SetActive(context.Background(), id); err != nil {
@@ -1055,7 +1026,6 @@ func (a *App) selectModel(id string) {
 	}()
 }
 
-// reloadConvThreads refreshes the cached thread list for the sidebar.
 func (a *App) reloadConvThreads() {
 	if a.conv == nil {
 		return

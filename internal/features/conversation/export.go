@@ -9,7 +9,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// Markdown renders a thread's transcript as Markdown for export.
 func (m *Module) Markdown(ctx context.Context, id contract.ThreadID) (string, error) {
 	thread, err := m.Thread(ctx, id)
 	if err != nil {

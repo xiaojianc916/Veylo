@@ -94,7 +94,6 @@ var handles = struct {
 	m    map[uint32][]byte
 }{next: 1, m: map[uint32][]byte{}}
 
-// retain stores b and returns its handle.
 func retain(b []byte) uint32 {
 	handles.mu.Lock()
 	defer handles.mu.Unlock()
@@ -104,7 +103,6 @@ func retain(b []byte) uint32 {
 	return h
 }
 
-// lookup returns the buffer behind a handle.
 func lookup(h uint32) ([]byte, bool) {
 	handles.mu.Lock()
 	defer handles.mu.Unlock()
@@ -115,7 +113,6 @@ func lookup(h uint32) ([]byte, bool) {
 // pack joins two 32-bit values into the ABI's u64.
 func pack(hi, lo uint32) uint64 { return uint64(hi)<<32 | uint64(lo) }
 
-// unpack splits one.
 func unpack(v uint64) (hi, lo uint32) { return uint32(v >> 32), uint32(v) }
 
 // bytesAt views n bytes at ptr without copying. The caller must keep the
@@ -127,7 +124,6 @@ func bytesAt(ptr, n uint32) []byte {
 	return unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ptr))), n)
 }
 
-// hostCall implements the transport for host functions.
 func hostCall(name string, in []byte) ([]byte, error) {
 	fn, ok := hostFuncs()[name]
 	if !ok {
@@ -203,7 +199,6 @@ func exportInvoke(fnHandle, argHandle uint32) uint64 {
 	return pack(0, retain(out))
 }
 
-// ok packs a successful result: status 0 and the body handle.
 func ok(body []byte) uint64 { return pack(0, retain(body)) }
 
 // failHandle returns an invoke failure: status 1 and a handle to the error JSON.
@@ -219,7 +214,6 @@ func failBuffer(err error) uint64 {
 	return pack(1, uint32(n))
 }
 
-// mustError marshals an api.Error.
 func mustError(err error) []byte {
 	body, _ := json.Marshal(api.Error{Error: err.Error()})
 	return body

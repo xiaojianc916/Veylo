@@ -14,7 +14,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Gallery renders the component gallery.
 type Gallery struct {
 	Resolver *theme.Resolver
 }
@@ -56,7 +55,6 @@ func (g *Gallery) View(c *ui.Context) ui.Element {
 	return root
 }
 
-// sections renders the component matrix for the current token scope.
 func (g *Gallery) sections(c *ui.Context) {
 	t := theme.T(c)
 	g.header(c, "Buttons")
@@ -157,7 +155,6 @@ func (g *Gallery) sections(c *ui.Context) {
 	})
 }
 
-// header labels one gallery section.
 func (g *Gallery) header(c *ui.Context, title string) {
 	t := theme.T(c)
 	comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Title, Color: t.Color.Fg.Default})

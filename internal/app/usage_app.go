@@ -14,7 +14,6 @@ import (
 // modelPrices implements usage.PriceSource over the model profiles.
 type modelPrices struct{ a *App }
 
-// Price implements usage.PriceSource.
 func (p modelPrices) Price(model string) (contract.Pricing, bool) {
 	for _, profile := range p.a.modelProfiles {
 		if profile.Model != model {
@@ -71,8 +70,7 @@ func (a *App) refreshUsageNew() {
 	}()
 }
 
-// usageSettingsPage renders usage inside the settings frame, where the
-// settings navigation's usage section lives.
+// usageSettingsPage renders usage inside the settings frame.
 func (a *App) usageSettingsPage(c *ui.Context) {
 	if a.usageMod == nil {
 		return

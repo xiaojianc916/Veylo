@@ -31,7 +31,7 @@ func Raw(v any) json.RawMessage {
 	return b
 }
 
-// Decode decodes raw into T.
+// Decode decodes raw into T; empty input yields the zero value.
 func Decode[T any](raw []byte) (T, error) {
 	var v T
 	if len(raw) == 0 {
@@ -43,7 +43,6 @@ func Decode[T any](raw []byte) (T, error) {
 	return v, nil
 }
 
-// UnmarshalStrict decodes data into v and fails on unknown fields.
 func UnmarshalStrict(data []byte, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()

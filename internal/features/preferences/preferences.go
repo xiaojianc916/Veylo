@@ -1,11 +1,7 @@
 // Package preferences is the settings feature: it declares the keys this build
 // supports, generates their pages with workbench/settingsui, and draws the
-// custom parts (about, the agent and memory editors) on the design system.
-//
-// The values live in base/setting: user values in the database, workspace
-// overrides only where declared and trusted. The keys here are the source of
-// truth for the settings pages (theme, workspace, notifications, agent limits
-// and the custom text areas).
+// custom parts (about, the agent and memory editors). Values live in
+// base/setting; the keys here are the source of truth for the settings pages.
 package preferences
 
 import (
@@ -25,7 +21,6 @@ import (
 	"veylo/internal/workbench/settingsui"
 )
 
-// Setting keys owned by this module.
 const (
 	KeyTheme        = "appearance.theme"
 	KeyContrast     = "appearance.contrast"
@@ -49,7 +44,7 @@ const (
 )
 
 // The persona enums store stable IDs, not copy: the agent prompt is written in
-// English in code (plan §3.11) and the labels are localized separately.
+// English and the labels are localized separately.
 const (
 	ToneDefault  = "default"
 	ToneConcise  = "concise"
@@ -59,7 +54,6 @@ const (
 	LangEnglish = "en"
 )
 
-// Page IDs contributed to the settings page slot.
 const (
 	PageGeneral      = "general"
 	PageAppearance   = "appearance"
@@ -72,7 +66,6 @@ const (
 	PageStorage      = "storage"
 )
 
-// PageInfo describes one settings page for navigation.
 type PageInfo struct {
 	ID          string
 	Title       string
@@ -106,7 +99,6 @@ func Pages() []PageInfo {
 	}
 }
 
-// Handles reports whether this module renders a settings page.
 func Handles(page string) bool {
 	for _, p := range Pages() {
 		if p.ID == page {
@@ -116,7 +108,6 @@ func Handles(page string) bool {
 	return false
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	Registry *setting.Registry
 	Store    *setting.Store
@@ -129,7 +120,6 @@ type Deps struct {
 	OnChanged func(key string)
 }
 
-// Module owns the settings definitions and their pages.
 type Module struct {
 	deps    Deps
 	builder *settingsui.Builder
@@ -144,7 +134,6 @@ func New(deps Deps) *Module {
 	return &Module{deps: deps}
 }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "preferences" }
 
 // Migrations is empty: base/setting owns the settings tables.
@@ -207,7 +196,6 @@ func (m *Module) Register() error {
 			Page: PageAgent, Group: locales.PrefGroupLoop(),
 		},
 		{
-			// The stored values are stable IDs; only their labels are localized.
 			Key: KeyPersonaTone, Kind: setting.KindString, Default: ToneDefault,
 			Options: []string{ToneDefault, ToneConcise, ToneDetailed},
 			OptionLabels: map[string]string{
@@ -255,16 +243,13 @@ func (m *Module) Register() error {
 	return nil
 }
 
-// Start loads the values that use a text area.
 func (m *Module) Start(ctx context.Context) error {
 	m.loadCustom(ctx)
 	return nil
 }
 
-// Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }
 
-// Contribute registers one settings page per page this module renders.
 func (m *Module) Contribute(r *workbench.Registry) {
 	for _, page := range Pages() {
 		p := page
@@ -279,7 +264,6 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	}
 }
 
-// Page renders one settings page.
 func (m *Module) Page(c *ui.Context, id string) ui.Element {
 	if m.builder == nil {
 		m.builder = &settingsui.Builder{
@@ -307,7 +291,6 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 	return m.builder.Page(c, id, info.Title, info.Description)
 }
 
-// aboutPage shows version, data directory and runtime information.
 func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
 	return m.pageFrame(c, info, func() {
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
@@ -324,9 +307,8 @@ func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
 	})
 }
 
-// pageFrame is the settings page geometry: the one centered column, its title,
-// optional description and the page body. It is pattern.SettingsPage so every
-// preference page measures like the bundled pages.
+// pageFrame is pattern.SettingsPage so every preference page measures like the
+// bundled pages.
 func (m *Module) pageFrame(c *ui.Context, info PageInfo, body func()) ui.Element {
 	return pattern.SettingsPage(c, pattern.SettingsPageProps{
 		Title:       info.Title,

@@ -11,10 +11,8 @@ import (
 )
 
 // elicitationFields turns an elicitation's requestedSchema into the fields the
-// interaction card can draw. The common subset is supported: string, number,
-// integer, boolean and enum properties. Anything else is shown as text, and a
-// server that needs a richer form still gets the answer it asked for when the
-// user types it.
+// interaction card can draw. Only string, number, integer, boolean and enum
+// properties are typed; anything else is shown as text.
 func elicitationFields(schema json.RawMessage) []core.ElicitationField {
 	if len(schema) == 0 {
 		return nil

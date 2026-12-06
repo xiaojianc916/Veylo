@@ -1,7 +1,7 @@
 package icon
 
-// Icon names. The identifiers are grouped here so components refer to icons
-// symbolically; the generated file maps them to their SVG paths.
+// Icon names, grouped here so components refer to icons symbolically; the
+// generated file maps them to their SVG paths.
 const (
 	Plus          Name = "plus"
 	Search        Name = "search"

@@ -1,9 +1,9 @@
 // Package dispatch is the single door from background work to the UI thread.
 //
-// mygo rebuilds the whole view every time Window.Update or Invalidate runs, so
-// a model delta, a database notification or a plugin panel update must not call
-// the window directly. The dispatcher queues functions, runs them on the main
-// thread, and invalidates once per frame no matter how many updates arrived.
+// mygo rebuilds the whole view on every update, so a model delta, a database
+// notification or a plugin panel update must not call the window directly. The
+// dispatcher queues functions, runs them on the main thread, and invalidates
+// once per frame however many updates arrived.
 package dispatch
 
 import (
@@ -16,15 +16,14 @@ import (
 
 // Options configures a Dispatcher.
 type Options struct {
-	// Main schedules fn on the UI thread. Production passes mygo.RunOnMain;
-	// tests pass a function that records the call.
+	// Main schedules fn on the UI thread.
 	Main func(fn func())
 	// Invalidate asks the window to redraw. It runs on the UI thread.
 	Invalidate func()
 	// Clock is the time source, for the frame limit. Nil uses real time.
 	Clock clock.Clock
-	// Frame is the minimum interval between rebuilds. Zero is 16ms, which
-	// matches a 60Hz display; the shell may set the measured refresh rate.
+	// Frame is the minimum interval between rebuilds. Zero is 16ms, matching a
+	// 60Hz display; the shell may set the measured refresh rate.
 	Frame time.Duration
 	// Dev enables per-function timing warnings.
 	Dev bool
@@ -52,7 +51,6 @@ type Dispatcher struct {
 	stop      chan struct{}
 }
 
-// New returns a dispatcher.
 func New(o Options) *Dispatcher {
 	if o.Main == nil {
 		o.Main = func(fn func()) { fn() }

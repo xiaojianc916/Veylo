@@ -1,8 +1,6 @@
-// Package conversation owns threads and the persistent session log.
-//
-// It is the only feature that writes session_events; the agent reaches the log
-// through the store.EventLog port, so the agent never sees SQL. Thread
-// metadata (title, pin, archive, unread) lives in an ordinary table because
+// Package conversation owns threads and the persistent session log. It is the
+// only feature that writes session_events; the agent reaches the log through
+// the store.EventLog port. Thread metadata lives in an ordinary table because
 // replaying the agent does not need it.
 package conversation
 
@@ -27,7 +25,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -46,18 +43,16 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB  *db.DB
 	Bus *bus.Bus
-	// Open opens a session for a thread; the composition root wires it to the
-	// agent runtime.
+	// Open is wired by the composition root to the agent runtime.
 	Open SessionOpener
 	// Time is the clock; nil uses the wall clock.
 	Time func() time.Time
-	// Sidebar and SideChat render this module's regions of the shell. The app
-	// owns the view state, so it supplies the models; the module owns the
-	// contributions and their When conditions.
+	// Sidebar and SideChat supply models for this module's shell regions; the
+	// app owns the view state, the module owns the contributions and their When
+	// conditions.
 	Sidebar  func() *convview.Sidebar
 	SideChat func() *convview.SideChat
 }
@@ -73,10 +68,8 @@ type Session interface {
 	Close()
 }
 
-// SessionOpener opens a session for a thread.
 type SessionOpener func(ctx context.Context, id core.SessionID) (Session, error)
 
-// Module is the feature module.
 type Module struct {
 	deps Deps
 
@@ -85,7 +78,6 @@ type Module struct {
 	watchers map[contract.ThreadID]context.CancelFunc
 }
 
-// New returns the module.
 func New(deps Deps) *Module {
 	if deps.Time == nil {
 		deps.Time = time.Now
@@ -96,15 +88,10 @@ func New(deps Deps) *Module {
 	}
 }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "conversation" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Contribute implements the module contract. The timeline, composer and
-// interaction cards are rendered by the conversation view; until
-// then this module has no UI contribution to register.
 // Contribute registers the conversation's sidebar section and side-chat pane.
 func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.Sidebar != nil {
@@ -137,7 +124,6 @@ func (m *Module) Start(ctx context.Context) error {
 	return db.Classify(err)
 }
 
-// Stop closes every open session.
 func (m *Module) Stop(ctx context.Context) error {
 	m.mu.Lock()
 	sessions := m.sessions
@@ -154,7 +140,6 @@ func (m *Module) Stop(ctx context.Context) error {
 	return nil
 }
 
-// StartThread creates a thread and opens its root session.
 func (m *Module) StartThread(ctx context.Context, spec contract.StartSpec) (contract.ThreadID, error) {
 	now := m.deps.Time()
 	id := contract.NewThreadID()
@@ -217,7 +202,6 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// Session returns a thread's session, opening it if needed.
 func (m *Module) Session(ctx context.Context, id contract.ThreadID) (Session, error) {
 	return m.open(ctx, id)
 }
@@ -241,7 +225,6 @@ func (m *Module) CloseSession(id contract.ThreadID) {
 	}
 }
 
-// open returns the thread's session, opening it on first use.
 func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error) {
 	m.mu.Lock()
 	if sess, ok := m.sessions[id]; ok {
@@ -275,8 +258,8 @@ func (m *Module) SetThreadMode(ctx context.Context, id contract.ThreadID, mode c
 	return db.Classify(err)
 }
 
-// SetRunState records whether the thread has a turn in flight. A subscription
-// to the session's turn events calls it.
+// SetRunState records whether the thread has a turn in flight; the session's
+// turn-event subscription calls it.
 func (m *Module) SetRunState(ctx context.Context, id contract.ThreadID, state string) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE threads SET run_state = ?, updated_at = ? WHERE id = ?`,

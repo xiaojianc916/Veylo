@@ -22,7 +22,6 @@ func (a *App) commandPalette(c *ui.Context) {
 	if !c.FocusTakesText() && (c.Shortcut(ui.Cmd, ui.KeyBackquote) || c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)) {
 		a.router.Push("/terminal")
 	}
-	// Cmd/Ctrl+Shift+B toggles the auxiliary panel, the old shell's binding.
 	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyB) {
 		a.toggleDock()
 	}

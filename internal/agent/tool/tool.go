@@ -36,13 +36,10 @@ const (
 	EffectDestructive
 )
 
-// Has reports whether e contains want.
 func (e Effects) Has(want Effects) bool { return e&want == want }
 
-// Exceeds reports whether e claims something beyond limit.
 func (e Effects) Exceeds(limit Effects) bool { return e & ^limit != 0 }
 
-// String renders the set for logs and approval cards.
 func (e Effects) String() string {
 	names := []struct {
 		f    Effects
@@ -73,15 +70,12 @@ type TargetKind uint8
 const (
 	// TargetPath is a filesystem path, normalized relative to the workspace.
 	TargetPath TargetKind = iota
-	// TargetCommand is one simple command with its argv.
 	TargetCommand
-	// TargetHost is a network host.
 	TargetHost
 	// TargetResource is an opaque resource such as an MCP server or a skill.
 	TargetResource
 )
 
-// String names the kind.
 func (k TargetKind) String() string {
 	switch k {
 	case TargetPath:
@@ -94,18 +88,18 @@ func (k TargetKind) String() string {
 	return "resource"
 }
 
-// Target is one structured thing a tool plans to touch. Rules match Targets,
-// never raw argument strings, which is what stops a rule for "git status" from
-// approving "rm -rf ~ ; git status".
+// Target is one structured thing a tool plans to touch. Rules match targets
+// rather than raw argument strings, so a rule for "git status" cannot approve
+// "rm -rf ~ ; git status".
 type Target struct {
 	Kind  TargetKind
 	Value string
-	Argv  []string // for TargetCommand
-	// Dynamic marks a target the tool could not determine statically. Rules
-	// may never turn a dynamic target into Allow.
+	Argv  []string
+	// Dynamic marks a target the tool could not determine statically; rules may
+	// never turn one into Allow.
 	Dynamic bool
-	// ReadOnly marks a command target that provably only reads, which lets
-	// Plan mode allow it.
+	// ReadOnly marks a command target that provably only reads, which lets Plan
+	// mode allow it.
 	ReadOnly bool
 }
 
@@ -138,7 +132,6 @@ const (
 	TrackingSnapshot
 )
 
-// String names the level.
 func (t TrackingLevel) String() string {
 	switch t {
 	case TrackingExact:
@@ -149,14 +142,12 @@ func (t TrackingLevel) String() string {
 	return "none"
 }
 
-// Tracking is the rollback plan for a call.
 type Tracking struct {
 	Level TrackingLevel
 	// Paths are the files an Exact tracking call will change.
 	Paths []string
 }
 
-// Spec is the static description of a tool.
 type Spec struct {
 	ID          ID
 	Title       string
@@ -184,14 +175,12 @@ type Plan struct {
 	Preview json.RawMessage
 }
 
-// Call is one model-requested invocation.
 type Call struct {
 	ID   core.CallID
 	Name string // model-facing name, frozen for the turn
 	Args json.RawMessage
 }
 
-// Result is what the model and the UI receive.
 type Result struct {
 	Content   []core.Part
 	Display   json.RawMessage
@@ -199,7 +188,6 @@ type Result struct {
 	IsError   bool
 }
 
-// ChildSpec describes a sub-session a tool asks for.
 type ChildSpec struct {
 	Agent string
 	// Parent is the session that asked for the child, for spawned/finished
@@ -217,7 +205,6 @@ type ChildSpec struct {
 	Background bool
 }
 
-// Child is a spawned sub-session.
 type Child interface {
 	Session() core.SessionID
 	// Wait returns the child's final report.
@@ -237,9 +224,7 @@ type SkillLoader interface {
 	LoadSkill(workspace, name string) (string, bool)
 }
 
-// Env is the per-call environment the pipeline passes to Plan and Run.
 type Env struct {
-	// Session is the session the call runs in.
 	Session       core.SessionID
 	Workspace     contract.WorkspaceID
 	WorkspaceRoot string
@@ -247,8 +232,7 @@ type Env struct {
 	// lives under the workspace's .veylo/memory.
 	MemoryDir string
 	// Skills loads skill bodies for the skill tool; nil disables it.
-	Skills SkillLoader
-	// Interact asks the user questions from ask_user.
+	Skills   SkillLoader
 	Interact core.Interactor
 	// ReadStates tracks read-before-edit and external modifications.
 	ReadStates interface {
@@ -273,10 +257,8 @@ type Func struct {
 	RunFn  func(ctx context.Context, env Env, call Call, plan Plan) (Result, error)
 }
 
-// Spec implements Tool.
 func (f Func) Spec() Spec { return f.S }
 
-// Plan implements Tool.
 func (f Func) Plan(ctx context.Context, env Env, args json.RawMessage) (Plan, error) {
 	if f.PlanFn == nil {
 		return Plan{}, nil
@@ -284,17 +266,14 @@ func (f Func) Plan(ctx context.Context, env Env, args json.RawMessage) (Plan, er
 	return f.PlanFn(ctx, env, args)
 }
 
-// Run implements Tool.
 func (f Func) Run(ctx context.Context, env Env, call Call, plan Plan) (Result, error) {
 	return f.RunFn(ctx, env, call, plan)
 }
 
-// TextResult builds a result carrying one text part.
 func TextResult(text string) Result {
 	return Result{Content: []core.Part{{Kind: core.PartText, Text: text}}}
 }
 
-// ErrorResult builds a model-visible error result.
 func ErrorResult(message string) Result {
 	return Result{
 		Content: []core.Part{{Kind: core.PartText, Text: message}},

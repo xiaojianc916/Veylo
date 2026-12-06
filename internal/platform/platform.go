@@ -26,7 +26,6 @@ func DataDir() (string, error) {
 	return filepath.Join(base, "Veylo"), nil
 }
 
-// EnsureDirs creates the data directory and its subdirectories.
 func EnsureDirs(dir string) error {
 	for _, sub := range []string{"", "plugins", "logs", "artifacts"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
@@ -36,7 +35,6 @@ func EnsureDirs(dir string) error {
 	return nil
 }
 
-// Paths are the files Veylo owns.
 type Paths struct {
 	Dir       string
 	Database  string
@@ -46,7 +44,6 @@ type Paths struct {
 	WindowKey string
 }
 
-// PathsFor derives the app's paths from a data directory.
 func PathsFor(dir string) Paths {
 	return Paths{
 		Dir:       dir,
@@ -58,7 +55,8 @@ func PathsFor(dir string) Paths {
 	}
 }
 
-// NewLogger logs to stderr and to the data directory's log file.
+// NewLogger writes to stderr and to the log file at path; the returned func
+// closes the file.
 func NewLogger(path string) (*slog.Logger, func(), error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {

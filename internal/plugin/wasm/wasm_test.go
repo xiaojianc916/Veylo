@@ -40,7 +40,6 @@ func buildFixture(t *testing.T) []byte {
 	return bin
 }
 
-// fakeHost answers every host function in memory.
 type fakeHost struct {
 	mu   sync.Mutex
 	logs []string
@@ -84,7 +83,6 @@ func (h *fakeHost) Handle(ctx context.Context, id, fn string, req []byte) ([]byt
 	return nil, fmt.Errorf("unexpected host function %s", fn)
 }
 
-// newTestRuntime builds a runtime with a temp cache dir.
 func newTestRuntime(t *testing.T, timeout time.Duration) *Runtime {
 	t.Helper()
 	rt, err := New(Options{CacheDir: t.TempDir(), Timeout: timeout})

@@ -1,9 +1,7 @@
 // Package models owns model profiles: the endpoints, models, capabilities,
-// prices and role mapping the agent uses.
-//
-// Credentials never live here: a profile stores a secret reference, and the
-// key stays in the credential store. The module builds llm.Provider values from
-// a profile, so the rest of the app never branches on provider kinds.
+// prices and role mapping the agent uses. Credentials never live here: a
+// profile stores a secret reference and the key stays in the credential store.
+// The module builds llm.Provider values, so callers never branch on provider kinds.
 package models
 
 import (
@@ -21,7 +19,6 @@ const (
 	RoleSubagent Role = "subagent"
 )
 
-// Valid reports whether r is a known role.
 func (r Role) Valid() bool {
 	switch r {
 	case RoleMain, RoleFast, RoleCompact, RoleSubagent:
@@ -47,7 +44,6 @@ type Pricing struct {
 	Currency      string  `json:"currency,omitempty"`
 }
 
-// Profile is one configured endpoint and model.
 type Profile struct {
 	ID   string
 	Name string
@@ -66,7 +62,6 @@ type Profile struct {
 	SecretRef string
 }
 
-// Ref converts a profile to the cross-feature reference.
 func (p Profile) Ref(role Role) contract.ModelRef {
 	return contract.ModelRef{ProfileID: p.ID, Provider: p.Family, Model: p.Model, Role: string(role)}
 }
@@ -95,7 +90,6 @@ func (p Profile) EffectiveEffort() string {
 	return p.ReasoningLevels[len(p.ReasoningLevels)/2]
 }
 
-// Info converts a profile to the agent's model description.
 func (p Profile) Info() llm.ModelInfo {
 	info := llm.ModelInfo{
 		ID: p.Model, DisplayName: p.Name, ContextWindow: p.ContextWindow,

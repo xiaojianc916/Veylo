@@ -2,7 +2,6 @@ package llm_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"testing"
@@ -116,12 +115,9 @@ func TestRetryStopsOnContext(t *testing.T) {
 	}
 }
 
-// ensure the io import is used by compile-time assertions of Stream.
 var _ llm.Stream = (*fakeStream)(nil)
 
 type fakeStream struct{}
 
 func (fakeStream) Recv() (llm.Chunk, error) { return llm.Chunk{}, io.EOF }
 func (fakeStream) Close() error             { return nil }
-
-var _ = json.Marshal

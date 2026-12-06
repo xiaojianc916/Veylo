@@ -22,7 +22,6 @@ type Actions interface {
 // noActions disables every control, for a read-only snapshot.
 type noActions struct{}
 
-// Click implements Actions.
 func (noActions) Click(uischema.Node) {}
 
 // Render draws a declarative tree with the design system. An unknown node type
@@ -38,7 +37,6 @@ func Render(c *ui.Context, root uischema.Node, form *Form, act Actions) ui.Eleme
 	return renderNode(c, root, form, act)
 }
 
-// renderNode draws one node and its children.
 func renderNode(c *ui.Context, n uischema.Node, form *Form, act Actions) ui.Element {
 	t := theme.T(c)
 	switch n.Type {
@@ -141,8 +139,8 @@ func renderNode(c *ui.Context, n uischema.Node, form *Form, act Actions) ui.Elem
 	return comp.Text(c, comp.TextProps{Text: fmt.Sprintf("[%s]", n.Type), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 }
 
-// labeled wraps a control in its caption and hint. build constructs the
-// control inside the column, because mygo attaches children as they are built.
+// labeled wraps a control in its caption and hint. build constructs the control
+// inside the column because mygo attaches children as they are built.
 func labeled(c *ui.Context, n uischema.Node, build func()) ui.Element {
 	if n.Label == "" && n.Hint == "" {
 		col := ui.Column(c).Gap(tSpace(c)).AlignItems(ui.Stretch)
@@ -163,10 +161,8 @@ func labeled(c *ui.Context, n uischema.Node, build func()) ui.Element {
 	return col
 }
 
-// tSpace returns the base gap.
 func tSpace(c *ui.Context) float32 { return theme.T(c).Space.Px4 }
 
-// labelOf returns the accessible name of a control.
 func labelOf(n uischema.Node) string {
 	if n.Label != "" {
 		return n.Label
@@ -197,7 +193,6 @@ func renderTable(c *ui.Context, n uischema.Node) ui.Element {
 	return col
 }
 
-// buttonVariant maps a node's level onto a button weight.
 func buttonVariant(level string) comp.Variant {
 	switch level {
 	case "primary":
@@ -210,7 +205,6 @@ func buttonVariant(level string) comp.Variant {
 	return comp.Secondary
 }
 
-// badgeTone maps a badge level onto a role.
 func badgeTone(level string) comp.Role {
 	switch level {
 	case "success":

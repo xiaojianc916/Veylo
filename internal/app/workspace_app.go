@@ -12,7 +12,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// ensureWorkspace loads the default workspace once per app session.
 func (a *App) ensureWorkspace() {
 	if a.wsLoaded || a.wsLoading || a.wsMod == nil {
 		return
@@ -79,7 +78,6 @@ func (a *App) applyGitStatus(status workspace.GitStatus) {
 	a.wsView.Diff = ""
 }
 
-// workspacePage renders the workspace surface with one tab selected.
 func (a *App) workspacePage(c *ui.Context, tab int) {
 	if a.wsMod == nil {
 		return
@@ -116,7 +114,6 @@ func (a *App) workspacePage(c *ui.Context, tab int) {
 	a.wsView.Page(c)
 }
 
-// setWorkspaceTrusted updates trust and refreshes the view.
 func (a *App) setWorkspaceTrusted(trusted bool) {
 	ws := a.wsWorkspace
 	go func() {
@@ -133,7 +130,6 @@ func (a *App) setWorkspaceTrusted(trusted bool) {
 	}()
 }
 
-// toggleWorkspaceDir expands or collapses a directory, loading it first.
 func (a *App) toggleWorkspaceDir(path string) {
 	if a.wsView.Expanded[path] {
 		delete(a.wsView.Expanded, path)
@@ -158,7 +154,6 @@ func (a *App) toggleWorkspaceDir(path string) {
 	}()
 }
 
-// selectWorkspaceFile loads a preview.
 func (a *App) selectWorkspaceFile(path string) {
 	root := a.wsView.Root
 	go func() {
@@ -180,7 +175,6 @@ func (a *App) selectWorkspaceFile(path string) {
 	}()
 }
 
-// refreshWorkspace reloads the tree and git status.
 func (a *App) refreshWorkspace() {
 	if a.wsView.Root == "" {
 		a.wsLoaded = false
@@ -206,7 +200,6 @@ func (a *App) refreshWorkspace() {
 	}()
 }
 
-// selectReviewFile loads the diff for a changed file.
 func (a *App) selectReviewFile(index int) {
 	if index < 0 || index >= len(a.wsView.ReviewFiles) {
 		return
@@ -227,7 +220,6 @@ func (a *App) selectReviewFile(index int) {
 	}()
 }
 
-// runWorkspaceCommand executes once in a trusted workspace and appends output.
 func (a *App) runWorkspaceCommand(command string) {
 	if command == "" || a.wsRunning {
 		return

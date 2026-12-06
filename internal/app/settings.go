@@ -12,8 +12,8 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-// settingsSidebar is the settings-mode navigation, matching Veylo's
-// settings-navigation geometry: 32 DIP rows, 8 DIP inset, grouped sections.
+// settingsSidebar is the settings-mode navigation: 32 DIP rows, 8 DIP inset,
+// grouped sections.
 func (a *App) settingsSidebar(c *ui.Context) {
 	t := theme.T(c)
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
@@ -57,13 +57,12 @@ type settingsRowSpec struct {
 	control func()
 }
 
-// settingsPage is the 720 DIP centered settings column. It is pattern.SettingsPage,
-// the one settings frame, so the shell's own pages and the feature pages match.
+// settingsPage is the 720 DIP centered settings column, drawn by
+// pattern.SettingsPage so shell and feature pages match.
 func (a *App) settingsPage(c *ui.Context, title string, body func()) {
 	pattern.SettingsPage(c, pattern.SettingsPageProps{Title: title, Body: body})
 }
 
-// settingsGroup is one titled surface of rows, as pattern.SettingsSection.
 func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec) {
 	pattern.SettingsSection(c, pattern.SettingsSectionProps{
 		Title: title,

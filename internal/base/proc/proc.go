@@ -1,10 +1,7 @@
-// Package proc starts child processes the way the rest of the app needs them:
-// as a tree that can be killed as a unit, with a closed stdin and a
-// non-interactive environment, without this app's credentials, and with output
-// that is decoded correctly on Windows.
-//
-// Shell tools, MCP servers and command hooks all go through this package, so
-// the process rules exist once.
+// Package proc starts child processes: as a tree that can be killed as a unit,
+// with closed stdin and a non-interactive environment, without this app's
+// credentials, and with output decoded correctly on Windows. Shell tools, MCP
+// servers and command hooks all go through here so the rules exist once.
 package proc
 
 import (
@@ -22,7 +19,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Spec describes one process.
 type Spec struct {
 	// Path is the executable, as the shell would resolve it.
 	Path string
@@ -46,7 +42,6 @@ type Spec struct {
 	StripEnv []string
 }
 
-// Result is what Run captured.
 type Result struct {
 	Stdout    string
 	Stderr    string
@@ -55,7 +50,6 @@ type Result struct {
 	Duration  time.Duration
 }
 
-// Process is a running child.
 type Process struct {
 	cmd       *exec.Cmd
 	stdin     io.WriteCloser
@@ -134,19 +128,15 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 	return p, nil
 }
 
-// Stdin is the child's input.
 func (p *Process) Stdin() io.Writer { return p.stdin }
 
 // CloseStdin closes the child's input, which an interactive child sees as EOF.
 func (p *Process) CloseStdin() error { return p.stdin.Close() }
 
-// Stdout is the child's output.
 func (p *Process) Stdout() io.Reader { return p.stdout }
 
-// Stderr is the child's error stream.
 func (p *Process) Stderr() io.Reader { return p.stderr }
 
-// PID returns the child's process id.
 func (p *Process) PID() int {
 	if p.cmd.Process == nil {
 		return 0
@@ -155,8 +145,8 @@ func (p *Process) PID() int {
 }
 
 // Wait reaps the child. It is safe to call once; later calls return the same
-// error. The process tree's remaining children are killed when the root exits,
-// because the root's group or job dies with it.
+// error. The tree's remaining children die with the root, whose group or job
+// they share.
 func (p *Process) Wait() error {
 	p.waitOnce.Do(func() {
 		p.waitErr = p.cmd.Wait()
@@ -168,7 +158,7 @@ func (p *Process) Wait() error {
 	return p.waitErr
 }
 
-// Kill terminates the whole tree.
+// Kill terminates the whole process tree.
 func (p *Process) Kill() error {
 	if p.cmd.Process == nil {
 		return nil
@@ -181,7 +171,6 @@ func (p *Process) Kill() error {
 	return p.cmd.Process.Kill()
 }
 
-// Run starts spec, captures bounded output and waits.
 func Run(ctx context.Context, spec Spec) (Result, error) {
 	max := spec.MaxOutput
 	if max <= 0 {

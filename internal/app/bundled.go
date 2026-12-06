@@ -73,8 +73,6 @@ func (a *App) initBundled() {
 	a.bundled = append(a.bundled, module.UI)
 }
 
-// ---- model registration -----------------------------------------------------------
-
 // trackedProfiles are the profiles the last proxy start registered.
 func (a *App) trackedProfiles() []string {
 	if a.bundledModels == nil {
@@ -90,9 +88,8 @@ func (a *App) setTrackedProfiles(ids []string) {
 }
 
 // registerBundledModels makes one profile per proxy model. The profiles point
-// at the proxy's current port and key, which change on every start; tracking
-// their IDs is what lets the next start update them rather than create a
-// second set.
+// at the proxy's current port and key, which change on every start, so the
+// tracked IDs are what let the next start update them instead of duplicating.
 func (a *App) registerBundledModels(baseURL string, models []workbuddy.Model) error {
 	if a.models == nil {
 		return nil
@@ -172,7 +169,6 @@ func (a *App) registerBundledModels(baseURL string, models []workbuddy.Model) er
 	return nil
 }
 
-// removeBundledModels deletes the profiles the proxy registered.
 func (a *App) removeBundledModels() error {
 	if a.models == nil {
 		return nil

@@ -1,11 +1,9 @@
 // Package hook runs extension hooks: automatic formatting, notifications,
 // team checks, context injection.
 //
-// Hooks are not the permission system. They can tighten a decision (ask or
-// deny) and, when configured at user level, relax an Ask into an Allow, but
-// they can never widen a Deny or a hard boundary. A broken hook makes the app
-// ask more, never less: PreToolUse failures upgrade the call to Ask, and other
-// events ignore the failure and record a diagnostic.
+// Hooks are not the permission system: they can tighten a decision or, at user
+// level, relax an Ask into an Allow, but never widen a Deny or a hard boundary,
+// and a broken hook makes the app ask more, never less.
 package hook
 
 import (
@@ -20,7 +18,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Event is a lifecycle point.
 type Event string
 
 const (
@@ -42,7 +39,6 @@ const (
 	SourcePlugin
 )
 
-// String names the source.
 func (s Source) String() string {
 	switch s {
 	case SourceUser:
@@ -53,7 +49,6 @@ func (s Source) String() string {
 	return "plugin"
 }
 
-// Decision is a hook's opinion.
 type Decision uint8
 
 const (
@@ -79,7 +74,6 @@ type Input struct {
 	IsError bool
 }
 
-// Output is a hook's answer.
 type Output struct {
 	Decision Decision
 	Reason   string
@@ -93,7 +87,6 @@ type Output struct {
 	Continue bool
 }
 
-// Hook is one extension.
 type Hook interface {
 	ID() string
 	Source() Source
@@ -113,22 +106,16 @@ type Func struct {
 	Fn         func(ctx context.Context, in Input) (Output, error)
 }
 
-// ID implements Hook.
 func (f Func) ID() string { return f.HookID }
 
-// Source implements Hook.
 func (f Func) Source() Source { return f.HookSource }
 
-// Events implements Hook.
 func (f Func) Events() []Event { return f.HookEvents }
 
-// FailureBlock implements Hook.
 func (f Func) FailureBlock() bool { return f.Block }
 
-// Invoke implements Hook.
 func (f Func) Invoke(ctx context.Context, in Input) (Output, error) { return f.Fn(ctx, in) }
 
-// Options configures a Set.
 type Options struct {
 	// TrustedWorkspace gates workspace hooks: untrusted folders contribute
 	// none.
@@ -146,23 +133,20 @@ type Options struct {
 	MaxFailures int
 }
 
-// Diagnostic records a hook problem.
 type Diagnostic struct {
 	Hook    string
 	Event   Event
 	Message string
 }
 
-// Result is the outcome of running the hooks of one event.
 type Result struct {
-	// Decision is the strictest hook opinion. DecisionNone when no hook spoke.
+	// Decision is the strictest hook opinion; DecisionNone when no hook spoke.
 	Decision Decision
 	Reason   string
 	// Args is the rewritten tool arguments, nil when unchanged.
 	Args json.RawMessage
 	// Context is the appended text, capped.
-	Context string
-	// Continue asks a turn to run again.
+	Context  string
 	Continue bool
 	// Diagnostics explains failures and ignored hooks.
 	Diagnostics []Diagnostic
@@ -170,7 +154,6 @@ type Result struct {
 	AllowByUser bool
 }
 
-// Set is the registry of hooks.
 type Set struct {
 	opts Options
 
@@ -181,7 +164,6 @@ type Set struct {
 	stops    map[core.TurnID]int
 }
 
-// NewSet returns an empty set.
 func NewSet(opts Options) *Set {
 	if opts.Timeout <= 0 {
 		opts.Timeout = 10 * time.Second
@@ -201,7 +183,7 @@ func NewSet(opts Options) *Set {
 	}
 }
 
-// Add registers a hook. Duplicate IDs are rejected.
+// Add registers a hook; duplicate IDs are rejected.
 func (s *Set) Add(h Hook) error {
 	if h == nil || h.ID() == "" {
 		return errs.Newf(errs.ErrInvalid, "hook needs an ID")
@@ -220,7 +202,6 @@ func (s *Set) Add(h Hook) error {
 	return nil
 }
 
-// Remove unregisters a hook.
 func (s *Set) Remove(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -270,7 +251,6 @@ func (s *Set) For(event Event) []Hook {
 	return out
 }
 
-// Run executes the hooks for one event.
 func (s *Set) Run(ctx context.Context, event Event, in Input) Result {
 	in.Event = event
 	budgetCtx, cancel := context.WithTimeout(ctx, s.opts.Budget)

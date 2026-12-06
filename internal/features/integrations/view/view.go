@@ -21,7 +21,6 @@ import (
 // Sections are the settings page IDs this package renders.
 func Sections() []string { return []string{"plugins", "skills", "mcp", "subagents"} }
 
-// Handles reports whether section is an integrations page.
 func Handles(section string) bool {
 	for _, s := range Sections() {
 		if s == section {
@@ -31,7 +30,6 @@ func Handles(section string) bool {
 	return false
 }
 
-// Plugin is one installed or built-in plugin row.
 type Plugin struct {
 	ID          string
 	Name        string
@@ -52,7 +50,6 @@ type Plugin struct {
 	NeedsConsent []string
 }
 
-// Skill is one discovered prompt skill.
 type Skill struct {
 	Name        string
 	Description string
@@ -63,7 +60,6 @@ type Skill struct {
 	Content     string
 }
 
-// Agent is one subagent definition.
 type Agent struct {
 	Name         string
 	Description  string
@@ -79,7 +75,7 @@ type Agent struct {
 	Background   bool
 }
 
-// MCPServer is one configured server with its live status.
+// MCPServer is one configured server with its live connection status.
 type MCPServer struct {
 	ID          string
 	Name        string
@@ -104,7 +100,6 @@ type MCPForm struct {
 	Enabled bool
 }
 
-// Model is the integrations view state.
 type Model struct {
 	Plugins []Plugin
 	Skills  []Skill
@@ -142,7 +137,6 @@ type Model struct {
 	OnDismiss          func()
 }
 
-// PluginsPage renders installed and built-in plugins.
 func (m *Model) PluginsPage(c *ui.Context) {
 	m.page(c, locales.IntegPluginsPageTitle(), locales.IntegPluginsPageDesc(),
 		func() {
@@ -262,7 +256,6 @@ func (m *Model) pluginRow(c *ui.Context, plugin Plugin) {
 	})
 }
 
-// SkillsPage renders discovered prompt skills.
 func (m *Model) SkillsPage(c *ui.Context) {
 	m.page(c, locales.IntegSkillsPageTitle(), locales.IntegSkillsPageDesc(),
 		func() {
@@ -399,7 +392,6 @@ func (m *Model) skillCard(c *ui.Context, skill Skill) {
 	}})
 }
 
-// MCPPage renders configured MCP servers and the editor.
 func (m *Model) MCPPage(c *ui.Context) {
 	m.page(c, "MCP", locales.IntegMCPPageDesc(),
 		func() {
@@ -570,7 +562,6 @@ func (m *Model) mcpForm(c *ui.Context) {
 	})
 }
 
-// AgentsPage renders subagent definitions.
 func (m *Model) AgentsPage(c *ui.Context) {
 	m.page(c, locales.IntegAgentsPageTitle(), locales.IntegAgentsPageDesc(),
 		func() {
@@ -743,9 +734,8 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 	}})
 }
 
-// page draws the shared header, scroll area and banners. It is the one settings
-// frame, so a plugin card, a skill card and an MCP row all sit in the same
-// centered column.
+// page is the one settings frame, so plugin, skill and MCP content all sit in
+// the same centered column.
 func (m *Model) page(c *ui.Context, title, description string, action func(), body func()) {
 	pattern.SettingsPage(c, pattern.SettingsPageProps{
 		Title:       title,

@@ -1,9 +1,8 @@
 package workbuddy
 
-// WorkBuddy protocol client: the parts of
-// packages/workbuddy-client/src/plugin/workbuddy.ts that sign-in, token
-// refresh, the model catalogue, credits and check-in need. The constants and
-// headers are the desktop client's own; WorkBuddy has no public API.
+// WorkBuddy protocol client: sign-in, token refresh, the model catalogue,
+// credits and check-in. The constants and headers are the desktop client's
+// own; WorkBuddy has no public API.
 
 import (
 	"bytes"
@@ -45,8 +44,6 @@ const (
 	leadRefreshMS = int64(5 * 60 * 1000)
 )
 
-// staticModels is the China build's own catalogue, used until an account's
-// live list is read and whenever /v3/config cannot be read.
 // [id, name, context, efforts]
 type modelSpec struct {
 	id, name string
@@ -76,6 +73,8 @@ func modelSpecs() []modelSpec {
 	}
 }
 
+// staticModels is the China build's own catalogue, used until an account's
+// live list is read and whenever /v3/config cannot be read.
 func staticModels() []Model {
 	out := make([]Model, 0, len(modelSpecs()))
 	for _, spec := range modelSpecs() {
@@ -88,7 +87,6 @@ func staticModels() []Model {
 	return out
 }
 
-// Error is a WorkBuddy business or HTTP error.
 type Error struct {
 	Code         int
 	Status       int
@@ -222,8 +220,8 @@ func statusText(n int) string {
 	return fmt.Sprintf("HTTP %d", n)
 }
 
-// call asks WorkBuddy's plugin API, which answers {code,msg,data}; a code but
-// 0 is an error. data is decoded into dst when dst is not nil.
+// call asks WorkBuddy's plugin API, which answers {code,msg,data}; a nonzero
+// code is an error. data is decoded into dst when dst is not nil.
 func (c *client) call(ctx context.Context, method, path string, headers map[string]string, body any, dst any) error {
 	var raw []byte
 	if body != nil {
@@ -281,9 +279,6 @@ func (c *client) call(ctx context.Context, method, path string, headers map[stri
 	return json.Unmarshal(env.Data, dst)
 }
 
-// ---- tokens -----------------------------------------------------------------
-
-// tokenGrant is what sign-in and refresh hand back.
 type tokenGrant struct {
 	AccessToken      string `json:"accessToken"`
 	RefreshToken     string `json:"refreshToken"`
@@ -424,9 +419,6 @@ func (c *client) fresh(ctx context.Context, creds Credentials, save func(Credent
 	return next, nil
 }
 
-// ---- browser sign-in ----------------------------------------------------------
-
-// StartSignIn asks WorkBuddy for an authorization page.
 func (c *client) StartSignIn(ctx context.Context) (*SignIn, error) {
 	var out struct {
 		State   string `json:"state"`
@@ -646,8 +638,6 @@ func accountName(nickname, phone, uid string, ent enterprise) string {
 	return person + " · " + team
 }
 
-// ---- live catalogue -----------------------------------------------------------
-
 func signHeaders(creds Credentials) http.Header {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+creds.Access)
@@ -816,8 +806,6 @@ func tellApartAlike(out []Model) {
 	}
 }
 
-// ---- usage ----------------------------------------------------------------------
-
 // meterAsked calls the billing API, which sits without the /v2 prefix.
 func (c *client) meterAsked(ctx context.Context, creds Credentials, path string, body map[string]any) (*http.Response, error) {
 	var raw []byte
@@ -972,7 +960,6 @@ func compactJSON(f float64) string {
 	return s
 }
 
-// usageOf turns a resource summary into the credit cards.
 func usageOf(sum map[string]any, plan string) Usage {
 	out := Usage{Windows: nil}
 	if plan == "" {
@@ -1043,7 +1030,6 @@ func usageOf(sum map[string]any, plan string) Usage {
 	return out
 }
 
-// packageRow is one package in the package lists.
 type packageRow struct {
 	PackageCode                string
 	CapacityType               string
@@ -1352,7 +1338,6 @@ func (c *client) Usage(ctx context.Context, creds Credentials, save func(Credent
 	return out, nil
 }
 
-// checkinStatus is the event as an account sees it.
 type checkinStatus struct {
 	Active         bool    `json:"active"`
 	TodayCheckedIn bool    `json:"today_checked_in"`

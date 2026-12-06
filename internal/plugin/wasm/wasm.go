@@ -1,15 +1,9 @@
 // Package wasm runs plugin modules in a wazero sandbox.
 //
-// One plugin instance owns one wazero runtime, so a trap, a deadline or a
-// memory blow-up only kills that plugin. The compiled code is cached across
-// instances by module hash in the cache directory, so a reload or a second
-// instance reuses the compiled functions (plan §6.4).
-//
-// The package knows nothing about permissions or the agent: a host function
-// call is forwarded to Host, which owns the policy. It also owns the ABI's
-// memory protocol (sdk/api documents it): requests are copied into buffers the
-// plugin allocated, results are read back through handles, and the host never
-// calls into the plugin while the plugin is inside a host call.
+// Each instance owns its runtime, so a trap, deadline or memory blow-up kills
+// only that plugin; compiled code is cached by module hash. The package knows
+// nothing about permissions: host calls go to Host, which owns policy and the
+// ABI's memory protocol (sdk/api documents it).
 package wasm
 
 import (
@@ -31,7 +25,7 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// Defaults from the plan: 256MB of plugin memory and a 5s call deadline.
+// Defaults: 256MiB of plugin memory and a 5s call deadline.
 const (
 	DefaultMaxMemoryPages = 4096 // 64KiB pages
 	DefaultTimeout        = 5 * time.Second
@@ -55,7 +49,6 @@ type PluginError struct {
 // Error implements error.
 func (e *PluginError) Error() string { return e.Message }
 
-// PluginError marks the error as coming from plugin code.
 func (e *PluginError) PluginError() bool { return true }
 
 // Host receives every host-function call from a plugin. id is the calling
@@ -66,7 +59,6 @@ type Host interface {
 	Handle(ctx context.Context, id, fn string, req []byte) ([]byte, error)
 }
 
-// Options configure a Runtime.
 type Options struct {
 	// CacheDir holds the compiled-code cache; empty disables the disk cache.
 	CacheDir string
@@ -76,7 +68,6 @@ type Options struct {
 	Timeout time.Duration
 }
 
-// Runtime compiles and instantiates plugin modules.
 type Runtime struct {
 	opts  Options
 	cache wazero.CompilationCache
@@ -105,7 +96,6 @@ func New(o Options) (*Runtime, error) {
 	return r, nil
 }
 
-// Close releases the cache.
 func (r *Runtime) Close() error {
 	if r.cache == nil {
 		return nil
@@ -119,7 +109,6 @@ func Hash(bin []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Instance is one live plugin module.
 type Instance struct {
 	id   string
 	rt   wazero.Runtime
@@ -174,7 +163,7 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 	}
 
 	// The runtime's compilation cache makes this a cache hit for a hash it has
-	// seen, including across instances (the cache is shared, not per runtime).
+	// seen, including across instances.
 	compiled, err := rt.CompileModule(ctx, bin)
 	if err != nil {
 		return fail(fmt.Errorf("compile: %w", err))
@@ -235,7 +224,6 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 	return in, nil
 }
 
-// ID returns the plugin ID.
 func (i *Instance) ID() string { return i.id }
 
 // Broken reports whether a deadline or trap killed the module. The host
@@ -246,7 +234,6 @@ func (i *Instance) Broken() bool {
 	return i.broken
 }
 
-// Close releases the instance's runtime.
 func (i *Instance) Close() error {
 	i.mu.Lock()
 	i.broken = true
@@ -254,8 +241,8 @@ func (i *Instance) Close() error {
 	return i.rt.Close(context.Background())
 }
 
-// Invoke calls an ABI function with a JSON request and decodes the JSON
-// result into out. fn is one of sdk.InvokeFunctions.
+// Invoke calls an ABI function with a JSON request and decodes the JSON result
+// into out; a nil out discards the result. fn is one of sdk.InvokeFunctions.
 func (i *Instance) Invoke(ctx context.Context, fn string, req, out any) error {
 	body, err := i.Call(ctx, fn, req)
 	if err != nil {
@@ -338,7 +325,6 @@ func (i *Instance) Call(ctx context.Context, fn string, req any) ([]byte, error)
 	return outBytes, nil
 }
 
-// writeBuffer allocates a buffer in the plugin and copies b into it.
 func (i *Instance) writeBuffer(ctx context.Context, alloc, data api.Function, b []byte) (uint32, error) {
 	if len(b) == 0 {
 		return 0, nil
@@ -367,7 +353,6 @@ func (i *Instance) writeBuffer(ctx context.Context, alloc, data api.Function, b 
 	return handle, nil
 }
 
-// readBuffer copies a plugin buffer out.
 func (i *Instance) readBuffer(ctx context.Context, data api.Function, handle uint32) ([]byte, error) {
 	if handle == 0 {
 		return nil, nil
@@ -402,8 +387,6 @@ func (i *Instance) markBroken() {
 	i.mu.Unlock()
 }
 
-// hostCall forwards one host function and writes its result into the plugin's
-// result buffer.
 func (i *Instance) hostCall(ctx context.Context, m api.Module, fn string, ptr, n uint32) (ret uint64) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -430,7 +413,6 @@ func (i *Instance) hostCall(ctx context.Context, m api.Module, fn string, ptr, n
 	return packStatus(0, uint32(len(out)))
 }
 
-// writeHostError puts the error JSON in the result buffer and reports status 1.
 func (i *Instance) writeHostError(err error) uint64 {
 	body, _ := json.Marshal(sdk.Error{Error: err.Error()})
 	if i.mod == nil || i.resultPtr == 0 {
@@ -459,7 +441,6 @@ func errorText(body []byte) string {
 	return text
 }
 
-// invokeAllowed reports whether fn is part of the ABI's invoke list.
 func invokeAllowed(fn string) (string, bool) {
 	for _, want := range sdk.InvokeFunctions {
 		if fn == want {

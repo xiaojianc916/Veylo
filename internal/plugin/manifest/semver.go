@@ -6,12 +6,10 @@ import (
 	"strings"
 )
 
-// Version is a parsed major.minor.patch version.
 type Version struct {
 	Major, Minor, Patch int
 }
 
-// ParseVersion parses "2.0.1".
 func ParseVersion(s string) (Version, error) {
 	parts := strings.Split(strings.TrimSpace(s), ".")
 	if len(parts) < 2 || len(parts) > 3 {
@@ -29,7 +27,6 @@ func ParseVersion(s string) (Version, error) {
 	return v, nil
 }
 
-// Compare returns -1, 0 or 1.
 func (v Version) Compare(o Version) int {
 	for _, pair := range [][2]int{{v.Major, o.Major}, {v.Minor, o.Minor}, {v.Patch, o.Patch}} {
 		if pair[0] < pair[1] {
@@ -42,7 +39,6 @@ func (v Version) Compare(o Version) int {
 	return 0
 }
 
-// String renders the version.
 func (v Version) String() string { return fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch) }
 
 // Satisfies reports whether version meets a constraint. Constraints are comma

@@ -9,8 +9,7 @@ import (
 )
 
 // prepare puts the child in its own process group so the whole tree can be
-// signalled at once: shells, pipelines and their background jobs all inherit
-// the group.
+// signalled at once: shells, pipelines and their background jobs inherit it.
 func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) (func(), error), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	return func(pid int) error {

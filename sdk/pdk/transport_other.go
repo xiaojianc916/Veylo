@@ -9,5 +9,4 @@ import "errors"
 // is missing.
 var ErrNotWASM = errors.New("pdk: host functions are only available in a wasip1 plugin")
 
-// hostCall is the non-wasm stub.
 func hostCall(name string, in []byte) ([]byte, error) { return nil, ErrNotWASM }

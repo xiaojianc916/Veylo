@@ -1,11 +1,9 @@
 // Package shellparse analyses shell commands before permission is decided.
 //
-// POSIX shells are parsed with a real grammar (mvdan.cc/sh), so pipes, && and
-// ||, subshells, command substitutions and compound commands all yield their
-// simple commands. PowerShell and cmd use conservative tokenizers that mark
-// anything they cannot reason about as Dynamic. A command analysis is not a
-// sandbox: it exists so permission rules can match structured argv and so the
-// UI can explain what will run.
+// POSIX scripts use a real grammar (mvdan.cc/sh), so compound commands yield
+// their simple commands; PowerShell and cmd use conservative tokenizers that
+// mark anything they cannot reason about as Dynamic. It is not a sandbox: it
+// lets permission rules match structured argv and the UI explain what will run.
 package shellparse
 
 import (
@@ -34,7 +32,6 @@ func (d Dialect) String() string {
 	return "posix"
 }
 
-// ParseDialect parses a dialect name.
 func ParseDialect(s string) (Dialect, error) {
 	switch s {
 	case "", "posix", "bash", "sh":
@@ -69,7 +66,6 @@ type Result struct {
 	Reasons []string
 }
 
-// Analyze parses script in dialect.
 func Analyze(dialect Dialect, script string) Result {
 	switch dialect {
 	case PowerShell:
@@ -80,7 +76,7 @@ func Analyze(dialect Dialect, script string) Result {
 	return analyzePOSIX(script)
 }
 
-// merge appends one result into another, deduplicating reasons.
+// merge appends src into dst, deduplicating reasons.
 func merge(dst *Result, src Result) {
 	dst.Commands = append(dst.Commands, src.Commands...)
 	dst.Targets = append(dst.Targets, src.Targets...)
@@ -102,7 +98,6 @@ func contains(list []string, want string) bool {
 	return false
 }
 
-// level of read-only confidence for a simple command.
 func readOnlyArgv(argv []string) bool {
 	if len(argv) == 0 {
 		return false
@@ -162,8 +157,7 @@ func hasAny(argv []string, flags ...string) bool {
 	return false
 }
 
-// dangerousArgs returns a reason when the command has arguments that make a
-// static judgement unsafe.
+// dangerousArgs returns a reason when arguments make a static judgement unsafe.
 func dangerousArgs(argv []string) string {
 	if len(argv) == 0 {
 		return ""

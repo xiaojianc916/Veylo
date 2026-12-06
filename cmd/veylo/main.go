@@ -1,6 +1,6 @@
 // Veylo is a native Go application built on MyGo.
 //
-// main only parses the command line and hands control to app.Run. Every
+// main only parses the command line and hands control to app.Run; every
 // decision about the data directory, the window, plugins and shutdown lives in
 // the composition root.
 package main

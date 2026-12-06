@@ -18,13 +18,11 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// scriptedProvider returns one scripted stream per call.
 type scriptedProvider struct {
 	calls int
 	// scripts is consumed in order; the last one repeats.
 	scripts []func() llm.Stream
-	// last is the request of the most recent call.
-	last llm.Request
+	last    llm.Request
 }
 
 func (p *scriptedProvider) Family() llm.Family { return core.FamilyOpenAIChat }

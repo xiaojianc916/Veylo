@@ -5,10 +5,6 @@
 // It is a pure view. The app owns the state (which panels exist, which tab is
 // active, whether the panel is full screen) and passes the panels in, so the
 // dock never learns what a file tree or a terminal is.
-//
-// The metrics come from the legacy shell: one 8 DIP gap and a 16 DIP
-// corner around both cards, a 40 DIP tab strip whose tabs are 24 to 44 wide
-// characters plus an icon, and a launcher column capped at 320 DIP.
 package dock
 
 import (
@@ -21,8 +17,8 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// The dock's product geometry. It is layout, not visual tokens: the tab strip
-// and the launcher pick their own density, so the numbers live here.
+// The dock's product geometry, not visual tokens: the tab strip and the
+// launcher pick their own density, so the numbers live here.
 const (
 	// Gap separates the dock card from the conversation card and the window.
 	Gap float32 = 8
@@ -40,7 +36,7 @@ const (
 	IconSize  float32 = 14
 	// LauncherWidth caps the launcher column.
 	LauncherWidth float32 = 320
-	// LauncherRow is one launcher entry: the old dock's 52 DIP row.
+	// LauncherRow is one launcher entry.
 	LauncherRow float32 = 52
 )
 
@@ -77,13 +73,12 @@ type State struct {
 	// Active is the panel drawn in the body; "" shows the launcher.
 	Active Kind
 	// Tabs are the panels opened so far, in strip order.
-	Tabs []Kind
-	// MenuOpen is the new-tab menu's state.
+	Tabs     []Kind
 	MenuOpen bool
 
 	// OnOpen opens a panel as a tab (from the launcher or the menu).
 	OnOpen func(kind Kind)
-	// OnSelect focuses a tab, OnCloseTab closes one.
+	// OnSelect focuses a tab, OnClose closes one.
 	OnSelect func(kind Kind)
 	OnClose  func(kind Kind)
 	// OnToggleFullscreen and OnClosePanel drive the strip's end buttons; a
@@ -92,7 +87,6 @@ type State struct {
 	OnClosePanel       func()
 }
 
-// Model holds the dock state and the panels it draws.
 type Model struct {
 	State  *State
 	Panels []Panel
@@ -143,9 +137,9 @@ func (m *Model) View(c *ui.Context) {
 	})
 }
 
-// strip draws the tab row: the open tabs at the start, the new-tab and the
-// full-screen controls at the end. Full screen drops the outer close control,
-// because the card is the only thing on the window then.
+// strip draws the tab row: the open tabs, then the add and full-screen
+// controls. Full screen drops the close control because the card is the only
+// thing on the window then.
 func (m *Model) strip(c *ui.Context) {
 	s := m.State
 	t := theme.T(c)
@@ -226,9 +220,7 @@ func (m *Model) newTabMenu(c *ui.Context) {
 	})
 }
 
-// tab draws one tab: its glyph over a close cross, then the title. The
-// selected tab takes a solid face; the others only take it under the pointer,
-// which is the old dock's one rule.
+// tab draws one tab: its glyph over a close cross, then the title.
 func (m *Model) tab(c *ui.Context, panel Panel) {
 	s := m.State
 	t := theme.T(c)
@@ -237,8 +229,8 @@ func (m *Model) tab(c *ui.Context, panel Panel) {
 		Radius(t.Space.Px4).Padding(0, t.Space.Px6).
 		Gap(t.Space.Px2).AlignItems(ui.Center).Label(panel.Title)
 	// The chosen tab takes the selected-inactive face, not the raised surface:
-	// on the card those two are the same color in the light set, and a tab
-	// that cannot be told from the strip behind it is not a tab.
+	// in the light set those two are the same color as the card, and a tab that
+	// cannot be told from the strip behind it is not a tab.
 	if active {
 		button.Background(t.Color.State.SelectedInactive)
 	} else if button.Hovered() {
@@ -246,9 +238,8 @@ func (m *Model) tab(c *ui.Context, panel Panel) {
 	}
 	closing := false
 	button.Children(func() {
-		// The cross takes the glyph's own cell while the pointer is on the
-		// tab, so an idle strip is icons and titles only and a hovered one
-		// says how to close it.
+		// The cross replaces the glyph under the pointer: an idle strip is icons
+		// and titles only.
 		if s.OnClose != nil && button.Hovered() {
 			close := ui.ButtonBase(c).Size(IconSize+2, IconSize+2).Radius(t.Space.Px2).
 				Center().Label(locales.WbCloseDock())
@@ -274,7 +265,6 @@ func (m *Model) tab(c *ui.Context, panel Panel) {
 	}
 }
 
-// iconControl is one 24 DIP square control of the strip.
 func (m *Model) iconControl(c *ui.Context, name icon.Name, label string, active bool, onClick func()) {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Size(Control, Control).Radius(t.Space.Px6).Center().Label(label)
@@ -295,11 +285,9 @@ func (m *Model) iconControl(c *ui.Context, name icon.Name, label string, active 
 	}
 }
 
-// launcher draws the column the old dock showed before anything was open:
-// one 52 DIP row per panel, its glyph beside the name. Every row keeps the
-// soft face — that is what makes the column read as a list of choices rather
-// than as loose text — and the row under the pointer takes the stronger one,
-// which is the old dock's only interaction.
+// launcher lists the offered panels, one row per panel. Every row keeps the
+// soft face so the column reads as a list of choices rather than loose text;
+// the row under the pointer takes the stronger one.
 func (m *Model) launcher(c *ui.Context) {
 	s := m.State
 	t := theme.T(c)
@@ -340,7 +328,6 @@ func (m *Model) launcher(c *ui.Context) {
 	})
 }
 
-// empty is the "nothing open" state inside the card.
 func (m *Model) empty(c *ui.Context) {
 	pattern.EmptyState(c, pattern.EmptyStateProps{
 		Icon:        icon.PanelRight,

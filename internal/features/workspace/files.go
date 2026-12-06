@@ -9,7 +9,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Entry is one child of a directory in the tree.
 type Entry struct {
 	Name string
 	// Path is slash-separated and relative to the workspace root.
@@ -64,7 +63,6 @@ func hiddenDir(name string) bool {
 	return false
 }
 
-// Preview is a file's text for the preview pane.
 type Preview struct {
 	Path      string
 	Text      string
@@ -77,7 +75,7 @@ type Preview struct {
 // PreviewLimit is the most text the preview reads.
 const PreviewLimit = 256 << 10
 
-// PreviewFile reads a file under the workspace, bounded and binary-safe.
+// PreviewFile reads a file under the workspace root, bounded and binary-safe.
 func (m *Module) PreviewFile(ctx context.Context, root, rel string) (Preview, error) {
 	abs, err := safeJoin(root, rel)
 	if err != nil {

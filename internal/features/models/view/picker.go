@@ -11,7 +11,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Option is one model profile as the picker draws it.
 type Option struct {
 	ID     string
 	Name   string
@@ -19,7 +18,6 @@ type Option struct {
 	Tools  bool
 }
 
-// Picker shows the active model and lets the user choose another.
 type Picker struct {
 	Options  []Option
 	ActiveID string
@@ -28,7 +26,6 @@ type Picker struct {
 	OnSelect func(id string)
 }
 
-// View builds the trigger and its menu.
 func (p *Picker) View(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	open := p.Open

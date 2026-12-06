@@ -31,7 +31,6 @@ type TurnInput struct {
 	Turn core.TurnID
 }
 
-// TurnResult is how a turn ended. The actor writes turn.ended with it.
 type TurnResult struct {
 	Status string // completed | cancelled | failed | interrupted
 	Reason string
@@ -122,7 +121,8 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 		pending: map[core.InteractionID]chan core.Response{},
 	}
 	if deps.Runner != nil {
-		// A runner is required for turns; recovery and reading work without one.
+		// A runner is required only for turns; recovery and reading work without
+		// one.
 	}
 	replayed, err := a.load(ctx)
 	if err != nil {
@@ -134,7 +134,6 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 	return a, nil
 }
 
-// load reads the snapshot and the log tail after it.
 func (a *Actor) load(ctx context.Context) ([]core.SessionEvent, error) {
 	var from uint64
 	if a.deps.Snapshots != nil {
@@ -157,8 +156,8 @@ func (a *Actor) load(ctx context.Context) ([]core.SessionEvent, error) {
 	return events, nil
 }
 
-// apply adds an event to the in-memory state. Caller holds no lock when this
-// is used during load.
+// apply adds an event to the in-memory state; during load the caller holds no
+// lock.
 func (a *Actor) apply(e core.SessionEvent) {
 	if e.Seq > a.seq {
 		a.seq = e.Seq
@@ -170,17 +169,15 @@ func (a *Actor) apply(e core.SessionEvent) {
 	a.proj.reduce(e)
 }
 
-// ID returns the session.
 func (a *Actor) ID() core.SessionID { return a.id }
 
-// Seq returns the last assigned sequence.
 func (a *Actor) Seq() uint64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.seq
 }
 
-// Append writes events as the session's single writer. It assigns sequence
+// Append writes events as the session's single writer: it assigns sequence
 // numbers, persists them, then makes them visible to readers.
 func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	if len(events) == 0 {
@@ -225,7 +222,7 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 }
 
 // wake notifies every subscriber that new events or live state exist. Each
-// subscription has its own one-slot channel, so one slow reader cannot swallow
+// subscription has a one-slot channel, so one slow reader cannot swallow
 // another's wakeup; repeated signals coalesce.
 func (a *Actor) wake() {
 	a.mu.Lock()
@@ -239,7 +236,6 @@ func (a *Actor) wake() {
 	}
 }
 
-// Snapshot returns the current projection.
 func (a *Actor) Snapshot() Projection {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -278,7 +274,6 @@ func (a *Actor) Submit(ctx context.Context, in TurnInput) error {
 	return a.startTurn(ctx, in)
 }
 
-// startTurn appends the user message and turn.started, then runs the turn.
 func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	model, mode := a.modelAndMode()
 	if model == "" {
@@ -318,7 +313,6 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	return nil
 }
 
-// runTurn runs the runner and settles the turn.
 func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 	defer a.wg.Done()
 	defer func() {
@@ -362,7 +356,6 @@ func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 	_ = a.Append(context.Background(), core.SessionEvent{Type: core.TypeTurnEnded, Turn: turn, Payload: must(payload)})
 }
 
-// modelAndMode returns the current settings.
 func (a *Actor) modelAndMode() (string, string) {
 	snap := a.Snapshot()
 	return snap.Model, snap.Mode
@@ -377,7 +370,6 @@ func (a *Actor) Steer(_ context.Context, text string) error {
 	return nil
 }
 
-// DrainSteer returns the queued steer messages.
 func (a *Actor) DrainSteer() []string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -386,7 +378,6 @@ func (a *Actor) DrainSteer() []string {
 	return out
 }
 
-// Cancel stops the running turn.
 func (a *Actor) Cancel(reason string) {
 	a.mu.Lock()
 	cancel := a.cancel
@@ -478,7 +469,6 @@ func (a *Actor) Fork(ctx context.Context, atSeq uint64) (*Actor, error) {
 	return NewActor(ctx, a.deps, newID)
 }
 
-// Close stops the actor and its subscribers.
 func (a *Actor) Close() {
 	a.mu.Lock()
 	if a.closed {
@@ -504,5 +494,4 @@ func must(v any) json.RawMessage {
 	return raw
 }
 
-// now returns the actor's clock time.
 func (a *Actor) now() time.Time { return a.deps.Clock.Now() }

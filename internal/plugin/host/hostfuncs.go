@@ -239,7 +239,6 @@ func (h *Host) Handle(ctx context.Context, id, fn string, req []byte) ([]byte, e
 	return nil, fmt.Errorf("unknown host function %q", fn)
 }
 
-// log writes one line with the plugin's identity attached.
 func (h *Host) log(id string, in sdk.LogRequest) {
 	message := in.Message
 	if len(message) > maxLogLine {
@@ -258,7 +257,6 @@ func (h *Host) log(id string, in sdk.LogRequest) {
 	}
 }
 
-// denied builds the message a plugin sees for a missing permission.
 func denied(fn, perm string) error {
 	return fmt.Errorf("%s: permission %s is not granted", fn, perm)
 }
@@ -320,7 +318,6 @@ func inside(root, path string) bool {
 	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
-// readCapped reads at most max bytes and reports a cut.
 func readCapped(path string, max int64) ([]byte, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {

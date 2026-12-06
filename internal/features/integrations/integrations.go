@@ -1,11 +1,7 @@
 // Package integrations owns the management surface for extensions: installed
-// plugins, MCP servers, prompt skills and subagent definitions. It discovers
-// skills and agents from the user and workspace roots, stores MCP server
-// configuration, and delegates plugin lifecycle to a headless PluginSource.
-//
-// The package does not execute plugin code or connect MCP servers itself; the
-// composition root supplies those ports. That keeps the feature free of the UI
-// and of the plugin host while P5 adds the WASM host.
+// plugins, MCP servers, prompt skills and subagent definitions. It does not
+// execute plugin code or connect MCP servers; the composition root supplies
+// those ports.
 package integrations
 
 import (
@@ -23,7 +19,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this module's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -66,7 +61,7 @@ type Plugin struct {
 	NeedsConsent []string
 }
 
-// PluginSource is the headless plugin host. P5's WASM host implements it.
+// PluginSource is the headless plugin host.
 type PluginSource interface {
 	List() []Plugin
 	Dir() string
@@ -91,7 +86,6 @@ type MCPStatusSource interface {
 	Status() map[string]MCPStatus
 }
 
-// Deps are the module's collaborators.
 type Deps struct {
 	DB *db.DB
 	// UserDir is the data directory. User skills live in <UserDir>/skills and
@@ -111,24 +105,18 @@ type Deps struct {
 	ExtraAgentRoots []string
 }
 
-// Module owns extension management.
 type Module struct {
 	deps Deps
 }
 
-// New returns the module.
 func New(deps Deps) *Module { return &Module{deps: deps} }
 
-// Name implements the module contract.
 func (m *Module) Name() string { return "integrations" }
 
-// Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Start implements the module contract.
 func (m *Module) Start(context.Context) error { return nil }
 
-// Stop implements the module contract.
 func (m *Module) Stop(context.Context) error { return nil }
 
 // Plugins returns the installed plugins, built-ins first.
@@ -139,7 +127,6 @@ func (m *Module) Plugins() []Plugin {
 	return m.deps.Plugins.List()
 }
 
-// PluginsDir returns the directory plugin packages live in.
 func (m *Module) PluginsDir() string {
 	if m.deps.Plugins == nil {
 		return ""
@@ -147,7 +134,6 @@ func (m *Module) PluginsDir() string {
 	return m.deps.Plugins.Dir()
 }
 
-// SetPluginEnabled enables or disables a runtime plugin.
 func (m *Module) SetPluginEnabled(pluginID string, enabled bool) error {
 	if m.deps.Plugins == nil {
 		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
@@ -155,7 +141,6 @@ func (m *Module) SetPluginEnabled(pluginID string, enabled bool) error {
 	return m.deps.Plugins.SetEnabled(pluginID, enabled)
 }
 
-// ReloadPlugin reloads one plugin from disk.
 func (m *Module) ReloadPlugin(pluginID string) error {
 	if m.deps.Plugins == nil {
 		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
@@ -163,7 +148,6 @@ func (m *Module) ReloadPlugin(pluginID string) error {
 	return m.deps.Plugins.Reload(pluginID)
 }
 
-// ReloadAllPlugins reloads every runtime plugin.
 func (m *Module) ReloadAllPlugins() {
 	if m.deps.Plugins != nil {
 		m.deps.Plugins.ReloadAll()
@@ -177,7 +161,6 @@ func (m *Module) SetExtraRoots(skills, agents []string) {
 	m.deps.ExtraAgentRoots = append([]string(nil), agents...)
 }
 
-// ApprovePlugin grants a plugin's declared permissions.
 func (m *Module) ApprovePlugin(ctx context.Context, pluginID string) error {
 	if m.deps.Plugins == nil {
 		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
@@ -185,7 +168,6 @@ func (m *Module) ApprovePlugin(ctx context.Context, pluginID string) error {
 	return m.deps.Plugins.Approve(ctx, pluginID)
 }
 
-// MCPStatuses returns live connection state by server name.
 func (m *Module) MCPStatuses() map[string]MCPStatus {
 	if m.deps.MCPStatus == nil {
 		return nil

@@ -11,7 +11,6 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// inTheme enters a resolved theme for the test frame.
 func inTheme(t *testing.T) {
 	t.Helper()
 	reg, err := theme.NewRegistry(assets.Themes())
@@ -21,7 +20,6 @@ func inTheme(t *testing.T) {
 	theme.Enter(theme.NewResolver(reg).Resolve(theme.Inputs{Mode: theme.ModeLight}))
 }
 
-// recorder records clicks.
 type recorder struct{ clicked []string }
 
 func (r *recorder) Click(n uischema.Node) { r.clicked = append(r.clicked, n.ID) }

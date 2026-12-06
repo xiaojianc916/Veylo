@@ -40,11 +40,9 @@ type ApprovalItem struct {
 	// Title and Preview are what the approval card shows.
 	Title   string
 	Preview json.RawMessage
-	// Effects summarizes the planned side effects.
 	Effects string
 }
 
-// ApprovalRequest is the payload of InteractionApproval.
 type ApprovalRequest struct {
 	Items []ApprovalItem
 }
@@ -52,12 +50,11 @@ type ApprovalRequest struct {
 // QuestionRequest is the payload of InteractionQuestion: the ask_user tool.
 type QuestionRequest struct {
 	Question string
-	// Options are the suggested answers. An empty list leaves free text to the
-	// UI; the agent itself never assumes an answer.
+	// Options are the suggested answers; an empty list leaves free text to the
+	// UI.
 	Options []string
 }
 
-// QuestionResponse is the payload of an answer to a question.
 type QuestionResponse struct {
 	Answer string
 }
@@ -68,7 +65,6 @@ type PlanReviewRequest struct {
 	Plan string
 }
 
-// PlanReviewResponse is the payload of a plan review answer.
 type PlanReviewResponse struct {
 	Approved bool
 	Feedback string
@@ -83,7 +79,6 @@ type ElicitationRequest struct {
 	Fields  []ElicitationField `json:"fields,omitempty"`
 }
 
-// ElicitationField is one input of an elicitation form.
 type ElicitationField struct {
 	Name     string   `json:"name"`
 	Title    string   `json:"title,omitempty"`
@@ -101,7 +96,6 @@ type ElicitationResponse struct {
 	Content map[string]string `json:"content,omitempty"`
 }
 
-// ApprovalDecision is one item's answer.
 type ApprovalDecision struct {
 	Call CallID
 	// Allow is the answer; Remember generates a rule for future calls.
@@ -109,7 +103,6 @@ type ApprovalDecision struct {
 	Remember bool
 }
 
-// ApprovalResponse is the payload of an approval answer.
 type ApprovalResponse struct {
 	Decisions []ApprovalDecision
 	// StopAfter denies the rest of the batch and ends the turn after this
@@ -117,7 +110,6 @@ type ApprovalResponse struct {
 	StopAfter bool
 }
 
-// Response is the answer to any interaction.
 type Response struct {
 	// Answered is false when the user refused or the request expired.
 	Answered bool
@@ -125,11 +117,8 @@ type Response struct {
 }
 
 // Interactor asks a human. Implementations block until the user answers, the
-// context is cancelled, or the deadline passes.
-//
-// The UI implements it by posting a card and waiting; automation uses a
-// headless policy that denies, or hangs and notifies. The agent never knows
-// which one it has.
+// context is cancelled, or the deadline passes. The UI posts a card; headless
+// automation uses a policy that denies, and the agent never knows which.
 type Interactor interface {
 	Request(ctx context.Context, in Interaction) (Response, error)
 }
@@ -138,7 +127,6 @@ type Interactor interface {
 // block on a human.
 type HeadlessInteractor struct{}
 
-// Request implements Interactor.
 func (HeadlessInteractor) Request(ctx context.Context, in Interaction) (Response, error) {
 	return Response{Answered: false}, nil
 }

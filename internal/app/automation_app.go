@@ -41,7 +41,6 @@ func (a *App) autoError(err error) string {
 	return err.Error()
 }
 
-// ensureAutomations loads the job list once.
 func (a *App) ensureAutomationsLoaded() {
 	if a.autoLoaded || a.autoLoading || a.autom == nil {
 		return
@@ -49,7 +48,6 @@ func (a *App) ensureAutomationsLoaded() {
 	a.reloadAutomations()
 }
 
-// reloadAutomations refreshes the list from the module.
 func (a *App) reloadAutomations() {
 	if a.autom == nil || a.autoLoading {
 		return
@@ -84,7 +82,6 @@ func convertJobs(jobs []automation.Job) []automationview.Job {
 	return out
 }
 
-// automationsNewPage renders the new automations surface.
 func (a *App) automationsNewPage(c *ui.Context) {
 	if a.autom == nil {
 		return

@@ -17,7 +17,6 @@ type Broker interface {
 // which always carries the session that asked.
 type Interactor struct{ Broker Broker }
 
-// NewInteractor returns the interactor.
 func NewInteractor(b Broker) Interactor { return Interactor{Broker: b} }
 
 // Request implements core.Interactor. Without a broker every request is

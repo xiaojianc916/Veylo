@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// Prompt-size caps, matching the plan's budget: instructions are the bulk of
-// the static block, the memory index is only a pointer.
+// Prompt-size caps: instructions are the bulk of the static block, the memory
+// index is only a pointer.
 const (
 	maxInstructionBytes = 32 << 10
 	maxMemoryIndexBytes = 8 << 10

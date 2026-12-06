@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-// OpenOptions is everything the composition root needs to bring the database
-// up: the file, where backups go, and the migrations this build knows.
+// OpenOptions is what the composition root needs to open the database: the
+// file, where backups go, and the migrations this build knows.
 type OpenOptions struct {
 	Path       string
 	BackupDir  string
@@ -17,7 +17,8 @@ type OpenOptions struct {
 	OnBackup func(path string, pending int)
 }
 
-// Handle is an open database plus what happened while opening it.
+// Handle is an open database plus the migrations applied and any newer schema
+// found.
 type Handle struct {
 	*DB
 	// Applied lists the migrations this call ran. Empty on a current database.
@@ -28,9 +29,7 @@ type Handle struct {
 }
 
 // OpenWithMigrations opens the database, checks for a newer schema, backs up
-// before migrating, applies pending migrations and records this build's module
-// versions.
-//
+// before migrating, applies pending migrations and records module versions.
 // A database newer than this build is reopened read-only instead of migrated:
 // an old build must never rewrite a new format.
 func OpenWithMigrations(ctx context.Context, o OpenOptions) (*Handle, error) {

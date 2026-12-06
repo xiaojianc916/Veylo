@@ -120,13 +120,11 @@ func (f *File) validate() error {
 	return nil
 }
 
-// Variant returns the file's variant for app.
 func (f *File) Variant(app token.Appearance) (VariantFile, bool) {
 	v, ok := f.Variants[app.String()]
 	return v, ok
 }
 
-// Appearances lists the appearances this theme provides.
 func (f *File) Appearances() []token.Appearance {
 	var out []token.Appearance
 	for _, a := range []token.Appearance{token.Light, token.Dark} {

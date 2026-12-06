@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// UsageRecorded is one finished request's usage, published after the event
-// log recorded it.
+// UsageRecorded is one finished request's usage, published after the event log
+// has recorded it.
 type UsageRecorded struct {
 	Thread ThreadID
 	Model  ModelRef
@@ -16,7 +16,6 @@ type UsageRecorded struct {
 	At     time.Time
 }
 
-// UsageSummary is a thread's usage so far.
 type UsageSummary struct {
 	Thread  ThreadID
 	Usage   TokenUsage

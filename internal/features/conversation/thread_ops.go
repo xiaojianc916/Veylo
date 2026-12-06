@@ -10,12 +10,10 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// SetPinned sets a thread's pin flag.
 func (m *Module) SetPinned(ctx context.Context, id contract.ThreadID, pinned bool) error {
 	return m.setFlag(ctx, id, "pinned", pinned)
 }
 
-// SetArchived sets a thread's archive flag.
 func (m *Module) SetArchived(ctx context.Context, id contract.ThreadID, archived bool) error {
 	return m.setFlag(ctx, id, "archived", archived)
 }

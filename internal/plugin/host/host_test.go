@@ -53,8 +53,6 @@ func fixtureWasm(t *testing.T) []byte {
 	return fixtureOnce.wasm
 }
 
-// newHost installs the fixture package into a temporary plugins directory and
-// opens a host with a real database and grant store.
 func newHost(t *testing.T, mutate func(*Options, *Deps), manifestJSON string) (*Host, *db.Handle, *grant.Store, *tool.Registry) {
 	t.Helper()
 	bin := fixtureWasm(t)
@@ -121,7 +119,6 @@ func newHost(t *testing.T, mutate func(*Options, *Deps), manifestJSON string) (*
 	return h, handle, grants, registry
 }
 
-// approve grants the fixture's declared permissions.
 func approve(t *testing.T, h *Host, grants *grant.Store) {
 	t.Helper()
 	p, ok := h.Plugin("fixture.demo")
@@ -152,7 +149,6 @@ func TestDiscoverRegistersToolsWithoutActivating(t *testing.T) {
 	if len(p.NeedsConsent) == 0 {
 		t.Fatal("an unapproved plugin must list its permissions")
 	}
-	// No consent yet: nothing is registered.
 	if ids := registry.IDs(); len(ids) != 0 {
 		t.Fatalf("tools registered before consent: %v", ids)
 	}

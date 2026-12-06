@@ -1,10 +1,7 @@
-// Package bus is the in-process notification bus for facts that modules want
-// to announce: "a thread was renamed", "usage changed".
-//
-// It is not a transport for session content (that is the session subscription
-// in agent/session) and it never carries state that matters: a subscriber that
-// falls behind gets a Lagged notice and is expected to re-read the source of
-// truth. Publishing never blocks, and one slow subscriber cannot slow another.
+// Package bus is the in-process notification bus for facts modules announce
+// ("a thread was renamed", "usage changed"). It carries no state that matters:
+// a lagging subscriber gets a Lagged notice and must re-read the source of
+// truth. Publishing never blocks, so one slow subscriber cannot slow another.
 package bus
 
 import (
@@ -51,25 +48,23 @@ type Bus struct {
 	closed bool
 }
 
-// New returns an empty bus.
 func New() *Bus { return &Bus{topics: map[reflect.Type]*topic{}} }
 
-// topic is the type-erased delivery list for one event type.
 type topic struct {
 	name string
 	mu   sync.Mutex
 	subs []subscriber
 }
 
-// subscriber receives events as `any` and narrows them itself, which keeps the
-// bus free of per-type generics in its maps.
+// subscriber narrows `any` itself, which keeps the bus maps free of per-type
+// generics.
 type subscriber interface {
 	enqueue(any)
 	shutdown()
 }
 
 // Publish sends ev to every subscriber of its type. It never blocks: a slow
-// subscriber only fills its own queue, and overflow is handled by its policy.
+// subscriber only fills its own queue, and its policy handles overflow.
 func Publish[T any](b *Bus, ev T) {
 	t := b.topicFor(reflect.TypeOf((*T)(nil)).Elem(), false)
 	if t == nil {
@@ -85,8 +80,8 @@ func Subscribe[T any](b *Bus, p Policy[T]) *Sub[T] {
 	t := b.topicFor(typ, true)
 	s := newSubImpl(t, typ.String(), p)
 	if t == nil {
-		// The bus is closed (or never created a topic): hand back a
-		// subscription that is already shut, so callers need no special case.
+		// The bus is closed: hand back an already-shut subscription so callers
+		// need no special case.
 		s.shutdown()
 		return &Sub[T]{impl: s}
 	}
@@ -149,7 +144,6 @@ func (t *topic) close() {
 	}
 }
 
-// subImpl is the per-type subscription state.
 type subImpl[T any] struct {
 	topic  *topic
 	name   string
@@ -227,7 +221,6 @@ func (s *subImpl[T]) enqueue(v any) {
 	s.signal()
 }
 
-// dropOldestLocked removes queue[0] and reindexes coalesce keys.
 func (s *subImpl[T]) dropOldestLocked() {
 	if len(s.queue) == 0 {
 		return
@@ -267,8 +260,8 @@ func (s *subImpl[T]) closedLocked() bool {
 	}
 }
 
-// deliver moves queued events to events. Blocking here delays only this
-// subscription; the publisher has already moved on.
+// deliver moves queued events to events; blocking here delays only this
+// subscription, because the publisher has already moved on.
 func (s *subImpl[T]) deliver() {
 	defer s.loopG.Done()
 	defer s.closeEvents()
@@ -309,16 +302,16 @@ func (s *subImpl[T]) closeEvents() {
 	s.eventsOnce.Do(func() { close(s.events) })
 }
 
-// Sub is one subscription. Events arrive on Events in publish order, minus
-// whatever the overflow policy dropped; Lagged reports drops.
+// Sub is one subscription. Events arrive in publish order, minus what the
+// overflow policy dropped; Lagged reports drops.
 type Sub[T any] struct{ impl *subImpl[T] }
 
-// Events is the delivery channel. It closes when Close is called.
+// Events is the delivery channel; it closes when Close is called.
 func (s *Sub[T]) Events() <-chan T { return s.impl.events }
 
-// Lagged reports dropped events. The channel is never closed; a subscriber
-// that does not read it simply misses the notices, which is harmless because
-// they only advise a reload.
+// Lagged reports dropped events. It is never closed; a subscriber that does not
+// read it only misses the notices, which is harmless because they only advise a
+// reload.
 func (s *Sub[T]) Lagged() <-chan Lagged { return s.impl.lagged }
 
 // Close unsubscribes and stops delivery. It is safe to call more than once.

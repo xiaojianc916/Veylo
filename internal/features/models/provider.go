@@ -13,7 +13,6 @@ import (
 	"veylo/internal/base/secret"
 )
 
-// secretRef is the credential reference for a profile.
 func secretRef(id string) secret.Ref {
 	return secret.Ref{Owner: "model", Name: id}
 }
@@ -25,20 +24,15 @@ type ConfigError struct {
 	Profile string
 }
 
-// Error implements error.
 func (e *ConfigError) Error() string { return "model " + e.Profile + ": " + string(e.Code) }
 
-// ConfigCode names what a profile is missing.
 type ConfigCode string
 
 const (
-	// ErrMissingKey means no credential is stored for the profile.
-	ErrMissingKey ConfigCode = "missing_api_key"
-	// ErrMissingModel means the profile has no model id.
+	ErrMissingKey   ConfigCode = "missing_api_key"
 	ErrMissingModel ConfigCode = "missing_model_id"
 )
 
-// apiKey reads a profile's key from the credential store.
 func (m *Module) apiKey(p Profile) (string, error) {
 	if m.deps.Secrets == nil {
 		return "", fmt.Errorf("model %s: credential store is not configured", p.Name)
@@ -57,7 +51,6 @@ func (m *Module) apiKey(p Profile) (string, error) {
 	return string(value), nil
 }
 
-// buildProvider returns the adapter and model description for a profile.
 func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.ModelInfo, error) {
 	if p.Model == "" {
 		return nil, llm.ModelInfo{}, &ConfigError{Code: ErrMissingModel, Profile: p.Name}

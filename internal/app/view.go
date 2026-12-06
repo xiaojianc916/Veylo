@@ -45,8 +45,6 @@ func (a *App) syncRoute() {
 	}
 }
 
-// --- chrome ---
-
 // windowControls draws minimize, maximize and close at the right of the title
 // bar. The shell owns the bar; the app supplies the controls.
 func (a *App) windowControls(c *ui.Context) {
@@ -84,8 +82,6 @@ func (a *App) windowButton(c *ui.Context, iconName, label string, closeButton bo
 	b.OnClick(onClick)
 }
 
-// --- sidebar ----------------------------------------------------------------
-
 func (a *App) sidebarModel() *chatview.Sidebar {
 	path := a.router.Path()
 	entries := a.buildSidebarEntries()
@@ -121,7 +117,6 @@ func (a *App) sidebarModel() *chatview.Sidebar {
 	}
 }
 
-// sideChatModel builds the dock's side-chat pane from the open thread.
 func (a *App) sideChatModel() *chatview.SideChat {
 	var lines []chatview.SideChatLine
 	msgs := a.chatView.Projection.Messages
@@ -147,7 +142,6 @@ func (a *App) sideChatModel() *chatview.SideChat {
 	}
 }
 
-// messagePlain flattens a message's text parts.
 func messagePlain(parts []core.Part) string {
 	var b strings.Builder
 	for _, p := range parts {
@@ -261,10 +255,6 @@ func (a *App) currentSidebarIndex(entries []chatview.SidebarEntry) int {
 	}
 	return -1
 }
-
-// --- home -------------------------------------------------------------------
-
-// --- pending actions --------------------------------------------------------
 
 func (a *App) requestAction(kind, id string, seq int64) {
 	a.pendingAction = &rowAction{kind: kind, id: id, seq: seq}

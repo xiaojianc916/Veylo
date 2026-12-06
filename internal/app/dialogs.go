@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// dialogs builds the app's modal dialogs. They are part of the root view so
-// they survive page changes.
+// dialogs builds the modal dialogs in the root view so they survive page
+// changes.
 func (a *App) dialogs(c *ui.Context) {
 	for _, page := range a.bundled {
 		page.Dialogs(c)

@@ -36,7 +36,6 @@ type Config struct {
 	Source  string
 }
 
-// Status is one server's live state for the management page.
 type Status struct {
 	Name      string
 	Source    string
@@ -47,7 +46,6 @@ type Status struct {
 	Info      ServerInfo
 }
 
-// Options configure a Manager.
 type Options struct {
 	// Tools is the registry MCP tools are added to.
 	Tools *tool.Registry
@@ -62,7 +60,6 @@ type Options struct {
 	RetryMax  time.Duration
 }
 
-// Manager supervises every configured server.
 type Manager struct {
 	opts Options
 
@@ -74,7 +71,6 @@ type Manager struct {
 	cancel context.CancelFunc
 }
 
-// server is one supervised connection.
 type server struct {
 	cfg Config
 	// conn serializes connection attempts, so two callers cannot start two
@@ -89,7 +85,7 @@ type server struct {
 	toolIDs  []tool.ID
 }
 
-// New returns a manager. Start begins connecting the enabled servers.
+// New returns a manager; call Start to connect enabled servers.
 func New(o Options) *Manager {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
@@ -115,7 +111,6 @@ func (m *Manager) Start() {
 	}
 }
 
-// Close stops every server and removes its tools.
 func (m *Manager) Close() {
 	m.cancel()
 	m.mu.Lock()
@@ -170,7 +165,6 @@ func (m *Manager) SetServers(list []Config) {
 	m.changed()
 }
 
-// Statuses returns the live state by server name.
 func (m *Manager) Statuses() map[string]Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -183,7 +177,6 @@ func (m *Manager) Statuses() map[string]Status {
 	return out
 }
 
-// Servers returns the configuration, sorted by name.
 func (m *Manager) Servers() []Config {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -195,7 +188,6 @@ func (m *Manager) Servers() []Config {
 	return out
 }
 
-// Connect forces one server to (re)connect now.
 func (m *Manager) Connect(ctx context.Context, name string) error {
 	m.mu.Lock()
 	s, ok := m.servers[name]
@@ -206,14 +198,12 @@ func (m *Manager) Connect(ctx context.Context, name string) error {
 	return m.connect(ctx, s)
 }
 
-// changed notifies the shell that the tool set moved.
 func (m *Manager) changed() {
 	if m.opts.OnChanged != nil {
 		m.opts.OnChanged()
 	}
 }
 
-// sameConfig compares two configurations, including the env map.
 func sameConfig(a, b Config) bool {
 	if a.Name != b.Name || a.Command != b.Command || a.URL != b.URL ||
 		a.Dir != b.Dir || a.Enabled != b.Enabled || a.Source != b.Source ||
@@ -233,7 +223,6 @@ func sameConfig(a, b Config) bool {
 	return true
 }
 
-// connect establishes one connection and lists its tools.
 func (m *Manager) connect(ctx context.Context, s *server) error {
 	s.conn.Lock()
 	defer s.conn.Unlock()
@@ -315,8 +304,6 @@ func (m *Manager) requestHandler(name string) func(context.Context, string, json
 	}
 }
 
-// connectLoop retries a server with a backoff until it connects or the manager
-// closes.
 func (m *Manager) connectLoop(s *server) {
 	backoff := m.opts.RetryBase
 	for {
@@ -336,7 +323,6 @@ func (m *Manager) connectLoop(s *server) {
 	}
 }
 
-// ensureAsync makes sure a server has a connection attempt in flight.
 func (m *Manager) ensureAsync(name string) {
 	m.mu.Lock()
 	s, ok := m.servers[name]
@@ -373,7 +359,6 @@ func (m *Manager) ensureConnected(ctx context.Context, name string) (*Client, er
 	return c, nil
 }
 
-// refresh re-lists a server's tools.
 func (m *Manager) refresh(name string) error {
 	m.mu.Lock()
 	s, ok := m.servers[name]
@@ -401,7 +386,6 @@ func (m *Manager) refresh(name string) error {
 	return nil
 }
 
-// dropConnection forgets a broken client so the next call reconnects.
 func (m *Manager) dropConnection(s *server, err error) {
 	s.mu.Lock()
 	c := s.client
@@ -415,7 +399,6 @@ func (m *Manager) dropConnection(s *server, err error) {
 	}
 }
 
-// recordFailure stores a connection error and its status.
 func (m *Manager) recordFailure(s *server, err error) {
 	s.mu.Lock()
 	s.failures++
@@ -426,7 +409,8 @@ func (m *Manager) recordFailure(s *server, err error) {
 	m.opts.Logger.Warn("mcp server failed", "server", s.cfg.Name, "err", err)
 }
 
-// stopLocked closes a server and removes its tools. The manager lock is held.
+// stopLocked closes a server and removes its tools; the manager lock must be
+// held.
 func (m *Manager) stopLocked(s *server) {
 	s.mu.Lock()
 	c := s.client
@@ -445,7 +429,6 @@ func (m *Manager) stopLocked(s *server) {
 	}
 }
 
-// registerTools reconciles one server's tool adapters.
 func (m *Manager) registerTools(s *server, defs []ToolDef) {
 	if m.opts.Tools == nil {
 		return
@@ -523,7 +506,6 @@ func (m *Manager) Prompts() []Prompt {
 	return out
 }
 
-// Prompt is one slash command a server offers.
 type Prompt struct {
 	Server      string
 	Name        string
@@ -531,7 +513,6 @@ type Prompt struct {
 	Description string
 }
 
-// ExpandPrompt fetches one prompt's text.
 func (m *Manager) ExpandPrompt(ctx context.Context, serverName, prompt string, args map[string]string) (string, error) {
 	m.mu.Lock()
 	s, ok := m.servers[serverName]
@@ -593,7 +574,6 @@ func (m *Manager) Resources() []Resource {
 	return out
 }
 
-// Resource is one @-mention candidate.
 type Resource struct {
 	Server      string
 	URI         string
@@ -601,7 +581,6 @@ type Resource struct {
 	Description string
 }
 
-// ReadResource reads one resource.
 func (m *Manager) ReadResource(ctx context.Context, serverName, uri string) (string, error) {
 	m.mu.Lock()
 	s, ok := m.servers[serverName]

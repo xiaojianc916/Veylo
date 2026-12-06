@@ -10,7 +10,6 @@ import (
 	"veylo/internal/ui/pattern"
 )
 
-// archivedPage lists archived conversations from the conversation module.
 func (a *App) archivedPage(c *ui.Context) {
 	a.settingsPage(c, locales.WbArchived(), func() {
 		var archived []conversation.Thread

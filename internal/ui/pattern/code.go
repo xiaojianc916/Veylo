@@ -14,16 +14,13 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// MarkdownProps configures MarkdownView.
 type MarkdownProps struct {
 	Source string
 	// Streaming uses the incremental parser for the last, still growing block.
 	Streaming bool
-	// OnLink handles clicks on links.
-	OnLink func(url string)
+	OnLink    func(url string)
 }
 
-// MarkdownView renders Markdown with the theme's syntax and prose tokens.
 func MarkdownView(c *ui.Context, p MarkdownProps) ui.Element {
 	t := theme.T(c)
 	opts := markdownOptions(t, p.OnLink)
@@ -34,8 +31,7 @@ func MarkdownView(c *ui.Context, p MarkdownProps) ui.Element {
 }
 
 // markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
-// tables match the rest of the interface under every appearance and text
-// scale.
+// tables match the rest of the interface.
 func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
 	th := &markdown.Theme{
 		FontSize:       t.Text.Prose.Size,
@@ -79,11 +75,9 @@ func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
 	return &markdown.Options{Theme: th, OnLink: onLink}
 }
 
-// CodeBlockProps configures CodeBlock.
 type CodeBlockProps struct {
-	Code     string
-	Language string
-	// ShowLineNumbers draws a gutter.
+	Code            string
+	Language        string
 	ShowLineNumbers bool
 	// CollapseAfter hides lines beyond this count; zero means no limit.
 	CollapseAfter int
@@ -91,7 +85,6 @@ type CodeBlockProps struct {
 	Expanded *bool
 }
 
-// CodeBlock shows source code with the syntax token colors.
 func CodeBlock(c *ui.Context, p CodeBlockProps) ui.Element {
 	t := theme.T(c)
 	lines := strings.Split(strings.TrimRight(p.Code, "\n"), "\n")
@@ -140,7 +133,6 @@ func CodeBlock(c *ui.Context, p CodeBlockProps) ui.Element {
 	return block
 }
 
-// DiffLineKind is the role of a unified diff line.
 type DiffLineKind uint8
 
 const (
@@ -150,7 +142,6 @@ const (
 	DiffHunk
 )
 
-// DiffLine is one parsed line of a diff.
 type DiffLine struct {
 	Kind    DiffLineKind
 	OldLine int
@@ -201,14 +192,12 @@ func parseHunkStart(line string) (int, int) {
 	return oldN, newN
 }
 
-// DiffViewProps configures DiffView.
 type DiffViewProps struct {
 	Diff string
 	// ShowLineNumbers draws the old and new line numbers.
 	ShowLineNumbers bool
 }
 
-// DiffView renders a unified diff with the diff tokens.
 func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 	t := theme.T(c)
 	lines := ParseUnifiedDiff(p.Diff)
@@ -253,7 +242,6 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 	return view
 }
 
-// TerminalProps configures TerminalView.
 type TerminalProps struct {
 	Output string
 	// Wrap wraps long lines instead of scrolling horizontally.
@@ -288,7 +276,6 @@ func TerminalView(c *ui.Context, p TerminalProps) ui.Element {
 	return view
 }
 
-// ansiSegment is a run of text with one color.
 type ansiSegment struct {
 	Text  string
 	Color ui.Color
@@ -335,7 +322,6 @@ func parseANSI(line string, t *token.Set) []ansiSegment {
 	return out
 }
 
-// applySGR applies one SGR parameter list to seg.
 func applySGR(seg *ansiSegment, params string, t *token.Set) {
 	if params == "" {
 		*seg = ansiSegment{Color: t.Terminal.Foreground}
@@ -367,7 +353,6 @@ func applySGR(seg *ansiSegment, params string, t *token.Set) {
 	}
 }
 
-// ansiColor maps the first sixteen ANSI colors.
 func ansiColor(t *token.Set, i int) ui.Color {
 	colors := [16]ui.Color{
 		t.Terminal.Black, t.Terminal.Red, t.Terminal.Green, t.Terminal.Yellow,

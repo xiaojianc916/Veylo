@@ -9,8 +9,7 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// TestInvokeTool exercises the dispatch the wasm exports use, on the host so a
-// handler can be tested without a runtime.
+// TestInvokeTool exercises dispatch on the host, without a wasm runtime.
 func TestInvokeTool(t *testing.T) {
 	OnTool("add", func(ctx Context, args json.RawMessage) (*api.ToolCallResult, error) {
 		var in struct{ A, B int }

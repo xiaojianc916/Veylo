@@ -1,8 +1,7 @@
 // Package anthropic adapts the Messages API, including extended thinking.
-//
-// Thinking blocks carry a signature that must be sent back exactly when the
-// next request has tool results; the adapter stores each block's raw JSON in
-// core.Opaque and re-emits it only to the same family and model.
+// Thinking blocks carry a signature that must be sent back exactly; the
+// adapter stores each block's raw JSON in core.Opaque and re-emits it only to
+// the same family and model.
 package anthropic
 
 import (
@@ -19,7 +18,6 @@ import (
 	"veylo/internal/agent/llm"
 )
 
-// Config configures the adapter.
 type Config struct {
 	BaseURL string
 	APIKey  string
@@ -29,10 +27,8 @@ type Config struct {
 	Version string
 }
 
-// Adapter implements llm.Provider.
 type Adapter struct{ cfg Config }
 
-// New returns an adapter.
 func New(cfg Config) *Adapter {
 	if cfg.HTTP == nil {
 		cfg.HTTP = &http.Client{Timeout: 10 * time.Minute}
@@ -44,13 +40,10 @@ func New(cfg Config) *Adapter {
 	return &Adapter{cfg: cfg}
 }
 
-// Family implements llm.Provider.
 func (a *Adapter) Family() llm.Family { return core.FamilyAnthropic }
 
-// Models implements llm.Provider.
 func (a *Adapter) Models(context.Context) ([]llm.ModelInfo, error) { return a.cfg.Models, nil }
 
-// Stream implements llm.Provider.
 func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, error) {
 	system, messages := encodeMessages(req)
 	maxTokens := req.MaxTokens
@@ -198,7 +191,6 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 	return strings.Join(systemParts, "\n\n"), out
 }
 
-// rawBlock returns an opaque block's JSON unchanged.
 func rawBlock(o *core.Opaque) map[string]any {
 	var block map[string]any
 	if err := json.Unmarshal(o.Data, &block); err == nil && block != nil {
@@ -220,7 +212,6 @@ func resultText(r *core.ToolResult) string {
 	return b.String()
 }
 
-// stream decodes Messages API SSE.
 type stream struct {
 	body  io.ReadCloser
 	sse   *llm.SSEReader
@@ -276,7 +267,6 @@ type blockDelta struct {
 	PartialJSON string `json:"partial_json"`
 }
 
-// Recv implements llm.Stream.
 func (s *stream) Recv() (llm.Chunk, error) {
 	if s.thinking == nil {
 		s.thinking = map[int]*thinkingBlock{}
@@ -385,5 +375,4 @@ func (s *stream) Recv() (llm.Chunk, error) {
 	}
 }
 
-// Close implements llm.Stream.
 func (s *stream) Close() error { return s.body.Close() }

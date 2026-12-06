@@ -13,7 +13,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// globTool lists files matching a pattern.
 type globTool struct{}
 
 func (globTool) Spec() tool.Spec {
@@ -72,7 +71,6 @@ func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan
 	return tool.TextResult(strings.Join(matches, "\n") + fmt.Sprintf("\n\n%d files", len(matches))), nil
 }
 
-// grepTool searches file contents.
 type grepTool struct{}
 
 func (grepTool) Spec() tool.Spec {

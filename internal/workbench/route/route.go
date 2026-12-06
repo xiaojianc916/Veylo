@@ -12,7 +12,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Router tracks the current path.
 type Router struct {
 	router *ui.Router
 	mu     sync.RWMutex
@@ -21,7 +20,7 @@ type Router struct {
 	last   string
 }
 
-// New returns a router starting at initial.
+// New returns a router starting at initial, or "/" when it is empty.
 func New(initial string) *Router {
 	if initial == "" {
 		initial = "/"
@@ -30,7 +29,6 @@ func New(initial string) *Router {
 	return r
 }
 
-// Path returns the current path.
 func (r *Router) Path() string { return r.router.Path() }
 
 // Push navigates to path, adding a history entry.
@@ -45,13 +43,11 @@ func (r *Router) Replace(path string) {
 	r.notify()
 }
 
-// Back goes back one entry.
 func (r *Router) Back() {
 	r.router.Back()
 	r.notify()
 }
 
-// Forward goes forward one entry.
 func (r *Router) Forward() {
 	r.router.Forward()
 	r.notify()
@@ -60,7 +56,6 @@ func (r *Router) Forward() {
 // CanGoBack reports whether Back does anything.
 func (r *Router) CanGoBack() bool { return r.router.CanGoBack() }
 
-// Query returns a query parameter of the current location.
 func (r *Router) Query(name string) string { return r.router.Query(name) }
 
 // Subscribe adds a listener called after the path changes. The listener runs
@@ -78,8 +73,8 @@ func (r *Router) Subscribe(fn func(path string)) (cancel func()) {
 	}
 }
 
-// notify calls subscribers when the path actually changed. mygo's Router
-// changes without an event, so the shell asks this each frame via Sync.
+// notify announces the current path. mygo's Router changes without an event,
+// so the shell asks for this each frame via Sync.
 func (r *Router) notify() {
 	r.Sync()
 }

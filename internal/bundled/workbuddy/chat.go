@@ -48,8 +48,6 @@ func flaggedRules() []struct {
 	}
 }
 
-// Patterns are functions so no package-level mutable state exists. Callers
-// compile what they use; each chat response already waits on the network.
 func openerPattern() *regexp.Regexp {
 	return regexp.MustCompile(`(?i)(\bYou are (?:an?|the)\s[^\n.,]{0,60}?\b(?:agent|assistant))\s+(powered by|running on|running in|built on|based on)\b`)
 }
@@ -414,8 +412,6 @@ func scopeOf(creds Credentials) string {
 		return ""
 	}()
 }
-
-// ---- tool schemas ---------------------------------------------------------------
 
 // validJSONType reports whether a tool-schema type name is one the
 // WorkBuddy validator accepts.
@@ -1273,9 +1269,6 @@ func withoutThinking(chat map[string]any) bool {
 	return dropped
 }
 
-// ---- request -------------------------------------------------------------------
-
-// preparedChat is a rewritten chat body and what the response needs.
 type preparedChat struct {
 	body   map[string]any
 	raw    []byte
@@ -1387,8 +1380,6 @@ func gzipBody(raw []byte) []byte {
 	_ = w.Close()
 	return buf.Bytes()
 }
-
-// ---- response repair -------------------------------------------------------------
 
 func tidyChunk(v map[string]any) bool {
 	changed := false
@@ -1583,9 +1574,6 @@ func (l *lineReader) next() (string, error) {
 	}
 }
 
-// ---- failure classification --------------------------------------------------
-
-// FailureKind is why one account did not answer.
 type FailureKind string
 
 const (
@@ -1597,7 +1585,6 @@ const (
 	FailModelState FailureKind = "model_state"
 )
 
-// Failure is one account's refusal, as the service books it.
 type Failure struct {
 	Kind    FailureKind
 	Status  int

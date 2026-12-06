@@ -7,7 +7,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Option is one choice in a select.
 type Option[T comparable] struct {
 	Value    T
 	Label    string
@@ -65,8 +64,6 @@ func Select[T comparable](c *ui.Context, p SelectProps[T]) ui.Element {
 		sel.Trigger.Label(p.A11yName)
 	}
 
-	// The panel and its rows are the shared dropdown look: a neutral hover face,
-	// no accent fill on the chosen row, and the check trailing it.
 	sel.Popup(func(panel ui.Element) {
 		panel = MenuPanel(c, panel, 0)
 		panel.Children(func() {

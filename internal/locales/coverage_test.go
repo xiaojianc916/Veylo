@@ -8,9 +8,8 @@ import (
 	"testing"
 )
 
-// TestCatalogsAreComplete is the coverage gate plan §3.11 asks for: mygo's own
-// check reports missing translations as warnings, so CI needs a hard failure
-// when the shipping language lacks a message or its placeholders.
+// TestCatalogsAreComplete fails CI when the shipping language lacks a message
+// or its placeholders; mygo's own check only warns.
 func TestCatalogsAreComplete(t *testing.T) {
 	en := readCatalog(t, "en.json")
 	zh := readCatalog(t, "zh-Hans.json")
@@ -53,7 +52,6 @@ func TestCatalogsAreComplete(t *testing.T) {
 	}
 }
 
-// readCatalog parses one catalog file.
 func readCatalog(t *testing.T, name string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(name)
@@ -74,7 +72,7 @@ func readCatalog(t *testing.T, name string) map[string]string {
 	return out
 }
 
-// placeholders returns the sorted placeholder names of one message.
+// placeholderPattern matches {name} placeholders in a message.
 var placeholderPattern = regexp.MustCompile(`\{([a-zA-Z0-9_]+)\}`)
 
 func placeholders(message string) string {

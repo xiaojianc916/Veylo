@@ -58,9 +58,8 @@ func (a *App) dockBrowser(c *ui.Context) {
 	})
 }
 
-// openDockBrowser loads a URL in the dock's web view, making the view the
-// first time. Anything without a scheme gets https, because a page of the
-// app's own frontend is not what the address bar means here.
+// openDockBrowser loads a URL in the dock's web view, creating the view on
+// first use. Anything without a scheme gets https.
 func (a *App) openDockBrowser(raw string) {
 	url := strings.TrimSpace(raw)
 	if url == "" {

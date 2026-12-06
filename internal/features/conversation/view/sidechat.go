@@ -11,10 +11,8 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// DockChatTitle is the dock tab label the module contributes.
 func DockChatTitle() string { return locales.ConvDockAuxChat() }
 
-// SideChatLine is one exchange of the side conversation.
 type SideChatLine struct {
 	Role string
 	Text string
@@ -32,7 +30,6 @@ type SideChat struct {
 	OnAttach func()
 }
 
-// View draws the side chat.
 func (m *SideChat) View(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	root := ui.Column(c).Fill()
@@ -80,7 +77,6 @@ func (m *SideChat) View(c *ui.Context) ui.Element {
 	return root
 }
 
-// send posts the draft and clears it.
 func (m *SideChat) send() {
 	if m.Draft == nil || m.OnSend == nil {
 		return

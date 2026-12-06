@@ -5,10 +5,9 @@ import (
 	"fmt"
 )
 
-// Schema dialects. A provider that only accepts a subset of JSON Schema
-// declares it in Caps.SchemaDialect; tools whose schema cannot be expressed
-// are removed from that model's tool set instead of being sent in a shape the
-// provider will reject.
+// Schema dialects. A provider declares the subset it accepts in
+// Caps.SchemaDialect; tools whose schema cannot be expressed are removed from
+// that model's tool set instead of being sent in a shape the provider rejects.
 const (
 	// DialectDefault passes the schema through.
 	DialectDefault = ""
@@ -21,7 +20,6 @@ const (
 	DialectConservative = "conservative"
 )
 
-// SchemaError says why one schema cannot be expressed in a dialect.
 type SchemaError struct {
 	Path    string
 	Keyword string
@@ -62,7 +60,6 @@ func ConvertSchema(dialect string, raw json.RawMessage) (json.RawMessage, error)
 	return raw, nil
 }
 
-// conservativeKeyword reports whether the dialect keeps a keyword.
 func conservativeKeyword(key string) bool {
 	switch key {
 	case "type", "description", "properties", "required", "items", "enum",
@@ -73,8 +70,8 @@ func conservativeKeyword(key string) bool {
 	return false
 }
 
-// conservativeAnnotation reports whether a keyword can be dropped without
-// changing validation.
+// conservativeAnnotation reports whether a keyword is annotation only, so
+// dropping it cannot change validation.
 func conservativeAnnotation(key string) bool {
 	switch key {
 	case "title", "default", "examples", "$schema", "$id", "$comment",
@@ -103,7 +100,6 @@ func convertConservative(raw json.RawMessage) (json.RawMessage, error) {
 	return json.Marshal(out)
 }
 
-// conservativeObject walks one schema object.
 func conservativeObject(in map[string]any, path string) (map[string]any, error) {
 	out := map[string]any{}
 	for key, value := range in {

@@ -123,7 +123,6 @@ func TestShellDockOpensPanesFromTheLauncher(t *testing.T) {
 	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
 	tt := ui.NewTester(s.View, 1200, 800)
 
-	// No pane is open: the launcher offers both, and no pane is drawn.
 	if len(state.DockTabs) != 0 {
 		t.Fatalf("dock opened with tabs: %v", state.DockTabs)
 	}
@@ -136,7 +135,6 @@ func TestShellDockOpensPanesFromTheLauncher(t *testing.T) {
 		t.Fatalf("a pane rendered before one was opened: %q", tt.Texts())
 	}
 
-	// Choosing an offer opens it as the first tab.
 	if err := tt.Click("Files"); err != nil {
 		t.Fatalf("Click Files: %v", err)
 	}
@@ -148,7 +146,6 @@ func TestShellDockOpensPanesFromTheLauncher(t *testing.T) {
 		t.Fatalf("chosen pane not shown: %q", tt.Texts())
 	}
 
-	// The add menu opens the second pane beside it.
 	if err := tt.Click(locales.WbDockNewTab()); err != nil {
 		t.Fatalf("Click add: %v", err)
 	}
@@ -161,7 +158,6 @@ func TestShellDockOpensPanesFromTheLauncher(t *testing.T) {
 		t.Fatalf("tabs = %v, texts %q", state.DockTabs, tt.Texts())
 	}
 
-	// Clicking the first tab switches back.
 	if err := tt.Click("Files"); err != nil {
 		t.Fatalf("Click Files tab: %v", err)
 	}

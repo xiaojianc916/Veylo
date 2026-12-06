@@ -1,10 +1,9 @@
 // Package comp is the design system's component layer.
 //
-// Every component follows the same contract: a Props struct whose zero value
-// is a sensible default, a function that returns ui.Element so callers keep
-// layout modifiers and event queries, and a pure style function of (tokens,
-// variant, state). Interaction, focus and accessibility come from mygo's Base
-// elements; components only decide how things look.
+// Components expose a Props struct with a sensible zero value and return
+// ui.Element, so callers keep layout modifiers and event queries. Styling is a
+// pure function of tokens, variant and state; interaction and accessibility
+// come from mygo's Base elements.
 package comp
 
 import (
@@ -32,7 +31,6 @@ func StateOf(e ui.Element) State {
 	}
 }
 
-// style is the computed look of one control.
 type style struct {
 	bg          ui.Color
 	fg          ui.Color
@@ -74,7 +72,6 @@ func blend(over, base ui.Color) ui.Color {
 	)
 }
 
-// elevation applies a shadow token to e.
 func elevation(e ui.Element, sh token.Shadow) ui.Element {
 	if sh == (token.Shadow{}) {
 		return e

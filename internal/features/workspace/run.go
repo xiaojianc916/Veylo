@@ -11,15 +11,14 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// CommandResult is one non-interactive command's output.
 type CommandResult struct {
 	Output    string
 	ExitCode  int
 	Truncated bool
 }
 
-// ErrUntrusted is returned when a command runs in a folder the user has not
-// trusted. The view decides the wording.
+// ErrUntrusted reports a command in an untrusted folder; the view decides the
+// wording.
 var ErrUntrusted = errs.Newf(errs.ErrDenied, "workspace: folder is not trusted")
 
 // RunCommand runs a command in a trusted workspace. An untrusted folder is

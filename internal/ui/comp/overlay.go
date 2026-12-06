@@ -9,25 +9,20 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// PopoverProps configures Popover.
 type PopoverProps struct {
 	Open *bool
 	// Trigger builds the anchor. It runs in the current parent, so the
 	// popover appears where the caller placed the trigger.
 	Trigger func()
-	// Build fills the panel.
-	Build func(panel ui.Element)
+	Build   func(panel ui.Element)
 	// Width is the panel's fixed width; zero sizes it to its content.
 	Width float32
 }
 
-// Popover is a floating panel anchored to a trigger.
 func Popover(c *ui.Context, p PopoverProps) ui.Element {
 	if p.Open == nil {
 		return ui.Element{}
 	}
-	// The anchor is a zero-size row carrying the trigger's content; the panel
-	// attaches to it.
 	anchor := ui.Row(c).Width(0).Height(0)
 	anchor.Children(func() {
 		if p.Trigger != nil {
@@ -45,7 +40,6 @@ func Popover(c *ui.Context, p PopoverProps) ui.Element {
 	return anchor
 }
 
-// DialogAction is a button in a dialog's footer.
 type DialogAction struct {
 	Label   string
 	Variant Variant
@@ -53,21 +47,18 @@ type DialogAction struct {
 	OnClick func()
 }
 
-// DialogProps configures Dialog.
 type DialogProps struct {
 	Open  *bool
 	Title string
 	Icon  icon.Name
 	Width float32
-	// Body builds the dialog's content.
-	Body func()
+	Body  func()
 	// Actions are footer buttons, right-aligned.
 	Actions []DialogAction
 	// A11yName names the dialog; it defaults to Title.
 	A11yName string
 }
 
-// Dialog is a modal card over the window.
 func Dialog(c *ui.Context, p DialogProps) ui.Element {
 	t := theme.T(c)
 	if p.Open == nil {
@@ -122,7 +113,6 @@ func Dialog(c *ui.Context, p DialogProps) ui.Element {
 	})
 }
 
-// AlertDialogProps configures AlertDialog.
 type AlertDialogProps struct {
 	Open      *bool
 	Title     string
@@ -133,7 +123,6 @@ type AlertDialogProps struct {
 	OnConfirm func()
 }
 
-// AlertDialog asks for confirmation of one action.
 func AlertDialog(c *ui.Context, p AlertDialogProps) ui.Element {
 	confirm, cancel := p.Confirm, p.Cancel
 	if confirm == "" {
@@ -167,14 +156,13 @@ func AlertDialog(c *ui.Context, p AlertDialogProps) ui.Element {
 	})
 }
 
-// ToastProps configures Toast.
 type ToastProps struct {
 	Text string
 	Tone Role
 	Icon icon.Name
 }
 
-// Toast draws a short, inverted message. The shell positions it.
+// Toast draws a short, inverted message; the shell positions it.
 func Toast(c *ui.Context, p ToastProps) ui.Element {
 	t := theme.T(c)
 	name := p.Icon
@@ -194,7 +182,6 @@ func Toast(c *ui.Context, p ToastProps) ui.Element {
 	return e
 }
 
-// MenuAction is one row of a menu.
 type MenuAction struct {
 	Label     string
 	Icon      icon.Name
@@ -206,10 +193,8 @@ type MenuAction struct {
 	OnClick func()
 }
 
-// MenuProps configures Menu.
 type MenuProps struct {
-	Open *bool
-	// Trigger builds the menu button's content.
+	Open    *bool
 	Trigger func()
 	Items   []MenuAction
 	Width   float32
@@ -219,7 +204,6 @@ type MenuProps struct {
 	TriggerRadius float32
 }
 
-// Menu is a dropdown menu anchored to its trigger.
 func Menu(c *ui.Context, p MenuProps) ui.Element {
 	t := theme.T(c)
 	parts := ui.MenuBase(c, p.Open)
@@ -278,14 +262,11 @@ func Menu(c *ui.Context, p MenuProps) ui.Element {
 	return trigger
 }
 
-// TooltipProps configures Tooltip.
 type TooltipProps struct {
-	Text string
-	// Builds the anchor.
+	Text    string
 	Trigger func()
 }
 
-// Tooltip shows Text while the pointer rests on the trigger.
 func Tooltip(c *ui.Context, p TooltipProps) ui.Element {
 	t := theme.T(c)
 	anchor := ui.Row(c)

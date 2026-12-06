@@ -16,7 +16,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// shellTool runs one command through the platform's shell.
 type shellTool struct{}
 
 func (shellTool) Spec() tool.Spec {
@@ -34,7 +33,6 @@ func (shellTool) Spec() tool.Spec {
 	}
 }
 
-// dialectFor chooses the dialect from the argument or the platform.
 func dialectFor(m map[string]any) shellparse.Dialect {
 	if name := stringArg(m, "dialect"); name != "" {
 		if d, err := shellparse.ParseDialect(name); err == nil {
@@ -134,7 +132,6 @@ func childEnv() []string {
 	return append(out, "GIT_TERMINAL_PROMPT=0", "NO_COLOR=1")
 }
 
-// capped keeps at most max bytes.
 type capped struct {
 	max       int
 	buf       []byte
@@ -158,5 +155,4 @@ func (c *capped) Write(p []byte) (int, error) {
 
 func (c *capped) String() string { return string(c.buf) }
 
-// Truncated reports whether output was cut.
 func (c *capped) Truncated() bool { return c.truncated }

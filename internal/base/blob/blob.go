@@ -1,12 +1,8 @@
-// Package blob is the content-addressed store for large values: tool output
-// artifacts, file pre-images for rollback, images and attachments.
-//
-// The database only keeps sha256 hashes; the bytes live under the data
-// directory in a two-level directory tree. A value is reachable from a session
-// for as long as a blob_refs row names an owner (a session, a thread, a
-// change ledger entry). GC removes files that no row references and that are
-// older than a safety window, so a put that is about to be ref'd cannot be
-// collected in between.
+// Package blob is the content-addressed store for large values (tool output,
+// artifacts, pre-images, images). The database keeps only sha256 hashes; bytes
+// live in a two-level tree under the data directory. A blob is reachable while a
+// blob_refs row names an owner; GC only removes unreferenced files older than a
+// safety window, so a put about to be ref'd cannot be collected in between.
 package blob
 
 import (
@@ -26,7 +22,6 @@ import (
 	"veylo/internal/kit/fsx"
 )
 
-// Ref identifies one stored value.
 type Ref struct {
 	Hash string // lowercase hex sha256
 	Size int64
@@ -49,19 +44,17 @@ CREATE INDEX IF NOT EXISTS blob_refs_owner ON blob_refs(owner);`,
 	}}
 }
 
-// Store reads and writes blobs.
 type Store struct {
 	layout paths.Layout
 	db     *db.DB
 }
 
-// New returns a store over layout.
 func New(layout paths.Layout, d *db.DB) *Store {
 	return &Store{layout: layout, db: d}
 }
 
 // Put stores the content read from r and returns its hash and size. Content
-// that already exists is not rewritten: the hash is the identity.
+// that already exists is left untouched: the hash is the identity.
 func (s *Store) Put(ctx context.Context, r io.Reader) (Ref, error) {
 	if err := fsx.EnsureDir(s.layout.Blobs); err != nil {
 		return Ref{}, err
@@ -89,7 +82,7 @@ func (s *Store) Put(ctx context.Context, r io.Reader) (Ref, error) {
 	sum := hex.EncodeToString(h.Sum(nil))
 	dst := s.layout.BlobPath(sum)
 	if _, err := os.Stat(dst); err == nil {
-		return Ref{Hash: sum, Size: n}, nil // already stored
+		return Ref{Hash: sum, Size: n}, nil
 	}
 	if err := fsx.EnsureDir(filepath.Dir(dst)); err != nil {
 		return Ref{}, err
@@ -100,12 +93,11 @@ func (s *Store) Put(ctx context.Context, r io.Reader) (Ref, error) {
 	return Ref{Hash: sum, Size: n}, nil
 }
 
-// PutBytes is Put for a slice.
 func (s *Store) PutBytes(ctx context.Context, b []byte) (Ref, error) {
 	return s.Put(ctx, bytes.NewReader(b))
 }
 
-// Open returns the content of the blob with hash.
+// Open returns the content of hash, or errs.ErrNotFound when it is absent.
 func (s *Store) Open(hash string) (io.ReadCloser, error) {
 	if !validHash(hash) {
 		return nil, errs.Newf(errs.ErrInvalid, "blob hash %q", hash)
@@ -120,7 +112,6 @@ func (s *Store) Open(hash string) (io.ReadCloser, error) {
 	return f, nil
 }
 
-// Has reports whether the bytes exist.
 func (s *Store) Has(hash string) bool {
 	if !validHash(hash) {
 		return false
@@ -129,7 +120,7 @@ func (s *Store) Has(hash string) bool {
 	return err == nil
 }
 
-// Ref records that owner depends on hash. Ref is idempotent.
+// Ref records that owner depends on hash; repeating it is idempotent.
 func (s *Store) Ref(ctx context.Context, hash, owner string) error {
 	if !validHash(hash) {
 		return errs.Newf(errs.ErrInvalid, "blob hash %q", hash)
@@ -147,14 +138,13 @@ func (s *Store) Unref(ctx context.Context, hash, owner string) error {
 	return db.Classify(err)
 }
 
-// UnrefOwner drops every reference held by owner, for deleting a session or a
+// UnrefOwner drops every reference held by owner, as when deleting a session or
 // thread.
 func (s *Store) UnrefOwner(ctx context.Context, owner string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM blob_refs WHERE owner = ?`, owner)
 	return db.Classify(err)
 }
 
-// Refs lists the owners of hash.
 func (s *Store) Refs(ctx context.Context, hash string) ([]string, error) {
 	rows, err := s.db.Read().QueryContext(ctx, `SELECT owner FROM blob_refs WHERE hash = ? ORDER BY owner`, hash)
 	if err != nil {
@@ -172,14 +162,13 @@ func (s *Store) Refs(ctx context.Context, hash string) ([]string, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// GCStats reports what a collection pass removed.
 type GCStats struct {
 	Blobs int64
 	Bytes int64
 }
 
-// GC removes blob files with no references that are at least olderThan old.
-// It is meant for idle time, never on the UI thread.
+// GC removes unreferenced blobs older than olderThan. Run it at idle time,
+// never on the UI thread.
 func (s *Store) GC(ctx context.Context, olderThan time.Time) (GCStats, error) {
 	var stats GCStats
 	entries, err := os.ReadDir(s.layout.Blobs)
@@ -230,7 +219,6 @@ func (s *Store) GC(ctx context.Context, olderThan time.Time) (GCStats, error) {
 	return stats, nil
 }
 
-// validHash reports whether h looks like a sha256 in lowercase hex.
 func validHash(h string) bool {
 	if len(h) != 64 {
 		return false

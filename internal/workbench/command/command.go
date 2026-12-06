@@ -1,10 +1,9 @@
 // Package command is the single registry of user actions.
 //
-// The menu bar, the keyboard shortcuts, the command palette, automation and
-// plugins all name the same commands; a menu item is a projection of a
-// command, not a second implementation. Each command carries a When
-// expression and optional accelerators, and the registry reports accelerator
-// conflicts instead of letting one binding silently win.
+// The menu bar, the shortcuts, the palette, automation and plugins all name the
+// same commands; a menu item projects a command rather than reimplementing it.
+// Each command carries a When expression and accelerators, and the registry
+// reports conflicts instead of letting one binding silently win.
 package command
 
 import (
@@ -19,7 +18,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// Command is one user action.
 type Command struct {
 	// ID is globally unique: <owner>.<name>, such as conversation.new.
 	ID       string
@@ -30,7 +28,7 @@ type Command struct {
 	When string
 	// Keys are the accelerators, as "CmdOrCtrl+N" or "F2".
 	Keys []string
-	// Run performs the action. It runs on the UI thread and must not block.
+	// Run runs on the UI thread and must not block.
 	Run func(ctx context.Context, args Args) error
 
 	when func(slot.Context) bool
@@ -41,7 +39,6 @@ type Args struct {
 	Values map[string]string
 }
 
-// Get returns an argument.
 func (a Args) Get(key string) string {
 	if a.Values == nil {
 		return ""
@@ -49,14 +46,12 @@ func (a Args) Get(key string) string {
 	return a.Values[key]
 }
 
-// KeyConflict reports two commands claiming the same accelerator.
 type KeyConflict struct {
 	Accelerator string
 	First       string
 	Second      string
 }
 
-// Registry holds commands.
 type Registry struct {
 	mu        sync.RWMutex
 	byID      map[string]*Command
@@ -66,7 +61,6 @@ type Registry struct {
 	frozen    bool
 }
 
-// New returns an empty registry.
 func New() *Registry {
 	return &Registry{byID: map[string]*Command{}, keys: map[string]string{}}
 }
@@ -116,7 +110,6 @@ func (r *Registry) Freeze() {
 	r.mu.Unlock()
 }
 
-// Lookup returns a command.
 func (r *Registry) Lookup(id string) (Command, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -156,7 +149,6 @@ func (r *Registry) ForAccelerator(accel string) (Command, bool) {
 	return r.Lookup(id)
 }
 
-// Invoke runs a command by ID.
 func (r *Registry) Invoke(ctx context.Context, id string, args Args) error {
 	c, ok := r.Lookup(id)
 	if !ok {
@@ -168,7 +160,7 @@ func (r *Registry) Invoke(ctx context.Context, id string, args Args) error {
 	return c.Run(ctx, args)
 }
 
-// Conflicts returns accelerator conflicts, sorted.
+// Conflicts returns accelerator conflicts, sorted by accelerator.
 func (r *Registry) Conflicts() []KeyConflict {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

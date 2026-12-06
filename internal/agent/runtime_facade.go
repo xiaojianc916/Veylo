@@ -69,7 +69,7 @@ type Runtime struct {
 	deps Deps
 }
 
-// NewRuntime returns a runtime. It does not touch the disk; Open does the
+// NewRuntime returns a runtime without touching the disk; Open does the
 // recovery work a session needs.
 func NewRuntime(cfg Config, deps Deps) *Runtime {
 	return &Runtime{cfg: cfg, deps: deps}

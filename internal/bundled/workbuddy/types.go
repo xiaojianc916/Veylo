@@ -1,10 +1,7 @@
-// Package workbuddy is the built-in WorkBuddy reverse proxy: a Go port of
-// the WorkBuddy client and proxy that Veylo shipped as the runtime plugin
-// @veylo/workbuddy-client, itself a port of magpie-community/plugins.
-//
-// The plugin is official: it is compiled into the binary, runs in process,
-// and exposes one settings page (the reverse proxy) plus a local OpenAI-compatible
-// endpoint. Only WorkBuddy is proxied; no other host is ever contacted.
+// Package workbuddy is the built-in WorkBuddy reverse proxy. It is compiled
+// into the binary, runs in process, and exposes one settings page (the reverse
+// proxy) plus a local OpenAI-compatible endpoint. Only WorkBuddy is proxied; no
+// other host is ever contacted.
 package workbuddy
 
 import (
@@ -18,7 +15,6 @@ const PluginID = "workbuddy"
 // ProviderName is the display name registered in the model list.
 const ProviderName = "WorkBuddy"
 
-// AuthType is how an account is authenticated.
 type AuthType string
 
 const (
@@ -68,7 +64,6 @@ type Usage struct {
 	Error   *string       `json:"error"`
 }
 
-// CheckinOutcome is the result of a daily check-in.
 type CheckinOutcome string
 
 const (
@@ -90,7 +85,6 @@ type Checkin struct {
 	NextTryAt int64          `json:"nextTryAt"`
 }
 
-// Account is a signed-in WorkBuddy account as stored.
 type Account struct {
 	ID               string   `json:"id"`
 	Label            string   `json:"label"`
@@ -116,7 +110,6 @@ type Account struct {
 	UpdatedAt        int64    `json:"updatedAt"`
 }
 
-// CredentialsOf returns the account's credentials.
 func (a Account) Credentials() Credentials {
 	return Credentials{
 		Type:             a.AuthType,
@@ -133,7 +126,6 @@ func (a Account) Credentials() Credentials {
 	}
 }
 
-// Model is one model WorkBuddy serves over chat completions.
 type Model struct {
 	ID            string   `json:"id"`
 	Name          string   `json:"name"`
@@ -181,7 +173,6 @@ type Snapshot struct {
 	AutoCheckin bool          `json:"autoCheckin"`
 }
 
-// LoginState is one browser sign-in attempt's state.
 type LoginState string
 
 const (
@@ -190,7 +181,6 @@ const (
 	LoginFailed  LoginState = "failed"
 )
 
-// LoginEvent is emitted when a sign-in starts, finishes or fails.
 type LoginEvent struct {
 	LoginID   string     `json:"loginId"`
 	State     LoginState `json:"state"`
@@ -208,8 +198,8 @@ type SignIn struct {
 // ModelList is the account's live catalogue, or the static fallback.
 type ModelList []Model
 
-// nowMillis is the wall clock in milliseconds. Tests that need a fixed time
-// inject one through Service.Deps.Now instead of replacing this function.
+// nowMillis is the wall clock in milliseconds; tests inject a fixed clock
+// through Deps.Now instead of replacing this function.
 func nowMillis() int64 { return time.Now().UnixMilli() }
 
 func stringPtr(s string) *string {

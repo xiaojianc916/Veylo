@@ -1,10 +1,8 @@
 // Package host runs plugins: it discovers packages, validates manifests, keeps
 // the enabled/consent state, activates wasm lazily, and turns contributions
 // into tools, commands, panels, hooks, settings and theme/skill/agent paths.
-//
-// The package is headless. It never touches the UI: a panel is a declarative
-// tree and a slot contribution is data, so automation and tests can run plugins
-// without a window. plugin/view turns that data into widgets.
+// It is headless: a panel is a declarative tree and a slot is data, so
+// automation and tests can run plugins without a window.
 package host
 
 import (
@@ -33,7 +31,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns this package's tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {
@@ -57,15 +54,11 @@ func Migrations() []db.Migration {
 type Priority uint8
 
 const (
-	// PriorityTool is a call the agent blocks on.
 	PriorityTool Priority = iota
-	// PriorityPanel is a UI interaction.
 	PriorityPanel
-	// PriorityBackground is an event or scheduled work.
 	PriorityBackground
 )
 
-// Plugin is one discovered package as the management surface sees it.
 type Plugin struct {
 	ID          string
 	Name        string
@@ -84,18 +77,15 @@ type Plugin struct {
 	// NeedsConsent lists permissions this version adds that the user has not
 	// approved. A plugin with pending permissions does not run.
 	NeedsConsent []string
-	// SettingsKeys are the settings the manifest declares.
 	SettingsKeys []string
 }
 
-// Command is one command a plugin contributes.
 type Command struct {
 	PluginID string
 	ID       string
 	Title    string
 }
 
-// Panel is one panel a plugin contributes to a slot.
 type Panel struct {
 	PluginID string
 	ID       string
@@ -106,7 +96,6 @@ type Panel struct {
 	When     string
 }
 
-// Diagnostic explains a rejected package or contribution.
 type Diagnostic struct {
 	PluginID string
 	Message  string
@@ -120,25 +109,21 @@ type Sessions interface {
 	Send(req sdk.SessionSendRequest) (string, error)
 }
 
-// Options configure a Host.
 type Options struct {
 	// Dir is the plugins directory, normally <data>/plugins.
 	Dir string
 	// DataDir is the app data directory; per-plugin storage lives below it.
-	DataDir string
-	// CacheDir holds compiled wasm code.
+	DataDir  string
 	CacheDir string
 	// AppVersion is checked against each manifest's engines.veylo.
 	AppVersion string
 	// ValidateWhen compiles a manifest's When expression; the composition root
 	// passes the slot registry's compiler so both agree on the grammar.
 	ValidateWhen func(string) error
-	// Tools is the registry plugin tools are added to and removed from.
-	Tools  *tool.Registry
-	Logger *slog.Logger
+	Tools        *tool.Registry
+	Logger       *slog.Logger
 	// Timeout is one call's deadline; zero uses the wasm default.
-	Timeout time.Duration
-	// MaxMemoryPages caps one instance's memory.
+	Timeout        time.Duration
 	MaxMemoryPages uint32
 	// WatchInterval enables reloading a plugin whose files changed; zero
 	// disables the watcher.
@@ -171,7 +156,6 @@ type Deps struct {
 	PanelInvalidated func(pluginID, panel string)
 }
 
-// Host owns the plugins.
 type Host struct {
 	opts Options
 	deps Deps
@@ -207,7 +191,6 @@ type entry struct {
 	mtime time.Time
 }
 
-// hookSpec remembers a plugin hook so it can be rebuilt after a reload.
 type hookSpec struct {
 	event string
 }
@@ -286,7 +269,6 @@ func (h *Host) Start(ctx context.Context) error {
 	return nil
 }
 
-// stopWatcher stops the file watcher and waits for it.
 func (h *Host) stopWatcher() {
 	if h.watchCancel == nil {
 		return
@@ -296,7 +278,6 @@ func (h *Host) stopWatcher() {
 	h.watchCancel = nil
 }
 
-// Dir returns the plugins directory.
 func (h *Host) Dir() string { return h.opts.Dir }
 
 // discover reads every package directory, validates its manifest and applies
@@ -371,7 +352,6 @@ func (h *Host) loadDir(dir string) {
 	h.mu.Unlock()
 }
 
-// manifestHooks lists the hook events a manifest subscribes to.
 func manifestHooks(man *manifest.Plugin) []hookSpec {
 	out := make([]hookSpec, 0, len(man.Contributes.Hooks))
 	for _, event := range man.Contributes.Hooks {
@@ -380,8 +360,8 @@ func manifestHooks(man *manifest.Plugin) []hookSpec {
 	return out
 }
 
-// newestModTime returns the newest modification time under dir, which the
-// watcher compares to detect a changed package.
+// newestModTime returns the newest modification time under dir; the watcher
+// compares it to detect a changed package.
 func newestModTime(dir string) time.Time {
 	var newest time.Time
 	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
@@ -400,7 +380,6 @@ func newestModTime(dir string) time.Time {
 	return newest
 }
 
-// List returns every plugin, sorted by ID.
 func (h *Host) List() []Plugin {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -427,7 +406,6 @@ func (h *Host) List() []Plugin {
 	return out
 }
 
-// Plugin returns one plugin.
 func (h *Host) Plugin(id string) (Plugin, bool) {
 	for _, p := range h.List() {
 		if p.ID == id {
@@ -437,7 +415,6 @@ func (h *Host) Plugin(id string) (Plugin, bool) {
 	return Plugin{}, false
 }
 
-// Diagnostics returns the rejected packages.
 func (h *Host) Diagnostics() []Diagnostic {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -470,7 +447,6 @@ func (h *Host) SetEnabled(id string, enabled bool) error {
 	return nil
 }
 
-// Approve grants the current manifest's permissions and enables the plugin.
 func (h *Host) Approve(ctx context.Context, id string) error {
 	h.mu.RLock()
 	e, ok := h.plugins[id]
@@ -495,7 +471,6 @@ func (h *Host) Approve(ctx context.Context, id string) error {
 	return nil
 }
 
-// Uninstall removes a package, its storage and its consent.
 func (h *Host) Uninstall(ctx context.Context, id string) error {
 	h.mu.Lock()
 	e, ok := h.plugins[id]
@@ -564,7 +539,6 @@ func (h *Host) Reload(id string) error {
 	return nil
 }
 
-// ReloadAll reloads every package.
 func (h *Host) ReloadAll() {
 	h.mu.RLock()
 	ids := append([]string(nil), h.order...)
@@ -574,7 +548,6 @@ func (h *Host) ReloadAll() {
 	}
 }
 
-// pendingConsent diffs a manifest's permissions against the stored grant.
 func (h *Host) pendingConsent(man *manifest.Plugin) ([]string, error) {
 	if h.deps.Grants == nil {
 		return append([]string(nil), man.Permissions...), nil
@@ -603,7 +576,6 @@ func (h *Host) deactivate(id string) {
 	}
 }
 
-// watch polls package modification times and reloads changed plugins.
 func (h *Host) watch(ctx context.Context) {
 	defer close(h.watchDone)
 	ticker := time.NewTicker(h.opts.WatchInterval)
@@ -639,7 +611,6 @@ func (h *Host) watch(ctx context.Context) {
 	}
 }
 
-// lookup returns an entry's manifest and enabled state.
 func (h *Host) lookup(id string) (*entry, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -647,7 +618,6 @@ func (h *Host) lookup(id string) (*entry, bool) {
 	return e, ok
 }
 
-// kvStore wraps the plugin storage rows.
 type kvStore struct{ db *db.DB }
 
 // enabled reads the persisted enabled flag; a missing row means enabled, which
@@ -664,7 +634,6 @@ func (s *kvStore) enabled(id string) (bool, error) {
 	return enabled != 0, nil
 }
 
-// setEnabled persists the flag.
 func (s *kvStore) setEnabled(id string, enabled bool) error {
 	value := 0
 	if enabled {
@@ -677,7 +646,6 @@ func (s *kvStore) setEnabled(id string, enabled bool) error {
 	return db.Classify(err)
 }
 
-// remove deletes a plugin's state and its whole key-value store.
 func (s *kvStore) remove(id string) error {
 	return s.db.Tx(context.Background(), func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM plugin_kv WHERE plugin_id = ?`, id); err != nil {
@@ -688,7 +656,6 @@ func (s *kvStore) remove(id string) error {
 	})
 }
 
-// get reads one key of a plugin's store.
 func (s *kvStore) get(ctx context.Context, pluginID, key string) (string, bool, error) {
 	if err := checkKVKey(key); err != nil {
 		return "", false, err
@@ -705,7 +672,6 @@ func (s *kvStore) get(ctx context.Context, pluginID, key string) (string, bool, 
 	return value, true, nil
 }
 
-// set writes one key.
 func (s *kvStore) set(ctx context.Context, pluginID, key, value string) error {
 	if err := checkKVKey(key); err != nil {
 		return err
@@ -717,7 +683,6 @@ func (s *kvStore) set(ctx context.Context, pluginID, key, value string) error {
 	return db.Classify(err)
 }
 
-// del removes one key.
 func (s *kvStore) del(ctx context.Context, pluginID, key string) error {
 	if err := checkKVKey(key); err != nil {
 		return err
@@ -727,7 +692,6 @@ func (s *kvStore) del(ctx context.Context, pluginID, key string) error {
 	return db.Classify(err)
 }
 
-// list returns the keys with a prefix.
 func (s *kvStore) list(ctx context.Context, pluginID, prefix string) ([]string, error) {
 	rows, err := s.db.Read().QueryContext(ctx,
 		`SELECT key FROM plugin_kv WHERE plugin_id = ? AND key LIKE ? ORDER BY key`,

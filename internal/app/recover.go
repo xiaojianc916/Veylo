@@ -11,10 +11,8 @@ import (
 )
 
 // recoverChildren repairs child sessions whose parent log says they started
-// but never finished. The app runs it once at startup, before any window can
-// open a session. Child repair is the same recovery the actor does for a root
-// session; the parent gets a subagent.finished event so the next startup does
-// not repeat the scan.
+// but never finished. The parent gets a subagent.finished event so the next
+// startup does not repeat the scan.
 func (a *App) recoverChildren(ctx context.Context) {
 	if a.convDB == nil || a.conv == nil {
 		return
@@ -59,7 +57,6 @@ func (a *App) recoverChildren(ctx context.Context) {
 	}
 }
 
-// subagentEvent is one row of the parent logs.
 type subagentEvent struct {
 	parent  core.SessionID
 	payload json.RawMessage

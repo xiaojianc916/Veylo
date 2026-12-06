@@ -1,9 +1,6 @@
 // Package mcp is the Model Context Protocol client: it starts servers, speaks
 // JSON-RPC over stdio or Streamable HTTP, and exposes their tools, prompts and
-// resources.
-//
-// The package is headless. Tools become agent tools through the same Tool
-// contract plugins use; prompts and resources are data the composer can list.
+// resources. Tools become agent tools through the same contract plugins use.
 // A server is supervised: it starts on demand, restarts with a backoff after a
 // crash, and reports its health.
 package mcp
@@ -23,7 +20,6 @@ const ProtocolVersion = "2025-06-18"
 // CallTimeout bounds one JSON-RPC request.
 const CallTimeout = 60 * time.Second
 
-// rpcMessage is one JSON-RPC 2.0 message, request, response or notification.
 type rpcMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      *int64          `json:"id,omitempty"`
@@ -33,25 +29,20 @@ type rpcMessage struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
-// rpcError is a JSON-RPC error object.
 type rpcError struct {
 	Code    int             `json:"code"`
 	Message string          `json:"message"`
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
-// Error implements error.
 func (e *rpcError) Error() string { return fmt.Sprintf("%s (code %d)", e.Message, e.Code) }
 
-// transport is one framing over a byte stream.
 type transport interface {
 	Send(ctx context.Context, msg []byte) error
-	// Recv returns the next message body.
 	Recv() ([]byte, error)
 	Close() error
 }
 
-// Client is one MCP connection.
 type Client struct {
 	name      string
 	transport transport
@@ -75,7 +66,6 @@ type Client struct {
 	once    sync.Once
 }
 
-// newClient starts the reader loop.
 func newClient(name string, t transport) *Client {
 	c := &Client{
 		name: name, transport: t, pending: map[int64]chan rpcMessage{},
@@ -85,7 +75,6 @@ func newClient(name string, t transport) *Client {
 	return c
 }
 
-// readLoop routes responses to their callers and notifications to the handler.
 func (c *Client) readLoop() {
 	for {
 		raw, err := c.transport.Recv()
@@ -160,7 +149,6 @@ func (c *Client) handleRequest(id int64, method string, params json.RawMessage) 
 	_ = c.transport.Send(context.Background(), body)
 }
 
-// fail closes the connection and wakes every caller.
 func (c *Client) fail(err error) {
 	c.once.Do(func() {
 		close(c.closed)
@@ -179,14 +167,12 @@ func (c *Client) SetElicitor(fn func(ctx context.Context, server string, params 
 	c.elicitMu.Unlock()
 }
 
-// ClearElicitor removes the elicitation handler after the call.
 func (c *Client) ClearElicitor() {
 	c.elicitMu.Lock()
 	c.elicit = nil
 	c.elicitMu.Unlock()
 }
 
-// Close closes the connection.
 func (c *Client) Close() error {
 	c.once.Do(func() {
 		close(c.closed)
@@ -195,7 +181,6 @@ func (c *Client) Close() error {
 	return nil
 }
 
-// call sends a request and waits for its response.
 func (c *Client) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	var raw json.RawMessage
 	if params != nil {
@@ -238,7 +223,6 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 }
 
-// notify sends a notification.
 func (c *Client) notify(ctx context.Context, method string, params any) error {
 	var raw json.RawMessage
 	if params != nil {
@@ -255,7 +239,6 @@ func (c *Client) notify(ctx context.Context, method string, params any) error {
 	return c.transport.Send(ctx, body)
 }
 
-// initialize performs the handshake and returns the server's info.
 func (c *Client) initialize(ctx context.Context) (ServerInfo, error) {
 	raw, err := c.call(ctx, "initialize", map[string]any{
 		"protocolVersion": ProtocolVersion,
@@ -285,7 +268,6 @@ func (c *Client) initialize(ctx context.Context) (ServerInfo, error) {
 	}, nil
 }
 
-// ServerInfo is what a server reports about itself.
 type ServerInfo struct {
 	Name         string
 	Version      string
@@ -293,7 +275,6 @@ type ServerInfo struct {
 	Capabilities json.RawMessage
 }
 
-// ToolDef is one tool a server lists.
 type ToolDef struct {
 	Name        string          `json:"name"`
 	Title       string          `json:"title,omitempty"`
@@ -305,7 +286,6 @@ type ToolDef struct {
 	} `json:"annotations"`
 }
 
-// ListTools returns the server's tools.
 func (c *Client) ListTools(ctx context.Context) ([]ToolDef, error) {
 	var out []ToolDef
 	cursor := ""
@@ -333,7 +313,6 @@ func (c *Client) ListTools(ctx context.Context) ([]ToolDef, error) {
 	}
 }
 
-// CallTool invokes one tool.
 func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage) (ToolResult, error) {
 	raw, err := c.call(ctx, "tools/call", map[string]any{"name": name, "arguments": args})
 	if err != nil {
@@ -346,13 +325,11 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	return res, nil
 }
 
-// ToolResult is a tool call's answer.
 type ToolResult struct {
 	Content []ContentBlock `json:"content"`
 	IsError bool           `json:"isError"`
 }
 
-// ContentBlock is one piece of a tool result.
 type ContentBlock struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
@@ -360,7 +337,6 @@ type ContentBlock struct {
 	Data     string `json:"data,omitempty"`
 }
 
-// Text joins the result's text blocks.
 func (r ToolResult) Text() string {
 	out := ""
 	for _, block := range r.Content {
@@ -375,7 +351,6 @@ func (r ToolResult) Text() string {
 	return out
 }
 
-// PromptDef is one prompt a server lists.
 type PromptDef struct {
 	Name        string          `json:"name"`
 	Title       string          `json:"title,omitempty"`
@@ -383,7 +358,6 @@ type PromptDef struct {
 	Arguments   json.RawMessage `json:"arguments,omitempty"`
 }
 
-// ListPrompts returns the server's prompts.
 func (c *Client) ListPrompts(ctx context.Context) ([]PromptDef, error) {
 	raw, err := c.call(ctx, "prompts/list", nil)
 	if err != nil {
@@ -398,7 +372,6 @@ func (c *Client) ListPrompts(ctx context.Context) ([]PromptDef, error) {
 	return page.Prompts, nil
 }
 
-// GetPrompt expands one prompt into its messages.
 func (c *Client) GetPrompt(ctx context.Context, name string, args map[string]string) ([]ContentBlock, error) {
 	raw, err := c.call(ctx, "prompts/get", map[string]any{"name": name, "arguments": args})
 	if err != nil {
@@ -419,7 +392,6 @@ func (c *Client) GetPrompt(ctx context.Context, name string, args map[string]str
 	return out, nil
 }
 
-// ResourceDef is one resource a server lists.
 type ResourceDef struct {
 	URI         string `json:"uri"`
 	Name        string `json:"name"`
@@ -427,7 +399,6 @@ type ResourceDef struct {
 	MIMEType    string `json:"mimeType,omitempty"`
 }
 
-// ListResources returns the server's resources.
 func (c *Client) ListResources(ctx context.Context) ([]ResourceDef, error) {
 	raw, err := c.call(ctx, "resources/list", nil)
 	if err != nil {
@@ -442,7 +413,6 @@ func (c *Client) ListResources(ctx context.Context) ([]ResourceDef, error) {
 	return page.Resources, nil
 }
 
-// ReadResource reads one resource.
 func (c *Client) ReadResource(ctx context.Context, uri string) (string, error) {
 	raw, err := c.call(ctx, "resources/read", map[string]any{"uri": uri})
 	if err != nil {

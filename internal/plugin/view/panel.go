@@ -74,7 +74,6 @@ func (m *Model) PanelPane(c *ui.Context, pluginID, panel string) ui.Element {
 	return root
 }
 
-// formOf returns a panel's form state, or an empty one for a missing panel.
 func (m *Model) formOf(key string) *Form {
 	if panel, ok := m.Panel(key); ok {
 		return panel.Form
@@ -82,13 +81,11 @@ func (m *Model) formOf(key string) *Form {
 	return NewForm()
 }
 
-// panelActions routes a rendered node's click back to the plugin.
 type panelActions struct {
 	m   *Model
 	key string
 }
 
-// Click implements Actions.
 func (a panelActions) Click(node uischema.Node) {
 	a.m.Action(a.key, node.ID, node)
 	a.m.changed()

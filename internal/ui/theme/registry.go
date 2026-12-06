@@ -104,7 +104,6 @@ func (r *Registry) Remove(id string) error {
 	return nil
 }
 
-// Get returns a theme by ID.
 func (r *Registry) Get(id string) (*File, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

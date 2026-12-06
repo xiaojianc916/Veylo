@@ -12,7 +12,6 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// fakePanels answers panel calls and records requests.
 type fakePanels struct {
 	mu       sync.Mutex
 	renders  int

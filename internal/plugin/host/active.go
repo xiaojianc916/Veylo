@@ -13,16 +13,15 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// job is one request for a plugin's worker.
 type job struct {
 	ctx  context.Context
 	run  func(ctx context.Context, inst *wasm.Instance) error
 	done chan error
 }
 
-// worker serializes every call into one plugin instance. The instance is
-// created lazily on the first job and recreated after a trap or a deadline;
-// only this goroutine touches it, which is the plan's single-writer mailbox.
+// worker serializes every call into one plugin instance. Only this goroutine
+// touches the instance: it is created lazily and recreated after a trap or a
+// deadline.
 type worker struct {
 	host *Host
 	id   string
@@ -36,7 +35,6 @@ type worker struct {
 	inst *wasm.Instance
 }
 
-// newWorker starts a worker for a plugin.
 func newWorker(h *Host, id string) *worker {
 	w := &worker{
 		host: h, id: id,
@@ -48,8 +46,8 @@ func newWorker(h *Host, id string) *worker {
 }
 
 // submit queues a job and waits for it. A full channel blocks the caller, which
-// is the backpressure the plan wants: the agent waits, the UI never does (it
-// submits panels asynchronously through plugin/view).
+// is the intended backpressure: the agent waits, the UI never does (it submits
+// panels asynchronously through plugin/view).
 func (w *worker) submit(ctx context.Context, prio Priority, run func(context.Context, *wasm.Instance) error) error {
 	j := &job{ctx: ctx, run: run, done: make(chan error, 1)}
 	var ch chan *job
@@ -78,7 +76,6 @@ func (w *worker) submit(ctx context.Context, prio Priority, run func(context.Con
 	}
 }
 
-// loop drains the three mailboxes in priority order.
 func (w *worker) loop() {
 	defer close(w.done)
 	for {
@@ -100,7 +97,6 @@ func (w *worker) loop() {
 	}
 }
 
-// next takes a queued job in priority order, if any.
 func (w *worker) next() (*job, bool) {
 	select {
 	case j := <-w.high:
@@ -120,7 +116,6 @@ func (w *worker) next() (*job, bool) {
 	return nil, false
 }
 
-// run executes one job and accounts for a failure that killed the instance.
 func (w *worker) run(j *job) {
 	inst, err := w.instance(j.ctx)
 	if err != nil {
@@ -142,7 +137,6 @@ func (w *worker) run(j *job) {
 	j.done <- nil
 }
 
-// instance returns the live instance, activating the plugin if needed.
 func (w *worker) instance(ctx context.Context) (*wasm.Instance, error) {
 	if w.inst != nil && !w.inst.Broken() {
 		return w.inst, nil
@@ -197,7 +191,6 @@ func (w *worker) activate(ctx context.Context) (*wasm.Instance, error) {
 	return inst, nil
 }
 
-// dropInstance closes the current instance, if any.
 func (w *worker) dropInstance() {
 	if w.inst == nil {
 		return
@@ -207,7 +200,6 @@ func (w *worker) dropInstance() {
 	w.host.markLoaded(w.id, false)
 }
 
-// close stops the worker, answering queued jobs with an error.
 func (w *worker) close() {
 	select {
 	case <-w.quit:
@@ -219,7 +211,6 @@ func (w *worker) close() {
 	<-w.done
 }
 
-// shutdown drains the queues and releases the instance.
 func (w *worker) shutdown() {
 	for {
 		j, ok := w.next()
@@ -236,7 +227,6 @@ func (w *worker) shutdown() {
 	w.dropInstance()
 }
 
-// call submits a job to a plugin's worker.
 func (h *Host) call(ctx context.Context, id string, prio Priority, fn func(context.Context, *wasm.Instance) error) error {
 	h.mu.RLock()
 	e, ok := h.plugins[id]
@@ -258,7 +248,6 @@ func (h *Host) call(ctx context.Context, id string, prio Priority, fn func(conte
 	return w.submit(ctx, prio, fn)
 }
 
-// ensureWorker starts a plugin's worker if it has none.
 func (h *Host) ensureWorker(id string) (*worker, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -278,16 +267,14 @@ func (h *Host) ensureWorker(id string) (*worker, error) {
 	return e.worker, nil
 }
 
-// invoke runs an ABI function and decodes its result.
 func (h *Host) invoke(ctx context.Context, id string, prio Priority, fn string, req, out any) error {
 	return h.call(ctx, id, prio, func(ctx context.Context, inst *wasm.Instance) error {
 		return inst.Invoke(ctx, fn, req, out)
 	})
 }
 
-// recordFailure counts a crash. Three in a row disable the plugin, which is the
-// plan's crash-isolation rule: a broken plugin goes quiet instead of breaking
-// every turn.
+// recordFailure counts a crash; three in a row disable the plugin, so a broken
+// plugin goes quiet instead of breaking every turn.
 func (h *Host) recordFailure(id string, err error) {
 	h.mu.Lock()
 	e, ok := h.plugins[id]
@@ -311,7 +298,6 @@ func (h *Host) recordFailure(id string, err error) {
 	}
 }
 
-// recordSuccess clears the failure streak.
 func (h *Host) recordSuccess(id string) {
 	h.mu.Lock()
 	if e, ok := h.plugins[id]; ok {
@@ -320,7 +306,6 @@ func (h *Host) recordSuccess(id string) {
 	h.mu.Unlock()
 }
 
-// markLoaded records whether an instance is live.
 func (h *Host) markLoaded(id string, loaded bool) {
 	h.mu.Lock()
 	if e, ok := h.plugins[id]; ok {
@@ -329,7 +314,6 @@ func (h *Host) markLoaded(id string, loaded bool) {
 	h.mu.Unlock()
 }
 
-// settings returns a plugin's setting values.
 func (h *Host) settings(id string) map[string]any {
 	if h.deps.Settings == nil {
 		return nil
@@ -337,7 +321,6 @@ func (h *Host) settings(id string) map[string]any {
 	return h.deps.Settings(id)
 }
 
-// workspace returns the active workspace root, or "".
 func (h *Host) workspace() string {
 	if h.deps.Workspace == nil {
 		return ""
@@ -369,7 +352,6 @@ func (h *Host) RunCommand(ctx context.Context, id string) (string, error) {
 	return res.Text, nil
 }
 
-// splitCommandID finds the plugin that contributes a command.
 func splitCommandID(h *Host, commandID string) (string, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -384,7 +366,6 @@ func splitCommandID(h *Host, commandID string) (string, bool) {
 	return "", false
 }
 
-// RenderPanel renders a panel and returns its validated tree.
 func (h *Host) RenderPanel(ctx context.Context, pluginID, panel string, form map[string]string) (sdk.PanelResult, error) {
 	var res sdk.PanelResult
 	err := h.invoke(ctx, pluginID, PriorityPanel, sdk.FnPanelRender, sdk.PanelRenderRequest{
@@ -393,7 +374,6 @@ func (h *Host) RenderPanel(ctx context.Context, pluginID, panel string, form map
 	return res, err
 }
 
-// PanelAction forwards a click and returns the replacement tree.
 func (h *Host) PanelAction(ctx context.Context, pluginID string, req sdk.PanelActionRequest) (sdk.PanelResult, error) {
 	var res sdk.PanelResult
 	err := h.invoke(ctx, pluginID, PriorityPanel, sdk.FnPanelAction, req, &res)
@@ -448,7 +428,6 @@ func (h *Host) DispatchEvent(name string, payload json.RawMessage) {
 	}
 }
 
-// ForwardHook runs a plugin's hook for an event.
 func (h *Host) ForwardHook(ctx context.Context, pluginID, event string, req sdk.HookRequest) (sdk.HookResult, error) {
 	var res sdk.HookResult
 	err := h.invoke(ctx, pluginID, PriorityTool, sdk.FnHook, req, &res)

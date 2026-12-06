@@ -11,14 +11,12 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Registry holds every available tool, from every source.
 type Registry struct {
 	mu    sync.RWMutex
 	byID  map[ID]Tool
 	order []ID
 }
 
-// NewRegistry returns an empty registry.
 func NewRegistry() *Registry { return &Registry{byID: map[ID]Tool{}} }
 
 // Add registers a tool. Duplicate canonical IDs are rejected; the first one
@@ -41,7 +39,6 @@ func (r *Registry) Add(t Tool) error {
 	return nil
 }
 
-// Get returns a tool by canonical ID.
 func (r *Registry) Get(id ID) (Tool, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -67,7 +64,8 @@ func (r *Registry) Remove(id ID) {
 }
 
 // All returns every tool, in registration order.
-func (r *Registry) All() []Tool {	r.mu.RLock()
+func (r *Registry) All() []Tool {
+	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]Tool, 0, len(r.order))
 	for _, id := range r.order {
@@ -76,14 +74,12 @@ func (r *Registry) All() []Tool {	r.mu.RLock()
 	return out
 }
 
-// IDs returns every canonical ID.
 func (r *Registry) IDs() []ID {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return append([]ID(nil), r.order...)
 }
 
-// Entry is one tool in a resolved set.
 type Entry struct {
 	Tool      Tool
 	Canonical ID
@@ -136,7 +132,7 @@ func NewToolSet(entries []Entry) *ToolSet {
 	return set
 }
 
-// allowed applies the allow and deny lists. Deny always wins.
+// allowed applies the allow and deny lists; deny always wins.
 func allowed(id ID, allow, deny []ID) bool {
 	for _, pattern := range deny {
 		if matchGlob(string(pattern), string(id)) {
@@ -185,13 +181,11 @@ func assignNames(entries []Entry) {
 // when it has not changed.
 func (t *ToolSet) Digest() string { return t.digest }
 
-// Lookup finds a tool by model-facing name.
 func (t *ToolSet) Lookup(model string) (Entry, bool) {
 	e, ok := t.byModel[model]
 	return e, ok
 }
 
-// Models returns the model-facing names in order.
 func (t *ToolSet) Models() []string {
 	out := make([]string, 0, len(t.Entries))
 	for _, e := range t.Entries {
@@ -200,7 +194,6 @@ func (t *ToolSet) Models() []string {
 	return out
 }
 
-// Active returns the entries that are not deferred.
 func (t *ToolSet) Active() []Entry {
 	var out []Entry
 	for _, e := range t.Entries {

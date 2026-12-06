@@ -12,7 +12,6 @@ import (
 	agentstore "veylo/internal/agent/store"
 )
 
-// fakeRunner executes a scripted turn.
 type fakeRunner struct {
 	mu    sync.Mutex
 	turns []string

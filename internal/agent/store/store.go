@@ -1,10 +1,7 @@
 // Package store declares the ports the agent needs from persistence: the
-// append-only event log, projection snapshots, streaming drafts and large
-// blobs.
-//
-// The agent imports only these interfaces. features/conversation implements
-// them over SQLite and the CAS; tests use the memory implementations below.
-// No SQL and no mygo appears in the agent's dependency graph.
+// append-only event log, projection snapshots, streaming drafts and blobs.
+// The agent imports only these interfaces; features/conversation implements
+// them over SQLite and the CAS, and tests use Memory.
 package store
 
 import (
@@ -81,7 +78,6 @@ type Memory struct {
 	blobs map[string][]byte
 }
 
-// NewMemory returns an empty memory store.
 func NewMemory() *Memory {
 	return &Memory{
 		logs:  map[core.SessionID][]core.SessionEvent{},
@@ -91,7 +87,6 @@ func NewMemory() *Memory {
 	}
 }
 
-// Append implements EventLog.
 func (m *Memory) Append(ctx context.Context, session core.SessionID, events []core.SessionEvent) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -119,7 +114,6 @@ func (m *Memory) Append(ctx context.Context, session core.SessionID, events []co
 	return nil
 }
 
-// Read implements EventLog.
 func (m *Memory) Read(ctx context.Context, session core.SessionID, afterSeq uint64, limit int) ([]core.SessionEvent, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -136,7 +130,6 @@ func (m *Memory) Read(ctx context.Context, session core.SessionID, afterSeq uint
 	return out, nil
 }
 
-// Head implements EventLog.
 func (m *Memory) Head(ctx context.Context, session core.SessionID) (uint64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -146,7 +139,6 @@ func (m *Memory) Head(ctx context.Context, session core.SessionID) (uint64, erro
 	return 0, nil
 }
 
-// Delete implements EventLog.
 func (m *Memory) Delete(ctx context.Context, session core.SessionID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -156,7 +148,6 @@ func (m *Memory) Delete(ctx context.Context, session core.SessionID) error {
 	return nil
 }
 
-// Load implements SnapshotStore.
 func (m *Memory) Load(ctx context.Context, session core.SessionID, projVersion int) (Snapshot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -168,7 +159,6 @@ func (m *Memory) Load(ctx context.Context, session core.SessionID, projVersion i
 	return snap, nil
 }
 
-// Save implements SnapshotStore.
 func (m *Memory) Save(ctx context.Context, snapshot Snapshot) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -177,7 +167,6 @@ func (m *Memory) Save(ctx context.Context, snapshot Snapshot) error {
 	return nil
 }
 
-// putDraft implements DraftStore.
 func (m *Memory) putDraft(ctx context.Context, draft Draft) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -185,7 +174,6 @@ func (m *Memory) putDraft(ctx context.Context, draft Draft) error {
 	return nil
 }
 
-// getDraft implements DraftStore.
 func (m *Memory) getDraft(ctx context.Context, session core.SessionID) (Draft, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -193,7 +181,6 @@ func (m *Memory) getDraft(ctx context.Context, session core.SessionID) (Draft, b
 	return d, ok, nil
 }
 
-// clearDraft implements DraftStore.
 func (m *Memory) clearDraft(ctx context.Context, session core.SessionID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -201,9 +188,6 @@ func (m *Memory) clearDraft(ctx context.Context, session core.SessionID) error {
 	return nil
 }
 
-// putBlob implements BlobStore. Memory hashes with a caller-supplied content type;
-// it is enough for tests and headless runs, while the real CAS lives in
-// base/blob.
 func (m *Memory) putBlob(ctx context.Context, r io.Reader) (core.ArtifactRef, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -216,7 +200,6 @@ func (m *Memory) putBlob(ctx context.Context, r io.Reader) (core.ArtifactRef, er
 	return core.ArtifactRef{Hash: sum, Size: int64(len(data))}, nil
 }
 
-// openBlob implements BlobStore.
 func (m *Memory) openBlob(ctx context.Context, hash string) (io.ReadCloser, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -227,7 +210,6 @@ func (m *Memory) openBlob(ctx context.Context, hash string) (io.ReadCloser, erro
 	return io.NopCloser(readerOf(data)), nil
 }
 
-// hasBlob implements BlobStore.
 func (m *Memory) hasBlob(ctx context.Context, hash string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -235,10 +217,8 @@ func (m *Memory) hasBlob(ctx context.Context, hash string) bool {
 	return ok
 }
 
-// Drafts returns a DraftStore over m.
 func (m *Memory) Drafts() DraftStore { return memoryDrafts{m} }
 
-// Blobs returns a BlobStore over m.
 func (m *Memory) Blobs() BlobStore { return memoryBlobs{m} }
 
 type memoryDrafts struct{ m *Memory }

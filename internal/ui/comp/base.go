@@ -10,7 +10,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// TextProps configures Text.
 type TextProps struct {
 	Text string
 	// Style selects a typographic role. Zero means Body.
@@ -23,7 +22,6 @@ type TextProps struct {
 	Selectable bool
 }
 
-// Text renders one run of text in a typographic role.
 func Text(c *ui.Context, p TextProps) ui.Element {
 	t := theme.T(c)
 	style := p.Style
@@ -48,14 +46,12 @@ func styleText(e ui.Element, s token.TextStyle) ui.Element {
 	return e.FontSize(s.Size).FontWeight(s.Weight).LineHeight(s.LineHeight)
 }
 
-// IconProps configures Icon.
 type IconProps struct {
 	Name  icon.Name
 	Size  float32
 	Color ui.Color
 }
 
-// Icon renders a vector icon in the text color unless overridden.
 func Icon(c *ui.Context, p IconProps) ui.Element {
 	t := theme.T(c)
 	size := p.Size
@@ -73,7 +69,6 @@ func Icon(c *ui.Context, p IconProps) ui.Element {
 	return e.Width(size).Height(size).TextColor(color)
 }
 
-// DividerProps configures Divider.
 type DividerProps struct {
 	// Vertical draws a hairline between side-by-side items.
 	Vertical bool
@@ -81,7 +76,6 @@ type DividerProps struct {
 	Inset float32
 }
 
-// Divider is a hairline separator.
 func Divider(c *ui.Context, p DividerProps) ui.Element {
 	t := theme.T(c)
 	e := ui.Divider(c)
@@ -91,7 +85,6 @@ func Divider(c *ui.Context, p DividerProps) ui.Element {
 	return e.Height(t.Border.Default).MarginY(p.Inset).Background(t.Color.Border.Subtle)
 }
 
-// BadgeProps configures Badge.
 type BadgeProps struct {
 	Label string
 	Tone  Role
@@ -136,7 +129,6 @@ func roleColors(t *token.Set, r Role) token.Role {
 	}
 }
 
-// Badge is a small status label.
 func Badge(c *ui.Context, p BadgeProps) ui.Element {
 	t := theme.T(c)
 	role := roleColors(t, p.Tone)
@@ -153,7 +145,6 @@ func Badge(c *ui.Context, p BadgeProps) ui.Element {
 	return e
 }
 
-// ChipProps configures Chip.
 type ChipProps struct {
 	Label    string
 	Icon     icon.Name
@@ -163,7 +154,6 @@ type ChipProps struct {
 	OnRemove func()
 }
 
-// Chip is a compact token-like label, optionally removable.
 func Chip(c *ui.Context, p ChipProps) ui.Element {
 	t := theme.T(c)
 	e := ui.ButtonBase(c)
@@ -195,10 +185,8 @@ func Chip(c *ui.Context, p ChipProps) ui.Element {
 	return e
 }
 
-// KbdProps configures Kbd.
 type KbdProps struct{ Keys string }
 
-// Kbd renders a keyboard shortcut hint.
 func Kbd(c *ui.Context, p KbdProps) ui.Element {
 	t := theme.T(c)
 	e := ui.Row(c).Padding(t.Space.Px2, t.Space.Px4).
@@ -208,14 +196,12 @@ func Kbd(c *ui.Context, p KbdProps) ui.Element {
 	return e
 }
 
-// AvatarProps configures Avatar.
 type AvatarProps struct {
 	Name  string
 	Image *ui.Bitmap
 	Size  float32
 }
 
-// Avatar is a circle with initials or an image.
 func Avatar(c *ui.Context, p AvatarProps) ui.Element {
 	t := theme.T(c)
 	size := p.Size
@@ -226,7 +212,6 @@ func Avatar(c *ui.Context, p AvatarProps) ui.Element {
 	return e.Width(size).Height(size)
 }
 
-// SpinnerProps configures Spinner.
 type SpinnerProps struct{ Size float32 }
 
 // Spinner shows indeterminate progress. It keeps animating under Reduce

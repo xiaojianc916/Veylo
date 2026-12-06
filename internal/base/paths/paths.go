@@ -1,9 +1,8 @@
 // Package paths defines Veylo's data-directory layout in one place.
 //
 // Nothing here reads the environment or calls into mygo: the composition root
-// resolves the root directory (mygo.App.Path or VEYLO_DATA_DIR) and passes
-// it to New. Every other module takes the subdirectory it owns from Layout, so
-// there is exactly one description of what lives where.
+// resolves the root (mygo.App.Path or VEYLO_DATA_DIR) and passes it to New, and
+// every other module takes the subdirectory it owns from Layout.
 package paths
 
 import (
@@ -56,8 +55,8 @@ func New(root string) Layout {
 	}
 }
 
-// Ensure creates every directory in the layout. Call it once at startup,
-// after the root has been resolved and before anything opens the database.
+// Ensure creates every directory in the layout. Call it once at startup, after
+// the root is resolved and before anything opens the database.
 func (l Layout) Ensure() error {
 	for _, dir := range []string{
 		l.Root, l.Backups, l.Blobs, l.Shadow, l.Plugins,
@@ -70,16 +69,15 @@ func (l Layout) Ensure() error {
 	return nil
 }
 
-// LogFile returns the path of the main log file.
 func (l Layout) LogFile() string { return filepath.Join(l.Logs, "veylo.log") }
 
 // WindowKey is the stable key mygo uses to remember the main window's size and
 // position across runs.
 func (l Layout) WindowKey() string { return "veylo-main" }
 
-// BlobPath returns the CAS path for a lowercase hex sha256 hash, splitting it
-// into two levels so no directory grows beyond a few thousand entries.
-// Hash length is not validated here; the caller owns the format.
+// BlobPath returns the CAS path for a lowercase hex sha256, splitting it into
+// two levels so no directory grows beyond a few thousand entries. The hash
+// length is not validated; callers own the format.
 func (l Layout) BlobPath(hash string) string {
 	if len(hash) < 3 {
 		return filepath.Join(l.Blobs, hash)
@@ -87,18 +85,14 @@ func (l Layout) BlobPath(hash string) string {
 	return filepath.Join(l.Blobs, hash[:2], hash[2:])
 }
 
-// WorkspaceHashDir returns the shadow-repository directory for a workspace,
-// given a stable hash of its canonical path.
 func (l Layout) WorkspaceHashDir(hash string) string {
 	return filepath.Join(l.Shadow, hash)
 }
 
-// PluginDir returns the install directory of one plugin version.
 func (l Layout) PluginDir(id, version string) string {
 	return filepath.Join(l.Plugins, id, version)
 }
 
-// PluginDataDir returns the private data directory of a plugin.
 func (l Layout) PluginDataDir(id string) string {
 	return filepath.Join(l.PluginData, id)
 }

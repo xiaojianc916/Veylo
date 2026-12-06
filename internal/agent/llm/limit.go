@@ -34,7 +34,7 @@ type Limiter struct {
 	mu     sync.Mutex
 	tokens float64
 	last   time.Time
-	until  time.Time // cooldown end
+	until  time.Time
 	sem    chan struct{}
 }
 
@@ -97,8 +97,6 @@ func (l *Limiter) waitCooldown(ctx context.Context) error {
 	}
 }
 
-// waitToken takes one token from the bucket, sleeping until the next refill
-// when it is empty.
 func (l *Limiter) waitToken(ctx context.Context) error {
 	for {
 		l.mu.Lock()
@@ -130,8 +128,8 @@ func (l *Limiter) waitToken(ctx context.Context) error {
 	}
 }
 
-// Penalize starts the shared cooldown when err is a rate-limit response. It
-// reports whether it did.
+// Penalize starts the shared cooldown when err is a 429 and reports whether it
+// did.
 func (l *Limiter) Penalize(err error) bool {
 	var api *APIError
 	if !errors.As(err, &api) || api.Status != 429 {
@@ -153,14 +151,12 @@ type Limited struct {
 	L *Limiter
 }
 
-// Family implements Provider.
 func (p *Limited) Family() Family { return p.P.Family() }
 
-// Models implements Provider.
 func (p *Limited) Models(ctx context.Context) ([]ModelInfo, error) { return p.P.Models(ctx) }
 
-// Stream implements Provider. The concurrency slot stays held until the stream
-// closes, because reading a stream is the expensive part.
+// Stream holds the concurrency slot until the stream closes, because reading a
+// stream is the expensive part.
 func (p *Limited) Stream(ctx context.Context, req Request) (Stream, error) {
 	release, err := p.L.Acquire(ctx)
 	if err != nil {
@@ -175,16 +171,14 @@ func (p *Limited) Stream(ctx context.Context, req Request) (Stream, error) {
 	return &limitedStream{inner: stream, release: release}, nil
 }
 
-// limitedStream releases the concurrency slot when the stream closes.
 type limitedStream struct {
 	inner   Stream
 	release func()
 }
 
-// Recv implements Stream.
 func (s *limitedStream) Recv() (Chunk, error) { return s.inner.Recv() }
 
-// Close implements Stream.
+// Close frees the slot even when the inner close fails.
 func (s *limitedStream) Close() error {
 	err := s.inner.Close()
 	s.release()

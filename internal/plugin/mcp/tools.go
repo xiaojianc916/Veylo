@@ -17,10 +17,10 @@ func ToolID(server, name string) tool.ID {
 
 // mcpTool adapts one server tool to the agent's Tool contract.
 //
-// The plan's rule is that an MCP tool is an ordinary tool: its effects feed
-// policy, its server is a resource target, and its schema is the server's. A
-// trusted server's read-only annotation narrows the effects; an untrusted
-// server's annotations are ignored, so nothing can hide a write behind a hint.
+// An MCP tool is an ordinary tool: its effects feed policy, its server is a
+// resource target, and its schema is the server's. A trusted server's read-only
+// annotation narrows the effects; an untrusted server's annotations are
+// ignored, so nothing can hide a write behind a hint.
 type mcpTool struct {
 	manager *Manager
 	server  *server
@@ -29,7 +29,6 @@ type mcpTool struct {
 	effects tool.Effects
 }
 
-// newMCPTool validates a tool definition and builds its adapter.
 func newMCPTool(m *Manager, s *server, def ToolDef) (*mcpTool, error) {
 	if strings.TrimSpace(def.Name) == "" {
 		return nil, fmt.Errorf("tool has no name")
@@ -59,7 +58,6 @@ func newMCPTool(m *Manager, s *server, def ToolDef) (*mcpTool, error) {
 	}, nil
 }
 
-// Spec implements tool.Tool.
 func (t *mcpTool) Spec() tool.Spec { return t.spec }
 
 // Plan declares the call: the server is the target, and the effects come from
@@ -77,10 +75,10 @@ func (t *mcpTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage) 
 // Run calls the server. A server-reported error is a normal tool error; only a
 // broken connection surfaces as a failure, and the next call reconnects.
 //
-// An elicitation the server raises while this call waits becomes an
-// Interaction on the calling session, so the user answers it in the same card
-// flow as ask_user (plan 6.7). The handler is installed for this call only;
-// concurrent calls from one server share the newest handler.
+// An elicitation raised during this call becomes an Interaction on the calling
+// session, so the user answers it in the same card flow as ask_user. The handler
+// is installed for this call only; concurrent calls from one server share the
+// newest handler.
 func (t *mcpTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
 	client, err := t.manager.ensureConnected(ctx, t.server.cfg.Name)
 	if err != nil {

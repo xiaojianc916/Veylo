@@ -4,8 +4,7 @@ package workbuddy
 // delta of a reply, and refuses (11159) a later turn that replays the thinking
 // without that signature. Clients drop unknown fields, so the proxy keeps the
 // signature by conversation, account and model, and hangs it back on the
-// matching assistant message on the next turn. This is the old plugin's
-// extra_fields store, ported.
+// matching assistant message on the next turn.
 
 import (
 	"encoding/json"
@@ -36,7 +35,6 @@ type extraStore struct {
 	nextID int
 }
 
-// newExtraStore returns an empty signature store for one service.
 func newExtraStore(salt string) *extraStore {
 	return &extraStore{salt: salt, turns: map[int]*extraTurn{}, index: map[string]int{}}
 }
@@ -210,7 +208,6 @@ func (s *extraStore) fieldsOn(chat map[string]any, scope string) int {
 	return attached
 }
 
-// withoutExtraFields strips signatures from an assistant message history.
 func withoutExtraFields(chat map[string]any) bool {
 	msgs, _ := chat["messages"].([]any)
 	changed := false

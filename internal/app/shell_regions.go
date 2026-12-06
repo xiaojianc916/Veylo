@@ -1,9 +1,9 @@
 package app
 
 // The app's side of the shell: every region the plan calls a slot is declared
-// and filled here, and the window is drawn by workbench/shell. The app keeps no
-// parallel list of pages, dock panels or sidebar sections; a contribution is
-// the only way something reaches the interface.
+// and filled here, and the window is drawn by workbench/shell. A contribution
+// is the only way something reaches the interface; the app keeps no parallel
+// list of pages, dock panels or sidebar sections.
 
 import (
 	"strings"
@@ -117,7 +117,6 @@ func (a *App) slotContext() slot.Context {
 	return slot.ContextFrom(contract.ThreadID(a.chatThreadID), contract.WorkspaceID(a.defaultWorkspace()), values)
 }
 
-// boolString renders a context flag.
 func boolString(v bool) string {
 	if v {
 		return "true"
@@ -140,8 +139,6 @@ func (a *App) syncShellState() {
 		a.shellState.DockFullscreen = false
 	}
 }
-
-// --- route pages -----------------------------------------------------------
 
 // registerAppRoutePages registers one page per route. A key ending in "/*"
 // matches its prefix, so a detail page does not need a contribution per ID.
@@ -179,7 +176,6 @@ func (a *App) registerAppRoutePages() {
 	add("*", 90, a.notFoundPage)
 }
 
-// slug turns a route key into a contribution ID segment.
 func slug(key string) string {
 	out := strings.TrimPrefix(key, "/")
 	out = strings.ReplaceAll(out, "/*", ".detail")
@@ -190,7 +186,6 @@ func slug(key string) string {
 	return out
 }
 
-// settingsRoutePage draws the settings page the current section names.
 func (a *App) settingsRoutePage(c *ui.Context) {
 	section := strings.TrimPrefix(a.router.Path(), "/settings/")
 	section = strings.Split(section, "/")[0]
@@ -209,7 +204,6 @@ func (a *App) settingsRoutePage(c *ui.Context) {
 	})
 }
 
-// notFoundPage is the fallback route contribution.
 func (a *App) notFoundPage(c *ui.Context) {
 	ui.Column(c).Fill().Center().Children(func() {
 		ui.Text(c, "Page not found").FontSize(18).Bold()
@@ -218,8 +212,6 @@ func (a *App) notFoundPage(c *ui.Context) {
 		}
 	})
 }
-
-// --- settings pages --------------------------------------------------------
 
 // registerAppSettingsPages registers the pages the app itself owns. Feature and
 // bundled pages register their own.
@@ -271,14 +263,12 @@ func (a *App) registerAppSettingsPages() {
 	add("archived", locales.WbArchived(), "archive", contract.GroupSettingsSystem, 20, a.archivedPage)
 }
 
-// missingPage stands in when a module that owns a section is unavailable.
 func (a *App) missingPage(c *ui.Context, section string) {
 	pattern.EmptyState(c, pattern.EmptyStateProps{
 		Icon: "settings", Title: locales.WbNoPageForRoute(), Description: section,
 	})
 }
 
-// renderBundledSection draws the bundled extension page for a section.
 func (a *App) renderBundledSection(c *ui.Context, section string) {
 	for _, page := range a.bundled {
 		if page.Page(c, section) {
@@ -304,10 +294,6 @@ func (a *App) settingsNavGroups() [][]slot.Contribution {
 	return groups
 }
 
-// --- sidebar ---------------------------------------------------------------
-
-// registerSidebarContributions puts the two sidebars and their footer in the
-// shell's slots.
 func (a *App) registerSidebarContributions() {
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.sidebar.settings", Slot: contract.SlotSidebarSection,
@@ -339,8 +325,6 @@ func (a *App) registerSidebarContributions() {
 	})
 }
 
-// --- dock ------------------------------------------------------------------
-
 // registerDockContributions puts every dock panel in shell.dock.panel. Plugin
 // panels are added and removed as plugins change.
 func (a *App) registerDockContributions() {
@@ -359,7 +343,6 @@ func (a *App) registerDockContributions() {
 	add("app.dock.browser", locales.ConvDockBrowser(), "globe", 50, a.dockBrowser)
 }
 
-// dockPanelIndex returns the index of a dock panel contribution.
 func (a *App) dockPanelIndex(id string) int {
 	for i, contrib := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
 		if contrib.ID == id {
@@ -369,7 +352,6 @@ func (a *App) dockPanelIndex(id string) int {
 	return -1
 }
 
-// openDockPanel opens (or focuses) a dock pane, opening the dock if needed.
 func (a *App) openDockPanel(id string) {
 	if a.dockPanelIndex(id) < 0 {
 		return

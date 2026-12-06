@@ -229,7 +229,6 @@ func checkBounds(schema map[string]any, v any, path string) error {
 	return nil
 }
 
-// equalJSON compares two decoded JSON values.
 func equalJSON(a, b any) bool {
 	ab, errA := json.Marshal(a)
 	bb, errB := json.Marshal(b)

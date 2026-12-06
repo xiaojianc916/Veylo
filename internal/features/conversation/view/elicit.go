@@ -21,12 +21,10 @@ type InteractionDrafts struct {
 	text map[core.InteractionID]map[string]*string
 }
 
-// NewInteractionDrafts returns an empty drafts set.
 func NewInteractionDrafts() *InteractionDrafts {
 	return &InteractionDrafts{text: map[core.InteractionID]map[string]*string{}}
 }
 
-// field returns a field's editable text, creating it from the default.
 func (d *InteractionDrafts) field(id core.InteractionID, name, initial string) *string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -43,7 +41,6 @@ func (d *InteractionDrafts) field(id core.InteractionID, name, initial string) *
 	return &value
 }
 
-// values snapshots one interaction's answers.
 func (d *InteractionDrafts) values(id core.InteractionID) map[string]string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -54,7 +51,6 @@ func (d *InteractionDrafts) values(id core.InteractionID) map[string]string {
 	return out
 }
 
-// Complete reports whether every required field has text.
 func (d *InteractionDrafts) Complete(id core.InteractionID, fields []core.ElicitationField) bool {
 	values := d.values(id)
 	for _, field := range fields {
@@ -65,7 +61,6 @@ func (d *InteractionDrafts) Complete(id core.InteractionID, fields []core.Elicit
 	return true
 }
 
-// Clear forgets one interaction's answers after it is resolved.
 func (d *InteractionDrafts) Clear(id core.InteractionID) {
 	d.mu.Lock()
 	delete(d.text, id)

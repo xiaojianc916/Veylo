@@ -10,7 +10,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// SidebarNav is one navigation row above the thread list.
 type SidebarNav struct {
 	Label   string
 	Icon    icon.Name
@@ -29,8 +28,7 @@ type SidebarEntry struct {
 	Pinned    bool
 	Archived  bool
 	UpdatedAt time.Time
-	// Busy marks the thread whose turn is running.
-	Busy bool
+	Busy      bool
 	// When is the row's relative time, formatted by the owner.
 	When string
 }
@@ -65,7 +63,6 @@ type Sidebar struct {
 	OnAction func(kind string, id contract.ThreadID)
 }
 
-// View draws the sidebar section.
 func (m *Sidebar) View(c *ui.Context) ui.Element {
 	t := theme.T(c)
 	root := ui.Column(c).WidthPercent(100).FillHeight()
@@ -98,7 +95,7 @@ func (m *Sidebar) View(c *ui.Context) ui.Element {
 	return root
 }
 
-// threadList draws the rows; the widget keeps the selection and scroll.
+// threadList draws the rows; the widget owns selection and scroll.
 func (m *Sidebar) threadList(c *ui.Context) {
 	items := m.Entries
 	list := m.List
@@ -214,7 +211,6 @@ func (m *Sidebar) threadList(c *ui.Context) {
 	}
 }
 
-// navRow is one navigation row of the sidebar.
 func navRow(c *ui.Context, label string, iconName icon.Name, active bool, onClick func()) {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Height(32).FillWidth().Radius(t.Radius.Control).
@@ -234,7 +230,6 @@ func navRow(c *ui.Context, label string, iconName icon.Name, active bool, onClic
 	}
 }
 
-// iconButton is one small sidebar icon control.
 func iconButton(c *ui.Context, name icon.Name, label string, active bool, onClick func()) {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Size(t.Size.ControlSM, t.Size.ControlSM).Radius(t.Radius.Control).

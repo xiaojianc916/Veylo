@@ -18,7 +18,6 @@ import (
 	"time"
 )
 
-// ProxyAccount is one signed-in account handed to the proxy.
 type ProxyAccount struct {
 	ID      string
 	Session *Session
@@ -32,7 +31,6 @@ type ProxyAccounts struct {
 	RestingUntil int64
 }
 
-// ProxyOptions configures the local server.
 type ProxyOptions struct {
 	Secret string
 	// Accounts is called once per chat request. session is the conversation
@@ -50,7 +48,6 @@ type ProxyOptions struct {
 	Extras *extraStore
 }
 
-// Proxy is a running local endpoint.
 type Proxy struct {
 	Port    int
 	BaseURL string
@@ -247,7 +244,7 @@ func (h *proxyHandler) sendToAccounts(w http.ResponseWriter, r *http.Request, ac
 		}
 		if result.failure != nil && result.failure.Kind == FailRestricted {
 			// Risk control matched the request itself; sending it to another
-			// account would restrict that one too (magpie 2f726b1f9).
+			// account would restrict that one too.
 			writeResponse(w, result.resp)
 			return
 		}

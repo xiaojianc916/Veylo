@@ -15,10 +15,8 @@ import (
 // httpTransport speaks Streamable HTTP: one POST per message, a JSON or SSE
 // response, and an optional session ID the server assigns on initialize.
 //
-// Server-to-client messages over a separate GET stream are not consumed: this
-// client handles request/response and the notifications that arrive on the
-// response stream, which covers tools, prompts and resources. A server that
-// only pushes events is not useful without tools anyway.
+// Server-to-client messages over a separate GET stream are not consumed: a
+// server that only pushes events is not useful without tools anyway.
 type httpTransport struct {
 	url    string
 	client *http.Client
@@ -31,7 +29,6 @@ type httpTransport struct {
 	inbox chan []byte
 }
 
-// newHTTP returns a transport for one server URL.
 func newHTTP(url string) *httpTransport {
 	return &httpTransport{
 		url: url,
@@ -43,8 +40,8 @@ func newHTTP(url string) *httpTransport {
 	}
 }
 
-// Send posts one message and returns the JSON-RPC bodies in the response.
-// Because the client's reader loop is separate, the bodies are queued.
+// Send posts one message. The client's reader loop is separate, so response
+// bodies are queued in the inbox instead of returned.
 func (t *httpTransport) Send(ctx context.Context, msg []byte) error {
 	select {
 	case <-t.closed:
@@ -107,7 +104,6 @@ func (t *httpTransport) Recv() ([]byte, error) {
 	return msg, nil
 }
 
-// deliver queues one response body for the reader loop.
 func (t *httpTransport) deliver(body []byte) {
 	select {
 	case t.inbox <- body:
@@ -115,7 +111,6 @@ func (t *httpTransport) deliver(body []byte) {
 	}
 }
 
-// Close closes the transport.
 func (t *httpTransport) Close() error {
 	t.once.Do(func() {
 		close(t.closed)
@@ -124,7 +119,6 @@ func (t *httpTransport) Close() error {
 	return nil
 }
 
-// readSSE returns the data payloads of one event stream.
 func readSSE(r *bufio.Reader) [][]byte {
 	var out [][]byte
 	var data []byte

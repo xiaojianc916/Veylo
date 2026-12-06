@@ -8,7 +8,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// PromptInputProps configures PromptInput, the assistant composer frame.
 type PromptInputProps struct {
 	Value       *string
 	Placeholder string
@@ -17,8 +16,7 @@ type PromptInputProps struct {
 	// editor (65 DIP).
 	MinHeight float32
 	// OnKey handles editor keys such as submit.
-	OnKey func(ui.TextKey) bool
-	// Toolbar builds the row under the editor.
+	OnKey   func(ui.TextKey) bool
 	Toolbar func()
 }
 
@@ -56,7 +54,6 @@ func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 	return card
 }
 
-// PromptRoundButtonProps configures PromptRoundButton.
 type PromptRoundButtonProps struct {
 	Icon     icon.Name
 	A11yName string
@@ -64,7 +61,7 @@ type PromptRoundButtonProps struct {
 }
 
 // PromptRoundButton is the 26 DIP circular control that starts the composer
-// toolbar, as Veylo's .assistant-plus.
+// toolbar.
 func PromptRoundButton(c *ui.Context, p PromptRoundButtonProps) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Size(26, 26).Radius(t.Radius.Pill).Center().Label(p.A11yName)
@@ -82,7 +79,6 @@ func PromptRoundButton(c *ui.Context, p PromptRoundButtonProps) ui.Element {
 	return b
 }
 
-// PromptModeChipProps configures PromptModeChip.
 type PromptModeChipProps struct {
 	Icon  icon.Name
 	Label string
@@ -91,8 +87,8 @@ type PromptModeChipProps struct {
 	A11yName string
 }
 
-// promptChipText is the mode chip's label size. It sits between the label and
-// body text roles, as the posture pill always has.
+// promptChipText is the mode chip's label size, between the label and body
+// text roles.
 const promptChipText float32 = 13
 
 // PromptModeChip is the approval-posture pill. It is a trigger only: the
@@ -115,7 +111,6 @@ func PromptModeChip(c *ui.Context, p PromptModeChipProps) ui.Element {
 	return b
 }
 
-// PromptModelChipProps configures PromptModelChip.
 type PromptModelChipProps struct {
 	Name string
 	// Band is the model's reasoning level; empty hides it.
@@ -141,7 +136,6 @@ func PromptModelChip(c *ui.Context, p PromptModelChipProps) ui.Element {
 	return b
 }
 
-// PromptSendProps configures PromptSend.
 type PromptSendProps struct {
 	Disabled bool
 	A11yName string
@@ -173,8 +167,7 @@ func PromptSend(c *ui.Context, p PromptSendProps) ui.Element {
 	return b
 }
 
-// PromptPillProps configures PromptPill, the 26 DIP chips on the composer
-// toolbar.
+// PromptPillProps configures the 26 DIP chips on the composer toolbar.
 type PromptPillProps struct {
 	Label    string
 	Selected bool
@@ -182,7 +175,6 @@ type PromptPillProps struct {
 	OnClick  func()
 }
 
-// PromptPill is a compact composer toolbar control.
 func PromptPill(c *ui.Context, p PromptPillProps) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Height(26).Radius(t.Radius.Pill).

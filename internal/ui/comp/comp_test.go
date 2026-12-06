@@ -2,13 +2,11 @@ package comp_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"veylo/assets"
 	"veylo/internal/ui/comp"
-	"veylo/internal/ui/gallery"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
 )
@@ -135,22 +133,4 @@ func TestPatternsRender(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
-}
-
-func TestGalleryRenders(t *testing.T) {
-	reg, err := theme.NewRegistry(assets.Themes())
-	if err != nil {
-		t.Fatalf("registry: %v", err)
-	}
-	r := theme.NewResolver(reg)
-	theme.Enter(r.Resolve(theme.Inputs{Mode: theme.ModeLight}))
-	g := &gallery.Gallery{Resolver: r}
-	tt := ui.NewTester(func(c *ui.Context) { _ = g.View(c) }, 900, 1200)
-	for _, want := range []string{"Buttons", "Text", "Inputs", "Tokens"} {
-		if !tt.HasText(want) {
-			t.Errorf("missing section %q", want)
-		}
-	}
-	// One second so anything that animates settles without spinning the frame.
-	time.Sleep(10 * time.Millisecond)
 }

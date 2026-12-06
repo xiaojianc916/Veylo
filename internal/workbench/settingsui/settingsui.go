@@ -23,13 +23,12 @@ import (
 )
 
 // State is the settings page state the app owns. Drafts keep half-typed values
-// between frames; errors explain rejected input.
+// between frames; Errors explain rejected input.
 type State struct {
 	Drafts map[string]*string
 	Errors map[string]string
 }
 
-// NewState returns an empty state.
 func NewState() *State {
 	return &State{Drafts: map[string]*string{}, Errors: map[string]string{}}
 }
@@ -44,7 +43,6 @@ func (s *State) draft(key, initial string) *string {
 	return &text
 }
 
-// Builder generates pages.
 type Builder struct {
 	Registry *setting.Registry
 	Store    *setting.Store
@@ -57,7 +55,6 @@ type Builder struct {
 	OnChanged func(key string)
 }
 
-// Page renders the settings page for pageID.
 func (b *Builder) Page(c *ui.Context, pageID string, title, description string) ui.Element {
 	t := theme.T(c)
 	if b.State == nil {
@@ -124,7 +121,6 @@ func sectionTitle(group string) string {
 	return group
 }
 
-// row renders one definition with the control its kind calls for.
 func (b *Builder) row(c *ui.Context, def setting.Definition, divider bool) {
 	t := theme.T(c)
 	ws := setting.Workspace{}
@@ -236,7 +232,6 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 	}
 }
 
-// stringValue renders an effective value as editable text.
 func stringValue(value any) string {
 	switch v := value.(type) {
 	case string:

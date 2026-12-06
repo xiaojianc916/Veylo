@@ -14,17 +14,14 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// FormFieldProps configures FormField.
 type FormFieldProps struct {
 	Label    string
 	Help     string
 	Error    string
 	Required bool
-	// Build draws the control.
-	Build func()
+	Build    func()
 }
 
-// FormField is a label, a control, and either help or error text.
 func FormField(c *ui.Context, p FormFieldProps) ui.Element {
 	t := theme.T(c)
 	col := ui.Column(c).Gap(t.Space.Px6)
@@ -54,21 +51,16 @@ func FormField(c *ui.Context, p FormFieldProps) ui.Element {
 // builds its own frame drifts from the rest, so features call SettingsPage.
 const (
 	// SettingsPageWidth is the settings column's width, padding included.
-	SettingsPageWidth float32 = 720
-	// SettingsPagePaddingTop is the space above the page title.
-	SettingsPagePaddingTop float32 = 28
-	// SettingsPagePaddingX insets the page title and every card.
-	SettingsPagePaddingX float32 = 32
-	// SettingsPagePaddingBottom clears the last card from the window edge.
+	SettingsPageWidth         float32 = 720
+	SettingsPagePaddingTop    float32 = 28
+	SettingsPagePaddingX      float32 = 32
 	SettingsPagePaddingBottom float32 = 56
 	// SettingsRowPaddingX is a row's horizontal inset, and how far the divider
 	// between rows is inset from the card edge.
 	SettingsRowPaddingX float32 = 14
-	// SettingsRowPaddingY is a row's vertical inset.
 	SettingsRowPaddingY float32 = 11
 )
 
-// SettingsPageProps configures SettingsPage.
 type SettingsPageProps struct {
 	// Title is the page title: one per settings section.
 	Title string
@@ -81,7 +73,7 @@ type SettingsPageProps struct {
 }
 
 // SettingsPage is the frame of every settings page: a scrolling, centered 720
-// DIP column holding the page title, its description and the sections below.
+// DIP column holding the title, its description and the sections below.
 func SettingsPage(c *ui.Context, p SettingsPageProps) ui.Element {
 	t := theme.T(c)
 	scroll := ui.Scroll(c).Fill()
@@ -123,26 +115,24 @@ func SettingsCard(c *ui.Context, build func()) ui.Element {
 }
 
 // SettingsDivider is the inset rule between rows of one card.
+//
+// It is a row with a horizontal inset on both sides, not FillWidth plus a
+// margin: filling the card's width first makes the right margin fall outside
+// the card.
 func SettingsDivider(c *ui.Context) ui.Element {
 	t := theme.T(c)
-	// A row with a horizontal inset on both sides, not FillWidth and a
-	// margin: filling the card's width first lets the margin's right side
-	// fall off the card, so the rule ended flush with the right edge while
-	// its left side was inset.
 	return ui.Row(c).Height(t.Border.Default).FillWidth().
 		Padding(0, SettingsRowPaddingX).Children(func() {
 		ui.Box(c).Height(t.Border.Default).FillWidth().Background(t.Color.Border.Divider)
 	})
 }
 
-// SettingsSectionProps configures SettingsSection.
 type SettingsSectionProps struct {
 	Title       string
 	Description string
 	// Action builds a header control, aligned with the row controls.
 	Action func()
-	// Build fills the card surface.
-	Build func()
+	Build  func()
 }
 
 // SettingsSection is a titled group of settings rows: a small muted label, an
@@ -174,13 +164,11 @@ func SettingsSection(c *ui.Context, p SettingsSectionProps) ui.Element {
 	return section
 }
 
-// SettingsRowProps configures SettingsRow.
 type SettingsRowProps struct {
 	Title       string
 	Description string
 	// Detail builds extra lines under the description: badges, chips, meta.
-	Detail func()
-	// Control builds the trailing controls.
+	Detail  func()
 	Control func()
 	// Danger tints the title.
 	Danger bool
@@ -223,7 +211,6 @@ func SettingsRow(c *ui.Context, p SettingsRowProps) ui.Element {
 	return col
 }
 
-// SearchBarProps configures SearchBar.
 type SearchBarProps struct {
 	Value       *string
 	Placeholder string
@@ -231,7 +218,6 @@ type SearchBarProps struct {
 	OnClear func()
 }
 
-// SearchBar is an input with a leading search icon.
 func SearchBar(c *ui.Context, p SearchBarProps) ui.Element {
 	t := theme.T(c)
 	row := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px6).
@@ -254,7 +240,6 @@ func SearchBar(c *ui.Context, p SearchBarProps) ui.Element {
 	return row
 }
 
-// PanelHeaderProps configures PanelHeader.
 type PanelHeaderProps struct {
 	Title    string
 	Subtitle string
@@ -262,7 +247,6 @@ type PanelHeaderProps struct {
 	Actions func()
 }
 
-// PanelHeader is the title bar of a dock panel or page section.
 func PanelHeader(c *ui.Context, p PanelHeaderProps) ui.Element {
 	t := theme.T(c)
 	row := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px8).
@@ -281,7 +265,6 @@ func PanelHeader(c *ui.Context, p PanelHeaderProps) ui.Element {
 	return row
 }
 
-// ToolbarProps configures Toolbar.
 type ToolbarProps struct {
 	// Build draws the buttons. The pattern does not measure overflow itself;
 	// callers give the least important actions last, and PutOverflow renders
@@ -289,7 +272,6 @@ type ToolbarProps struct {
 	Build func()
 }
 
-// Toolbar is a horizontal action row.
 func Toolbar(c *ui.Context, p ToolbarProps) ui.Element {
 	t := theme.T(c)
 	row := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px2)

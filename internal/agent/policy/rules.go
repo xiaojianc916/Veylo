@@ -22,7 +22,6 @@ type RulePattern struct {
 	TargetPattern string
 }
 
-// ParseRule parses a rule's text.
 func ParseRule(text string) (RulePattern, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -46,7 +45,6 @@ func ParseRule(text string) (RulePattern, error) {
 	return RulePattern{Text: text, ToolPattern: toolPart, TargetPattern: pattern}, nil
 }
 
-// validToolPattern allows the characters tool names use plus the glob star.
 func validToolPattern(s string) bool {
 	if s == "" {
 		return false
@@ -62,8 +60,8 @@ func validToolPattern(s string) bool {
 	return true
 }
 
-// MatchesTarget reports whether the rule's target pattern matches t. root is
-// the workspace root used to relativize absolute paths.
+// MatchesTarget reports whether the target pattern matches t; root relativizes
+// absolute paths.
 func (p RulePattern) MatchesTarget(t tool.Target, root string) bool {
 	if p.TargetPattern == "" {
 		return true
@@ -87,7 +85,6 @@ func (p RulePattern) MatchesTarget(t tool.Target, root string) bool {
 	}
 }
 
-// commandMatches compares a pattern's argv tokens with the command's.
 func commandMatches(pattern string, argv []string) bool {
 	pat := strings.Fields(pattern)
 	if len(pat) == 0 {
@@ -142,7 +139,6 @@ func matchSegments(pat, path []string) bool {
 	return matchSegments(pat[1:], path[1:])
 }
 
-// globEqual matches * and ? against a whole string.
 func globEqual(pattern, value string) bool {
 	prev := make([]bool, len(value)+1)
 	prev[0] = true
@@ -168,7 +164,6 @@ func globEqual(pattern, value string) bool {
 	return prev[len(value)]
 }
 
-// String renders the pattern.
 func (p RulePattern) String() string {
 	if p.TargetPattern == "" {
 		return p.ToolPattern
