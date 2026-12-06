@@ -10,18 +10,20 @@ import (
 // store. The live reducer uses maps and unexported fields; this keeps
 // persistence explicit and versioned.
 type projSnapshot struct {
-	Base     []core.Message             `json:"base"`
-	Seqs     []uint64                   `json:"seqs"`
-	Results  map[core.CallID]toolResult `json:"results"`
-	Status   map[core.CallID]string     `json:"status"`
-	Usage    core.TokenUsage            `json:"usage"`
-	Pending  []core.Interaction         `json:"pending"`
-	Model    string                     `json:"model"`
-	Mode     string                     `json:"mode"`
-	Running  bool                       `json:"running"`
-	Boundary uint64                     `json:"boundary"`
-	Summary  string                     `json:"summary"`
-	Todos    []core.TodoItem            `json:"todos,omitempty"`
+	Base       []core.Message             `json:"base"`
+	Seqs       []uint64                   `json:"seqs"`
+	Results    map[core.CallID]toolResult `json:"results"`
+	Status     map[core.CallID]string     `json:"status"`
+	Usage      core.TokenUsage            `json:"usage"`
+	Pending    []core.Interaction         `json:"pending"`
+	Model      string                     `json:"model"`
+	Mode       string                     `json:"mode"`
+	Running    bool                       `json:"running"`
+	TurnStatus string                     `json:"turn_status,omitempty"`
+	TurnReason string                     `json:"turn_reason,omitempty"`
+	Boundary   uint64                     `json:"boundary"`
+	Summary    string                     `json:"summary"`
+	Todos      []core.TodoItem            `json:"todos,omitempty"`
 }
 
 type toolResult struct {
@@ -35,6 +37,7 @@ func exportProjection(p *projState) json.RawMessage {
 	s := projSnapshot{
 		Base: p.base, Seqs: p.seqs, Status: p.status, Usage: p.usage,
 		Model: p.model, Mode: p.mode, Running: p.running,
+		TurnStatus: p.turn, TurnReason: p.reason,
 		Boundary: p.boundary, Summary: p.summary,
 		Todos:   p.todos,
 		Results: map[core.CallID]toolResult{},
@@ -71,6 +74,8 @@ func importProjection(data json.RawMessage) (*projState, bool) {
 	p.model = s.Model
 	p.mode = s.Mode
 	p.running = s.Running
+	p.turn = s.TurnStatus
+	p.reason = s.TurnReason
 	p.boundary = s.Boundary
 	p.summary = s.Summary
 	p.todos = s.Todos

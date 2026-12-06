@@ -149,7 +149,7 @@ the import rule holds, and both suites pass.
 ## Locales (plan §3.11)
 
 `mygo.json` declares `internal/locales` with `en` as the source; `en.json` and
-`zh-Hans.json` hold 508 messages and `mygo generate` writes `catalog_gen.go`.
+`zh-Hans.json` hold 509 messages and `mygo generate` writes `catalog_gen.go`.
 The shell chrome, sidebar, settings navigation, conversation home/composer/
 cards, the workspace file/review/terminal panes, the whole extension management
 surface (`/plugins`, `/settings/skills`, `/settings/mcp`, `/settings/subagents`)
@@ -390,7 +390,7 @@ Deviations from the plan, and why:
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
-- `go tool mygo i18n check`: green (508 messages, en source, zh-Hans), and the
+- `go tool mygo i18n check`: green (509 messages, en source, zh-Hans), and the
   hard coverage gates (`internal/locales` and `bundled/workbuddy` tests) pass.
 - Rust: `cargo build --release --target wasm32-wasip1` builds the PDK and the
   example. On this machine the configured rustup mirror (tuna) has no

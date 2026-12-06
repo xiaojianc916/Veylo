@@ -197,6 +197,23 @@ func TestNoticeBannerIsNonFatal(t *testing.T) {
 	}
 }
 
+// TestRunningTurnAnnouncesItselfBeforeText checks a turn that has not streamed
+// anything yet is visible: without the row the transcript looks unchanged while
+// retries back off, which reads as a dropped message.
+func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
+	draft := ""
+	m := &view.Model{Title: "T", Draft: &draft, Busy: true}
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	if !tt.HasText("正在思考…") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Live = &session.LiveState{Text: "partial"}
+	tt.Frame()
+	if tt.HasText("正在思考…") || !tt.HasText("partial") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
 // TestElicitationCardAcceptsDefaults checks an MCP server's request becomes a
 // card: the message and its fields render, and submitting sends the values back
 // as an ElicitationResponse.

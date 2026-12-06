@@ -77,6 +77,54 @@ func TestSubmitRunsTurnAndProjects(t *testing.T) {
 	}
 }
 
+func TestFailedTurnKeepsItsReasonInTheProjection(t *testing.T) {
+	runner := &fakeRunner{run: func(ctx context.Context, s *Actor, in TurnInput) (TurnResult, error) {
+		return TurnResult{Status: "failed", Reason: "every account is cooling down"}, nil
+	}}
+	a, _ := newTestActor(t, ActorDeps{Runner: runner})
+	if err := a.Submit(context.Background(), TurnInput{Text: "hello"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitFor(t, func() bool { return !a.Snapshot().Running })
+	snap := a.Snapshot()
+	if snap.TurnStatus != "failed" || snap.TurnReason != "every account is cooling down" {
+		t.Fatalf("turn outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
+	}
+
+	// A new turn supersedes the old outcome; a stale banner must not sit
+	// above a running answer.
+	release := make(chan struct{})
+	runner.run = func(ctx context.Context, s *Actor, in TurnInput) (TurnResult, error) {
+		<-release
+		return TurnResult{Status: "completed"}, nil
+	}
+	if err := a.Submit(context.Background(), TurnInput{Text: "again"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitFor(t, func() bool { return a.Snapshot().Running })
+	if snap := a.Snapshot(); snap.TurnStatus != "" || snap.TurnReason != "" {
+		t.Fatalf("stale turn outcome while running: %q / %q", snap.TurnStatus, snap.TurnReason)
+	}
+	close(release)
+	waitFor(t, func() bool { return !a.Snapshot().Running })
+}
+
+func TestProjectionSnapshotKeepsTurnOutcome(t *testing.T) {
+	p := newProjState()
+	p.reduce(core.SessionEvent{
+		Type:    core.TypeTurnEnded,
+		Payload: must(core.TurnEndedData{Status: "failed", Reason: "boom"}),
+	})
+	restored, ok := importProjection(exportProjection(p))
+	if !ok {
+		t.Fatal("projection snapshot did not round-trip")
+	}
+	snap := restored.snapshot()
+	if snap.TurnStatus != "failed" || snap.TurnReason != "boom" {
+		t.Fatalf("restored outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
+	}
+}
+
 func TestFollowUpQueuesWhileRunning(t *testing.T) {
 	release := make(chan struct{})
 	runner := &fakeRunner{run: func(ctx context.Context, s *Actor, in TurnInput) (TurnResult, error) {

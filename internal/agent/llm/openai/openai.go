@@ -97,13 +97,32 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer resp.Body.Close()
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
-		return nil, &llm.APIError{
-			Status:    resp.StatusCode,
-			Message:   strings.TrimSpace(string(data)),
-			Retryable: resp.StatusCode == 429 || resp.StatusCode >= 500,
-		}
+		return nil, errorFromBody(resp.StatusCode, data)
 	}
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body)}, nil
+}
+
+// errorFromBody turns a chat-completions error body into an APIError. The
+// OpenAI shape nests the sentence under error.message; servers that return
+// plain text keep it. Without this the turn's stored failure reason is the
+// whole JSON document, which the conversation then shows to the user.
+func errorFromBody(status int, body []byte) *llm.APIError {
+	message := strings.TrimSpace(string(body))
+	code := ""
+	var shaped struct {
+		Error struct {
+			Message string `json:"message"`
+			Code    string `json:"code"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &shaped) == nil && shaped.Error.Message != "" {
+		message = shaped.Error.Message
+		code = shaped.Error.Code
+	}
+	return &llm.APIError{
+		Status: status, Code: code, Message: message,
+		Retryable: status == 429 || status >= 500,
+	}
 }
 
 // encodeMessages renders the conversation in chat-completions shape.

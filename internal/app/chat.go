@@ -482,6 +482,9 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	model.Thread = contract.ThreadID(id)
 	model.Busy = model.Projection.Running
 	model.Error = a.chatErr
+	if model.Error == "" {
+		model.Error = turnFailure(model.Projection)
+	}
 	model.Notice = a.chatNotice
 	if model.Busy {
 		model.Live = a.chatLive
@@ -813,6 +816,22 @@ func (a *App) chatError() string {
 		return err.Error()
 	}
 	return ""
+}
+
+// turnFailure is the reason a finished turn deserves the error banner. A
+// cancelled turn is the user's own action, so it stays quiet; a failed or
+// interrupted turn must say why, or an unanswered message looks like a lost
+// request.
+func turnFailure(p session.Projection) string {
+	if p.Running {
+		return ""
+	}
+	switch p.TurnStatus {
+	case "failed", "interrupted":
+		return strings.TrimSpace(p.TurnReason)
+	default:
+		return ""
+	}
 }
 
 // uiPost runs fn on the UI thread, coalesced to one rebuild per frame.

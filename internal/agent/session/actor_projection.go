@@ -8,7 +8,7 @@ import (
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
-const ProjectionVersion = 2
+const ProjectionVersion = 3
 
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.
@@ -24,6 +24,12 @@ type Projection struct {
 	Model   string
 	Mode    string
 	Running bool
+	// TurnStatus and TurnReason describe the most recently finished turn. They
+	// outlive the turn so reopening a thread still explains a failure; a turn
+	// that ends with nobody watching must not look like a message that was
+	// never answered.
+	TurnStatus string
+	TurnReason string
 	// CompactedUpto and Summary describe the latest summary boundary.
 	CompactedUpto uint64
 	Summary       string
@@ -43,6 +49,8 @@ type projState struct {
 	model    string
 	mode     string
 	running  bool
+	turn     string
+	reason   string
 	boundary uint64
 	summary  string
 	todos    []core.TodoItem
@@ -74,11 +82,15 @@ func (p *projState) reduce(e core.SessionEvent) {
 		}
 	case core.TypeTurnStarted:
 		p.running = true
+		// A new turn supersedes the previous outcome; keeping the old reason
+		// would make a stale banner sit above a running answer.
+		p.turn, p.reason = "", ""
 	case core.TypeTurnEnded:
 		p.running = false
 		var data core.TurnEndedData
 		if json.Unmarshal(e.Payload, &data) == nil {
 			p.usage = p.usage.Add(data.Usage)
+			p.turn, p.reason = data.Status, data.Reason
 		}
 	case core.TypeMessageUser, core.TypeMessageAssistant, core.TypeMessageReminder:
 		var data core.MessageData
@@ -186,6 +198,7 @@ func (p *projState) snapshot() Projection {
 	return Projection{
 		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
 		Model: p.model, Mode: p.mode, Running: p.running,
+		TurnStatus: p.turn, TurnReason: p.reason,
 		CompactedUpto: p.boundary, Summary: p.summary,
 		Todos: append([]core.TodoItem(nil), p.todos...),
 	}

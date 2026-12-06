@@ -567,8 +567,15 @@ func (m *Model) blocks() []block {
 			}
 		}
 	}
-	if m.Busy && m.Live != nil && trimSpace(m.Live.Text) != "" {
-		out = append(out, block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
+	if m.Busy {
+		if m.Live != nil && trimSpace(m.Live.Text) != "" {
+			out = append(out, block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
+		} else {
+			// Before the first token the transcript is otherwise unchanged, so
+			// the turn has to announce itself; a silent wait reads as a
+			// dropped request, especially while retries back off.
+			out = append(out, block{kind: "busy", key: "busy"})
+		}
 	}
 	return out
 }
@@ -611,6 +618,11 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 			pattern.MarkdownView(c, pattern.MarkdownProps{
 				Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
 			})
+		})
+	case "busy":
+		ui.Row(c).WidthPercent(100).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
+			comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconSM})
+			comp.Text(c, comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Muted})
 		})
 	case "reasoning":
 		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})

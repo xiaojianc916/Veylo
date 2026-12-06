@@ -444,6 +444,16 @@ func (msgs Messages) ConvReasoning() string {
 	return Catalog.Format(msgs.locale, "convReasoning", nil)
 }
 
+// ConvThinking says "Thinking…"
+// in the language the app shows.
+func ConvThinking() string { return In(i18n.Locale()).ConvThinking() }
+
+// ConvThinking says "Thinking…"
+// in the language of msgs.
+func (msgs Messages) ConvThinking() string {
+	return Catalog.Format(msgs.locale, "convThinking", nil)
+}
+
 // ConvFailed says "Failed"
 // in the language the app shows.
 func ConvFailed() string { return In(i18n.Locale()).ConvFailed() }

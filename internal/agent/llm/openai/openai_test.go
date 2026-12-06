@@ -3,6 +3,7 @@ package openai_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -146,6 +147,24 @@ func TestOpenAIErrorIsRetryableWhenServerFails(t *testing.T) {
 	}
 	if !llm.Retryable(err) {
 		t.Fatalf("503 classified as not retryable: %v", err)
+	}
+}
+
+func TestOpenAIErrorKeepsTheProviderSentence(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"error":{"message":"every account is cooling down","type":"invalid_request_error","code":"all_accounts_resting"}}`))
+	}))
+	defer srv.Close()
+	a := openai.New(openai.Config{BaseURL: srv.URL})
+	_, err := a.Stream(context.Background(), llm.Request{Model: "m"})
+	var api *llm.APIError
+	if !errors.As(err, &api) {
+		t.Fatalf("429 = %v", err)
+	}
+	if api.Code != "all_accounts_resting" || api.Message != "every account is cooling down" {
+		t.Fatalf("api error = %+v", api)
 	}
 }
 

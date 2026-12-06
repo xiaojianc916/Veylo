@@ -57,6 +57,51 @@ func (p *chatProvider) Stream(context.Context, llm.Request) (llm.Stream, error) 
 	return &scriptedStream{chunks: []llm.Chunk{{Kind: llm.StreamText, Text: text}}}, nil
 }
 
+// failingProvider refuses the first model call, which is how a rate limit or
+// a missing credential reaches the turn.
+type failingProvider struct{ err error }
+
+func (p *failingProvider) Family() llm.Family { return core.FamilyOpenAIChat }
+
+func (p *failingProvider) Models(context.Context) ([]llm.ModelInfo, error) {
+	return []llm.ModelInfo{{ID: "fake"}}, nil
+}
+
+func (p *failingProvider) Stream(context.Context, llm.Request) (llm.Stream, error) {
+	return nil, p.err
+}
+
+func TestFailedTurnIsShownInTheConversation(t *testing.T) {
+	a := newTestApp(t)
+	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
+		return &failingProvider{err: &llm.APIError{
+			Status: 429, Code: "all_accounts_resting",
+			Message: "every account is cooling down",
+		}}, llm.ModelInfo{ID: "fake", ContextWindow: 100000, MaxOutput: 2048}, nil
+	}
+	a.router.Push("/chat")
+	a.sendChat("hello")
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if a.chatView.Thread != "" && !a.chatView.Projection.Running &&
+			a.chatView.Projection.TurnStatus == "failed" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if a.chatView.Projection.TurnStatus != "failed" {
+		t.Fatalf("turn outcome = %q / %q", a.chatView.Projection.TurnStatus, a.chatView.Projection.TurnReason)
+	}
+
+	// The failure must reach the conversation, not just the event log.
+	tt := ui.NewTester(a.View(), 1200, 800)
+	if !tt.HasText("无法继续") || !tt.HasText("every account is cooling down") {
+		t.Fatalf("conversation texts = %q", tt.Texts())
+	}
+}
+
 func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 	a := newTestApp(t)
 	if a.conv == nil {
