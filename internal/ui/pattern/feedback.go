@@ -130,6 +130,9 @@ func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
 // KeyValueProps configures KeyValue.
 type KeyValueProps struct {
 	Rows []KeyValueRow
+	// LabelWidth is the label column. Zero uses the product's 120 DIP, wide
+	// enough for the longest setting label.
+	LabelWidth float32
 }
 
 // KeyValueRow is one label and value pair.
@@ -140,14 +143,27 @@ type KeyValueRow struct {
 	ValueColor ui.Color
 }
 
-// KeyValue is a compact property list.
+// KeyValue is a property list for a settings card: one row per pair, the
+// label in the muted caption role, the value beside it, and the inset rule
+// between rows that every other settings card has. The rows carry the same
+// padding as SettingsRow, so a list of properties lines up with the rows
+// above and below it.
 func KeyValue(c *ui.Context, p KeyValueProps) ui.Element {
 	t := theme.T(c)
-	col := ui.Column(c).Gap(t.Space.Px4)
-	for _, row := range p.Rows {
-		r := ui.Row(c).Gap(t.Space.Px12).AlignItems(ui.Start)
-		r.Children(func() {
-			comp.Text(c, comp.TextProps{Text: row.Key, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Width(120)
+	labelWidth := p.LabelWidth
+	if labelWidth <= 0 {
+		labelWidth = 120
+	}
+	col := ui.Column(c).FillWidth()
+	for i, row := range p.Rows {
+		row := row
+		if i > 0 {
+			SettingsDivider(c)
+		}
+		line := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px12).
+			Padding(SettingsRowPaddingY, SettingsRowPaddingX)
+		line.Children(func() {
+			comp.Text(c, comp.TextProps{Text: row.Key, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Width(labelWidth)
 			color := row.ValueColor
 			if color == (ui.Color{}) {
 				color = t.Color.Fg.Default

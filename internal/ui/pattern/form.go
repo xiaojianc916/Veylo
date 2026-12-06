@@ -125,8 +125,14 @@ func SettingsCard(c *ui.Context, build func()) ui.Element {
 // SettingsDivider is the inset rule between rows of one card.
 func SettingsDivider(c *ui.Context) ui.Element {
 	t := theme.T(c)
-	return ui.Box(c).Height(t.Border.Default).FillWidth().
-		Background(t.Color.Border.Divider).Margin(0, SettingsRowPaddingX)
+	// A row with a horizontal inset on both sides, not FillWidth and a
+	// margin: filling the card's width first lets the margin's right side
+	// fall off the card, so the rule ended flush with the right edge while
+	// its left side was inset.
+	return ui.Row(c).Height(t.Border.Default).FillWidth().
+		Padding(0, SettingsRowPaddingX).Children(func() {
+		ui.Box(c).Height(t.Border.Default).FillWidth().Background(t.Color.Border.Divider)
+	})
 }
 
 // SettingsSectionProps configures SettingsSection.
