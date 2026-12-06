@@ -7,30 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/contract"
-	"poietica/internal/features/usage"
 	usageview "poietica/internal/features/usage/view"
 	"poietica/internal/ui/theme"
 )
-
-// legacyUsage adapts the old usage table for the one-time import.
-type legacyUsage struct{ a *App }
-
-// LegacyUsage implements usage.LegacySource.
-func (l legacyUsage) LegacyUsage() []usage.LegacyRecord {
-	rows, err := l.a.store.LegacyUsage()
-	if err != nil {
-		return nil
-	}
-	out := make([]usage.LegacyRecord, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, usage.LegacyRecord{
-			ID: r.ID, Thread: r.ThreadID, Model: r.Model,
-			Usage: contract.TokenUsage{InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output},
-			At:    r.CreatedAt,
-		})
-	}
-	return out
-}
 
 // modelPrices implements usage.PriceSource over the model profiles.
 type modelPrices struct{ a *App }

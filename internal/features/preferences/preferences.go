@@ -38,14 +38,29 @@ const (
 	KeyNotifyDone    = "notifications.on_complete"
 	KeyNotifySystem  = "notifications.system"
 	KeyShowArchived  = "advanced.show_archived"
+
+	KeyMaxSteps        = "agent.max_steps"
+	KeySystemPrompt    = "agent.system_prompt"
+	KeyPersonaTone     = "agent.persona_tone"
+	KeyPersonaLanguage = "agent.persona_language"
+	KeyMemoryEnabled   = "agent.memory_enabled"
+	KeyMemoryConfirm   = "agent.memory_confirm"
+	KeyMemoryNotes     = "agent.memory_notes"
+	KeyComputerUse     = "capabilities.computer_use"
+	KeyBrowserControl  = "capabilities.browser_control"
 )
 
 // Page IDs contributed to the settings page slot.
 const (
-	PageGeneral    = "general"
-	PageAppearance = "appearance"
-	PageAdvanced   = "advanced"
-	PageAbout      = "about"
+	PageGeneral      = "general"
+	PageAppearance   = "appearance"
+	PageAdvanced     = "advanced"
+	PageAbout        = "about"
+	PageAgent        = "agent"
+	PageMemory       = "memory"
+	PagePersona      = "persona"
+	PageCapabilities = "capabilities"
+	PageStorage      = "storage"
 )
 
 // PageInfo describes one settings page for navigation.
@@ -62,6 +77,11 @@ func Pages() []PageInfo {
 		{ID: PageAppearance, Title: "外观", Description: "主题、对比度与强调色"},
 		{ID: PageAdvanced, Title: "高级", Description: "界面与归档"},
 		{ID: PageAbout, Title: "关于", Description: "版本、数据目录与运行时"},
+		{ID: PageAgent, Title: "Agent", Description: "循环、提示词与工具上限"},
+		{ID: PageMemory, Title: "记忆", Description: "工作区约定与长期记忆"},
+		{ID: PagePersona, Title: "个性化", Description: "回答语气与语言"},
+		{ID: PageCapabilities, Title: "电脑控制", Description: "电脑操控与浏览器控制"},
+		{ID: PageStorage, Title: "存储", Description: "本机数据目录与归档"},
 	}
 }
 
@@ -99,6 +119,10 @@ type Deps struct {
 type Module struct {
 	deps    Deps
 	builder *settingsui.Builder
+
+	systemPrompt    string
+	memoryNotes     string
+	pageMessageText string
 }
 
 // New returns the module. Call Register before the registry freezes.
@@ -157,6 +181,43 @@ func (m *Module) Register() error {
 			Title: "在侧栏显示已归档对话", Description: "默认隐藏已归档的会话。",
 			Page: PageAdvanced, Group: "界面",
 		},
+		{
+			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 60,
+			Title: "安全轮次上限", Description: "一个 Turn 最多的模型调用次数；0 表示不限制。",
+			Page: PageAgent, Group: "循环",
+		},
+		{
+			Key: KeyPersonaTone, Kind: setting.KindString, Default: "默认",
+			Options: []string{"默认", "简洁", "详细"},
+			Title:   "语气", Description: "影响回答的详略与措辞。",
+			Page: PagePersona, Group: "回答",
+		},
+		{
+			Key: KeyPersonaLanguage, Kind: setting.KindString, Default: "简体中文",
+			Options: []string{"简体中文", "English"},
+			Title:   "界面与回答语言", Description: "Agent 默认使用的回答语言。",
+			Page: PagePersona, Group: "回答",
+		},
+		{
+			Key: KeyMemoryEnabled, Kind: setting.KindBool, Default: true,
+			Title: "启用记忆", Description: "让 agent 在对话之间保留工作区约定。",
+			Page: PageMemory, Group: "记忆",
+		},
+		{
+			Key: KeyMemoryConfirm, Kind: setting.KindBool, Default: true,
+			Title: "写入前确认", Description: "把新的长期记忆写进工作区前先询问。",
+			Page: PageMemory, Group: "记忆",
+		},
+		{
+			Key: KeyComputerUse, Kind: setting.KindBool, Default: false,
+			Title: "电脑操控", Description: "让它看屏幕、移动鼠标、敲键盘替你操作这台电脑。",
+			Page: PageCapabilities, Group: "能力",
+		},
+		{
+			Key: KeyBrowserControl, Kind: setting.KindBool, Default: true,
+			Title: "浏览器控制", Description: "让 agent 用它自带的浏览器打开和操作网页。",
+			Page: PageCapabilities, Group: "能力",
+		},
 	}
 	for _, def := range defs {
 		if err := m.deps.Registry.Register(def); err != nil {
@@ -171,6 +232,7 @@ func (m *Module) Start(ctx context.Context) error {
 	if err := m.SyncLegacy(ctx); err != nil {
 		return err
 	}
+	m.loadCustom(ctx)
 	return nil
 }
 
@@ -260,6 +322,12 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 		return m.aboutPage(c, info)
 	case PageAppearance:
 		return m.appearancePage(c, info)
+	case PageAgent:
+		return m.agentPage(c, info)
+	case PageMemory:
+		return m.memoryPage(c, info)
+	case PageStorage:
+		return m.storagePage(c, info)
 	}
 	return m.builder.Page(c, id, info.Title, info.Description)
 }

@@ -12,6 +12,7 @@ import (
 	"poietica/internal/base/secret"
 	"poietica/internal/contract"
 	"poietica/internal/features/models/view"
+	"poietica/internal/kit/id"
 	"poietica/internal/workbench"
 )
 
@@ -73,7 +74,29 @@ func (m *Module) Start(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := m.ensureDefault(ctx); err != nil {
+		return err
+	}
 	return m.Reload(ctx)
+}
+
+// ensureDefault gives a fresh database one editable profile, so the composer
+// has a target and the settings page explains what is missing instead of
+// showing an empty list.
+func (m *Module) ensureDefault(ctx context.Context) error {
+	profiles, err := m.Profiles(ctx)
+	if err != nil || len(profiles) > 0 {
+		return err
+	}
+	profile := Profile{
+		ID: string(id.New()), Name: "Demo (offline)", Family: "openai-chat",
+		BaseURL: "http://127.0.0.1:1/v1", Model: "poietica-demo",
+		ContextWindow: 128000, MaxOutput: 2048, Temperature: 0.7,
+	}
+	if err := m.Save(ctx, profile); err != nil {
+		return err
+	}
+	return m.SetRole(ctx, RoleMain, profile.ID)
 }
 
 // Stop implements the module contract.

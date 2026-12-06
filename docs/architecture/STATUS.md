@@ -148,23 +148,42 @@ Started:
   the frame dispatcher, and approvals are answered through the app's broker.
   A provider override keeps the integration test credential-free.
 
-All seven planned feature slices now exist. The legacy pages that remain are
-the unmigrated settings sections, the plugin *panel* renderer (P5's
-`plugin/view`), the dock, and the old `/threads/{id}` transcript; they still run
-on the legacy engine, so the "App god object gone" criterion is not met and the
-old packages remain. Locales are still absent.
+All seven planned feature slices now exist, and the P4 teardown is done:
+
+- The old transcript, `/threads/{id}` page, dock, plugin-panel renderer and the
+  remaining settings pages were removed from `App`. `/threads/{id}` now renders
+  the conversation module, and legacy threads/messages are imported once
+  directly from the old SQLite tables (`conv_imports` marker).
+- `internal/agent`'s legacy engine, `internal/store`, `internal/domain`,
+  `internal/tools` and the goja host `internal/plugins` are deleted. The agent
+  tree now contains only the v2 runtime packages and the facade.
+- Settings split: providers/roles render from `features/models`; agent, memory,
+  persona, capabilities and storage render from `features/preferences`;
+  plugins/skills/MCP/subagents from `features/integrations`; archived threads
+  from the conversation module. The WorkBuddy service was refactored onto
+  `base/db` and remains the one official extension whose page still lives in
+  the app until P5 moves it to `bundled/workbuddy`.
+- The archcheck baseline shrank from 51 to 17, all workbuddy package globals
+  (`nowMillis`, regex/static tables, the extras store). No app or feature
+  violations remain, and stale entries were pruned.
+
+`App` is now the composition root and shell (window, sidebar, routes, theme
+scope, per-feature view state); it no longer owns the legacy store, engine,
+thread transcript or plugin host. Locales are still absent.
 
 ## P5 — extensions
 
 Not started. `plugin/{manifest,host,wasm,mcp,grant,view}`, `sdk/`,
 `examples/plugins/`, `bundled/workbuddy` and the WASM runtime are absent. The
-legacy goja plugin host still ships in the app.
+goja host and its plugin panels were removed in P4, so the plugin settings page
+is empty until this phase lands.
 
 ## Gates
 
 - `go vet ./...`: green.
 - `go test ./...`: green.
-- `go run ./scripts/archcheck`: green with 51 baselined legacy violations.
+- `go run ./scripts/archcheck`: green with 17 baselined violations, all
+  workbuddy package globals.
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
@@ -172,15 +191,11 @@ legacy goja plugin host still ships in the app.
 
 ## What to do next, in order
 
-1. Decompose `App`: move the remaining legacy settings pages, dock, plugin panel
-   renderer and old transcript off `App`, then delete the legacy engine and
-   packages.
-2. Move the remaining feature slices out of `internal/app`, one at a time, with
-   `archcheck` guarding the boundaries; delete the legacy packages and remove
-   their baseline entries.
-3. Finish P3 leftovers (prompt sources, more tools, subagents, rate limits).
-4. Build `internal/locales` and move user-visible strings into it.
-5. P5: manifest/host/wasm/mcp/grant/view, sdk, examples, bundled WorkBuddy;
-   remove goja.
-6. Delete `scripts/archcheck/baseline.json` and run `-strict`; add golden
+1. Move the WorkBuddy page/service to `bundled/workbuddy` and clear the last 17
+   workbuddy global-var baseline entries.
+2. Finish P3 leftovers (instruction/memory prompt sources, more tools, subagents
+   on the new runtime, rate limits).
+3. Build `internal/locales` and move user-visible strings into it.
+4. P5: manifest/host/wasm/mcp/grant/view, sdk, examples, bundled WorkBuddy.
+5. Delete `scripts/archcheck/baseline.json` and run `-strict`; add golden
    trajectory and crash-injection suites; enable the locale coverage gate.

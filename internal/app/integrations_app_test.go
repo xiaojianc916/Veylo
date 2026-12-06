@@ -127,7 +127,7 @@ Ship it.
 
 	a.router.Push("/settings/plugins")
 	tt.Frame()
-	for _, want := range []string{"官方内置", "WorkBuddy 反向代理", "运行时插件", "Hello Panel"} {
+	for _, want := range []string{"插件", "运行时插件", "未安装插件"} {
 		if !tt.HasText(want) {
 			t.Errorf("plugins missing %q in %q", want, tt.Texts())
 		}

@@ -42,24 +42,6 @@ func (a *App) dialogs(c *ui.Context) {
 			a.deleteOpen = false
 		}
 	}
-
-	if a.profileDeleteOpen {
-		choice := ui.AlertDialog(c, &a.profileDeleteOpen, "Delete this provider?",
-			"Threads that used it fall back to the active provider. The API key is removed.",
-			"Cancel", "Delete")
-		if choice == 1 {
-			if a.profileDeleteID != "" {
-				_ = a.store.DeleteProfile(a.profileDeleteID)
-				if _, err := a.store.ActiveProfile(); err == nil {
-					a.ReloadProfiles()
-				}
-			}
-			a.profileDeleteOpen = false
-			a.profileDeleteID = ""
-		} else if choice >= 0 {
-			a.profileDeleteOpen = false
-		}
-	}
 }
 
 // workbuddyDialogs is the login dialog and the remove confirmation.

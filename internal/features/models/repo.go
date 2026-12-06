@@ -213,3 +213,21 @@ func (m *Module) Provider(ctx context.Context, id string) (llm.Provider, llm.Mod
 	}
 	return m.buildProvider(p, key)
 }
+
+// Roles returns the current role-to-profile mapping.
+func (m *Module) Roles(ctx context.Context) (map[Role]string, error) {
+	rows, err := m.deps.DB.Read().QueryContext(ctx, `SELECT role, profile_id FROM model_roles`)
+	if err != nil {
+		return nil, db.Classify(err)
+	}
+	defer rows.Close()
+	out := map[Role]string{}
+	for rows.Next() {
+		var role, profile string
+		if err := rows.Scan(&role, &profile); err != nil {
+			return nil, db.Classify(err)
+		}
+		out[Role(role)] = profile
+	}
+	return out, db.Classify(rows.Err())
+}

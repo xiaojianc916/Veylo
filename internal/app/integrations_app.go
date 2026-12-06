@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 
@@ -11,142 +10,8 @@ import (
 	"poietica/internal/features/integrations"
 	integrationsview "poietica/internal/features/integrations/view"
 	"poietica/internal/kit/errs"
-	"poietica/internal/plugins"
 	"poietica/internal/ui/theme"
 )
-
-// legacyPluginSource adapts the goja manager to the integrations feature's
-// headless plugin port. P5 replaces this adapter with the WASM host.
-type legacyPluginSource struct{ a *App }
-
-// List implements integrations.PluginSource.
-func (l legacyPluginSource) List() []integrations.Plugin {
-	out := make([]integrations.Plugin, 0, len(plugins.OfficialPlugins())+4)
-	for _, official := range plugins.OfficialPlugins() {
-		out = append(out, integrations.Plugin{
-			ID: official.ID, Name: official.Name, Version: official.Version,
-			Description: official.Description, Official: true, Enabled: true, Loaded: true,
-			Settings: official.Settings,
-		})
-	}
-	if l.a.plugins == nil {
-		return out
-	}
-	for _, info := range l.a.plugins.List() {
-		out = append(out, integrations.Plugin{
-			ID: info.ID, Name: info.Name, Version: info.Version, Description: info.Description,
-			Author: info.Author, Permissions: info.Permissions, Enabled: info.Enabled,
-			Loaded: info.Loaded, Tools: info.Tools, Commands: info.Commands, Panels: info.Panels,
-			Dir: info.Dir, Error: info.Error,
-		})
-	}
-	return out
-}
-
-// Dir implements integrations.PluginSource.
-func (l legacyPluginSource) Dir() string { return l.a.paths.Plugins }
-
-// SetEnabled implements integrations.PluginSource.
-func (l legacyPluginSource) SetEnabled(id string, enabled bool) error {
-	if l.a.plugins == nil {
-		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
-	}
-	return l.a.plugins.SetEnabled(id, enabled)
-}
-
-// Reload implements integrations.PluginSource.
-func (l legacyPluginSource) Reload(id string) error {
-	if l.a.plugins == nil {
-		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
-	}
-	return l.a.plugins.Reload(id)
-}
-
-// ReloadAll implements integrations.PluginSource.
-func (l legacyPluginSource) ReloadAll() {
-	if l.a.plugins != nil {
-		l.a.plugins.ReloadAll()
-	}
-}
-
-// legacyMCPConfig reads the old mcp.servers setting for the one-time import.
-type legacyMCPConfig struct{ a *App }
-
-// LegacyMCPServers implements integrations.LegacyMCP.
-func (l legacyMCPConfig) LegacyMCPServers() []integrations.MCPServer {
-	raw, ok := l.a.store.GetSetting("mcp.servers")
-	if !ok || strings.TrimSpace(raw) == "" {
-		return nil
-	}
-	var cfgs []struct {
-		Name    string            `json:"name"`
-		Command string            `json:"command"`
-		Args    []string          `json:"args"`
-		Env     map[string]string `json:"env"`
-		Enabled bool              `json:"enabled"`
-	}
-	if err := json.Unmarshal([]byte(raw), &cfgs); err != nil {
-		return nil
-	}
-	out := make([]integrations.MCPServer, 0, len(cfgs))
-	for _, cfg := range cfgs {
-		if strings.TrimSpace(cfg.Name) == "" || strings.TrimSpace(cfg.Command) == "" {
-			continue
-		}
-		out = append(out, integrations.MCPServer{
-			Name: cfg.Name, Command: cfg.Command, Args: cfg.Args, Env: cfg.Env,
-			Enabled: cfg.Enabled || cfg.Command != "",
-		})
-	}
-	return out
-}
-
-// legacyMCPStatus reads the legacy engine's live MCP connection state.
-type legacyMCPStatus struct{ a *App }
-
-// Status implements integrations.MCPStatusSource.
-func (l legacyMCPStatus) Status() map[string]integrations.MCPStatus {
-	out := map[string]integrations.MCPStatus{}
-	if l.a.engine == nil {
-		return out
-	}
-	mgr := l.a.engine.MCP()
-	if mgr == nil {
-		return out
-	}
-	for _, status := range mgr.Status() {
-		out[status.Name] = integrations.MCPStatus{
-			Connected: status.Connected, Tools: status.Tools, Error: status.Error,
-			UpdatedAt: status.UpdatedAt,
-		}
-	}
-	return out
-}
-
-// mcpServersChanged mirrors the new server table to the legacy engine while
-// both run. The new agent runtime gets MCP through plugin/mcp in P5.
-func (a *App) mcpServersChanged(servers []integrations.MCPServer) {
-	cfgs := make([]map[string]any, 0, len(servers))
-	for _, server := range servers {
-		if !server.Enabled {
-			continue
-		}
-		cfgs = append(cfgs, map[string]any{
-			"name": server.Name, "command": server.Command, "args": server.Args,
-			"env": server.Env, "enabled": true,
-		})
-	}
-	data, err := json.Marshal(cfgs)
-	if err != nil {
-		return
-	}
-	_ = a.store.SetSetting("mcp.servers", string(data))
-	if a.engine != nil {
-		go func() {
-			_ = a.engine.ConnectMCP(context.Background())
-		}()
-	}
-}
 
 // integrationsNewPage renders one integrations settings page.
 func (a *App) integrationsNewPage(c *ui.Context, section string) {

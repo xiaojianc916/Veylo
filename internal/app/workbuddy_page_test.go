@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"image/png"
 	"io"
@@ -13,14 +14,16 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/domain"
-	"poietica/internal/store"
+	"poietica/internal/base/db"
+	"poietica/internal/features/models"
 	"poietica/internal/workbuddy"
 )
 
 func TestWorkBuddyPageRendersAccountsAndProxy(t *testing.T) {
 	dir := t.TempDir()
-	st, err := store.Open(filepath.Join(dir, "poietica.db"))
+	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
+		Path: filepath.Join(dir, "poietica.db"), Migrations: workbuddy.Migrations(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,12 +56,16 @@ func TestWorkBuddyPageRendersAccountsAndProxy(t *testing.T) {
 		},
 	}
 	raw, _ := json.Marshal(accounts)
-	_ = st.SetPluginValue(workbuddy.PluginID, "accounts", string(raw))
-	_ = st.SetPluginValue(workbuddy.PluginID, "proxy_enabled", "1")
-	_ = st.SetPluginValue(workbuddy.PluginID, "auto_checkin", "1")
-	_ = st.SetPluginValue(workbuddy.PluginID, "preferred_account_id", "a2")
-	_ = st.SetPluginValue(workbuddy.PluginID, "provider_registered", "1")
-	_ = st.Close()
+	for key, value := range map[string]string{
+		"accounts": string(raw), "proxy_enabled": "1", "auto_checkin": "1",
+		"preferred_account_id": "a2", "provider_registered": "1",
+	} {
+		if _, err := h.DB.Write().ExecContext(context.Background(),
+			`INSERT INTO workbuddy_state (key, value) VALUES (?, ?)`, key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = h.Close()
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	a, err := New(Options{DataDir: dir, Version: "test", Logger: logger})
@@ -91,7 +98,7 @@ func TestWorkBuddyPageRendersAccountsAndProxy(t *testing.T) {
 
 func TestRegisterWorkBuddyModels(t *testing.T) {
 	a := newTestApp(t)
-	active := a.activeProfile.ID
+	active := a.modelActiveID
 	base := "http://127.0.0.1:5000/p/secret/v1"
 	if err := a.registerWorkBuddyModels(base, []workbuddy.Model{
 		{ID: "glm-5.3", Name: "GLM-5.3"},
@@ -99,9 +106,9 @@ func TestRegisterWorkBuddyModels(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	a.ReloadProfiles()
-	var wb []domain.Profile
-	for _, p := range a.profiles {
+	a.reloadModels()
+	var wb []models.Profile
+	for _, p := range a.modelProfiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			wb = append(wb, p)
 		}
@@ -109,11 +116,17 @@ func TestRegisterWorkBuddyModels(t *testing.T) {
 	if len(wb) != 2 || len(a.wbTrackedProfiles()) != 2 {
 		t.Fatalf("profiles = %+v tracked=%v", wb, a.wbTrackedProfiles())
 	}
-	if wb[0].BaseURL != base || wb[0].Kind != domain.ProfileOpenAI || wb[0].Model != "glm-5.3" {
-		t.Fatalf("profile = %+v", wb[0])
+	found := false
+	for _, profile := range wb {
+		if profile.Model == "glm-5.3" && profile.BaseURL == base && profile.Family == "openai-chat" {
+			found = true
+		}
 	}
-	if a.activeProfile.ID != active {
-		t.Fatalf("registration changed the active profile: %s -> %s", active, a.activeProfile.ID)
+	if !found {
+		t.Fatalf("profiles = %+v", wb)
+	}
+	if a.modelActiveID != active {
+		t.Fatalf("registration changed the active profile: %s -> %s", active, a.modelActiveID)
 	}
 
 	// A second start updates the same rows instead of adding a duplicate set.
@@ -121,9 +134,9 @@ func TestRegisterWorkBuddyModels(t *testing.T) {
 	if err := a.registerWorkBuddyModels(next, []workbuddy.Model{{ID: "glm-5.3", Name: "GLM-5.3"}}); err != nil {
 		t.Fatal(err)
 	}
-	a.ReloadProfiles()
+	a.reloadModels()
 	wb = nil
-	for _, p := range a.profiles {
+	for _, p := range a.modelProfiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			wb = append(wb, p)
 		}
@@ -135,8 +148,8 @@ func TestRegisterWorkBuddyModels(t *testing.T) {
 	if err := a.removeWorkBuddyModels(); err != nil {
 		t.Fatal(err)
 	}
-	a.ReloadProfiles()
-	for _, p := range a.profiles {
+	a.reloadModels()
+	for _, p := range a.modelProfiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			t.Fatalf("profile left after remove: %+v", p)
 		}

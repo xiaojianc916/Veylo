@@ -2,14 +2,16 @@ package workbuddy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"poietica/internal/store"
+	"poietica/internal/base/db"
 )
 
 func TestUsageOfSplitsPlanAndExtra(t *testing.T) {
@@ -272,12 +274,14 @@ func TestProxyHealthAndModels(t *testing.T) {
 }
 
 func TestServiceSnapshotAndEnabled(t *testing.T) {
-	st, err := store.Open(t.TempDir() + "/test.db")
+	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
+		Path: filepath.Join(t.TempDir(), "test.db"), Migrations: Migrations(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
-	svc := New(Deps{Store: st})
+	defer h.Close()
+	svc := New(Deps{DB: h.DB})
 	defer svc.Stop()
 	snap := svc.Snapshot()
 	if snap.Proxy.ProviderState != "missing" || !snap.Proxy.Enabled {

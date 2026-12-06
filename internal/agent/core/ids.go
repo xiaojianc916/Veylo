@@ -7,7 +7,7 @@
 // desktop app; everything above depends on it, never the other way around.
 package core
 
-import "poietica/internal/domain"
+import "poietica/internal/kit/id"
 
 // SessionID identifies one conversation. It is a thread id in Poietica's
 // terms, but the runtime uses the ZCode name so the mapping stays obvious.
@@ -27,23 +27,23 @@ type TraceID string
 type ToolCallID string
 
 // NewSessionID returns a new session id.
-func NewSessionID() SessionID { return SessionID(domain.NewID("sess")) }
+func NewSessionID() SessionID { return SessionID(id.New()) }
 
 // NewTurnID returns a new turn id.
-func NewTurnID() TurnID { return TurnID(domain.NewID("turn")) }
+func NewTurnID() TurnID { return TurnID(id.New()) }
 
 // NewEventID returns a new event id.
-func NewEventID() EventID { return EventID(domain.NewID("ev")) }
+func NewEventID() EventID { return EventID(id.New()) }
 
 // NewTraceID returns a new trace id.
-func NewTraceID() TraceID { return TraceID(domain.NewID("trace")) }
+func NewTraceID() TraceID { return TraceID(id.New()) }
 
 // NewToolCallID returns a new tool call id.
-func NewToolCallID() ToolCallID { return ToolCallID(domain.NewID("call")) }
+func NewToolCallID() ToolCallID { return ToolCallID(id.New()) }
 
 // NewID returns a prefixed id for auxiliary records (checkpoints, rules,
 // background tasks) that are not one of the branded runtime ids.
-func NewID(prefix string) string { return domain.NewID(prefix) }
+func NewID(prefix string) string { return prefix + "_" + string(id.New()) }
 
 // S converts the branded session id to a plain string.
 func (id SessionID) S() string { return string(id) }

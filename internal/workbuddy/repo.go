@@ -1,17 +1,18 @@
 package workbuddy
 
 import (
+	"context"
 	"encoding/json"
 	"sync"
 
-	"poietica/internal/store"
+	"poietica/internal/base/db"
 )
 
-// repo keeps everything under the plugin's own plugin_state namespace, the
-// same isolation runtime plugins get. Accounts are one JSON array: a few
-// rows, written on every mutation, and never touched by another feature.
+// repo keeps everything in the service's own table. Accounts are one JSON
+// array: a few rows, written on every mutation, and never touched by another
+// feature.
 type repo struct {
-	st *store.Store
+	db *db.DB
 	mu sync.Mutex
 }
 
@@ -25,9 +26,7 @@ const (
 )
 
 func (r *repo) accounts() []Account {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	raw, _ := r.st.PluginValue(PluginID, keyAccounts)
+	raw := r.value(keyAccounts)
 	if raw == "" {
 		return nil
 	}
@@ -39,26 +38,35 @@ func (r *repo) accounts() []Account {
 }
 
 func (r *repo) save(accounts []Account) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	raw, err := json.Marshal(accounts)
 	if err != nil {
 		return err
 	}
-	return r.st.SetPluginValue(PluginID, keyAccounts, string(raw))
+	return r.set(keyAccounts, string(raw))
 }
 
-func (r *repo) setting(key string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	v, _ := r.st.PluginValue(PluginID, key)
-	return v
-}
+func (r *repo) setting(key string) string { return r.value(key) }
 
 func (r *repo) setSetting(key, value string) {
+	_ = r.set(key, value)
+}
+
+func (r *repo) value(key string) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	_ = r.st.SetPluginValue(PluginID, key, value)
+	var value string
+	_ = r.db.Read().QueryRowContext(context.Background(),
+		`SELECT value FROM workbuddy_state WHERE key = ?`, key).Scan(&value)
+	return value
+}
+
+func (r *repo) set(key, value string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.Write().ExecContext(context.Background(),
+		`INSERT INTO workbuddy_state (key, value) VALUES (?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return db.Classify(err)
 }
 
 func (r *repo) profileIDs() []string {

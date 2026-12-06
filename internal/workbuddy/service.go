@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/store"
+	"poietica/internal/base/db"
 )
 
 const (
@@ -42,7 +42,7 @@ var beijing = time.FixedZone("CST", 8*3600)
 
 // Deps wires a service to its host.
 type Deps struct {
-	Store  *store.Store
+	DB     *db.DB
 	Logger *slog.Logger
 	Now    func() int64
 	// EmitChanged is called after any change the settings page should see.
@@ -111,7 +111,7 @@ func New(deps Deps) *Service {
 	if deps.Now == nil {
 		deps.Now = nowMillis
 	}
-	r := &repo{st: deps.Store}
+	r := &repo{db: deps.DB}
 	s := &Service{
 		deps: deps, repo: r, client: newClient(), salt: randomHex(16), log: deps.Logger,
 		accounts:       r.accounts(),
@@ -1305,3 +1305,9 @@ func boolSetting(on bool) string {
 
 // String names the plugin in logs.
 func (s *Service) String() string { return PluginID }
+
+// ProfileIDs returns the model profile IDs the proxy registered last time.
+func (s *Service) ProfileIDs() []string { return s.repo.profileIDs() }
+
+// SetProfileIDs records the model profile IDs the proxy registered.
+func (s *Service) SetProfileIDs(ids []string) { s.repo.setProfileIDs(ids) }

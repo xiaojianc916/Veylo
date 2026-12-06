@@ -16,9 +16,10 @@ import (
 	"poietica/internal/agent/llm"
 	"poietica/internal/base/bus"
 	"poietica/internal/contract"
-	"poietica/internal/domain"
 	"poietica/internal/features/automation"
+	"poietica/internal/features/models"
 	"poietica/internal/features/preferences"
+	"poietica/internal/kit/id"
 )
 
 // scriptedStream is a fake model response.
@@ -116,10 +117,10 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
-	// The sidebar lists the thread under the new-engine section.
+	// The sidebar lists the thread under its workspace.
 	a.router.Push("/")
 	tt = ui.NewTester(a.View(), 1200, 800)
-	if !tt.HasText("新引擎会话") || !tt.HasText("hello new engine") {
+	if !tt.HasText("hello new engine") {
 		t.Fatalf("sidebar texts = %q", tt.Texts())
 	}
 }
@@ -137,37 +138,37 @@ func messageText(m core.Message) string {
 func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
 	a := newTestApp(t)
 	// Add a second profile with a key so the models module can build it.
-	p, err := a.store.CreateProfile(domain.Profile{
-		Name: "Second", Kind: domain.ProfileOpenAI, Model: "second-model", APIKey: "second-key-value",
-	})
-	if err != nil {
-		t.Fatalf("CreateProfile: %v", err)
+	profile := models.Profile{
+		ID: string(id.New()), Name: "Second", Family: "openai-chat", BaseURL: "https://example.com/v1",
+		Model: "second-model", ContextWindow: 128000, MaxOutput: 4096, Temperature: 0.7,
 	}
-	a.ReloadProfiles()
-	if err := a.models.SyncLegacy(context.Background()); err != nil {
-		t.Fatalf("SyncLegacy: %v", err)
+	if err := a.models.Save(context.Background(), profile); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := a.models.SetAPIKey(context.Background(), profile.ID, "sk-test"); err != nil {
+		t.Fatalf("SetAPIKey: %v", err)
 	}
 	a.reloadModels()
 	if len(a.modelProfiles) < 2 {
 		t.Fatalf("profiles = %d", len(a.modelProfiles))
 	}
-	a.selectModel(p.ID)
+	a.selectModel(profile.ID)
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.modelActiveID == p.ID {
+		if a.modelActiveID == profile.ID {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.modelActiveID != p.ID {
-		t.Fatalf("active = %q, want %q", a.modelActiveID, p.ID)
+	if a.modelActiveID != profile.ID {
+		t.Fatalf("active = %q, want %q", a.modelActiveID, profile.ID)
 	}
 	active, err := a.models.Active(context.Background())
-	if err != nil || active.ID != p.ID {
+	if err != nil || active.ID != profile.ID {
 		t.Fatalf("models.Active = %+v, %v", active, err)
 	}
-	if _, _, err := a.models.Provider(context.Background(), p.ID); err != nil {
+	if _, _, err := a.models.Provider(context.Background(), profile.ID); err != nil {
 		t.Fatalf("provider for the picked model: %v", err)
 	}
 }
@@ -222,11 +223,11 @@ func TestMigratedSettingsPages(t *testing.T) {
 	if !tt.HasText("关于") || !tt.HasText("MyGo Native UI") {
 		t.Fatalf("about texts = %q", tt.Texts())
 	}
-	// Unmigrated sections still use the legacy settings page.
+	// Providers now comes from the models module.
 	a.router.Push("/settings/providers")
 	tt.Frame()
-	if !tt.HasText("模型设置") {
-		t.Fatalf("legacy providers page missing: %q", tt.Texts())
+	if !tt.HasText("配置模型端点") || !tt.HasText("添加模型") {
+		t.Fatalf("providers page missing: %q", tt.Texts())
 	}
 }
 

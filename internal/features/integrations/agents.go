@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"poietica/internal/agent/subagent"
 )
 
 // AgentDefinition is one subagent type: the built-ins plus Markdown files from
@@ -31,20 +29,8 @@ type AgentDefinition struct {
 // A later definition with the same name replaces the earlier one.
 func (m *Module) ListAgents(workspace string) []AgentDefinition {
 	seen := map[string]AgentDefinition{}
-	for _, def := range subagent.NewRegistry().List() {
-		seen[def.AgentType] = AgentDefinition{
-			Name:         def.AgentType,
-			Description:  def.WhenToUse,
-			SystemPrompt: def.SystemPrompt,
-			Source:       "built-in",
-			Model:        def.ModelRole,
-			Mode:         def.PermissionMode,
-			Tools:        def.Tools,
-			Disallowed:   def.DisallowedTools,
-			MaxSteps:     def.MaxTurns,
-			ReadOnly:     def.ReadOnly,
-			Background:   def.Background,
-		}
+	for _, def := range builtinAgents() {
+		seen[def.Name] = def
 	}
 	for _, root := range m.agentRoots(workspace) {
 		for _, def := range loadAgentRoot(root.path, root.source) {
@@ -136,5 +122,33 @@ func parseAgent(raw, path, fallback, source string) AgentDefinition {
 		MaxSteps:     maxSteps,
 		ReadOnly:     fm.bool("read_only") || fm.bool("readonly"),
 		Background:   fm.bool("background"),
+	}
+}
+
+// builtinAgents returns the definitions compiled into the binary.
+func builtinAgents() []AgentDefinition {
+	return []AgentDefinition{
+		{
+			Name:        "Explore",
+			Description: "Read-only codebase investigation: locate files, trace call paths, and report findings with paths and line numbers.",
+			SystemPrompt: "You are a read-only research subagent. Investigate the workspace with read-only tools, then report findings concisely with file paths and line numbers. " +
+				"Do not ask questions and do not modify files. If something is not found, say so plainly.",
+			Source:   "built-in",
+			Model:    "subagent",
+			Tools:    []string{"read_file", "list_directory", "search_files", "git_status", "git_diff", "run_command"},
+			MaxSteps: 10,
+			ReadOnly: true,
+		},
+		{
+			Name:        "general-purpose",
+			Description: "Delegate a self-contained task that needs reading, searching, and possibly editing the workspace.",
+			SystemPrompt: "You are a delegated coding subagent. Complete the task you were given, using the available tools. " +
+				"Report what you did and what remains, with concrete paths. Do not spawn another subagent and do not ask the user questions.",
+			Source:     "built-in",
+			Model:      "subagent",
+			Tools:      []string{"*"},
+			Disallowed: []string{"agent_task", "ask_user", "submit_plan"},
+			MaxSteps:   30,
+		},
 	}
 }

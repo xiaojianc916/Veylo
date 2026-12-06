@@ -5,7 +5,7 @@ package app
 // account rows, credit line, proxy rows and login dialog.
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -13,7 +13,8 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/domain"
+	modelsmod "poietica/internal/features/models"
+	"poietica/internal/kit/id"
 	"poietica/internal/workbuddy"
 )
 
@@ -41,7 +42,7 @@ func (a *App) workbuddyLoginEvent(ev workbuddy.LoginEvent) {
 				a.wbLogin = nil
 				a.wbLoginOpen = false
 			}
-			a.ReloadProfiles()
+			a.reloadModels()
 		case workbuddy.LoginFailed:
 			if a.wbLogin != nil && a.wbLogin.ID == ev.LoginID {
 				a.wbLogin.State = "failed"
@@ -55,94 +56,78 @@ func (a *App) workbuddyLoginEvent(ev workbuddy.LoginEvent) {
 // ---- model list registration ---------------------------------------------------
 
 func (a *App) wbTrackedProfiles() []string {
-	raw, _ := a.store.PluginValue(workbuddy.PluginID, wbProfilesKey)
-	if raw == "" {
+	if a.workbuddy == nil {
 		return nil
 	}
-	var ids []string
-	if json.Unmarshal([]byte(raw), &ids) != nil {
-		return nil
-	}
-	return ids
+	return a.workbuddy.ProfileIDs()
 }
 
 func (a *App) setWbTrackedProfiles(ids []string) {
-	raw, _ := json.Marshal(ids)
-	_ = a.store.SetPluginValue(workbuddy.PluginID, wbProfilesKey, string(raw))
+	if a.workbuddy != nil {
+		a.workbuddy.SetProfileIDs(ids)
+	}
 }
 
 // registerWorkBuddyModels makes one profile per WorkBuddy chat model. The
-// profiles point at the proxy's current port and secret, which change on every
+// profiles point at the proxy's current port and key, which change on every
 // start; tracking their IDs is what lets the next start update them rather
 // than create a second set.
 func (a *App) registerWorkBuddyModels(baseURL string, models []workbuddy.Model) error {
+	if a.models == nil {
+		return nil
+	}
+	ctx := context.Background()
 	tracked := a.wbTrackedProfiles()
 	trackedSet := map[string]bool{}
-	profiles, err := a.store.ListProfiles()
-	if err != nil {
-		return err
-	}
-	byID := map[string]domain.Profile{}
-	takenNames := map[string]bool{}
-	for _, p := range profiles {
-		byID[p.ID] = p
-	}
 	for _, id := range tracked {
 		trackedSet[id] = true
 	}
-	for _, p := range profiles {
-		if !trackedSet[p.ID] {
-			takenNames[p.Name] = true
+	profiles, err := a.models.Profiles(ctx)
+	if err != nil {
+		return err
+	}
+	byID := map[string]modelsmod.Profile{}
+	byModel := map[string]modelsmod.Profile{}
+	takenNames := map[string]bool{}
+	for _, profile := range profiles {
+		byID[profile.ID] = profile
+		if !trackedSet[profile.ID] {
+			takenNames[profile.Name] = true
 		}
 	}
-	byModel := map[string]domain.Profile{}
 	for _, id := range tracked {
-		if p, ok := byID[id]; ok {
-			byModel[p.Model] = p
+		if profile, ok := byID[id]; ok {
+			byModel[profile.Model] = profile
 		}
 	}
 	var next []string
-	for _, m := range models {
-		name := "WorkBuddy · " + m.Name
+	for _, model := range models {
+		name := "WorkBuddy · " + model.Name
 		if takenNames[name] {
-			name = name + " (" + m.ID + ")"
+			name = name + " (" + model.ID + ")"
 		}
-		existing, ok := byModel[m.ID]
-		if ok {
-			existing.Name = name
-			existing.Kind = domain.ProfileOpenAI
-			existing.BaseURL = baseURL
-			existing.Model = m.ID
-			existing.APIKey = "workbuddy"
-			existing.Efforts = append([]string(nil), m.Efforts...)
-			existing.DefaultEffort = m.DefaultEffort
-			if existing.MaxTokens <= 0 {
-				existing.MaxTokens = 8192
-			}
-			if existing.Temperature == 0 {
-				existing.Temperature = 0.7
-			}
-			if err := a.store.UpdateProfile(existing); err == nil {
-				next = append(next, existing.ID)
-				takenNames[name] = true
-				continue
-			}
+		existing, ok := byModel[model.ID]
+		if !ok {
+			existing = modelsmod.Profile{ID: string(id.New()), Family: "openai-chat", ContextWindow: 128000}
 		}
-		created, err := a.store.CreateProfile(domain.Profile{
-			Name:          name,
-			Kind:          domain.ProfileOpenAI,
-			BaseURL:       baseURL,
-			Model:         m.ID,
-			APIKey:        "workbuddy",
-			MaxTokens:     8192,
-			Temperature:   0.7,
-			Efforts:       append([]string(nil), m.Efforts...),
-			DefaultEffort: m.DefaultEffort,
-		})
-		if err != nil {
+		existing.Name = name
+		existing.Family = "openai-chat"
+		existing.BaseURL = baseURL
+		existing.Model = model.ID
+		existing.MaxOutput = 8192
+		if existing.Temperature == 0 {
+			existing.Temperature = 0.7
+		}
+		existing.Caps.ReasoningLevels = append([]string(nil), model.Efforts...)
+		existing.ReasoningLevels = append([]string(nil), model.Efforts...)
+		existing.DefaultReasoning = model.DefaultEffort
+		if err := a.models.Save(ctx, existing); err != nil {
 			return err
 		}
-		next = append(next, created.ID)
+		if err := a.models.SetAPIKey(ctx, existing.ID, "workbuddy"); err != nil {
+			return err
+		}
+		next = append(next, existing.ID)
 		takenNames[name] = true
 	}
 	for _, id := range tracked {
@@ -154,19 +139,24 @@ func (a *App) registerWorkBuddyModels(baseURL string, models []workbuddy.Model) 
 			}
 		}
 		if !keep {
-			_ = a.store.DeleteProfile(id)
+			_ = a.models.Delete(ctx, id)
 		}
 	}
 	a.setWbTrackedProfiles(next)
+	a.reloadModels()
 	return nil
 }
 
 // removeWorkBuddyModels deletes the profiles the proxy registered.
 func (a *App) removeWorkBuddyModels() error {
+	if a.models == nil {
+		return nil
+	}
 	for _, id := range a.wbTrackedProfiles() {
-		_ = a.store.DeleteProfile(id)
+		_ = a.models.Delete(context.Background(), id)
 	}
 	a.setWbTrackedProfiles(nil)
+	a.reloadModels()
 	return nil
 }
 
@@ -492,7 +482,7 @@ func (a *App) wbRun(key string, fn func() error) {
 			if err != nil {
 				a.wbError = err.Error()
 			}
-			a.ReloadProfiles()
+			a.reloadModels()
 			a.invalidate()
 		})
 	}()

@@ -27,3 +27,12 @@ func setMenu(a *App) {
 		}},
 	}))
 }
+
+// GoHome opens the new-conversation surface.
+func (a *App) GoHome() { a.router.Push("/") }
+
+// OpenPalette opens the command palette.
+func (a *App) OpenPalette() { a.palette.Open = true }
+
+// OpenSettings opens the first settings page.
+func (a *App) OpenSettings() { a.router.Push("/settings/general") }

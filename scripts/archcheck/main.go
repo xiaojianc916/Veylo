@@ -362,6 +362,10 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if strings.HasPrefix(imp, featureRoot(pkg)) {
 			return true, ""
 		}
+		// A feature's own subpackage may import its parent module.
+		if imp == strings.TrimSuffix(featureRoot(pkg), "/") {
+			return true, ""
+		}
 		if hasPrefix(imp, m+"/internal/agent", m+"/internal/plugin/host", m+"/internal/plugin/manifest",
 			m+"/internal/plugin/mcp", m+"/internal/plugin/grant", m+"/internal/workbench",
 			m+"/internal/ui", m+"/internal/base", m+"/internal/contract", m+"/internal/locales",

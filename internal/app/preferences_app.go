@@ -11,14 +11,6 @@ import (
 	"poietica/internal/ui/theme"
 )
 
-// legacyPreferences adapts the old settings table for the one-time import.
-type legacyPreferences struct{ a *App }
-
-// LegacySetting implements preferences.LegacySettings.
-func (l legacyPreferences) LegacySetting(key string) (string, bool) {
-	return l.a.store.GetSetting(key)
-}
-
 // preferencesChanged applies a setting the moment it is saved.
 func (a *App) preferencesChanged(key string) {
 	switch {
@@ -50,15 +42,15 @@ func (a *App) prefString(key, legacyKey, def string) string {
 			return v
 		}
 	}
-	if v, ok := a.store.GetSetting(legacyKey); ok {
-		return v
-	}
 	return def
 }
 
 // renderSettingsPage draws a migrated settings page. It reports false for a
 // section this build has not migrated, so the caller can use the legacy page.
 func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
+	if a.renderModelsSettingsPage(c, section) {
+		return true
+	}
 	if a.renderIntegrationsPage(c, section) {
 		return true
 	}

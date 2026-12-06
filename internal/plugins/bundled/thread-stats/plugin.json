@@ -1,9 +1,0 @@
-{
-  "id": "thread-stats",
-  "name": "Thread Stats",
-  "version": "1.0.0",
-  "description": "Reads threads through the host API and contributes a panel and a command.",
-  "author": "Poietica",
-  "entry": "main.js",
-  "permissions": ["threads:read", "ui:panel", "ui:commands"]
-}
