@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "body": { "type": "string" }
+  },
+  "required": ["name", "body"],
+  "additionalProperties": false
+}

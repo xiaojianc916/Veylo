@@ -1,8 +1,11 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
+	"veylo/internal/locales"
 )
 
 // commandPalette builds the command palette and its static/plugin commands.
@@ -37,36 +40,41 @@ func (a *App) commandPalette(c *ui.Context) {
 
 func (a *App) commandItems() []command.Item {
 	items := []command.Item{
-		{ID: "new", Title: "新建对话", Detail: "开始一段新对话", Keywords: "create chat", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
-		{ID: "settings", Title: "设置", Detail: "通用偏好", Keywords: "preferences"},
-		{ID: "providers", Title: "模型", Detail: "模型与 API Key", Keywords: "model api key openai anthropic"},
-		{ID: "agent", Title: "Veylo 设置", Detail: "循环、上下文与工具", Keywords: "permissions tools context"},
-		{ID: "plugins", Title: "插件", Detail: "运行时扩展", Keywords: "extensions javascript"},
-		{ID: "usage", Title: "用量", Detail: "Token 统计", Keywords: "tokens cost"},
-		{ID: "proxy", Title: "反向代理", Detail: "账号与本地反代", Keywords: "proxy reverse"},
-		{ID: "automations", Title: "自动化", Detail: "定时任务", Keywords: "schedule cron"},
-		{ID: "new-automation", Title: "新建自动化", Keywords: "schedule cron"},
-		{ID: "workspace", Title: "工作区", Detail: "文件、预览与 Git", Keywords: "files tree project"},
-		{ID: "review", Title: "代码审查", Detail: "Git 状态与差异", Keywords: "git diff status"},
-		{ID: "terminal", Title: "命令运行器", Detail: "运行一条 shell 命令", Keywords: "shell terminal"},
-		{ID: "folder", Title: "打开数据目录", Keywords: "storage database"},
-		{ID: "plugins-folder", Title: "打开插件目录", Keywords: "extensions folder"},
-		{ID: "choose-workspace", Title: "选择工作区…", Keywords: "folder cwd project"},
-		{ID: "toggle-dock", Title: "切换辅助面板", Detail: "会话右侧的辅助面板", Keywords: "dock panel side auxiliary"},
+		{ID: "new", Title: locales.WbNewChat(), Detail: locales.WbCmdNewDetail(), Keywords: "create chat", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
+		{ID: "settings", Title: locales.WbSettings(), Detail: locales.WbCmdSettingsDetail(), Keywords: "preferences"},
+		{ID: "providers", Title: locales.WbNavProviders(), Detail: locales.WbCmdProvidersDetail(), Keywords: "model api key openai anthropic"},
+		{ID: "agent", Title: locales.WbCmdAgentTitle(), Detail: locales.WbCmdAgentDetail(), Keywords: "permissions tools context"},
+		{ID: "plugins", Title: locales.WbPlugins(), Detail: locales.WbCmdPluginsDetail(), Keywords: "extensions javascript"},
+		{ID: "usage", Title: locales.WbNavUsage(), Detail: locales.WbCmdUsageDetail(), Keywords: "tokens cost"},
+		{ID: "proxy", Title: locales.WbNavProxy(), Detail: locales.WbCmdProxyDetail(), Keywords: "proxy reverse"},
+		{ID: "automations", Title: locales.WbAutomations(), Detail: locales.WbCmdAutomationsDetail(), Keywords: "schedule cron"},
+		{ID: "new-automation", Title: locales.AutoNew(), Keywords: "schedule cron"},
+		{ID: "workspace", Title: locales.WbWorkspace(), Detail: locales.WbCmdWorkspaceDetail(), Keywords: "files tree project"},
+		{ID: "review", Title: locales.WbReview(), Detail: locales.WbCmdReviewDetail(), Keywords: "git diff status"},
+		{ID: "terminal", Title: locales.WbTerminal(), Detail: locales.WbCmdTerminalDetail(), Keywords: "shell terminal"},
+		{ID: "folder", Title: locales.WbCmdOpenData(), Keywords: "storage database"},
+		{ID: "plugins-folder", Title: locales.WbCmdOpenPlugins(), Keywords: "extensions folder"},
+		{ID: "choose-workspace", Title: locales.WbCmdChooseWorkspace(), Keywords: "folder cwd project"},
+		{ID: "toggle-dock", Title: locales.WbCmdToggleDock(), Detail: locales.WbCmdToggleDockDetail(), Keywords: "dock panel side auxiliary"},
 	}
+	items = append(items, a.pluginCommandItems()...)
 	if a.chatThreadID != "" {
 		if a.chatView.Projection.Running {
-			items = append(items, command.Item{ID: "stop", Title: "停止当前运行", Keywords: "cancel abort"})
+			items = append(items, command.Item{ID: "stop", Title: locales.WbCmdStop(), Keywords: "cancel abort"})
 		}
 		items = append(items,
-			command.Item{ID: "rename", Title: "重命名当前对话…", Keywords: "title"},
-			command.Item{ID: "export", Title: "导出当前对话为 Markdown…", Keywords: "save file"},
+			command.Item{ID: "rename", Title: locales.WbCmdRename(), Keywords: "title"},
+			command.Item{ID: "export", Title: locales.WbCmdExport(), Keywords: "save file"},
 		)
 	}
 	return items
 }
 
 func (a *App) runCommand(id string) {
+	if strings.HasPrefix(id, "plugin:") {
+		a.runPluginCommand(id)
+		return
+	}
 	switch id {
 	case "new":
 		a.router.Push("/")

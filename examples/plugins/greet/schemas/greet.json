@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Who to greet" }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

@@ -1,0 +1,26 @@
+{
+  "id": "example.snippets",
+  "name": "Snippets",
+  "version": "1.0.0",
+  "description": "Save short snippets in a dock panel, stored with the plugin's key-value store",
+  "author": "Veylo examples",
+  "engines": { "veylo": ">=2.0", "api": 1 },
+  "main": "plugin.wasm",
+  "permissions": ["agent:tools", "storage", "ui:panel"],
+  "contributes": {
+    "tools": [{
+      "name": "save_snippet",
+      "description": "Save a snippet under a name",
+      "effects": ["write"],
+      "schema": "schemas/save_snippet.json"
+    }],
+    "slots": [{
+      "slot": "shell.dock.panel",
+      "id": "example.snippets.panel",
+      "title": "Snippets"
+    }],
+    "settings": {
+      "example.snippets.limit": { "type": "int", "default": 20, "title": "Snippets kept" }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"veylo/internal/locales"
 	"veylo/internal/ui/comp"
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
@@ -94,11 +95,11 @@ func (m *Model) Page(c *ui.Context) {
 		if !m.Trusted {
 			ui.Row(c).Padding(0, t.Space.Px16, t.Space.Px8, t.Space.Px16).Children(func() {
 				pattern.Banner(c, pattern.BannerProps{
-					Title: "工作区尚未受信任",
-					Text:  "可以浏览和审查文件；运行命令需要先信任这个文件夹。",
+					Title: locales.WsUntrustedTitle(),
+					Text:  locales.WsUntrustedBody(),
 					Tone:  comp.RoleWarning,
 					Action: func() {
-						btn := comp.Button(c, comp.ButtonProps{Label: "信任并允许运行", Variant: comp.Primary, Size: comp.SizeSM})
+						btn := comp.Button(c, comp.ButtonProps{Label: locales.WsTrust(), Variant: comp.Primary, Size: comp.SizeSM})
 						if btn.Clicked() && m.OnTrust != nil {
 							m.OnTrust(true)
 						}
@@ -108,13 +109,13 @@ func (m *Model) Page(c *ui.Context) {
 		}
 		if m.Error != "" {
 			ui.Row(c).Padding(0, t.Space.Px16, t.Space.Px8, t.Space.Px16).Children(func() {
-				pattern.Banner(c, pattern.BannerProps{Title: "工作区错误", Text: m.Error, Tone: comp.RoleDanger})
+				pattern.Banner(c, pattern.BannerProps{Title: locales.WsErrorTitle(), Text: m.Error, Tone: comp.RoleDanger})
 			})
 		}
 		if m.Root == "" {
 			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Folder, Title: "还没有选择工作区",
-				Description: "在设置中选择默认工作区，或从新对话打开一个项目。",
+				Icon: icon.Folder, Title: locales.WsNoWorkspaceTitle(),
+				Description: locales.WsNoWorkspaceBody(),
 			})
 			return
 		}
@@ -144,7 +145,7 @@ func (m *Model) header(c *ui.Context) {
 			comp.Badge(c, comp.BadgeProps{Label: m.Branch, Tone: comp.RoleNeutral})
 		}
 		if m.Trusted {
-			comp.Badge(c, comp.BadgeProps{Label: "已信任", Tone: comp.RoleSuccess})
+			comp.Badge(c, comp.BadgeProps{Label: locales.WsTrusted(), Tone: comp.RoleSuccess})
 		}
 		if m.OnRefresh != nil {
 			if refresh := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Refresh, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: "Refresh"}); refresh.Clicked() {
@@ -160,7 +161,7 @@ func (m *Model) tabs(c *ui.Context) {
 	row := ui.Row(c).Padding(0, t.Space.Px16).Gap(t.Space.Px4).Height(36).AlignItems(ui.Center).
 		Border(1, t.Color.Border.Subtle)
 	row.Children(func() {
-		for i, label := range []string{"文件", "审查", "终端"} {
+		for i, label := range []string{locales.WsFiles(), locales.WsReview(), locales.WsTerminal()} {
 			index := i
 			tab := ui.ButtonBase(c).Height(28).Padding(0, t.Space.Px12).Radius(t.Space.Px6)
 			if m.Tab == index {
@@ -187,7 +188,7 @@ func (m *Model) files(c *ui.Context) {
 			Background(t.Color.Bg.Surface).Border(t.Border.Default, t.Color.Border.Default).Clip()
 		tree.Children(func() {
 			ui.Row(c).Height(32).Padding(0, t.Space.Px12).AlignItems(ui.Center).Children(func() {
-				comp.Text(c, comp.TextProps{Text: "文件", Style: t.Text.Label, Color: t.Color.Fg.Muted})
+				comp.Text(c, comp.TextProps{Text: locales.WsFiles(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
 			})
 			ui.Scroll(c).Grow(1).Children(func() {
 				ui.Column(c).Padding(t.Space.Px4).Gap(t.Space.Px0).Children(func() {
@@ -199,24 +200,24 @@ func (m *Model) files(c *ui.Context) {
 			Background(t.Color.Bg.Surface).Border(t.Border.Default, t.Color.Border.Default).Clip()
 		preview.Children(func() {
 			ui.Row(c).Height(32).Padding(0, t.Space.Px12).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-				title := "选择一个文件"
+				title := locales.WsPickFile()
 				if m.Preview.Path != "" {
 					title = m.Preview.Path
 				}
 				comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: t.Color.Fg.Default}).Grow(1).MaxLines(1)
 				if m.Preview.Path != "" {
 					comp.Text(c, comp.TextProps{
-						Text:  fmt.Sprintf("%d 行 · %s", m.Preview.Lines, formatSize(m.Preview.Size)),
+						Text:  fmt.Sprintf("%d %s · %s", m.Preview.Lines, locales.WsLines(), formatSize(m.Preview.Size)),
 						Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 					})
 				}
 			})
 			if m.Preview.Path == "" {
-				pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.File, Title: "预览", Description: "从左侧选择文件。"})
+				pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.File, Title: locales.WsPreview(), Description: locales.WsPickFileHint()})
 				return
 			}
 			if m.Preview.Binary {
-				pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.File, Title: "二进制文件", Description: "此文件不显示文本预览。"})
+				pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.File, Title: locales.WsBinary(), Description: locales.WsBinaryHint()})
 				return
 			}
 			if m.PreviewText == nil {
@@ -227,7 +228,7 @@ func (m *Model) files(c *ui.Context) {
 				Background(t.Color.Bg.Surface).BorderWidth(0).Label("Preview")
 			_ = area
 			if m.Preview.Truncated {
-				comp.Text(c, comp.TextProps{Text: "预览已截断", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				comp.Text(c, comp.TextProps{Text: locales.WsPreviewTruncated(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			}
 		})
 	})
@@ -284,9 +285,9 @@ func (m *Model) review(c *ui.Context) {
 			Background(t.Color.Bg.Surface).Border(t.Border.Default, t.Color.Border.Default).Clip()
 		list.Children(func() {
 			ui.Row(c).Height(32).Padding(0, t.Space.Px12).AlignItems(ui.Center).Children(func() {
-				label := "未提交的改动"
+				label := locales.WsUncommitted()
 				if !m.IsGit {
-					label = "不是 Git 仓库"
+					label = locales.WsNotGit()
 				}
 				comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Label, Color: t.Color.Fg.Muted})
 			})
@@ -294,7 +295,7 @@ func (m *Model) review(c *ui.Context) {
 				ui.Column(c).Padding(t.Space.Px4).Children(func() {
 					if len(m.ReviewFiles) == 0 {
 						comp.Text(c, comp.TextProps{
-							Text: "没有未提交的改动。", Style: t.Text.Caption,
+							Text: locales.WsNoChanges(), Style: t.Text.Caption,
 							Color: t.Color.Fg.Subtle,
 						}).Padding(t.Space.Px8)
 						return
@@ -322,7 +323,7 @@ func (m *Model) review(c *ui.Context) {
 			Background(t.Color.Bg.Surface).Border(t.Border.Default, t.Color.Border.Default).Clip()
 		diffCard.Children(func() {
 			ui.Row(c).Height(32).Padding(0, t.Space.Px12).AlignItems(ui.Center).Children(func() {
-				title := "选择一个改动文件"
+				title := locales.WsPickChange()
 				if m.ReviewSelected >= 0 && m.ReviewSelected < len(m.ReviewFiles) {
 					title = m.ReviewFiles[m.ReviewSelected].Path
 				}
@@ -331,7 +332,7 @@ func (m *Model) review(c *ui.Context) {
 			ui.Scroll(c).Grow(1).Children(func() {
 				ui.Column(c).Padding(t.Space.Px8).Children(func() {
 					if m.Diff == "" {
-						comp.Text(c, comp.TextProps{Text: "选择文件查看 diff。", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+						comp.Text(c, comp.TextProps{Text: locales.WsPickChangeHint(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 						return
 					}
 					if strings.HasPrefix(m.Diff, "diff ") || strings.HasPrefix(m.Diff, "@@") {
@@ -372,24 +373,24 @@ func (m *Model) terminal(c *ui.Context) {
 				})
 			} else {
 				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: icon.Terminal, Title: "命令输出",
-					Description: "命令只执行一次；需要 Agent 看到或批准的操作请让 Agent 运行。",
+					Icon: icon.Terminal, Title: locales.WsCommandOutput(),
+					Description: locales.WsCommandHint(),
 				})
 			}
 			ui.Row(c).Padding(t.Space.Px8).Gap(t.Space.Px6).AlignItems(ui.Center).
 				Border(1, t.Color.Border.Subtle).Children(func() {
 				if m.Command != nil {
-					field := comp.Input(c, comp.InputProps{Value: m.Command, Placeholder: "输入命令…", A11yName: "Command"})
+					field := comp.Input(c, comp.InputProps{Value: m.Command, Placeholder: locales.WsCommandPlaceholder(), A11yName: locales.WsCommandLabel()})
 					_ = field
 				}
 				if m.Running {
 					comp.Spinner(c, comp.SpinnerProps{})
 				} else {
-					run := comp.Button(c, comp.ButtonProps{Label: "运行", Icon: icon.Play, Variant: comp.Primary, Size: comp.SizeSM, Disabled: !m.Trusted})
+					run := comp.Button(c, comp.ButtonProps{Label: locales.WsRun(), Icon: icon.Play, Variant: comp.Primary, Size: comp.SizeSM, Disabled: !m.Trusted})
 					if run.Clicked() && m.OnRun != nil && m.Command != nil {
 						m.OnRun(strings.TrimSpace(*m.Command))
 					}
-					if clear := comp.Button(c, comp.ButtonProps{Label: "清空", Icon: icon.Close, Variant: comp.Ghost, Size: comp.SizeSM}); clear.Clicked() && m.OnClear != nil {
+					if clear := comp.Button(c, comp.ButtonProps{Label: locales.WsClear(), Icon: icon.Close, Variant: comp.Ghost, Size: comp.SizeSM}); clear.Clicked() && m.OnClear != nil {
 						m.OnClear()
 					}
 				}

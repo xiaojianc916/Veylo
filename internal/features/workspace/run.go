@@ -18,6 +18,10 @@ type CommandResult struct {
 	Truncated bool
 }
 
+// ErrUntrusted is returned when a command runs in a folder the user has not
+// trusted. The view decides the wording.
+var ErrUntrusted = errs.Newf(errs.ErrDenied, "workspace: folder is not trusted")
+
 // RunCommand runs a command in a trusted workspace. An untrusted folder is
 // refused: its configuration has not been reviewed, so executing there could
 // run code the user never saw.
@@ -26,7 +30,7 @@ func (m *Module) RunCommand(ctx context.Context, ws Workspace, command string) (
 		return CommandResult{}, errs.Newf(errs.ErrInvalid, "empty command")
 	}
 	if !ws.Trusted {
-		return CommandResult{}, errs.Newf(errs.ErrDenied, "工作区尚未受信任，不能运行命令")
+		return CommandResult{}, ErrUntrusted
 	}
 	runCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()

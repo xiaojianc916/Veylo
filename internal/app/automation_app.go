@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -10,8 +11,35 @@ import (
 	"veylo/internal/contract"
 	"veylo/internal/features/automation"
 	automationview "veylo/internal/features/automation/view"
+	"veylo/internal/locales"
 	"veylo/internal/ui/theme"
 )
+
+// autoError maps a validation code onto the user's language. Other errors keep
+// their own text; only the module's refusals need a translation.
+func (a *App) autoError(err error) string {
+	var v *automation.ValidationError
+	if !errors.As(err, &v) {
+		return err.Error()
+	}
+	switch v.Code {
+	case automation.ErrTitle:
+		return locales.AutoErrTitle()
+	case automation.ErrPrompt:
+		return locales.AutoErrPrompt()
+	case automation.ErrWorkspace:
+		return locales.AutoErrWorkspace()
+	case automation.ErrSchedule:
+		return locales.AutoErrSchedule(v.Arg)
+	case automation.ErrInterval:
+		return locales.AutoErrInterval()
+	case automation.ErrMode:
+		return locales.AutoErrMode(v.Arg)
+	case automation.ErrTime:
+		return locales.AutoErrTime()
+	}
+	return err.Error()
+}
 
 // ensureAutomations loads the job list once.
 func (a *App) ensureAutomationsLoaded() {
@@ -33,7 +61,7 @@ func (a *App) reloadAutomations() {
 			a.autoLoading = false
 			a.autoLoaded = true
 			if err != nil {
-				a.autoView.Error = err.Error()
+				a.autoView.Error = a.autoError(err)
 				a.invalidate()
 				return
 			}
@@ -116,7 +144,7 @@ func (a *App) toggleAutomation(id string, enabled bool) {
 		err := a.autom.SetEnabled(context.Background(), id, enabled)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = err.Error()
+				a.autoView.Error = a.autoError(err)
 			}
 			a.reloadAutomations()
 			a.invalidate()
@@ -129,9 +157,9 @@ func (a *App) runAutomationNow(id string) {
 		thread, err := a.autom.RunNow(context.Background(), id)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = err.Error()
+				a.autoView.Error = a.autoError(err)
 			} else {
-				a.autoView.Message = "已在 " + string(thread) + " 中启动。"
+				a.autoView.Message = locales.WbJobStarted(string(thread))
 				a.reloadConvThreads()
 			}
 			a.reloadAutomations()
@@ -145,7 +173,7 @@ func (a *App) deleteAutomationJob(id string) {
 		err := a.autom.Delete(context.Background(), id)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = err.Error()
+				a.autoView.Error = a.autoError(err)
 			}
 			a.reloadAutomations()
 			a.invalidate()
@@ -179,12 +207,12 @@ func (a *App) saveAutomation(form automationview.Form) {
 		}
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = err.Error()
+				a.autoView.Error = a.autoError(err)
 				a.invalidate()
 				return
 			}
 			a.autoView.FormOpen = false
-			a.autoView.Message = "已保存“" + job.Title + "”。"
+			a.autoView.Message = locales.WbJobSaved(job.Title)
 			a.autoView.Error = ""
 			a.reloadAutomations()
 			a.invalidate()

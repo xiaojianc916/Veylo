@@ -74,6 +74,9 @@ func (m *Module) agentRoots(workspace string) []agentRoot {
 	for _, base := range workspaceRoots(workspace) {
 		out = append(out, agentRoot{path: filepath.Join(base, "agents"), source: "workspace"})
 	}
+	for _, root := range m.deps.ExtraAgentRoots {
+		out = append(out, agentRoot{path: root, source: "plugin"})
+	}
 	return out
 }
 

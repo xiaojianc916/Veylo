@@ -16,6 +16,7 @@ type pluginSource struct {
 	dir      string
 	enabled  map[string]bool
 	reloaded []string
+	approved []string
 	all      int
 }
 
@@ -30,6 +31,10 @@ func (p *pluginSource) Reload(id string) error {
 	return nil
 }
 func (p *pluginSource) ReloadAll() { p.all++ }
+func (p *pluginSource) Approve(ctx context.Context, id string) error {
+	p.approved = append(p.approved, id)
+	return nil
+}
 
 type statusSource struct {
 	status map[string]integrations.MCPStatus

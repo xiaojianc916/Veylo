@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"veylo/internal/locales"
 	"veylo/internal/ui/comp"
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
@@ -54,10 +55,10 @@ type ModeOption struct {
 // ModeOptions returns the permission modes in the form's order.
 func ModeOptions() []ModeOption {
 	return []ModeOption{
-		{"plan", "计划"},
-		{"ask", "询问"},
-		{"autoedit", "自动编辑"},
-		{"auto", "自动"},
+		{"plan", locales.AutoModePlan()},
+		{"ask", locales.AutoModeAsk()},
+		{"autoedit", locales.AutoModeAutoEdit()},
+		{"auto", locales.AutoModeAuto()},
 	}
 }
 
@@ -87,14 +88,14 @@ func (m *Model) Page(c *ui.Context) {
 		header := ui.Row(c).Padding(t.Space.Px16, t.Space.Px24).Gap(t.Space.Px8).AlignItems(ui.Center)
 		header.Children(func() {
 			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: "自动化", Style: t.Text.Heading, Color: t.Color.Fg.Default})
+				comp.Text(c, comp.TextProps{Text: locales.AutoPageTitle(), Style: t.Text.Heading, Color: t.Color.Fg.Default})
 				comp.Text(c, comp.TextProps{
-					Text:  "按计划在项目里新建对话并执行提示词；运行由 Veylo 运行时处理。",
+					Text:  locales.AutoPageDesc(),
 					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 				})
 			})
 			if !m.FormOpen {
-				if btn := comp.Button(c, comp.ButtonProps{Label: "新建自动化", Icon: icon.Plus, Variant: comp.Primary}); btn.Clicked() && m.OnNew != nil {
+				if btn := comp.Button(c, comp.ButtonProps{Label: locales.AutoNew(), Icon: icon.Plus, Variant: comp.Primary}); btn.Clicked() && m.OnNew != nil {
 					m.OnNew()
 				}
 			}
@@ -109,8 +110,8 @@ func (m *Model) Page(c *ui.Context) {
 				if len(m.Jobs) == 0 {
 					if !m.FormOpen {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
-							Icon: icon.Clock, Title: "还没有自动化",
-							Description: "创建一个定时任务，按间隔或每天在项目里执行提示词。",
+							Icon: icon.Clock, Title: locales.AutoEmptyTitle(),
+							Description: locales.AutoEmptyDesc(),
 						})
 					}
 					return
@@ -128,11 +129,11 @@ func (m *Model) banners(c *ui.Context) {
 	if m.Message != "" {
 		row := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
 		row.Children(func() {
-			pattern.Banner(c, pattern.BannerProps{Title: "已保存", Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
+			pattern.Banner(c, pattern.BannerProps{Title: locales.AutoSaved(), Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
 		})
 	}
 	if m.Error != "" {
-		pattern.Banner(c, pattern.BannerProps{Title: "无法继续", Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
+		pattern.Banner(c, pattern.BannerProps{Title: locales.AutoCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
 	}
 }
 
@@ -148,9 +149,9 @@ func (m *Model) jobCard(c *ui.Context, job Job) {
 			comp.Text(c, comp.TextProps{Text: job.Title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default}).Grow(1)
 			comp.Badge(c, comp.BadgeProps{Label: scheduleLabel(job), Tone: comp.RoleAccent})
 			if job.Enabled {
-				comp.Badge(c, comp.BadgeProps{Label: "已启用", Tone: comp.RoleSuccess})
+				comp.Badge(c, comp.BadgeProps{Label: locales.AutoEnabled(), Tone: comp.RoleSuccess})
 			} else {
-				comp.Badge(c, comp.BadgeProps{Label: "已暂停", Tone: comp.RoleNeutral})
+				comp.Badge(c, comp.BadgeProps{Label: locales.AutoPaused(), Tone: comp.RoleNeutral})
 			}
 			on := job.Enabled
 			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "Enable " + job.Title})
@@ -160,7 +161,7 @@ func (m *Model) jobCard(c *ui.Context, job Job) {
 		})
 		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
 			comp.Text(c, comp.TextProps{
-				Text:  "工作区 " + job.Workspace + " · " + modeLabel(job.Mode),
+				Text:  locales.AutoWorkspaceLine(job.Workspace, modeLabel(job.Mode)),
 				Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 			}).Grow(1).MaxLines(1)
 			comp.Text(c, comp.TextProps{
@@ -169,15 +170,15 @@ func (m *Model) jobCard(c *ui.Context, job Job) {
 			})
 		})
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
-			run := comp.Button(c, comp.ButtonProps{Label: "立即运行", Icon: icon.Play, Variant: comp.Secondary, Size: comp.SizeSM})
+			run := comp.Button(c, comp.ButtonProps{Label: locales.AutoRunNow(), Icon: icon.Play, Variant: comp.Secondary, Size: comp.SizeSM})
 			if run.Clicked() && m.OnRun != nil {
 				m.OnRun(job.ID)
 			}
-			edit := comp.Button(c, comp.ButtonProps{Label: "编辑", Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
+			edit := comp.Button(c, comp.ButtonProps{Label: locales.AutoEdit(), Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
 			if edit.Clicked() && m.OnEdit != nil {
 				m.OnEdit(job)
 			}
-			del := comp.Button(c, comp.ButtonProps{Label: "删除", Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
+			del := comp.Button(c, comp.ButtonProps{Label: locales.AutoDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
 			if del.Clicked() && m.OnDelete != nil {
 				m.OnDelete(job.ID)
 			}
@@ -192,33 +193,33 @@ func (m *Model) form(c *ui.Context) {
 		Radius(t.Radius.Card).Background(t.Color.Bg.Surface).
 		Border(t.Border.Default, t.Color.Border.Default)
 	card.Children(func() {
-		title := "新建自动化"
+		title := locales.AutoNew()
 		if m.Form.ID != "" {
-			title = "编辑自动化"
+			title = locales.AutoEditTitle()
 		}
 		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Title, Color: t.Color.Fg.Default})
-		comp.Text(c, comp.TextProps{Text: "标题", Style: t.Text.Label, Color: t.Color.Fg.Muted})
-		comp.Input(c, comp.InputProps{Value: &m.Form.Title, Placeholder: "例如：每天检查依赖更新", A11yName: "Title"})
-		comp.Text(c, comp.TextProps{Text: "提示词", Style: t.Text.Label, Color: t.Color.Fg.Muted})
-		comp.TextArea(c, comp.TextAreaProps{Value: &m.Form.Prompt, Placeholder: "Agent 每次运行时要做什么", MinHeight: 96, A11yName: "Prompt"})
-		comp.Text(c, comp.TextProps{Text: "工作区", Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: locales.AutoFieldTitle(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Input(c, comp.InputProps{Value: &m.Form.Title, Placeholder: locales.AutoTitlePlaceholder(), A11yName: "Title"})
+		comp.Text(c, comp.TextProps{Text: locales.AutoFieldPrompt(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.TextArea(c, comp.TextAreaProps{Value: &m.Form.Prompt, Placeholder: locales.AutoPromptPlaceholder(), MinHeight: 96, A11yName: "Prompt"})
+		comp.Text(c, comp.TextProps{Text: locales.AutoFieldWorkspace(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
 		comp.Input(c, comp.InputProps{Value: &m.Form.Workspace, Placeholder: "/path/to/project", A11yName: "Workspace"})
-		comp.Text(c, comp.TextProps{Text: "计划", Style: t.Text.Label, Color: t.Color.Fg.Muted})
-		comp.Segmented(c, comp.SegmentedProps{Selected: &m.Form.Schedule, Labels: []string{"按间隔", "每天"}, A11yName: "Schedule"})
+		comp.Text(c, comp.TextProps{Text: locales.AutoFieldSchedule(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Segmented(c, comp.SegmentedProps{Selected: &m.Form.Schedule, Labels: []string{locales.AutoEveryInterval(), locales.AutoDaily()}, A11yName: "Schedule"})
 		if m.Form.Schedule == 0 {
-			comp.Text(c, comp.TextProps{Text: "间隔（分钟，至少 5）", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(c, comp.TextProps{Text: locales.AutoIntervalHelp(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			comp.Input(c, comp.InputProps{Value: &m.Form.Interval, Placeholder: "60", A11yName: "Interval"})
 		} else {
-			comp.Text(c, comp.TextProps{Text: "每天的时间（HH:MM）", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(c, comp.TextProps{Text: locales.AutoDailyTimeHelp(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			comp.Input(c, comp.InputProps{Value: &m.Form.DailyTime, Placeholder: "09:00", A11yName: "Daily time"})
 		}
-		comp.Text(c, comp.TextProps{Text: "权限模式", Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: locales.AutoFieldMode(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
 		mode := m.Form.Mode
 		comp.Select(c, comp.SelectProps[int]{
 			Selected: &mode,
 			Options: []comp.Option[int]{
-				{Value: 0, Label: "计划"}, {Value: 1, Label: "询问"},
-				{Value: 2, Label: "自动编辑"}, {Value: 3, Label: "自动"},
+				{Value: 0, Label: locales.AutoModePlan()}, {Value: 1, Label: locales.AutoModeAsk()},
+				{Value: 2, Label: locales.AutoModeAutoEdit()}, {Value: 3, Label: locales.AutoModeAuto()},
 			},
 			A11yName: "Mode",
 		})
@@ -226,11 +227,11 @@ func (m *Model) form(c *ui.Context) {
 			m.Form.Mode = mode
 		}
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
-			cancel := comp.Button(c, comp.ButtonProps{Label: "取消", Variant: comp.Ghost})
+			cancel := comp.Button(c, comp.ButtonProps{Label: locales.AutoCancel(), Variant: comp.Ghost})
 			if cancel.Clicked() && m.OnCancel != nil {
 				m.OnCancel()
 			}
-			save := comp.Button(c, comp.ButtonProps{Label: "保存", Variant: comp.Primary})
+			save := comp.Button(c, comp.ButtonProps{Label: locales.AutoSave(), Variant: comp.Primary})
 			if save.Clicked() && m.OnSave != nil {
 				m.OnSave(m.Form)
 			}
@@ -242,18 +243,18 @@ func (m *Model) form(c *ui.Context) {
 func scheduleLabel(job Job) string {
 	if job.Schedule == "daily" {
 		if job.DailyTime == "" {
-			return "每天 09:00"
+			return locales.AutoDailyDefault()
 		}
-		return "每天 " + job.DailyTime
+		return locales.AutoDailyAt(job.DailyTime)
 	}
 	minutes := job.IntervalMinutes
 	if minutes < 5 {
 		minutes = 60
 	}
 	if minutes%60 == 0 {
-		return fmt.Sprintf("每 %d 小时", minutes/60)
+		return locales.AutoEveryHours(fmt.Sprint(minutes / 60))
 	}
-	return fmt.Sprintf("每 %d 分钟", minutes)
+	return locales.AutoEveryMinutes(fmt.Sprint(minutes))
 }
 
 func modeLabel(mode string) string {
@@ -263,7 +264,7 @@ func modeLabel(mode string) string {
 		}
 	}
 	if mode == "" {
-		return "询问"
+		return locales.AutoModeAsk()
 	}
 	return mode
 }
@@ -271,16 +272,16 @@ func modeLabel(mode string) string {
 func runTimes(job Job) string {
 	parts := []string{}
 	if !job.LastRunAt.IsZero() {
-		parts = append(parts, "上次 "+job.LastRunAt.Format("01-02 15:04"))
+		parts = append(parts, locales.AutoLastRun(job.LastRunAt.Format("01-02 15:04")))
 	}
 	if job.Enabled && !job.NextRunAt.IsZero() {
-		parts = append(parts, "下次 "+job.NextRunAt.Format("01-02 15:04"))
+		parts = append(parts, locales.AutoNextRun(job.NextRunAt.Format("01-02 15:04")))
 	}
 	if job.RunCount > 0 {
-		parts = append(parts, fmt.Sprintf("已运行 %d 次", job.RunCount))
+		parts = append(parts, locales.AutoRunCount(fmt.Sprint(job.RunCount)))
 	}
 	if len(parts) == 0 {
-		return "尚未运行"
+		return locales.AutoNeverRun()
 	}
 	return strings.Join(parts, " · ")
 }

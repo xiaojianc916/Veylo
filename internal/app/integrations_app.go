@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"veylo/internal/features/integrations"
 	integrationsview "veylo/internal/features/integrations/view"
 	"veylo/internal/kit/errs"
+	"veylo/internal/locales"
 	"veylo/internal/ui/theme"
 )
 
@@ -17,7 +19,7 @@ import (
 func (a *App) integrationsNewPage(c *ui.Context, section string) {
 	if !a.renderIntegrationsPage(c, section) {
 		ui.Column(c).Fill().Center().Children(func() {
-			ui.Text(c, "集成模块不可用").FontSize(14)
+			ui.Text(c, locales.WbIntegrationsUnavailable()).FontSize(14)
 		})
 	}
 }
@@ -30,10 +32,12 @@ func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
 	a.ensureIntegrations(section)
 	m := &a.intView
 	m.OnPluginToggle = a.togglePlugin
+	m.OnPluginApprove = a.approvePlugin
 	m.OnPluginReload = a.reloadPlugin
 	m.OnPluginReloadAll = a.reloadAllPlugins
 	m.OnPluginOpenDir = a.OpenPluginsFolder
 	m.OnPluginSettings = func(route string) { a.router.Push(route) }
+	m.PluginSettingsBody = a.pluginSettingsBody
 	m.OnSkillToggle = a.toggleSkill
 	m.OnMCPNew = a.openMCPForm
 	m.OnMCPEdit = a.editMCPForm
@@ -137,7 +141,7 @@ func (a *App) togglePlugin(id string, enabled bool) {
 			if err != nil {
 				a.intView.Error = err.Error()
 			} else {
-				a.intView.Message = "插件已更新。"
+				a.intView.Message = locales.WbPluginsUpdated()
 				a.refreshIntegrations("plugins")
 			}
 			a.invalidate()
@@ -152,7 +156,7 @@ func (a *App) reloadPlugin(id string) {
 			if err != nil {
 				a.intView.Error = err.Error()
 			} else {
-				a.intView.Message = "插件已重载。"
+				a.intView.Message = locales.WbPluginReloaded()
 				a.refreshIntegrations("plugins")
 			}
 			a.invalidate()
@@ -164,7 +168,7 @@ func (a *App) reloadAllPlugins() {
 	go func() {
 		a.integrations.ReloadAllPlugins()
 		a.uiPost(func() {
-			a.intView.Message = "已重载全部插件。"
+			a.intView.Message = locales.WbAllPluginsReloaded()
 			a.refreshIntegrations("plugins")
 			a.invalidate()
 		})
@@ -228,7 +232,7 @@ func (a *App) deleteMCP(id string) {
 			if err != nil {
 				a.intView.Error = err.Error()
 			} else {
-				a.intView.Message = "服务器已删除。"
+				a.intView.Message = locales.WbServerDeleted()
 				a.refreshIntegrations("mcp")
 			}
 			a.invalidate()
@@ -239,7 +243,7 @@ func (a *App) deleteMCP(id string) {
 func (a *App) saveMCP(form integrationsview.MCPForm) {
 	env, err := parseEnv(form.Env)
 	if err != nil {
-		a.intView.Error = err.Error()
+		a.intView.Error = a.integError(err)
 		return
 	}
 	server := integrations.MCPServer{
@@ -250,17 +254,34 @@ func (a *App) saveMCP(form integrationsview.MCPForm) {
 		_, err := a.integrations.SaveMCPServer(context.Background(), server)
 		a.uiPost(func() {
 			if err != nil {
-				a.intView.Error = err.Error()
+				a.intView.Error = a.integError(err)
 				a.invalidate()
 				return
 			}
 			a.intView.MCPFormOpen = false
-			a.intView.Message = "服务器已保存。"
+			a.intView.Message = locales.IntegServerSaved()
 			a.intView.Error = ""
 			a.refreshIntegrations("mcp")
 			a.invalidate()
 		})
 	}()
+}
+
+// integError maps an MCP validation code onto the user's language.
+func (a *App) integError(err error) string {
+	var v *integrations.ValidationError
+	if !errors.As(err, &v) {
+		return err.Error()
+	}
+	switch v.Code {
+	case integrations.ErrServerName:
+		return locales.IntegErrServerName()
+	case integrations.ErrServerCommand:
+		return locales.IntegErrServerCommand()
+	case integrations.ErrEnvName:
+		return locales.IntegErrEnvName(v.Arg)
+	}
+	return err.Error()
 }
 
 func convertPlugins(list []integrations.Plugin) []integrationsview.Plugin {
@@ -272,6 +293,7 @@ func convertPlugins(list []integrations.Plugin) []integrationsview.Plugin {
 			Loaded: plugin.Loaded, Official: plugin.Official, Tools: plugin.Tools,
 			Commands: plugin.Commands, Panels: plugin.Panels, Dir: plugin.Dir,
 			Error: plugin.Error, Settings: plugin.Settings,
+			NeedsConsent: plugin.NeedsConsent,
 		})
 	}
 	return out
@@ -334,7 +356,7 @@ func parseEnv(text string) (map[string]string, error) {
 		key, value, ok := strings.Cut(line, "=")
 		key = strings.TrimSpace(key)
 		if !ok || key == "" {
-			return nil, errs.Newf(errs.ErrInvalid, "环境变量应按 KEY=VALUE 每行一个")
+			return nil, errs.Newf(errs.ErrInvalid, "%s", locales.WbInvalidEnv())
 		}
 		out[key] = strings.TrimSpace(value)
 	}

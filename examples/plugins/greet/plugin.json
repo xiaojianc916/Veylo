@@ -1,0 +1,19 @@
+{
+  "id": "example.greet",
+  "name": "Greeting",
+  "version": "1.0.0",
+  "description": "A minimal plugin: one tool and one command",
+  "author": "Veylo examples",
+  "engines": { "veylo": ">=2.0", "api": 1 },
+  "main": "plugin.wasm",
+  "permissions": ["agent:tools", "ui:commands"],
+  "contributes": {
+    "tools": [{
+      "name": "greet",
+      "description": "Greet someone by name",
+      "effects": ["read"],
+      "schema": "schemas/greet.json"
+    }],
+    "commands": [{ "id": "example.greet.hello", "title": "Say hello" }]
+  }
+}

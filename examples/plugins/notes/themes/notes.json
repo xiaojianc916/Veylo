@@ -1,0 +1,8 @@
+{
+  "id": "example.notes",
+  "name": "Notes paper",
+  "seed": "#c9a227",
+  "overrides": {
+    "light": { "color.bg.canvas": "#fffdf5" }
+  }
+}

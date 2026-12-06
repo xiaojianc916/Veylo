@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/contract"
 	"veylo/internal/features/conversation"
 	"veylo/internal/features/preferences"
 	"veylo/internal/locales"
+	"veylo/internal/ui/gallery"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench/shell"
 )
@@ -105,10 +107,10 @@ func (a *App) main(c *ui.Context) {
 		a.router.View(c, func(r *ui.Route) {
 			switch {
 			case r.Match("/"):
-				r.Title("新建对话")
+				r.Title(locales.WbNewChat())
 				a.chatHome(c)
 			case r.Match("/chat"):
-				r.Title("新建对话")
+				r.Title(locales.WbNewChat())
 				a.chatHome(c)
 			case r.Match("/chat/{id}"):
 				r.Title(a.chatTitle(r.Param("id")))
@@ -117,25 +119,30 @@ func (a *App) main(c *ui.Context) {
 				r.Title(a.chatTitle(r.Param("id")))
 				a.chatThread(c, r.Param("id"))
 			case r.Match("/settings/{section...}"):
-				r.Title("设置")
+				r.Title(locales.WbSettings())
 				if !a.renderSettingsPage(c, r.Param("section")) {
 					a.settings(c, r.Param("section"))
 				}
 			case r.Match("/plugins"):
-				r.Title("插件")
+				r.Title(locales.WbPlugins())
 				a.integrationsNewPage(c, "plugins")
 			case r.Match("/automations"):
-				r.Title("自动化")
+				r.Title(locales.WbAutomations())
 				a.automationsNewPage(c)
 			case r.Match("/workspace"):
-				r.Title("工作区")
+				r.Title(locales.WbWorkspace())
 				a.workspacePage(c, 0)
 			case r.Match("/review"):
-				r.Title("代码审查")
+				r.Title(locales.WbReview())
 				a.workspacePage(c, 1)
 			case r.Match("/terminal"):
-				r.Title("命令运行器")
+				r.Title(locales.WbTerminal())
 				a.workspacePage(c, 2)
+			case r.Match("/gallery") && mygo.IsDev():
+				// The component gallery is a development route: every component
+				// in every variant, appearance and text scale (plan §4.11).
+				r.Title(locales.WbGallery())
+				(&gallery.Gallery{Resolver: a.uiTheme}).View(c)
 			default:
 				ui.Column(c).Fill().Center().Children(func() {
 					ui.Text(c, "Page not found").FontSize(18).Bold()
@@ -385,7 +392,7 @@ func (a *App) buildSidebarItems() []navItem {
 	}
 
 	if query != "" {
-		addHeader("results", "搜索结果")
+		addHeader("results", locales.WbSearchResults())
 		for _, t := range a.convThreads {
 			if match(t) && (a.showArchived || !t.Archived) {
 				items = append(items, threadItem(t))
@@ -407,10 +414,10 @@ func (a *App) buildSidebarItems() []navItem {
 		groups[key] = append(groups[key], t)
 	}
 	if len(order) == 0 {
-		addHeader("empty", "暂无项目")
+		addHeader("empty", locales.WbNoProjects())
 	}
 	for _, key := range order {
-		label := "暂无项目"
+		label := locales.WbNoProjects()
 		if key != "" {
 			label = baseName(key)
 		}
@@ -428,7 +435,7 @@ func (a *App) buildSidebarItems() []navItem {
 			items = append(items, navItem{
 				id:    "more:" + key,
 				kind:  "more",
-				title: fmt.Sprintf("展开其余 %d 个会话", len(threads)-limit),
+				title: locales.WbMoreThreads(fmt.Sprint(len(threads) - limit)),
 			})
 		}
 	}
@@ -441,7 +448,7 @@ func (a *App) buildSidebarItems() []navItem {
 			}
 		}
 		if len(archived) > 0 {
-			addHeader("archived", "已归档")
+			addHeader("archived", locales.WbArchived())
 			for _, t := range archived {
 				items = append(items, threadItem(t))
 			}

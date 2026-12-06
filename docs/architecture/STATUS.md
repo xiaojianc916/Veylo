@@ -34,7 +34,9 @@ remaining shell controls live in `internal/app/shell_ui.go` and use tokens plus
 `workbench/shell/metrics.go` for layout constants. Light and dark screenshots
 were checked through `ui.NewTester`; the visual values are the theme's.
 
-Not done: the component gallery is not yet a dev route in the app.
+The component gallery is a development route at `/gallery` (`mygo.IsDev()`), so
+every component can be checked against the design system in both appearances and
+both text scales without leaving the app.
 
 ## P2 — shell and contracts
 
@@ -120,16 +122,35 @@ the import rule holds, and both suites pass.
 
 ## Locales (plan §3.11)
 
-Started: `mygo.json` declares `internal/locales` with `en` as the source;
-`en.json` and `zh-Hans.json` hold 40 messages and `mygo generate` writes
-`catalog_gen.go`. The shell chrome, sidebar, settings navigation and the
-conversation home/composer/cards read `locales.Wb*` / `locales.Conv*`; tests
-pin `zh-Hans` so existing copy assertions stay meaningful. `archcheck` allows
-the generated catalog's import of mygo's own `locales/zh-Hans`.
+`mygo.json` declares `internal/locales` with `en` as the source; `en.json` and
+`zh-Hans.json` hold 490 messages and `mygo generate` writes `catalog_gen.go`.
+The shell chrome, sidebar, settings navigation, conversation home/composer/
+cards, the workspace file/review/terminal panes, the whole extension management
+surface (`/plugins`, `/settings/skills`, `/settings/mcp`, `/settings/subagents`)
+and the preference pages read `locales.Wb*` / `locales.Conv*` / `locales.Ws*` /
+`locales.Integ*` / `locales.Pref*`; view tests pin `zh-Hans` so copy assertions
+stay meaningful. `archcheck` allows the generated catalog's import of mygo's own
+`locales/zh-Hans`, and `mygo i18n check` reports full coverage in both
+languages.
 
-Remaining: move the feature pages, bundled WorkBuddy, design-system strings
-(`ds`) and `workbench/shell` copy into the catalog, then make the coverage
-gate part of CI.
+Settings enums keep stable IDs as their stored value and localize only the
+label: `setting.Definition.OptionLabels` lets the generator draw "跟随系统" for
+`system` without changing what is stored, and the persona tone/language IDs
+(`default`/`concise`/`detailed`, `zh-Hans`/`en`) are mapped to English prompt
+text in the app, which is where model-facing prompts belong.
+
+Everything outside `bundled/` is migrated: `ui`, `workbench`, `plugin/view`,
+`features` and `app` hold no Han literals in non-test code. That includes the
+extension management surface, the preference pages, the automation page, the
+shell's routes, sidebar, settings navigation, command palette, archived page and
+its relative-time strings (CLDR dates through `i18n.FormatDate`).
+
+The one gap is `bundled/workbuddy` (116 lines). The plan (3.11) gives bundled
+extensions their own embedded catalog rather than the app's, so that they can
+leave the repository unchanged; moving its copy means adding
+`bundled/workbuddy/locales/{en,zh-Hans}.json` and loading it with
+`i18n.NewCatalog`, and turning its service/client/proxy errors into codes the
+page maps, the same way automation and MCP validation errors now work.
 
 ## P4 — feature slices
 
@@ -239,26 +260,106 @@ are still hardcoded.
 
 ## P5 — extensions
 
-Not started except the bundled WorkBuddy move. `plugin/{manifest,host,wasm,mcp,
-grant,view}`, `sdk/`, `examples/plugins/` and the WASM runtime are absent. The
-goja host and its plugin panels were removed in P4, so the plugin settings page
-is empty until this phase lands.
+Done. The plugin system exists end to end and the three example plugins build and
+run through the real host and the real app wiring.
+
+- `sdk/` is an independent module (`veylo/sdk`: `api`, `uischema`, `pdk`) and
+  the only dependency a plugin author needs. The ABI is a handle-based JSON
+  protocol over a wasip1 reactor module: `veylo_abi`, `veylo_init`,
+  `veylo_alloc/free/data`, `veylo_host_result`, `veylo_invoke`, and one import
+  per host function. Handles exist because a Go wasm slice's address does not
+  keep it alive; the PDK holds every live buffer in a table, and the host never
+  re-enters the plugin during a host call. Registration must happen in package
+  initialization: a reactor module never runs `main`, and `veylo_init` fails a
+  module that registered nothing, so the mistake is loud.
+- `plugin/manifest` parses and validates `plugin.json` without executing code:
+  identity, semver and engines, permissions (including a rejected `net:*`),
+  tools, commands, slots, settings, skills/agents/themes globs and MCP servers.
+  It validates a `When` expression through a compiler the host supplies, so the
+  manifest gate and the slot registry agree on one grammar.
+- `plugin/grant` stores consent per plugin and version in SQLite. An update that
+  adds a permission is not run until the user approves; the management page
+  shows the pending list with an approve action.
+- `plugin/wasm` runs one wazero runtime per plugin (a trap or a deadline kills
+  only that plugin), with the memory-page cap, a per-call deadline verified to
+  abort an infinite Go loop, a disk compilation cache, and a typed
+  `wasm.PluginError` that separates a plugin's own error from a crash.
+- `plugin/host` discovers packages, activates wasm lazily on the first call,
+  serializes every call through a three-priority worker mailbox (tool > panel >
+  background), reconciles tools into the agent registry, and exposes commands,
+  panels, hooks, settings and skill/agent/theme paths. Host functions are
+  permission-checked per call (storage, secrets, workspace/plugin files,
+  allow-listed HTTP with per-hop redirect checks, sessions, notify, panel
+  invalidation, events). Three consecutive crashes disable a plugin; a polling
+  watcher reloads a package whose files changed.
+- `plugin/mcp` speaks JSON-RPC over stdio (supervised by `base/proc`, which now
+  keeps stdin open for interactive children) and Streamable HTTP. It maps tools
+  into the agent registry (`mcp/<server>/<tool>`), prompts to slash commands and
+  resources to @ mentions, restarts crashed servers with a backoff, and answers
+  server requests (`ping`, `elicitation/create`) — elicitation is declined until
+  the app has a schema dialog.
+- `plugin/view` renders `uischema` with the design system and keeps panels as
+  snapshots: the UI thread never runs plugin code, a stale result is dropped by
+  generation, a slow render shows a progress bar over the old tree, and three
+  failures pause the panel until Retry.
+- `examples/plugins/` has three runnable examples and `scripts/buildplugins`
+  builds them into a drop-in plugins directory. `example.greet` (tool +
+  command), `example.snippets` (tool + kv storage + settings + dock panel) and
+  `example.notes` (manifest only: skill, enum setting, theme). The host test
+  builds them with the real script and calls each contribution; the app test
+  checks that the tool reaches the agent registry, the panel reaches the dock
+  and the command reaches the palette.
+- The app is the composition root for all of it: `internal/app/plugins.go`
+  constructs the host and the MCP manager, adapts them to the integrations
+  module, adds plugin hooks to each session, forwards public agent events, and
+  registers plugin commands. Plugin panels are ordinary dock panels, and the
+  settings a manifest declares render on the plugins page through
+  `workbench/settingsui`; changing one re-activates the plugins so the value
+  applies.
+
+Deviations from the plan, and why:
+
+- The sandbox is wazero with a JSON ABI, not Extism's own ABI. The plan chose
+  Extism on wazero for cross-language PDKs; this build ships a Go PDK only, so a
+  small, fully tested protocol was less machinery than an Extism-compatible
+  layer. `sdk/pdk` is the only place a second language would have to be ported.
+- The example set is two Go plugins and one manifest-only plugin. A Rust or JS
+  example needs a PDK for that language; the ABI is language-neutral, but no
+  such PDK exists yet, and an unbuildable example is worse than an honest gap.
+- The manifest's engine key is `veylo`, not the plan's `poietica`, because the
+  product was renamed; there is no legacy key.
+- Plugin settings live on the extension management page rather than in the
+  shell's settings navigation. They move behind `settings.page` slots with the
+  `workbench/shell` adoption, which is also where the settings nav learns about
+  module-owned pages.
 
 ## Gates
 
 - `go vet ./...`: green.
 - `go test ./...`: green.
-- `go run ./scripts/archcheck -strict`: green with no baseline file.
+- `go run ./scripts/archcheck -strict`: green with no baseline file. The claim
+  in the previous revision that it was green was wrong: `ui/theme`'s
+  `FallbackHits` counter and five dock copy keys used the conversation prefix.
+  The counter now carries the UI-thread exemption marker and the dock's own
+  chrome copy moved to `wbDock*`; the guard passes for real.
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
-- `go tool mygo i18n check`: green (40 messages, en source, zh-Hans). The
-  coverage gate is not yet wired to every package.
+- `go tool mygo i18n check`: green (490 messages, en source, zh-Hans). The
+  coverage gate is not yet wired to every package. The earlier revision said 40
+  messages; the catalogs had already grown past that.
+- `GOOS=wasip1 GOARCH=wasm go build ./...` in `sdk/`: green; the wasm and host
+  tests build a real plugin at test time and skip only when no toolchain can
+  target wasip1.
+- `go run ./scripts/buildplugins`: builds all three examples.
 
 ## What to do next, in order
 
-1. Continue the locale migration: feature pages, bundled WorkBuddy, `ds`
-   strings and `workbench/shell`; then enable the coverage gate.
-2. P5: manifest/host/wasm/mcp/grant/view, sdk, examples.
-3. Adopt `workbench/shell` and its slot regions in the app, and add the
-   component gallery as a dev route.
+1. Finish the locale migration for `bundled/workbuddy` with its own embedded
+   catalog (plan 3.11), then wire the coverage check into CI as a gate.
+2. Adopt `workbench/shell` and its slot regions in the app, add the component
+   and move plugin panels and settings pages onto the
+   slot table (`shell.dock.panel`, `settings.page`) instead of the app-owned
+   dock and the hardcoded settings pages.
+3. Remaining extension work: a Rust (or JS) PDK and a matching example, and a
+   schema dialog for MCP elicitation.

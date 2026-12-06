@@ -1,0 +1,21 @@
+{
+  "id": "example.notes",
+  "name": "Notes",
+  "version": "1.0.0",
+  "description": "A manifest-only plugin: a skill, a setting and a theme, no wasm",
+  "author": "Veylo examples",
+  "engines": { "veylo": ">=2.0", "api": 1 },
+  "permissions": [],
+  "contributes": {
+    "skills": ["skills/*"],
+    "settings": {
+      "example.notes.style": {
+        "type": "enum",
+        "default": "short",
+        "title": "Note style",
+        "values": ["short", "detailed"]
+      }
+    },
+    "themes": ["themes/*.json"]
+  }
+}

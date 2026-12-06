@@ -1,12 +1,21 @@
 package view_test
 
 import (
+	"os"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/features/workspace/view"
 )
+
+// TestMain pins the shipping language so the copy assertions stay meaningful.
+func TestMain(m *testing.M) {
+	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
+}
 
 func baseModel() *view.Model {
 	text := "package a\n"

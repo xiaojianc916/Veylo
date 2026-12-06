@@ -18,6 +18,7 @@ import (
 	"veylo/internal/base/db"
 	"veylo/internal/base/setting"
 	"veylo/internal/contract"
+	"veylo/internal/locales"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench"
@@ -47,6 +48,17 @@ const (
 	KeyBrowserControl  = "capabilities.browser_control"
 )
 
+// The persona enums store stable IDs, not copy: the agent prompt is written in
+// English in code (plan §3.11) and the labels are localized separately.
+const (
+	ToneDefault  = "default"
+	ToneConcise  = "concise"
+	ToneDetailed = "detailed"
+
+	LangChinese = "zh-Hans"
+	LangEnglish = "en"
+)
+
 // Page IDs contributed to the settings page slot.
 const (
 	PageGeneral      = "general"
@@ -70,15 +82,15 @@ type PageInfo struct {
 // Pages returns the pages this module renders, in display order.
 func Pages() []PageInfo {
 	return []PageInfo{
-		{ID: PageGeneral, Title: "通用", Description: "工作区、确认与通知"},
-		{ID: PageAppearance, Title: "外观", Description: "主题、对比度与强调色"},
-		{ID: PageAdvanced, Title: "高级", Description: "界面与归档"},
-		{ID: PageAbout, Title: "关于", Description: "版本、数据目录与运行时"},
-		{ID: PageAgent, Title: "Veylo", Description: "循环、提示词与工具上限"},
-		{ID: PageMemory, Title: "记忆", Description: "工作区约定与长期记忆"},
-		{ID: PagePersona, Title: "个性化", Description: "回答语气与语言"},
-		{ID: PageCapabilities, Title: "电脑控制", Description: "电脑操控与浏览器控制"},
-		{ID: PageStorage, Title: "存储", Description: "本机数据目录与归档"},
+		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(), Description: locales.PrefPageGeneralDesc()},
+		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(), Description: locales.PrefPageAppearanceDesc()},
+		{ID: PageAdvanced, Title: locales.PrefPageAdvancedTitle(), Description: locales.PrefPageAdvancedDesc()},
+		{ID: PageAbout, Title: locales.PrefPageAboutTitle(), Description: locales.PrefPageAboutDesc()},
+		{ID: PageAgent, Title: "Veylo", Description: locales.PrefPageAgentDesc()},
+		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(), Description: locales.PrefPageMemoryDesc()},
+		{ID: PagePersona, Title: locales.PrefPagePersonaTitle(), Description: locales.PrefPagePersonaDesc()},
+		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(), Description: locales.PrefPageCapabilitiesDesc()},
+		{ID: PageStorage, Title: locales.PrefPageStorageTitle(), Description: locales.PrefPageStorageDesc()},
 	}
 }
 
@@ -132,81 +144,95 @@ func (m *Module) Register() error {
 		{
 			Key: KeyTheme, Kind: setting.KindString, Default: "system",
 			Options: []string{"system", "light", "dark"},
-			Title:   "主题", Description: "跟随系统，或固定浅色 / 深色。",
-			Page: PageAppearance, Group: "主题",
+			OptionLabels: map[string]string{
+				"system": locales.PrefOptionSystem(), "light": locales.PrefOptionLight(), "dark": locales.PrefOptionDark(),
+			},
+			Title: locales.PrefThemeTitle(), Description: locales.PrefThemeDesc(),
+			Page: PageAppearance, Group: locales.PrefGroupTheme(),
 		},
 		{
 			Key: KeyContrast, Kind: setting.KindString, Default: "system",
 			Options: []string{"system", "on", "off"},
-			Title:   "对比度", Description: "跟随系统，或强制开启 / 关闭高对比度。",
-			Page: PageAppearance, Group: "主题",
+			OptionLabels: map[string]string{
+				"system": locales.PrefOptionSystem(), "on": locales.PrefOptionOn(), "off": locales.PrefOptionOff(),
+			},
+			Title: locales.PrefContrastTitle(), Description: locales.PrefContrastDesc(),
+			Page: PageAppearance, Group: locales.PrefGroupTheme(),
 		},
 		{
 			Key: KeyFollowAccent, Kind: setting.KindBool, Default: true,
-			Title: "跟随系统强调色", Description: "使用桌面选择的强调色。",
-			Page: PageAppearance, Group: "主题",
+			Title: locales.PrefFollowAccentTitle(), Description: locales.PrefFollowAccentDesc(),
+			Page: PageAppearance, Group: locales.PrefGroupTheme(),
 		},
 		{
 			Key: KeyWorkspace, Kind: setting.KindString, Default: "",
-			Title: "默认工作区", Description: "新对话使用的目录；留空表示未设置。",
-			Page: PageGeneral, Group: "工作区",
+			Title: locales.PrefWorkspaceTitle(), Description: locales.PrefWorkspaceDesc(),
+			Page: PageGeneral, Group: locales.PrefGroupWorkspace(),
 		},
 		{
 			Key: KeyConfirmDelete, Kind: setting.KindBool, Default: true,
-			Title: "删除前确认", Description: "删除对话或文件前弹出确认。",
-			Page: PageGeneral, Group: "安全",
+			Title: locales.PrefConfirmDeleteTitle(), Description: locales.PrefConfirmDeleteDesc(),
+			Page: PageGeneral, Group: locales.PrefGroupSafety(),
 		},
 		{
 			Key: KeyNotifyDone, Kind: setting.KindBool, Default: true,
-			Title: "对话完成时通知", Description: "窗口不在前台时发送系统通知。",
-			Page: PageGeneral, Group: "通知",
+			Title: locales.PrefNotifyDoneTitle(), Description: locales.PrefNotifyDoneDesc(),
+			Page: PageGeneral, Group: locales.PrefGroupNotify(),
 		},
 		{
 			Key: KeyNotifySystem, Kind: setting.KindBool, Default: true,
-			Title: "启用系统通知", Description: "允许 Veylo 发送通知。",
-			Page: PageGeneral, Group: "通知",
+			Title: locales.PrefNotifySystemTitle(), Description: locales.PrefNotifySystemDesc(),
+			Page: PageGeneral, Group: locales.PrefGroupNotify(),
 		},
 		{
 			Key: KeyShowArchived, Kind: setting.KindBool, Default: false,
-			Title: "在侧栏显示已归档对话", Description: "默认隐藏已归档的会话。",
-			Page: PageAdvanced, Group: "界面",
+			Title: locales.PrefShowArchivedTitle(), Description: locales.PrefShowArchivedDesc(),
+			Page: PageAdvanced, Group: locales.PrefGroupInterface(),
 		},
 		{
 			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 60,
-			Title: "安全轮次上限", Description: "一个 Turn 最多的模型调用次数；0 表示不限制。",
-			Page: PageAgent, Group: "循环",
+			Title: locales.PrefMaxStepsTitle(), Description: locales.PrefMaxStepsDesc(),
+			Page: PageAgent, Group: locales.PrefGroupLoop(),
 		},
 		{
-			Key: KeyPersonaTone, Kind: setting.KindString, Default: "默认",
-			Options: []string{"默认", "简洁", "详细"},
-			Title:   "语气", Description: "影响回答的详略与措辞。",
-			Page: PagePersona, Group: "回答",
+			// The stored values are stable IDs; only their labels are localized.
+			Key: KeyPersonaTone, Kind: setting.KindString, Default: ToneDefault,
+			Options: []string{ToneDefault, ToneConcise, ToneDetailed},
+			OptionLabels: map[string]string{
+				ToneDefault: locales.PrefToneDefault(), ToneConcise: locales.PrefToneConcise(),
+				ToneDetailed: locales.PrefToneDetailed(),
+			},
+			Title: locales.PrefToneTitle(), Description: locales.PrefToneDesc(),
+			Page: PagePersona, Group: locales.PrefGroupAnswer(),
 		},
 		{
-			Key: KeyPersonaLanguage, Kind: setting.KindString, Default: "简体中文",
-			Options: []string{"简体中文", "English"},
-			Title:   "界面与回答语言", Description: "Agent 默认使用的回答语言。",
-			Page: PagePersona, Group: "回答",
+			Key: KeyPersonaLanguage, Kind: setting.KindString, Default: LangChinese,
+			Options: []string{LangChinese, LangEnglish},
+			OptionLabels: map[string]string{
+				LangChinese: locales.PrefLangChinese(), LangEnglish: locales.PrefLangEnglish(),
+			},
+			Title: locales.PrefLanguageTitle(), Description: locales.PrefLanguageDesc(),
+			Page: PagePersona, Group: locales.PrefGroupAnswer(),
 		},
 		{
 			Key: KeyMemoryEnabled, Kind: setting.KindBool, Default: true,
-			Title: "启用记忆", Description: "让 agent 在对话之间保留工作区约定。",
-			Page: PageMemory, Group: "记忆",
+			Title: locales.PrefMemoryEnabledTitle(), Description: locales.PrefMemoryEnabledDesc(),
+			Page: PageMemory, Group: locales.PrefGroupMemory(),
 		},
 		{
 			Key: KeyMemoryConfirm, Kind: setting.KindBool, Default: true,
-			Title: "写入前确认", Description: "把新的长期记忆写进工作区前先询问。",
-			Page: PageMemory, Group: "记忆",
+			Title: locales.PrefMemoryConfirmTitle(), Description: locales.PrefMemoryConfirmDesc(),
+			Page: PageMemory, Group: locales.PrefGroupMemory(),
 		},
 		{
 			Key: KeyComputerUse, Kind: setting.KindBool, Default: false,
-			Title: "电脑操控", Description: "让它看屏幕、移动鼠标、敲键盘替你操作这台电脑。",
-			Page: PageCapabilities, Group: "能力",
+			Title: locales.PrefComputerUseTitle(), Description: locales.PrefComputerUseDesc(),
+			Page: PageCapabilities, Group: locales.PrefGroupCapabilities(),
 		},
 		{
 			Key: KeyBrowserControl, Kind: setting.KindBool, Default: true,
-			Title: "浏览器控制", Description: "让 agent 用它自带的浏览器打开和操作网页。",
-			Page: PageCapabilities, Group: "能力",
+			Title: locales.PrefBrowserControlTitle(), Description: locales.PrefBrowserControlDesc(),
+			Page: PageCapabilities, Group: locales.PrefGroupCapabilities(),
 		},
 	}
 	for _, def := range defs {
@@ -272,13 +298,13 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
 	return m.pageFrame(c, info, func() {
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
-			Title: "构建信息",
+			Title: locales.PrefBuildInfo(),
 			Build: func() {
 				pattern.KeyValue(c, pattern.KeyValueProps{Rows: []pattern.KeyValueRow{
-					{Key: "版本", Value: orDefault(m.deps.Version, "开发构建")},
-					{Key: "数据目录", Value: orDefault(m.deps.DataDir, "—")},
-					{Key: "运行时", Value: runtime.Version() + " · " + runtime.GOOS + "/" + runtime.GOARCH},
-					{Key: "界面", Value: "MyGo Native UI"},
+					{Key: locales.PrefVersion(), Value: orDefault(m.deps.Version, locales.PrefDevBuild())},
+					{Key: locales.PrefDataDir(), Value: orDefault(m.deps.DataDir, "—")},
+					{Key: locales.PrefRuntime(), Value: runtime.Version() + " · " + runtime.GOOS + "/" + runtime.GOARCH},
+					{Key: locales.PrefInterface(), Value: "MyGo Native UI"},
 				}})
 			},
 		})

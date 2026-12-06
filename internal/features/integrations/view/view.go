@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"veylo/internal/locales"
 	"veylo/internal/ui/comp"
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
@@ -47,6 +48,8 @@ type Plugin struct {
 	Dir         string
 	Error       string
 	Settings    string
+	// NeedsConsent are permissions the user has not approved yet.
+	NeedsConsent []string
 }
 
 // Skill is one discovered prompt skill.
@@ -119,30 +122,34 @@ type Model struct {
 	MCPFormOpen bool
 	MCPForm     MCPForm
 
-	OnPluginToggle    func(id string, enabled bool)
-	OnPluginReload    func(id string)
-	OnPluginReloadAll func()
-	OnPluginOpenDir   func()
-	OnPluginSettings  func(route string)
-	OnSkillToggle     func(path string, enabled bool)
-	OnMCPNew          func()
-	OnMCPEdit         func(id string)
-	OnMCPToggle       func(id string, enabled bool)
-	OnMCPDelete       func(id string)
-	OnMCPSave         func(form MCPForm)
-	OnMCPCancel       func()
-	OnRefresh         func()
-	OnDismiss         func()
+	OnPluginToggle  func(id string, enabled bool)
+	OnPluginApprove func(id string)
+	// OnPluginSettingsBody renders the settings plugins declare, at the end of
+	// the plugins page.
+	PluginSettingsBody func(c *ui.Context)
+	OnPluginReload     func(id string)
+	OnPluginReloadAll  func()
+	OnPluginOpenDir    func()
+	OnPluginSettings   func(route string)
+	OnSkillToggle      func(path string, enabled bool)
+	OnMCPNew           func()
+	OnMCPEdit          func(id string)
+	OnMCPToggle        func(id string, enabled bool)
+	OnMCPDelete        func(id string)
+	OnMCPSave          func(form MCPForm)
+	OnMCPCancel        func()
+	OnRefresh          func()
+	OnDismiss          func()
 }
 
 // PluginsPage renders installed and built-in plugins.
 func (m *Model) PluginsPage(c *ui.Context) {
-	m.page(c, "插件", "运行时插件从磁盘加载；官方插件编译进二进制。启用、重载和权限都在这里管理。",
+	m.page(c, locales.IntegPluginsPageTitle(), locales.IntegPluginsPageDesc(),
 		func() {
-			if btn := comp.Button(c, comp.ButtonProps{Label: "打开文件夹", Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnPluginOpenDir != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegOpenFolder(), Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnPluginOpenDir != nil {
 				m.OnPluginOpenDir()
 			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: "全部重载", Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnPluginReloadAll != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegReloadAll(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnPluginReloadAll != nil {
 				m.OnPluginReloadAll()
 			}
 		}, func() {
@@ -152,7 +159,7 @@ func (m *Model) PluginsPage(c *ui.Context) {
 			}
 			official, runtime := splitPlugins(m.Plugins)
 			if len(official) > 0 {
-				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "官方内置", Build: func() {
+				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.IntegOfficialSection(), Build: func() {
 					for i, plugin := range official {
 						plugin := plugin
 						if i > 0 {
@@ -162,11 +169,11 @@ func (m *Model) PluginsPage(c *ui.Context) {
 					}
 				}})
 			}
-			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "运行时插件", Build: func() {
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.IntegRuntimeSection(), Build: func() {
 				if len(runtime) == 0 {
 					pattern.EmptyState(c, pattern.EmptyStateProps{
-						Icon: icon.Plugins, Title: "未安装插件",
-						Description: "把插件文件夹放进插件目录，然后重载。",
+						Icon: icon.Plugins, Title: locales.IntegNoPlugins(),
+						Description: locales.IntegNoPluginsHint(),
 					})
 					return
 				}
@@ -178,6 +185,9 @@ func (m *Model) PluginsPage(c *ui.Context) {
 					m.pluginRow(c, plugin)
 				}
 			}})
+			if m.PluginSettingsBody != nil {
+				m.PluginSettingsBody(c)
+			}
 		})
 }
 
@@ -186,18 +196,27 @@ func (m *Model) pluginRow(c *ui.Context, plugin Plugin) {
 	control := func() {
 		if plugin.Official {
 			settings := plugin.Settings
-			btn := comp.Button(c, comp.ButtonProps{Label: "设置", Icon: icon.Settings, Variant: comp.Secondary, Size: comp.SizeSM})
+			btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegSettings(), Icon: icon.Settings, Variant: comp.Secondary, Size: comp.SizeSM})
 			if btn.Clicked() && m.OnPluginSettings != nil {
 				m.OnPluginSettings(settings)
 			}
 			return
 		}
+		if len(plugin.NeedsConsent) > 0 {
+			approve := comp.Button(c, comp.ButtonProps{
+				Label: locales.IntegApprove(), Icon: icon.Check, Variant: comp.Primary, Size: comp.SizeSM,
+			})
+			if approve.Clicked() && m.OnPluginApprove != nil {
+				m.OnPluginApprove(plugin.ID)
+			}
+			return
+		}
 		on := plugin.Enabled
-		sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用 " + plugin.Name})
+		sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableNamed(plugin.Name)})
 		if sw.Changed() && m.OnPluginToggle != nil {
 			m.OnPluginToggle(plugin.ID, on)
 		}
-		btn := comp.Button(c, comp.ButtonProps{Label: "重载", Icon: icon.Refresh, Variant: comp.Ghost, Size: comp.SizeSM})
+		btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegReload(), Icon: icon.Refresh, Variant: comp.Ghost, Size: comp.SizeSM})
 		if btn.Clicked() && m.OnPluginReload != nil {
 			m.OnPluginReload(plugin.ID)
 		}
@@ -210,21 +229,30 @@ func (m *Model) pluginRow(c *ui.Context, plugin Plugin) {
 				comp.Text(c, comp.TextProps{Text: plugin.Version, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				comp.Text(c, comp.TextProps{Text: plugin.ID, Style: t.Text.Code, Color: t.Color.Fg.Subtle})
 				if plugin.Official {
-					comp.Badge(c, comp.BadgeProps{Label: "官方内置", Tone: comp.RoleSuccess})
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegOfficialBadge(), Tone: comp.RoleSuccess})
 				}
-				if !plugin.Loaded && plugin.Enabled && !plugin.Official {
-					comp.Badge(c, comp.BadgeProps{Label: "加载失败", Tone: comp.RoleDanger})
+				if len(plugin.NeedsConsent) > 0 {
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegNeedsConsentBadge(), Tone: comp.RoleWarning})
+				}
+				if !plugin.Loaded && plugin.Enabled && !plugin.Official && len(plugin.NeedsConsent) == 0 {
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegNotLoadedBadge(), Tone: comp.RoleNeutral})
 				}
 				for _, permission := range plugin.Permissions {
 					comp.Badge(c, comp.BadgeProps{Label: permission, Tone: comp.RoleNeutral})
 				}
 				comp.Text(c, comp.TextProps{
-					Text:  fmt.Sprintf("%d 个工具 · %d 个命令 · %d 个面板", plugin.Tools, plugin.Commands, plugin.Panels),
+					Text:  locales.IntegCounts(fmt.Sprint(plugin.Tools), fmt.Sprint(plugin.Commands), fmt.Sprint(plugin.Panels)),
 					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 				})
 			})
 			if plugin.Dir != "" {
 				comp.Text(c, comp.TextProps{Text: plugin.Dir, Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1})
+			}
+			if len(plugin.NeedsConsent) > 0 {
+				comp.Text(c, comp.TextProps{
+					Text:  locales.IntegNeedsConsentList(strings.Join(plugin.NeedsConsent, ", ")),
+					Style: t.Text.Caption, Color: t.Color.Warning.Fg, Selectable: true,
+				})
 			}
 			if plugin.Error != "" {
 				comp.Text(c, comp.TextProps{Text: plugin.Error, Style: t.Text.Code, Color: t.Color.Danger.Fg, MaxLines: 6, Selectable: true})
@@ -236,20 +264,20 @@ func (m *Model) pluginRow(c *ui.Context, plugin Plugin) {
 
 // SkillsPage renders discovered prompt skills.
 func (m *Model) SkillsPage(c *ui.Context) {
-	m.page(c, "技能", "技能是 SKILL.md 提示词包。对话只注入名称和说明，需要时再加载正文。",
+	m.page(c, locales.IntegSkillsPageTitle(), locales.IntegSkillsPageDesc(),
 		func() {
-			if btn := comp.Button(c, comp.ButtonProps{Label: "刷新", Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnRefresh != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnRefresh != nil {
 				m.OnRefresh()
 			}
 		}, func() {
 			t := theme.T(c)
 			pattern.SettingsSection(c, pattern.SettingsSectionProps{
-				Title: "技能",
+				Title: locales.IntegSkillsPageTitle(),
 				Action: func() {
-					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个技能", len(m.filteredSkills())), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+					comp.Text(c, comp.TextProps{Text: locales.IntegSkillCount(fmt.Sprint(len(m.filteredSkills()))), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				},
 				Build: func() {
-					comp.Input(c, comp.InputProps{Value: &m.SkillQuery, Placeholder: "搜索名称、说明或路径", A11yName: "搜索技能"}).WidthPercent(100)
+					comp.Input(c, comp.InputProps{Value: &m.SkillQuery, Placeholder: locales.IntegSkillSearchPlaceholder(), A11yName: locales.IntegSkillSearchLabel()}).WidthPercent(100)
 					if m.Loading && len(m.Skills) == 0 {
 						m.loading(c)
 						return
@@ -257,8 +285,8 @@ func (m *Model) SkillsPage(c *ui.Context) {
 					skills := m.filteredSkills()
 					if len(skills) == 0 {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
-							Icon: icon.Package, Title: "没有匹配的技能",
-							Description: "把 SKILL.md 文件夹放进用户技能目录或工作区的 .veylo/skills。",
+							Icon: icon.Package, Title: locales.IntegNoMatchingSkills(),
+							Description: locales.IntegNoSkillsHint(),
 						})
 						return
 					}
@@ -276,9 +304,9 @@ func (m *Model) SkillsPage(c *ui.Context) {
 
 func (m *Model) skillRow(c *ui.Context, skill Skill) {
 	t := theme.T(c)
-	label := "查看"
+	label := locales.IntegView()
 	if m.SelectedSkill == skill.Path {
-		label = "收起"
+		label = locales.IntegCollapse()
 	}
 	pattern.SettingsRow(c, pattern.SettingsRowProps{
 		Title:       skill.Name,
@@ -294,7 +322,7 @@ func (m *Model) skillRow(c *ui.Context, skill Skill) {
 		},
 		Control: func() {
 			on := skill.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用技能 " + skill.Name})
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableSkillNamed(skill.Name)})
 			if sw.Changed() && m.OnSkillToggle != nil {
 				m.OnSkillToggle(skill.Path, on)
 			}
@@ -335,13 +363,13 @@ func (m *Model) skillCard(c *ui.Context, skill Skill) {
 				}
 			})
 			on := skill.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用技能 " + skill.Name})
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableSkillNamed(skill.Name)})
 			if sw.Changed() && m.OnSkillToggle != nil {
 				m.OnSkillToggle(skill.Path, on)
 			}
-			label := "查看"
+			label := locales.IntegView()
 			if m.SelectedSkill == skill.Path {
-				label = "收起"
+				label = locales.IntegCollapse()
 			}
 			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
 			if btn.Clicked() {
@@ -373,9 +401,9 @@ func (m *Model) skillCard(c *ui.Context, skill Skill) {
 
 // MCPPage renders configured MCP servers and the editor.
 func (m *Model) MCPPage(c *ui.Context) {
-	m.page(c, "MCP", "MCP 服务器把外部工具接入同一个权限与审批管线；名称会出现在 mcp__<server>__<tool> 里。",
+	m.page(c, "MCP", locales.IntegMCPPageDesc(),
 		func() {
-			if btn := comp.Button(c, comp.ButtonProps{Label: "添加服务器", Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() && m.OnMCPNew != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegAddServer(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() && m.OnMCPNew != nil {
 				m.OnMCPNew()
 			}
 		}, func() {
@@ -384,9 +412,9 @@ func (m *Model) MCPPage(c *ui.Context) {
 				pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() { m.mcpForm(c) }})
 			}
 			pattern.SettingsSection(c, pattern.SettingsSectionProps{
-				Title: "服务器",
+				Title: locales.IntegServersSection(),
 				Action: func() {
-					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个服务器", len(m.Servers)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+					comp.Text(c, comp.TextProps{Text: locales.IntegServerCount(fmt.Sprint(len(m.Servers))), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				},
 				Build: func() {
 					if m.Loading && len(m.Servers) == 0 {
@@ -395,8 +423,8 @@ func (m *Model) MCPPage(c *ui.Context) {
 					}
 					if len(m.Servers) == 0 {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
-							Icon: icon.Plug, Title: "还没有 MCP 服务器",
-							Description: "添加一个 stdio 服务器；工具会在下次启动时连接。",
+							Icon: icon.Plug, Title: locales.IntegNoServers(),
+							Description: locales.IntegNoServersHint(),
 						})
 						return
 					}
@@ -431,22 +459,22 @@ func (m *Model) mcpRow(c *ui.Context, server MCPServer) {
 					}
 					sort.Strings(keys)
 					comp.Text(c, comp.TextProps{
-						Text: "环境变量 " + strings.Join(keys, ", "), Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1,
+						Text: locales.IntegEnvVars(strings.Join(keys, ", ")), Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1,
 					})
 				}
 			})
 		},
 		Control: func() {
 			on := server.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用服务器 " + server.Name})
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableServerNamed(server.Name)})
 			if sw.Changed() && m.OnMCPToggle != nil {
 				m.OnMCPToggle(server.ID, on)
 			}
-			edit := comp.Button(c, comp.ButtonProps{Label: "编辑", Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
+			edit := comp.Button(c, comp.ButtonProps{Label: locales.IntegEdit(), Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
 			if edit.Clicked() && m.OnMCPEdit != nil {
 				m.OnMCPEdit(server.ID)
 			}
-			del := comp.Button(c, comp.ButtonProps{Label: "删除", Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
+			del := comp.Button(c, comp.ButtonProps{Label: locales.IntegDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
 			if del.Clicked() && m.OnMCPDelete != nil {
 				m.OnMCPDelete(server.ID)
 			}
@@ -469,15 +497,15 @@ func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
 					Color: t.Color.Fg.Muted, MaxLines: 1})
 			})
 			on := server.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用服务器 " + server.Name})
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableServerNamed(server.Name)})
 			if sw.Changed() && m.OnMCPToggle != nil {
 				m.OnMCPToggle(server.ID, on)
 			}
-			edit := comp.Button(c, comp.ButtonProps{Label: "编辑", Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
+			edit := comp.Button(c, comp.ButtonProps{Label: locales.IntegEdit(), Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
 			if edit.Clicked() && m.OnMCPEdit != nil {
 				m.OnMCPEdit(server.ID)
 			}
-			del := comp.Button(c, comp.ButtonProps{Label: "删除", Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
+			del := comp.Button(c, comp.ButtonProps{Label: locales.IntegDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
 			if del.Clicked() && m.OnMCPDelete != nil {
 				m.OnMCPDelete(server.ID)
 			}
@@ -492,7 +520,7 @@ func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
 				keys = append(keys, key)
 			}
 			sort.Strings(keys)
-			comp.Text(c, comp.TextProps{Text: "环境变量 " + strings.Join(keys, ", "),
+			comp.Text(c, comp.TextProps{Text: locales.IntegEnvVars(strings.Join(keys, ", ")),
 				Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1})
 		}
 	}})
@@ -501,40 +529,40 @@ func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
 func (m *Model) mcpForm(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Padding(t.Space.Px16).Gap(t.Space.Px12).Children(func() {
-		title := "添加 MCP 服务器"
+		title := locales.IntegAddMCPTitle()
 		if m.MCPForm.ID != "" {
-			title = "编辑 MCP 服务器"
+			title = locales.IntegEditMCPTitle()
 		}
 		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Title, Color: t.Color.Fg.Default})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "名称", Required: true,
-			Help: "小写字母、数字和连字符，最多 24 个字符。",
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldName(), Required: true,
+			Help: locales.IntegFieldNameHelp(),
 			Build: func() {
-				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Name, Placeholder: "github", A11yName: "服务器名称"})
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Name, Placeholder: "github", A11yName: locales.IntegServerNameLabel()})
 			}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "命令", Required: true,
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldCommand(), Required: true,
 			Build: func() {
-				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Command, Placeholder: "npx", A11yName: "启动命令"})
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Command, Placeholder: "npx", A11yName: locales.IntegLaunchCommandLabel()})
 			}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "参数", Help: "每行一个参数。",
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldArgs(), Help: locales.IntegArgsHelp(),
 			Build: func() {
 				comp.TextArea(c, comp.TextAreaProps{Value: &m.MCPForm.Args, Placeholder: "-y\n@modelcontextprotocol/server-github",
-					MinHeight: t.Space.Px64, A11yName: "参数"})
+					MinHeight: t.Space.Px64, A11yName: locales.IntegArgsLabel()})
 			}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "环境变量", Help: "每行一个 KEY=VALUE。",
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldEnv(), Help: locales.IntegEnvHelp(),
 			Build: func() {
 				comp.TextArea(c, comp.TextAreaProps{Value: &m.MCPForm.Env, Placeholder: "GITHUB_TOKEN=…",
-					MinHeight: t.Space.Px64, A11yName: "环境变量"})
+					MinHeight: t.Space.Px64, A11yName: locales.IntegEnvLabel()})
 			}})
 		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-			comp.Switch(c, comp.SwitchProps{On: &m.MCPForm.Enabled, A11yName: "启用服务器"})
-			comp.Text(c, comp.TextProps{Text: "启用", Style: t.Text.Body, Color: t.Color.Fg.Default})
+			comp.Switch(c, comp.SwitchProps{On: &m.MCPForm.Enabled, A11yName: locales.IntegEnable()})
+			comp.Text(c, comp.TextProps{Text: locales.IntegEnable(), Style: t.Text.Body, Color: t.Color.Fg.Default})
 		})
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
-			cancel := comp.Button(c, comp.ButtonProps{Label: "取消", Variant: comp.Ghost})
+			cancel := comp.Button(c, comp.ButtonProps{Label: locales.IntegCancel(), Variant: comp.Ghost})
 			if cancel.Clicked() && m.OnMCPCancel != nil {
 				m.OnMCPCancel()
 			}
-			save := comp.Button(c, comp.ButtonProps{Label: "保存", Variant: comp.Primary})
+			save := comp.Button(c, comp.ButtonProps{Label: locales.IntegSave(), Variant: comp.Primary})
 			if save.Clicked() && m.OnMCPSave != nil {
 				m.OnMCPSave(m.MCPForm)
 			}
@@ -544,17 +572,17 @@ func (m *Model) mcpForm(c *ui.Context) {
 
 // AgentsPage renders subagent definitions.
 func (m *Model) AgentsPage(c *ui.Context) {
-	m.page(c, "子代理", "主代理和子代理使用同一种定义：内置、用户目录和工作区的 .veylo/agents。",
+	m.page(c, locales.IntegAgentsPageTitle(), locales.IntegAgentsPageDesc(),
 		func() {
-			if btn := comp.Button(c, comp.ButtonProps{Label: "刷新", Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnRefresh != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.IntegRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnRefresh != nil {
 				m.OnRefresh()
 			}
 		}, func() {
 			t := theme.T(c)
 			pattern.SettingsSection(c, pattern.SettingsSectionProps{
-				Title: "子代理",
+				Title: locales.IntegAgentsSection(),
 				Action: func() {
-					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个子代理", len(m.Agents)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+					comp.Text(c, comp.TextProps{Text: locales.IntegAgentCount(fmt.Sprint(len(m.Agents))), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				},
 				Build: func() {
 					if m.Loading && len(m.Agents) == 0 {
@@ -563,8 +591,8 @@ func (m *Model) AgentsPage(c *ui.Context) {
 					}
 					if len(m.Agents) == 0 {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
-							Icon: icon.Cpu, Title: "没有子代理",
-							Description: "把 Markdown 定义放进 .veylo/agents 后刷新。",
+							Icon: icon.Cpu, Title: locales.IntegNoAgents(),
+							Description: locales.IntegNoAgentsHint(),
 						})
 						return
 					}
@@ -582,9 +610,9 @@ func (m *Model) AgentsPage(c *ui.Context) {
 
 func (m *Model) agentRow(c *ui.Context, agent Agent) {
 	t := theme.T(c)
-	label := "查看提示词"
+	label := locales.IntegViewPrompt()
 	if m.SelectedAgent == agent.Name {
-		label = "收起"
+		label = locales.IntegCollapse()
 	}
 	pattern.SettingsRow(c, pattern.SettingsRowProps{
 		Title:       agent.Name,
@@ -593,26 +621,26 @@ func (m *Model) agentRow(c *ui.Context, agent Agent) {
 			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
 				comp.Badge(c, comp.BadgeProps{Label: sourceLabel(agent.Source), Tone: comp.RoleAccent})
 				if agent.ReadOnly {
-					comp.Badge(c, comp.BadgeProps{Label: "只读", Tone: comp.RoleNeutral})
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegReadOnly(), Tone: comp.RoleNeutral})
 				}
 				if agent.Background {
-					comp.Badge(c, comp.BadgeProps{Label: "后台", Tone: comp.RoleInfo})
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegBackground(), Tone: comp.RoleInfo})
 				}
 				for _, tool := range agent.Tools {
 					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
 				}
 				for _, tool := range agent.Disallowed {
-					comp.Badge(c, comp.BadgeProps{Label: "禁用 " + tool, Tone: comp.RoleDanger})
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegDisallowedTool(tool), Tone: comp.RoleDanger})
 				}
 				facts := []string{}
 				if agent.Model != "" {
-					facts = append(facts, "模型 "+agent.Model)
+					facts = append(facts, locales.IntegModelFact(agent.Model))
 				}
 				if agent.Mode != "" {
-					facts = append(facts, "模式 "+agent.Mode)
+					facts = append(facts, locales.IntegModeFact(agent.Mode))
 				}
 				if agent.MaxSteps > 0 {
-					facts = append(facts, fmt.Sprintf("最多 %d 步", agent.MaxSteps))
+					facts = append(facts, locales.IntegMaxSteps(fmt.Sprint(agent.MaxSteps)))
 				}
 				if agent.Path != "" {
 					facts = append(facts, agent.Path)
@@ -654,10 +682,10 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 					comp.Text(c, comp.TextProps{Text: agent.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
 					comp.Badge(c, comp.BadgeProps{Label: sourceLabel(agent.Source), Tone: comp.RoleAccent})
 					if agent.ReadOnly {
-						comp.Badge(c, comp.BadgeProps{Label: "只读", Tone: comp.RoleNeutral})
+						comp.Badge(c, comp.BadgeProps{Label: locales.IntegReadOnly(), Tone: comp.RoleNeutral})
 					}
 					if agent.Background {
-						comp.Badge(c, comp.BadgeProps{Label: "后台", Tone: comp.RoleInfo})
+						comp.Badge(c, comp.BadgeProps{Label: locales.IntegBackground(), Tone: comp.RoleInfo})
 					}
 				})
 				if agent.Description != "" {
@@ -665,9 +693,9 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 						Color: t.Color.Fg.Muted, MaxLines: 2})
 				}
 			})
-			label := "查看提示词"
+			label := locales.IntegViewPrompt()
 			if m.SelectedAgent == agent.Name {
-				label = "收起"
+				label = locales.IntegCollapse()
 			}
 			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
 			if btn.Clicked() {
@@ -680,13 +708,13 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 		})
 		facts := []string{}
 		if agent.Model != "" {
-			facts = append(facts, "模型 "+agent.Model)
+			facts = append(facts, locales.IntegModelFact(agent.Model))
 		}
 		if agent.Mode != "" {
-			facts = append(facts, "模式 "+agent.Mode)
+			facts = append(facts, locales.IntegModeFact(agent.Mode))
 		}
 		if agent.MaxSteps > 0 {
-			facts = append(facts, fmt.Sprintf("最多 %d 步", agent.MaxSteps))
+			facts = append(facts, locales.IntegMaxSteps(fmt.Sprint(agent.MaxSteps)))
 		}
 		if agent.Path != "" {
 			facts = append(facts, agent.Path)
@@ -701,7 +729,7 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
 				}
 				for _, tool := range agent.Disallowed {
-					comp.Badge(c, comp.BadgeProps{Label: "禁用 " + tool, Tone: comp.RoleDanger})
+					comp.Badge(c, comp.BadgeProps{Label: locales.IntegDisallowedTool(tool), Tone: comp.RoleDanger})
 				}
 			})
 		}
@@ -732,10 +760,10 @@ func (m *Model) page(c *ui.Context, title, description string, action func(), bo
 
 func (m *Model) banners(c *ui.Context) {
 	if m.Message != "" {
-		pattern.Banner(c, pattern.BannerProps{Title: "已保存", Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
+		pattern.Banner(c, pattern.BannerProps{Title: locales.IntegSavedBanner(), Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
 	}
 	if m.Error != "" {
-		pattern.Banner(c, pattern.BannerProps{Title: "无法继续", Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
+		pattern.Banner(c, pattern.BannerProps{Title: locales.IntegCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
 	}
 }
 
@@ -749,7 +777,7 @@ func (m *Model) loading(c *ui.Context) {
 	t := theme.T(c)
 	ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
 		comp.Spinner(c, comp.SpinnerProps{})
-		comp.Text(c, comp.TextProps{Text: "正在读取…", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		comp.Text(c, comp.TextProps{Text: locales.IntegLoading(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 	})
 }
 
@@ -781,30 +809,30 @@ func splitPlugins(plugins []Plugin) (official, runtime []Plugin) {
 func mcpStatus(server MCPServer) (string, comp.Role) {
 	switch {
 	case !server.Enabled:
-		return "已停用", comp.RoleNeutral
+		return locales.IntegStatusDisabled(), comp.RoleNeutral
 	case server.StatusError != "":
-		return "连接失败", comp.RoleDanger
+		return locales.IntegStatusFailed(), comp.RoleDanger
 	case server.Connected:
 		if server.Tools > 0 {
-			return fmt.Sprintf("已连接 · %d 个工具", server.Tools), comp.RoleSuccess
+			return locales.IntegStatusConnectedTools(fmt.Sprint(server.Tools)), comp.RoleSuccess
 		}
-		return "已连接", comp.RoleSuccess
+		return locales.IntegStatusConnected(), comp.RoleSuccess
 	default:
-		return "未连接", comp.RoleNeutral
+		return locales.IntegStatusDisconnected(), comp.RoleNeutral
 	}
 }
 
 func sourceLabel(source string) string {
 	switch source {
 	case "user":
-		return "用户"
+		return locales.IntegSourceUser()
 	case "workspace":
-		return "工作区"
+		return locales.IntegSourceWorkspace()
 	case "built-in":
-		return "内置"
+		return locales.IntegSourceBuiltin()
 	}
 	if source == "" {
-		return "内置"
+		return locales.IntegSourceBuiltin()
 	}
 	return source
 }

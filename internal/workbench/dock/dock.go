@@ -169,13 +169,13 @@ func (m *Model) strip(c *ui.Context) {
 			}
 		})
 		ui.Spacer(c)
-		m.iconControl(c, icon.Plus, locales.ConvDockNewTab(), s.MenuOpen, func() {
+		m.iconControl(c, icon.Plus, locales.WbDockNewTab(), s.MenuOpen, func() {
 			s.MenuOpen = !s.MenuOpen
 		})
 		full := s.Fullscreen
-		name := locales.ConvDockFullscreen()
+		name := locales.WbDockFullscreen()
 		if full {
-			name = locales.ConvDockExitFullscreen()
+			name = locales.WbDockExitFullscreen()
 		}
 		glyph := icon.Maximize2
 		if full {
@@ -344,7 +344,7 @@ func (m *Model) launcher(c *ui.Context) {
 func (m *Model) empty(c *ui.Context) {
 	pattern.EmptyState(c, pattern.EmptyStateProps{
 		Icon:        icon.PanelRight,
-		Title:       locales.ConvDockNoPanel(),
-		Description: locales.ConvDockNoPanelDetail(),
+		Title:       locales.WbDockNoPanel(),
+		Description: locales.WbDockNoPanelDetail(),
 	})
 }

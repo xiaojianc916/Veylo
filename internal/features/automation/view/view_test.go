@@ -1,9 +1,11 @@
 package view_test
 
 import (
+	"os"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/features/automation/view"
@@ -17,6 +19,13 @@ func sampleJob() view.Job {
 		NextRunAt: time.Date(2026, 12, 6, 9, 30, 0, 0, time.Local),
 		RunCount:  2,
 	}
+}
+
+// TestMain pins the shipping language so the copy assertions stay meaningful.
+func TestMain(m *testing.M) {
+	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
 }
 
 func TestListAndEmpty(t *testing.T) {

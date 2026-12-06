@@ -724,36 +724,6 @@ func (msgs Messages) ConvDockBrowserDetail() string {
 	return Catalog.Format(msgs.locale, "convDockBrowserDetail", nil)
 }
 
-// ConvDockNewTab says "New tab"
-// in the language the app shows.
-func ConvDockNewTab() string { return In(i18n.Locale()).ConvDockNewTab() }
-
-// ConvDockNewTab says "New tab"
-// in the language of msgs.
-func (msgs Messages) ConvDockNewTab() string {
-	return Catalog.Format(msgs.locale, "convDockNewTab", nil)
-}
-
-// ConvDockFullscreen says "Full screen"
-// in the language the app shows.
-func ConvDockFullscreen() string { return In(i18n.Locale()).ConvDockFullscreen() }
-
-// ConvDockFullscreen says "Full screen"
-// in the language of msgs.
-func (msgs Messages) ConvDockFullscreen() string {
-	return Catalog.Format(msgs.locale, "convDockFullscreen", nil)
-}
-
-// ConvDockExitFullscreen says "Exit full screen"
-// in the language the app shows.
-func ConvDockExitFullscreen() string { return In(i18n.Locale()).ConvDockExitFullscreen() }
-
-// ConvDockExitFullscreen says "Exit full screen"
-// in the language of msgs.
-func (msgs Messages) ConvDockExitFullscreen() string {
-	return Catalog.Format(msgs.locale, "convDockExitFullscreen", nil)
-}
-
 // ConvDockLauncher says "Auxiliary panel launcher"
 // in the language the app shows.
 func ConvDockLauncher() string { return In(i18n.Locale()).ConvDockLauncher() }
@@ -764,24 +734,54 @@ func (msgs Messages) ConvDockLauncher() string {
 	return Catalog.Format(msgs.locale, "convDockLauncher", nil)
 }
 
-// ConvDockNoPanel says "No panel is open"
+// WbDockNewTab says "New tab"
 // in the language the app shows.
-func ConvDockNoPanel() string { return In(i18n.Locale()).ConvDockNoPanel() }
+func WbDockNewTab() string { return In(i18n.Locale()).WbDockNewTab() }
 
-// ConvDockNoPanel says "No panel is open"
+// WbDockNewTab says "New tab"
 // in the language of msgs.
-func (msgs Messages) ConvDockNoPanel() string {
-	return Catalog.Format(msgs.locale, "convDockNoPanel", nil)
+func (msgs Messages) WbDockNewTab() string {
+	return Catalog.Format(msgs.locale, "wbDockNewTab", nil)
 }
 
-// ConvDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// WbDockFullscreen says "Full screen"
 // in the language the app shows.
-func ConvDockNoPanelDetail() string { return In(i18n.Locale()).ConvDockNoPanelDetail() }
+func WbDockFullscreen() string { return In(i18n.Locale()).WbDockFullscreen() }
 
-// ConvDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// WbDockFullscreen says "Full screen"
 // in the language of msgs.
-func (msgs Messages) ConvDockNoPanelDetail() string {
-	return Catalog.Format(msgs.locale, "convDockNoPanelDetail", nil)
+func (msgs Messages) WbDockFullscreen() string {
+	return Catalog.Format(msgs.locale, "wbDockFullscreen", nil)
+}
+
+// WbDockExitFullscreen says "Exit full screen"
+// in the language the app shows.
+func WbDockExitFullscreen() string { return In(i18n.Locale()).WbDockExitFullscreen() }
+
+// WbDockExitFullscreen says "Exit full screen"
+// in the language of msgs.
+func (msgs Messages) WbDockExitFullscreen() string {
+	return Catalog.Format(msgs.locale, "wbDockExitFullscreen", nil)
+}
+
+// WbDockNoPanel says "No panel is open"
+// in the language the app shows.
+func WbDockNoPanel() string { return In(i18n.Locale()).WbDockNoPanel() }
+
+// WbDockNoPanel says "No panel is open"
+// in the language of msgs.
+func (msgs Messages) WbDockNoPanel() string {
+	return Catalog.Format(msgs.locale, "wbDockNoPanel", nil)
+}
+
+// WbDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// in the language the app shows.
+func WbDockNoPanelDetail() string { return In(i18n.Locale()).WbDockNoPanelDetail() }
+
+// WbDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
+// in the language of msgs.
+func (msgs Messages) WbDockNoPanelDetail() string {
+	return Catalog.Format(msgs.locale, "wbDockNoPanelDetail", nil)
 }
 
 // ConvDockAuxHint says "The side chat answers about this thread and changes nothing."
@@ -1728,4 +1728,3224 @@ func ModelPickerEmpty() string { return In(i18n.Locale()).ModelPickerEmpty() }
 // in the language of msgs.
 func (msgs Messages) ModelPickerEmpty() string {
 	return Catalog.Format(msgs.locale, "modelPickerEmpty", nil)
+}
+
+// WsUntrustedTitle says "Workspace is not trusted"
+// in the language the app shows.
+func WsUntrustedTitle() string { return In(i18n.Locale()).WsUntrustedTitle() }
+
+// WsUntrustedTitle says "Workspace is not trusted"
+// in the language of msgs.
+func (msgs Messages) WsUntrustedTitle() string {
+	return Catalog.Format(msgs.locale, "wsUntrustedTitle", nil)
+}
+
+// WsUntrustedBody says "You can browse and review files. Running commands requires trusting this folder."
+// in the language the app shows.
+func WsUntrustedBody() string { return In(i18n.Locale()).WsUntrustedBody() }
+
+// WsUntrustedBody says "You can browse and review files. Running commands requires trusting this folder."
+// in the language of msgs.
+func (msgs Messages) WsUntrustedBody() string {
+	return Catalog.Format(msgs.locale, "wsUntrustedBody", nil)
+}
+
+// WsTrust says "Trust and allow commands"
+// in the language the app shows.
+func WsTrust() string { return In(i18n.Locale()).WsTrust() }
+
+// WsTrust says "Trust and allow commands"
+// in the language of msgs.
+func (msgs Messages) WsTrust() string {
+	return Catalog.Format(msgs.locale, "wsTrust", nil)
+}
+
+// WsErrorTitle says "Workspace error"
+// in the language the app shows.
+func WsErrorTitle() string { return In(i18n.Locale()).WsErrorTitle() }
+
+// WsErrorTitle says "Workspace error"
+// in the language of msgs.
+func (msgs Messages) WsErrorTitle() string {
+	return Catalog.Format(msgs.locale, "wsErrorTitle", nil)
+}
+
+// WsNoWorkspaceTitle says "No workspace selected"
+// in the language the app shows.
+func WsNoWorkspaceTitle() string { return In(i18n.Locale()).WsNoWorkspaceTitle() }
+
+// WsNoWorkspaceTitle says "No workspace selected"
+// in the language of msgs.
+func (msgs Messages) WsNoWorkspaceTitle() string {
+	return Catalog.Format(msgs.locale, "wsNoWorkspaceTitle", nil)
+}
+
+// WsNoWorkspaceBody says "Choose a default workspace in settings, or open a project from a new chat."
+// in the language the app shows.
+func WsNoWorkspaceBody() string { return In(i18n.Locale()).WsNoWorkspaceBody() }
+
+// WsNoWorkspaceBody says "Choose a default workspace in settings, or open a project from a new chat."
+// in the language of msgs.
+func (msgs Messages) WsNoWorkspaceBody() string {
+	return Catalog.Format(msgs.locale, "wsNoWorkspaceBody", nil)
+}
+
+// WsTrusted says "Trusted"
+// in the language the app shows.
+func WsTrusted() string { return In(i18n.Locale()).WsTrusted() }
+
+// WsTrusted says "Trusted"
+// in the language of msgs.
+func (msgs Messages) WsTrusted() string {
+	return Catalog.Format(msgs.locale, "wsTrusted", nil)
+}
+
+// WsFiles says "Files"
+// in the language the app shows.
+func WsFiles() string { return In(i18n.Locale()).WsFiles() }
+
+// WsFiles says "Files"
+// in the language of msgs.
+func (msgs Messages) WsFiles() string {
+	return Catalog.Format(msgs.locale, "wsFiles", nil)
+}
+
+// WsReview says "Review"
+// in the language the app shows.
+func WsReview() string { return In(i18n.Locale()).WsReview() }
+
+// WsReview says "Review"
+// in the language of msgs.
+func (msgs Messages) WsReview() string {
+	return Catalog.Format(msgs.locale, "wsReview", nil)
+}
+
+// WsTerminal says "Terminal"
+// in the language the app shows.
+func WsTerminal() string { return In(i18n.Locale()).WsTerminal() }
+
+// WsTerminal says "Terminal"
+// in the language of msgs.
+func (msgs Messages) WsTerminal() string {
+	return Catalog.Format(msgs.locale, "wsTerminal", nil)
+}
+
+// WsPickFile says "Select a file"
+// in the language the app shows.
+func WsPickFile() string { return In(i18n.Locale()).WsPickFile() }
+
+// WsPickFile says "Select a file"
+// in the language of msgs.
+func (msgs Messages) WsPickFile() string {
+	return Catalog.Format(msgs.locale, "wsPickFile", nil)
+}
+
+// WsLines says "lines"
+// in the language the app shows.
+func WsLines() string { return In(i18n.Locale()).WsLines() }
+
+// WsLines says "lines"
+// in the language of msgs.
+func (msgs Messages) WsLines() string {
+	return Catalog.Format(msgs.locale, "wsLines", nil)
+}
+
+// WsPreview says "Preview"
+// in the language the app shows.
+func WsPreview() string { return In(i18n.Locale()).WsPreview() }
+
+// WsPreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) WsPreview() string {
+	return Catalog.Format(msgs.locale, "wsPreview", nil)
+}
+
+// WsPickFileHint says "Pick a file on the left."
+// in the language the app shows.
+func WsPickFileHint() string { return In(i18n.Locale()).WsPickFileHint() }
+
+// WsPickFileHint says "Pick a file on the left."
+// in the language of msgs.
+func (msgs Messages) WsPickFileHint() string {
+	return Catalog.Format(msgs.locale, "wsPickFileHint", nil)
+}
+
+// WsBinary says "Binary file"
+// in the language the app shows.
+func WsBinary() string { return In(i18n.Locale()).WsBinary() }
+
+// WsBinary says "Binary file"
+// in the language of msgs.
+func (msgs Messages) WsBinary() string {
+	return Catalog.Format(msgs.locale, "wsBinary", nil)
+}
+
+// WsBinaryHint says "This file has no text preview."
+// in the language the app shows.
+func WsBinaryHint() string { return In(i18n.Locale()).WsBinaryHint() }
+
+// WsBinaryHint says "This file has no text preview."
+// in the language of msgs.
+func (msgs Messages) WsBinaryHint() string {
+	return Catalog.Format(msgs.locale, "wsBinaryHint", nil)
+}
+
+// WsPreviewTruncated says "Preview truncated"
+// in the language the app shows.
+func WsPreviewTruncated() string { return In(i18n.Locale()).WsPreviewTruncated() }
+
+// WsPreviewTruncated says "Preview truncated"
+// in the language of msgs.
+func (msgs Messages) WsPreviewTruncated() string {
+	return Catalog.Format(msgs.locale, "wsPreviewTruncated", nil)
+}
+
+// WsUncommitted says "Uncommitted changes"
+// in the language the app shows.
+func WsUncommitted() string { return In(i18n.Locale()).WsUncommitted() }
+
+// WsUncommitted says "Uncommitted changes"
+// in the language of msgs.
+func (msgs Messages) WsUncommitted() string {
+	return Catalog.Format(msgs.locale, "wsUncommitted", nil)
+}
+
+// WsNotGit says "Not a Git repository"
+// in the language the app shows.
+func WsNotGit() string { return In(i18n.Locale()).WsNotGit() }
+
+// WsNotGit says "Not a Git repository"
+// in the language of msgs.
+func (msgs Messages) WsNotGit() string {
+	return Catalog.Format(msgs.locale, "wsNotGit", nil)
+}
+
+// WsNoChanges says "No uncommitted changes."
+// in the language the app shows.
+func WsNoChanges() string { return In(i18n.Locale()).WsNoChanges() }
+
+// WsNoChanges says "No uncommitted changes."
+// in the language of msgs.
+func (msgs Messages) WsNoChanges() string {
+	return Catalog.Format(msgs.locale, "wsNoChanges", nil)
+}
+
+// WsPickChange says "Select a changed file"
+// in the language the app shows.
+func WsPickChange() string { return In(i18n.Locale()).WsPickChange() }
+
+// WsPickChange says "Select a changed file"
+// in the language of msgs.
+func (msgs Messages) WsPickChange() string {
+	return Catalog.Format(msgs.locale, "wsPickChange", nil)
+}
+
+// WsPickChangeHint says "Pick a file to see its diff."
+// in the language the app shows.
+func WsPickChangeHint() string { return In(i18n.Locale()).WsPickChangeHint() }
+
+// WsPickChangeHint says "Pick a file to see its diff."
+// in the language of msgs.
+func (msgs Messages) WsPickChangeHint() string {
+	return Catalog.Format(msgs.locale, "wsPickChangeHint", nil)
+}
+
+// WsCommandOutput says "Command output"
+// in the language the app shows.
+func WsCommandOutput() string { return In(i18n.Locale()).WsCommandOutput() }
+
+// WsCommandOutput says "Command output"
+// in the language of msgs.
+func (msgs Messages) WsCommandOutput() string {
+	return Catalog.Format(msgs.locale, "wsCommandOutput", nil)
+}
+
+// WsCommandHint says "The command runs once. Let the agent run anything it must see or approve."
+// in the language the app shows.
+func WsCommandHint() string { return In(i18n.Locale()).WsCommandHint() }
+
+// WsCommandHint says "The command runs once. Let the agent run anything it must see or approve."
+// in the language of msgs.
+func (msgs Messages) WsCommandHint() string {
+	return Catalog.Format(msgs.locale, "wsCommandHint", nil)
+}
+
+// WsCommandPlaceholder says "Type a command…"
+// in the language the app shows.
+func WsCommandPlaceholder() string { return In(i18n.Locale()).WsCommandPlaceholder() }
+
+// WsCommandPlaceholder says "Type a command…"
+// in the language of msgs.
+func (msgs Messages) WsCommandPlaceholder() string {
+	return Catalog.Format(msgs.locale, "wsCommandPlaceholder", nil)
+}
+
+// WsRun says "Run"
+// in the language the app shows.
+func WsRun() string { return In(i18n.Locale()).WsRun() }
+
+// WsRun says "Run"
+// in the language of msgs.
+func (msgs Messages) WsRun() string {
+	return Catalog.Format(msgs.locale, "wsRun", nil)
+}
+
+// WsClear says "Clear"
+// in the language the app shows.
+func WsClear() string { return In(i18n.Locale()).WsClear() }
+
+// WsClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) WsClear() string {
+	return Catalog.Format(msgs.locale, "wsClear", nil)
+}
+
+// WsCommandLabel says "Command"
+// in the language the app shows.
+func WsCommandLabel() string { return In(i18n.Locale()).WsCommandLabel() }
+
+// WsCommandLabel says "Command"
+// in the language of msgs.
+func (msgs Messages) WsCommandLabel() string {
+	return Catalog.Format(msgs.locale, "wsCommandLabel", nil)
+}
+
+// IntegPluginsPageTitle says "Plugins"
+// in the language the app shows.
+func IntegPluginsPageTitle() string { return In(i18n.Locale()).IntegPluginsPageTitle() }
+
+// IntegPluginsPageTitle says "Plugins"
+// in the language of msgs.
+func (msgs Messages) IntegPluginsPageTitle() string {
+	return Catalog.Format(msgs.locale, "integPluginsPageTitle", nil)
+}
+
+// IntegPluginsPageDesc says "Plugins load from disk; official ones are compiled into the binary. Enabling, reloading and permissions are managed h…"
+// in the language the app shows.
+func IntegPluginsPageDesc() string { return In(i18n.Locale()).IntegPluginsPageDesc() }
+
+// IntegPluginsPageDesc says "Plugins load from disk; official ones are compiled into the binary. Enabling, reloading and permissions are managed h…"
+// in the language of msgs.
+func (msgs Messages) IntegPluginsPageDesc() string {
+	return Catalog.Format(msgs.locale, "integPluginsPageDesc", nil)
+}
+
+// IntegOpenFolder says "Open folder"
+// in the language the app shows.
+func IntegOpenFolder() string { return In(i18n.Locale()).IntegOpenFolder() }
+
+// IntegOpenFolder says "Open folder"
+// in the language of msgs.
+func (msgs Messages) IntegOpenFolder() string {
+	return Catalog.Format(msgs.locale, "integOpenFolder", nil)
+}
+
+// IntegReloadAll says "Reload all"
+// in the language the app shows.
+func IntegReloadAll() string { return In(i18n.Locale()).IntegReloadAll() }
+
+// IntegReloadAll says "Reload all"
+// in the language of msgs.
+func (msgs Messages) IntegReloadAll() string {
+	return Catalog.Format(msgs.locale, "integReloadAll", nil)
+}
+
+// IntegOfficialSection says "Built-in"
+// in the language the app shows.
+func IntegOfficialSection() string { return In(i18n.Locale()).IntegOfficialSection() }
+
+// IntegOfficialSection says "Built-in"
+// in the language of msgs.
+func (msgs Messages) IntegOfficialSection() string {
+	return Catalog.Format(msgs.locale, "integOfficialSection", nil)
+}
+
+// IntegRuntimeSection says "Runtime plugins"
+// in the language the app shows.
+func IntegRuntimeSection() string { return In(i18n.Locale()).IntegRuntimeSection() }
+
+// IntegRuntimeSection says "Runtime plugins"
+// in the language of msgs.
+func (msgs Messages) IntegRuntimeSection() string {
+	return Catalog.Format(msgs.locale, "integRuntimeSection", nil)
+}
+
+// IntegNoPlugins says "No plugins installed"
+// in the language the app shows.
+func IntegNoPlugins() string { return In(i18n.Locale()).IntegNoPlugins() }
+
+// IntegNoPlugins says "No plugins installed"
+// in the language of msgs.
+func (msgs Messages) IntegNoPlugins() string {
+	return Catalog.Format(msgs.locale, "integNoPlugins", nil)
+}
+
+// IntegNoPluginsHint says "Drop a plugin folder into the plugins directory, then reload."
+// in the language the app shows.
+func IntegNoPluginsHint() string { return In(i18n.Locale()).IntegNoPluginsHint() }
+
+// IntegNoPluginsHint says "Drop a plugin folder into the plugins directory, then reload."
+// in the language of msgs.
+func (msgs Messages) IntegNoPluginsHint() string {
+	return Catalog.Format(msgs.locale, "integNoPluginsHint", nil)
+}
+
+// IntegSettings says "Settings"
+// in the language the app shows.
+func IntegSettings() string { return In(i18n.Locale()).IntegSettings() }
+
+// IntegSettings says "Settings"
+// in the language of msgs.
+func (msgs Messages) IntegSettings() string {
+	return Catalog.Format(msgs.locale, "integSettings", nil)
+}
+
+// IntegApprove says "Approve and enable"
+// in the language the app shows.
+func IntegApprove() string { return In(i18n.Locale()).IntegApprove() }
+
+// IntegApprove says "Approve and enable"
+// in the language of msgs.
+func (msgs Messages) IntegApprove() string {
+	return Catalog.Format(msgs.locale, "integApprove", nil)
+}
+
+// IntegEnableNamed says "Enable {name}"
+// in the language the app shows.
+func IntegEnableNamed(name string) string { return In(i18n.Locale()).IntegEnableNamed(name) }
+
+// IntegEnableNamed says "Enable {name}"
+// in the language of msgs.
+func (msgs Messages) IntegEnableNamed(name string) string {
+	return Catalog.Format(msgs.locale, "integEnableNamed", map[string]any{"name": name})
+}
+
+// IntegReload says "Reload"
+// in the language the app shows.
+func IntegReload() string { return In(i18n.Locale()).IntegReload() }
+
+// IntegReload says "Reload"
+// in the language of msgs.
+func (msgs Messages) IntegReload() string {
+	return Catalog.Format(msgs.locale, "integReload", nil)
+}
+
+// IntegOfficialBadge says "Built-in"
+// in the language the app shows.
+func IntegOfficialBadge() string { return In(i18n.Locale()).IntegOfficialBadge() }
+
+// IntegOfficialBadge says "Built-in"
+// in the language of msgs.
+func (msgs Messages) IntegOfficialBadge() string {
+	return Catalog.Format(msgs.locale, "integOfficialBadge", nil)
+}
+
+// IntegNeedsConsentBadge says "Awaiting approval"
+// in the language the app shows.
+func IntegNeedsConsentBadge() string { return In(i18n.Locale()).IntegNeedsConsentBadge() }
+
+// IntegNeedsConsentBadge says "Awaiting approval"
+// in the language of msgs.
+func (msgs Messages) IntegNeedsConsentBadge() string {
+	return Catalog.Format(msgs.locale, "integNeedsConsentBadge", nil)
+}
+
+// IntegNotLoadedBadge says "Not loaded"
+// in the language the app shows.
+func IntegNotLoadedBadge() string { return In(i18n.Locale()).IntegNotLoadedBadge() }
+
+// IntegNotLoadedBadge says "Not loaded"
+// in the language of msgs.
+func (msgs Messages) IntegNotLoadedBadge() string {
+	return Catalog.Format(msgs.locale, "integNotLoadedBadge", nil)
+}
+
+// IntegCounts says "{tools} tools · {commands} commands · {panels} panels"
+// in the language the app shows.
+func IntegCounts(tools string, commands string, panels string) string {
+	return In(i18n.Locale()).IntegCounts(tools, commands, panels)
+}
+
+// IntegCounts says "{tools} tools · {commands} commands · {panels} panels"
+// in the language of msgs.
+func (msgs Messages) IntegCounts(tools string, commands string, panels string) string {
+	return Catalog.Format(msgs.locale, "integCounts", map[string]any{"tools": tools, "commands": commands, "panels": panels})
+}
+
+// IntegNeedsConsentList says "This version needs: {perms}"
+// in the language the app shows.
+func IntegNeedsConsentList(perms string) string {
+	return In(i18n.Locale()).IntegNeedsConsentList(perms)
+}
+
+// IntegNeedsConsentList says "This version needs: {perms}"
+// in the language of msgs.
+func (msgs Messages) IntegNeedsConsentList(perms string) string {
+	return Catalog.Format(msgs.locale, "integNeedsConsentList", map[string]any{"perms": perms})
+}
+
+// IntegSkillsPageTitle says "Skills"
+// in the language the app shows.
+func IntegSkillsPageTitle() string { return In(i18n.Locale()).IntegSkillsPageTitle() }
+
+// IntegSkillsPageTitle says "Skills"
+// in the language of msgs.
+func (msgs Messages) IntegSkillsPageTitle() string {
+	return Catalog.Format(msgs.locale, "integSkillsPageTitle", nil)
+}
+
+// IntegSkillsPageDesc says "Skills are SKILL.md prompt packs. A conversation sees their name and description only, and loads the body when needed."
+// in the language the app shows.
+func IntegSkillsPageDesc() string { return In(i18n.Locale()).IntegSkillsPageDesc() }
+
+// IntegSkillsPageDesc says "Skills are SKILL.md prompt packs. A conversation sees their name and description only, and loads the body when needed."
+// in the language of msgs.
+func (msgs Messages) IntegSkillsPageDesc() string {
+	return Catalog.Format(msgs.locale, "integSkillsPageDesc", nil)
+}
+
+// IntegRefresh says "Refresh"
+// in the language the app shows.
+func IntegRefresh() string { return In(i18n.Locale()).IntegRefresh() }
+
+// IntegRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) IntegRefresh() string {
+	return Catalog.Format(msgs.locale, "integRefresh", nil)
+}
+
+// IntegSkillCount says "{count} skills"
+// in the language the app shows.
+func IntegSkillCount(count string) string { return In(i18n.Locale()).IntegSkillCount(count) }
+
+// IntegSkillCount says "{count} skills"
+// in the language of msgs.
+func (msgs Messages) IntegSkillCount(count string) string {
+	return Catalog.Format(msgs.locale, "integSkillCount", map[string]any{"count": count})
+}
+
+// IntegSkillSearchPlaceholder says "Search name, description or path"
+// in the language the app shows.
+func IntegSkillSearchPlaceholder() string { return In(i18n.Locale()).IntegSkillSearchPlaceholder() }
+
+// IntegSkillSearchPlaceholder says "Search name, description or path"
+// in the language of msgs.
+func (msgs Messages) IntegSkillSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "integSkillSearchPlaceholder", nil)
+}
+
+// IntegSkillSearchLabel says "Search skills"
+// in the language the app shows.
+func IntegSkillSearchLabel() string { return In(i18n.Locale()).IntegSkillSearchLabel() }
+
+// IntegSkillSearchLabel says "Search skills"
+// in the language of msgs.
+func (msgs Messages) IntegSkillSearchLabel() string {
+	return Catalog.Format(msgs.locale, "integSkillSearchLabel", nil)
+}
+
+// IntegNoMatchingSkills says "No matching skills"
+// in the language the app shows.
+func IntegNoMatchingSkills() string { return In(i18n.Locale()).IntegNoMatchingSkills() }
+
+// IntegNoMatchingSkills says "No matching skills"
+// in the language of msgs.
+func (msgs Messages) IntegNoMatchingSkills() string {
+	return Catalog.Format(msgs.locale, "integNoMatchingSkills", nil)
+}
+
+// IntegNoSkillsHint says "Put SKILL.md folders in the user skills directory or the workspace's .veylo/skills."
+// in the language the app shows.
+func IntegNoSkillsHint() string { return In(i18n.Locale()).IntegNoSkillsHint() }
+
+// IntegNoSkillsHint says "Put SKILL.md folders in the user skills directory or the workspace's .veylo/skills."
+// in the language of msgs.
+func (msgs Messages) IntegNoSkillsHint() string {
+	return Catalog.Format(msgs.locale, "integNoSkillsHint", nil)
+}
+
+// IntegView says "View"
+// in the language the app shows.
+func IntegView() string { return In(i18n.Locale()).IntegView() }
+
+// IntegView says "View"
+// in the language of msgs.
+func (msgs Messages) IntegView() string {
+	return Catalog.Format(msgs.locale, "integView", nil)
+}
+
+// IntegCollapse says "Collapse"
+// in the language the app shows.
+func IntegCollapse() string { return In(i18n.Locale()).IntegCollapse() }
+
+// IntegCollapse says "Collapse"
+// in the language of msgs.
+func (msgs Messages) IntegCollapse() string {
+	return Catalog.Format(msgs.locale, "integCollapse", nil)
+}
+
+// IntegEnableSkillNamed says "Enable {name}"
+// in the language the app shows.
+func IntegEnableSkillNamed(name string) string { return In(i18n.Locale()).IntegEnableSkillNamed(name) }
+
+// IntegEnableSkillNamed says "Enable {name}"
+// in the language of msgs.
+func (msgs Messages) IntegEnableSkillNamed(name string) string {
+	return Catalog.Format(msgs.locale, "integEnableSkillNamed", map[string]any{"name": name})
+}
+
+// IntegMCPPageDesc says "MCP servers bring external tools into the same permission and approval pipeline; the server name appears in mcp__<ser…"
+// in the language the app shows.
+func IntegMCPPageDesc() string { return In(i18n.Locale()).IntegMCPPageDesc() }
+
+// IntegMCPPageDesc says "MCP servers bring external tools into the same permission and approval pipeline; the server name appears in mcp__<ser…"
+// in the language of msgs.
+func (msgs Messages) IntegMCPPageDesc() string {
+	return Catalog.Format(msgs.locale, "integMCPPageDesc", nil)
+}
+
+// IntegAddServer says "Add server"
+// in the language the app shows.
+func IntegAddServer() string { return In(i18n.Locale()).IntegAddServer() }
+
+// IntegAddServer says "Add server"
+// in the language of msgs.
+func (msgs Messages) IntegAddServer() string {
+	return Catalog.Format(msgs.locale, "integAddServer", nil)
+}
+
+// IntegServersSection says "Servers"
+// in the language the app shows.
+func IntegServersSection() string { return In(i18n.Locale()).IntegServersSection() }
+
+// IntegServersSection says "Servers"
+// in the language of msgs.
+func (msgs Messages) IntegServersSection() string {
+	return Catalog.Format(msgs.locale, "integServersSection", nil)
+}
+
+// IntegServerCount says "{count} servers"
+// in the language the app shows.
+func IntegServerCount(count string) string { return In(i18n.Locale()).IntegServerCount(count) }
+
+// IntegServerCount says "{count} servers"
+// in the language of msgs.
+func (msgs Messages) IntegServerCount(count string) string {
+	return Catalog.Format(msgs.locale, "integServerCount", map[string]any{"count": count})
+}
+
+// IntegNoServers says "No MCP servers yet"
+// in the language the app shows.
+func IntegNoServers() string { return In(i18n.Locale()).IntegNoServers() }
+
+// IntegNoServers says "No MCP servers yet"
+// in the language of msgs.
+func (msgs Messages) IntegNoServers() string {
+	return Catalog.Format(msgs.locale, "integNoServers", nil)
+}
+
+// IntegNoServersHint says "Add a stdio server; its tools connect the next time it starts."
+// in the language the app shows.
+func IntegNoServersHint() string { return In(i18n.Locale()).IntegNoServersHint() }
+
+// IntegNoServersHint says "Add a stdio server; its tools connect the next time it starts."
+// in the language of msgs.
+func (msgs Messages) IntegNoServersHint() string {
+	return Catalog.Format(msgs.locale, "integNoServersHint", nil)
+}
+
+// IntegEnvVars says "Environment: {keys}"
+// in the language the app shows.
+func IntegEnvVars(keys string) string { return In(i18n.Locale()).IntegEnvVars(keys) }
+
+// IntegEnvVars says "Environment: {keys}"
+// in the language of msgs.
+func (msgs Messages) IntegEnvVars(keys string) string {
+	return Catalog.Format(msgs.locale, "integEnvVars", map[string]any{"keys": keys})
+}
+
+// IntegEnableServerNamed says "Enable {name}"
+// in the language the app shows.
+func IntegEnableServerNamed(name string) string {
+	return In(i18n.Locale()).IntegEnableServerNamed(name)
+}
+
+// IntegEnableServerNamed says "Enable {name}"
+// in the language of msgs.
+func (msgs Messages) IntegEnableServerNamed(name string) string {
+	return Catalog.Format(msgs.locale, "integEnableServerNamed", map[string]any{"name": name})
+}
+
+// IntegEdit says "Edit"
+// in the language the app shows.
+func IntegEdit() string { return In(i18n.Locale()).IntegEdit() }
+
+// IntegEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) IntegEdit() string {
+	return Catalog.Format(msgs.locale, "integEdit", nil)
+}
+
+// IntegDelete says "Delete"
+// in the language the app shows.
+func IntegDelete() string { return In(i18n.Locale()).IntegDelete() }
+
+// IntegDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) IntegDelete() string {
+	return Catalog.Format(msgs.locale, "integDelete", nil)
+}
+
+// IntegAddMCPTitle says "Add MCP server"
+// in the language the app shows.
+func IntegAddMCPTitle() string { return In(i18n.Locale()).IntegAddMCPTitle() }
+
+// IntegAddMCPTitle says "Add MCP server"
+// in the language of msgs.
+func (msgs Messages) IntegAddMCPTitle() string {
+	return Catalog.Format(msgs.locale, "integAddMCPTitle", nil)
+}
+
+// IntegEditMCPTitle says "Edit MCP server"
+// in the language the app shows.
+func IntegEditMCPTitle() string { return In(i18n.Locale()).IntegEditMCPTitle() }
+
+// IntegEditMCPTitle says "Edit MCP server"
+// in the language of msgs.
+func (msgs Messages) IntegEditMCPTitle() string {
+	return Catalog.Format(msgs.locale, "integEditMCPTitle", nil)
+}
+
+// IntegFieldName says "Name"
+// in the language the app shows.
+func IntegFieldName() string { return In(i18n.Locale()).IntegFieldName() }
+
+// IntegFieldName says "Name"
+// in the language of msgs.
+func (msgs Messages) IntegFieldName() string {
+	return Catalog.Format(msgs.locale, "integFieldName", nil)
+}
+
+// IntegFieldNameHelp says "Lowercase letters, digits and hyphens, at most 24 characters."
+// in the language the app shows.
+func IntegFieldNameHelp() string { return In(i18n.Locale()).IntegFieldNameHelp() }
+
+// IntegFieldNameHelp says "Lowercase letters, digits and hyphens, at most 24 characters."
+// in the language of msgs.
+func (msgs Messages) IntegFieldNameHelp() string {
+	return Catalog.Format(msgs.locale, "integFieldNameHelp", nil)
+}
+
+// IntegServerNameLabel says "Server name"
+// in the language the app shows.
+func IntegServerNameLabel() string { return In(i18n.Locale()).IntegServerNameLabel() }
+
+// IntegServerNameLabel says "Server name"
+// in the language of msgs.
+func (msgs Messages) IntegServerNameLabel() string {
+	return Catalog.Format(msgs.locale, "integServerNameLabel", nil)
+}
+
+// IntegFieldCommand says "Command"
+// in the language the app shows.
+func IntegFieldCommand() string { return In(i18n.Locale()).IntegFieldCommand() }
+
+// IntegFieldCommand says "Command"
+// in the language of msgs.
+func (msgs Messages) IntegFieldCommand() string {
+	return Catalog.Format(msgs.locale, "integFieldCommand", nil)
+}
+
+// IntegLaunchCommandLabel says "Launch command"
+// in the language the app shows.
+func IntegLaunchCommandLabel() string { return In(i18n.Locale()).IntegLaunchCommandLabel() }
+
+// IntegLaunchCommandLabel says "Launch command"
+// in the language of msgs.
+func (msgs Messages) IntegLaunchCommandLabel() string {
+	return Catalog.Format(msgs.locale, "integLaunchCommandLabel", nil)
+}
+
+// IntegFieldArgs says "Arguments"
+// in the language the app shows.
+func IntegFieldArgs() string { return In(i18n.Locale()).IntegFieldArgs() }
+
+// IntegFieldArgs says "Arguments"
+// in the language of msgs.
+func (msgs Messages) IntegFieldArgs() string {
+	return Catalog.Format(msgs.locale, "integFieldArgs", nil)
+}
+
+// IntegArgsHelp says "One argument per line."
+// in the language the app shows.
+func IntegArgsHelp() string { return In(i18n.Locale()).IntegArgsHelp() }
+
+// IntegArgsHelp says "One argument per line."
+// in the language of msgs.
+func (msgs Messages) IntegArgsHelp() string {
+	return Catalog.Format(msgs.locale, "integArgsHelp", nil)
+}
+
+// IntegArgsLabel says "Arguments"
+// in the language the app shows.
+func IntegArgsLabel() string { return In(i18n.Locale()).IntegArgsLabel() }
+
+// IntegArgsLabel says "Arguments"
+// in the language of msgs.
+func (msgs Messages) IntegArgsLabel() string {
+	return Catalog.Format(msgs.locale, "integArgsLabel", nil)
+}
+
+// IntegFieldEnv says "Environment"
+// in the language the app shows.
+func IntegFieldEnv() string { return In(i18n.Locale()).IntegFieldEnv() }
+
+// IntegFieldEnv says "Environment"
+// in the language of msgs.
+func (msgs Messages) IntegFieldEnv() string {
+	return Catalog.Format(msgs.locale, "integFieldEnv", nil)
+}
+
+// IntegEnvHelp says "One KEY=VALUE per line."
+// in the language the app shows.
+func IntegEnvHelp() string { return In(i18n.Locale()).IntegEnvHelp() }
+
+// IntegEnvHelp says "One KEY=VALUE per line."
+// in the language of msgs.
+func (msgs Messages) IntegEnvHelp() string {
+	return Catalog.Format(msgs.locale, "integEnvHelp", nil)
+}
+
+// IntegEnvLabel says "Environment"
+// in the language the app shows.
+func IntegEnvLabel() string { return In(i18n.Locale()).IntegEnvLabel() }
+
+// IntegEnvLabel says "Environment"
+// in the language of msgs.
+func (msgs Messages) IntegEnvLabel() string {
+	return Catalog.Format(msgs.locale, "integEnvLabel", nil)
+}
+
+// IntegEnable says "Enable"
+// in the language the app shows.
+func IntegEnable() string { return In(i18n.Locale()).IntegEnable() }
+
+// IntegEnable says "Enable"
+// in the language of msgs.
+func (msgs Messages) IntegEnable() string {
+	return Catalog.Format(msgs.locale, "integEnable", nil)
+}
+
+// IntegCancel says "Cancel"
+// in the language the app shows.
+func IntegCancel() string { return In(i18n.Locale()).IntegCancel() }
+
+// IntegCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) IntegCancel() string {
+	return Catalog.Format(msgs.locale, "integCancel", nil)
+}
+
+// IntegSave says "Save"
+// in the language the app shows.
+func IntegSave() string { return In(i18n.Locale()).IntegSave() }
+
+// IntegSave says "Save"
+// in the language of msgs.
+func (msgs Messages) IntegSave() string {
+	return Catalog.Format(msgs.locale, "integSave", nil)
+}
+
+// IntegAgentsPageTitle says "Subagents"
+// in the language the app shows.
+func IntegAgentsPageTitle() string { return In(i18n.Locale()).IntegAgentsPageTitle() }
+
+// IntegAgentsPageTitle says "Subagents"
+// in the language of msgs.
+func (msgs Messages) IntegAgentsPageTitle() string {
+	return Catalog.Format(msgs.locale, "integAgentsPageTitle", nil)
+}
+
+// IntegAgentsPageDesc says "The main agent and subagents share one definition format: built in, the user directory, and the workspace's .veylo/ag…"
+// in the language the app shows.
+func IntegAgentsPageDesc() string { return In(i18n.Locale()).IntegAgentsPageDesc() }
+
+// IntegAgentsPageDesc says "The main agent and subagents share one definition format: built in, the user directory, and the workspace's .veylo/ag…"
+// in the language of msgs.
+func (msgs Messages) IntegAgentsPageDesc() string {
+	return Catalog.Format(msgs.locale, "integAgentsPageDesc", nil)
+}
+
+// IntegAgentsSection says "Subagents"
+// in the language the app shows.
+func IntegAgentsSection() string { return In(i18n.Locale()).IntegAgentsSection() }
+
+// IntegAgentsSection says "Subagents"
+// in the language of msgs.
+func (msgs Messages) IntegAgentsSection() string {
+	return Catalog.Format(msgs.locale, "integAgentsSection", nil)
+}
+
+// IntegAgentCount says "{count} subagents"
+// in the language the app shows.
+func IntegAgentCount(count string) string { return In(i18n.Locale()).IntegAgentCount(count) }
+
+// IntegAgentCount says "{count} subagents"
+// in the language of msgs.
+func (msgs Messages) IntegAgentCount(count string) string {
+	return Catalog.Format(msgs.locale, "integAgentCount", map[string]any{"count": count})
+}
+
+// IntegNoAgents says "No subagents"
+// in the language the app shows.
+func IntegNoAgents() string { return In(i18n.Locale()).IntegNoAgents() }
+
+// IntegNoAgents says "No subagents"
+// in the language of msgs.
+func (msgs Messages) IntegNoAgents() string {
+	return Catalog.Format(msgs.locale, "integNoAgents", nil)
+}
+
+// IntegNoAgentsHint says "Put Markdown definitions in .veylo/agents, then refresh."
+// in the language the app shows.
+func IntegNoAgentsHint() string { return In(i18n.Locale()).IntegNoAgentsHint() }
+
+// IntegNoAgentsHint says "Put Markdown definitions in .veylo/agents, then refresh."
+// in the language of msgs.
+func (msgs Messages) IntegNoAgentsHint() string {
+	return Catalog.Format(msgs.locale, "integNoAgentsHint", nil)
+}
+
+// IntegViewPrompt says "View prompt"
+// in the language the app shows.
+func IntegViewPrompt() string { return In(i18n.Locale()).IntegViewPrompt() }
+
+// IntegViewPrompt says "View prompt"
+// in the language of msgs.
+func (msgs Messages) IntegViewPrompt() string {
+	return Catalog.Format(msgs.locale, "integViewPrompt", nil)
+}
+
+// IntegReadOnly says "Read-only"
+// in the language the app shows.
+func IntegReadOnly() string { return In(i18n.Locale()).IntegReadOnly() }
+
+// IntegReadOnly says "Read-only"
+// in the language of msgs.
+func (msgs Messages) IntegReadOnly() string {
+	return Catalog.Format(msgs.locale, "integReadOnly", nil)
+}
+
+// IntegBackground says "Background"
+// in the language the app shows.
+func IntegBackground() string { return In(i18n.Locale()).IntegBackground() }
+
+// IntegBackground says "Background"
+// in the language of msgs.
+func (msgs Messages) IntegBackground() string {
+	return Catalog.Format(msgs.locale, "integBackground", nil)
+}
+
+// IntegDisallowedTool says "Disabled {tool}"
+// in the language the app shows.
+func IntegDisallowedTool(tool string) string { return In(i18n.Locale()).IntegDisallowedTool(tool) }
+
+// IntegDisallowedTool says "Disabled {tool}"
+// in the language of msgs.
+func (msgs Messages) IntegDisallowedTool(tool string) string {
+	return Catalog.Format(msgs.locale, "integDisallowedTool", map[string]any{"tool": tool})
+}
+
+// IntegModelFact says "model {model}"
+// in the language the app shows.
+func IntegModelFact(model string) string { return In(i18n.Locale()).IntegModelFact(model) }
+
+// IntegModelFact says "model {model}"
+// in the language of msgs.
+func (msgs Messages) IntegModelFact(model string) string {
+	return Catalog.Format(msgs.locale, "integModelFact", map[string]any{"model": model})
+}
+
+// IntegModeFact says "mode {mode}"
+// in the language the app shows.
+func IntegModeFact(mode string) string { return In(i18n.Locale()).IntegModeFact(mode) }
+
+// IntegModeFact says "mode {mode}"
+// in the language of msgs.
+func (msgs Messages) IntegModeFact(mode string) string {
+	return Catalog.Format(msgs.locale, "integModeFact", map[string]any{"mode": mode})
+}
+
+// IntegMaxSteps says "up to {steps} steps"
+// in the language the app shows.
+func IntegMaxSteps(steps string) string { return In(i18n.Locale()).IntegMaxSteps(steps) }
+
+// IntegMaxSteps says "up to {steps} steps"
+// in the language of msgs.
+func (msgs Messages) IntegMaxSteps(steps string) string {
+	return Catalog.Format(msgs.locale, "integMaxSteps", map[string]any{"steps": steps})
+}
+
+// IntegSavedBanner says "Saved"
+// in the language the app shows.
+func IntegSavedBanner() string { return In(i18n.Locale()).IntegSavedBanner() }
+
+// IntegSavedBanner says "Saved"
+// in the language of msgs.
+func (msgs Messages) IntegSavedBanner() string {
+	return Catalog.Format(msgs.locale, "integSavedBanner", nil)
+}
+
+// IntegCannotContinue says "Cannot continue"
+// in the language the app shows.
+func IntegCannotContinue() string { return In(i18n.Locale()).IntegCannotContinue() }
+
+// IntegCannotContinue says "Cannot continue"
+// in the language of msgs.
+func (msgs Messages) IntegCannotContinue() string {
+	return Catalog.Format(msgs.locale, "integCannotContinue", nil)
+}
+
+// IntegLoading says "Reading…"
+// in the language the app shows.
+func IntegLoading() string { return In(i18n.Locale()).IntegLoading() }
+
+// IntegLoading says "Reading…"
+// in the language of msgs.
+func (msgs Messages) IntegLoading() string {
+	return Catalog.Format(msgs.locale, "integLoading", nil)
+}
+
+// IntegStatusDisabled says "Disabled"
+// in the language the app shows.
+func IntegStatusDisabled() string { return In(i18n.Locale()).IntegStatusDisabled() }
+
+// IntegStatusDisabled says "Disabled"
+// in the language of msgs.
+func (msgs Messages) IntegStatusDisabled() string {
+	return Catalog.Format(msgs.locale, "integStatusDisabled", nil)
+}
+
+// IntegStatusFailed says "Connection failed"
+// in the language the app shows.
+func IntegStatusFailed() string { return In(i18n.Locale()).IntegStatusFailed() }
+
+// IntegStatusFailed says "Connection failed"
+// in the language of msgs.
+func (msgs Messages) IntegStatusFailed() string {
+	return Catalog.Format(msgs.locale, "integStatusFailed", nil)
+}
+
+// IntegStatusConnectedTools says "Connected · {count} tools"
+// in the language the app shows.
+func IntegStatusConnectedTools(count string) string {
+	return In(i18n.Locale()).IntegStatusConnectedTools(count)
+}
+
+// IntegStatusConnectedTools says "Connected · {count} tools"
+// in the language of msgs.
+func (msgs Messages) IntegStatusConnectedTools(count string) string {
+	return Catalog.Format(msgs.locale, "integStatusConnectedTools", map[string]any{"count": count})
+}
+
+// IntegStatusConnected says "Connected"
+// in the language the app shows.
+func IntegStatusConnected() string { return In(i18n.Locale()).IntegStatusConnected() }
+
+// IntegStatusConnected says "Connected"
+// in the language of msgs.
+func (msgs Messages) IntegStatusConnected() string {
+	return Catalog.Format(msgs.locale, "integStatusConnected", nil)
+}
+
+// IntegStatusDisconnected says "Not connected"
+// in the language the app shows.
+func IntegStatusDisconnected() string { return In(i18n.Locale()).IntegStatusDisconnected() }
+
+// IntegStatusDisconnected says "Not connected"
+// in the language of msgs.
+func (msgs Messages) IntegStatusDisconnected() string {
+	return Catalog.Format(msgs.locale, "integStatusDisconnected", nil)
+}
+
+// IntegSourceUser says "User"
+// in the language the app shows.
+func IntegSourceUser() string { return In(i18n.Locale()).IntegSourceUser() }
+
+// IntegSourceUser says "User"
+// in the language of msgs.
+func (msgs Messages) IntegSourceUser() string {
+	return Catalog.Format(msgs.locale, "integSourceUser", nil)
+}
+
+// IntegSourceWorkspace says "Workspace"
+// in the language the app shows.
+func IntegSourceWorkspace() string { return In(i18n.Locale()).IntegSourceWorkspace() }
+
+// IntegSourceWorkspace says "Workspace"
+// in the language of msgs.
+func (msgs Messages) IntegSourceWorkspace() string {
+	return Catalog.Format(msgs.locale, "integSourceWorkspace", nil)
+}
+
+// IntegSourceBuiltin says "Built-in"
+// in the language the app shows.
+func IntegSourceBuiltin() string { return In(i18n.Locale()).IntegSourceBuiltin() }
+
+// IntegSourceBuiltin says "Built-in"
+// in the language of msgs.
+func (msgs Messages) IntegSourceBuiltin() string {
+	return Catalog.Format(msgs.locale, "integSourceBuiltin", nil)
+}
+
+// PrefPageGeneralTitle says "General"
+// in the language the app shows.
+func PrefPageGeneralTitle() string { return In(i18n.Locale()).PrefPageGeneralTitle() }
+
+// PrefPageGeneralTitle says "General"
+// in the language of msgs.
+func (msgs Messages) PrefPageGeneralTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageGeneralTitle", nil)
+}
+
+// PrefPageGeneralDesc says "Workspace, confirmations and notifications"
+// in the language the app shows.
+func PrefPageGeneralDesc() string { return In(i18n.Locale()).PrefPageGeneralDesc() }
+
+// PrefPageGeneralDesc says "Workspace, confirmations and notifications"
+// in the language of msgs.
+func (msgs Messages) PrefPageGeneralDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageGeneralDesc", nil)
+}
+
+// PrefPageAppearanceTitle says "Appearance"
+// in the language the app shows.
+func PrefPageAppearanceTitle() string { return In(i18n.Locale()).PrefPageAppearanceTitle() }
+
+// PrefPageAppearanceTitle says "Appearance"
+// in the language of msgs.
+func (msgs Messages) PrefPageAppearanceTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageAppearanceTitle", nil)
+}
+
+// PrefPageAppearanceDesc says "Theme, contrast and accent"
+// in the language the app shows.
+func PrefPageAppearanceDesc() string { return In(i18n.Locale()).PrefPageAppearanceDesc() }
+
+// PrefPageAppearanceDesc says "Theme, contrast and accent"
+// in the language of msgs.
+func (msgs Messages) PrefPageAppearanceDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageAppearanceDesc", nil)
+}
+
+// PrefPageAdvancedTitle says "Advanced"
+// in the language the app shows.
+func PrefPageAdvancedTitle() string { return In(i18n.Locale()).PrefPageAdvancedTitle() }
+
+// PrefPageAdvancedTitle says "Advanced"
+// in the language of msgs.
+func (msgs Messages) PrefPageAdvancedTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageAdvancedTitle", nil)
+}
+
+// PrefPageAdvancedDesc says "Interface and archive"
+// in the language the app shows.
+func PrefPageAdvancedDesc() string { return In(i18n.Locale()).PrefPageAdvancedDesc() }
+
+// PrefPageAdvancedDesc says "Interface and archive"
+// in the language of msgs.
+func (msgs Messages) PrefPageAdvancedDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageAdvancedDesc", nil)
+}
+
+// PrefPageAboutTitle says "About"
+// in the language the app shows.
+func PrefPageAboutTitle() string { return In(i18n.Locale()).PrefPageAboutTitle() }
+
+// PrefPageAboutTitle says "About"
+// in the language of msgs.
+func (msgs Messages) PrefPageAboutTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageAboutTitle", nil)
+}
+
+// PrefPageAboutDesc says "Version, data directory and runtime"
+// in the language the app shows.
+func PrefPageAboutDesc() string { return In(i18n.Locale()).PrefPageAboutDesc() }
+
+// PrefPageAboutDesc says "Version, data directory and runtime"
+// in the language of msgs.
+func (msgs Messages) PrefPageAboutDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageAboutDesc", nil)
+}
+
+// PrefPageAgentDesc says "Loop, prompt and tool limits"
+// in the language the app shows.
+func PrefPageAgentDesc() string { return In(i18n.Locale()).PrefPageAgentDesc() }
+
+// PrefPageAgentDesc says "Loop, prompt and tool limits"
+// in the language of msgs.
+func (msgs Messages) PrefPageAgentDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageAgentDesc", nil)
+}
+
+// PrefPageMemoryTitle says "Memory"
+// in the language the app shows.
+func PrefPageMemoryTitle() string { return In(i18n.Locale()).PrefPageMemoryTitle() }
+
+// PrefPageMemoryTitle says "Memory"
+// in the language of msgs.
+func (msgs Messages) PrefPageMemoryTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageMemoryTitle", nil)
+}
+
+// PrefPageMemoryDesc says "Workspace conventions and long-term memory"
+// in the language the app shows.
+func PrefPageMemoryDesc() string { return In(i18n.Locale()).PrefPageMemoryDesc() }
+
+// PrefPageMemoryDesc says "Workspace conventions and long-term memory"
+// in the language of msgs.
+func (msgs Messages) PrefPageMemoryDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageMemoryDesc", nil)
+}
+
+// PrefPagePersonaTitle says "Persona"
+// in the language the app shows.
+func PrefPagePersonaTitle() string { return In(i18n.Locale()).PrefPagePersonaTitle() }
+
+// PrefPagePersonaTitle says "Persona"
+// in the language of msgs.
+func (msgs Messages) PrefPagePersonaTitle() string {
+	return Catalog.Format(msgs.locale, "prefPagePersonaTitle", nil)
+}
+
+// PrefPagePersonaDesc says "Answer tone and language"
+// in the language the app shows.
+func PrefPagePersonaDesc() string { return In(i18n.Locale()).PrefPagePersonaDesc() }
+
+// PrefPagePersonaDesc says "Answer tone and language"
+// in the language of msgs.
+func (msgs Messages) PrefPagePersonaDesc() string {
+	return Catalog.Format(msgs.locale, "prefPagePersonaDesc", nil)
+}
+
+// PrefPageCapabilitiesTitle says "Computer control"
+// in the language the app shows.
+func PrefPageCapabilitiesTitle() string { return In(i18n.Locale()).PrefPageCapabilitiesTitle() }
+
+// PrefPageCapabilitiesTitle says "Computer control"
+// in the language of msgs.
+func (msgs Messages) PrefPageCapabilitiesTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageCapabilitiesTitle", nil)
+}
+
+// PrefPageCapabilitiesDesc says "Computer and browser control"
+// in the language the app shows.
+func PrefPageCapabilitiesDesc() string { return In(i18n.Locale()).PrefPageCapabilitiesDesc() }
+
+// PrefPageCapabilitiesDesc says "Computer and browser control"
+// in the language of msgs.
+func (msgs Messages) PrefPageCapabilitiesDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageCapabilitiesDesc", nil)
+}
+
+// PrefPageStorageTitle says "Storage"
+// in the language the app shows.
+func PrefPageStorageTitle() string { return In(i18n.Locale()).PrefPageStorageTitle() }
+
+// PrefPageStorageTitle says "Storage"
+// in the language of msgs.
+func (msgs Messages) PrefPageStorageTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageStorageTitle", nil)
+}
+
+// PrefPageStorageDesc says "Local data directory and archive"
+// in the language the app shows.
+func PrefPageStorageDesc() string { return In(i18n.Locale()).PrefPageStorageDesc() }
+
+// PrefPageStorageDesc says "Local data directory and archive"
+// in the language of msgs.
+func (msgs Messages) PrefPageStorageDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageStorageDesc", nil)
+}
+
+// PrefThemeTitle says "Theme"
+// in the language the app shows.
+func PrefThemeTitle() string { return In(i18n.Locale()).PrefThemeTitle() }
+
+// PrefThemeTitle says "Theme"
+// in the language of msgs.
+func (msgs Messages) PrefThemeTitle() string {
+	return Catalog.Format(msgs.locale, "prefThemeTitle", nil)
+}
+
+// PrefThemeDesc says "Follow the system, or pin light / dark."
+// in the language the app shows.
+func PrefThemeDesc() string { return In(i18n.Locale()).PrefThemeDesc() }
+
+// PrefThemeDesc says "Follow the system, or pin light / dark."
+// in the language of msgs.
+func (msgs Messages) PrefThemeDesc() string {
+	return Catalog.Format(msgs.locale, "prefThemeDesc", nil)
+}
+
+// PrefGroupTheme says "Theme"
+// in the language the app shows.
+func PrefGroupTheme() string { return In(i18n.Locale()).PrefGroupTheme() }
+
+// PrefGroupTheme says "Theme"
+// in the language of msgs.
+func (msgs Messages) PrefGroupTheme() string {
+	return Catalog.Format(msgs.locale, "prefGroupTheme", nil)
+}
+
+// PrefContrastTitle says "Contrast"
+// in the language the app shows.
+func PrefContrastTitle() string { return In(i18n.Locale()).PrefContrastTitle() }
+
+// PrefContrastTitle says "Contrast"
+// in the language of msgs.
+func (msgs Messages) PrefContrastTitle() string {
+	return Catalog.Format(msgs.locale, "prefContrastTitle", nil)
+}
+
+// PrefContrastDesc says "Follow the system, or force high contrast on / off."
+// in the language the app shows.
+func PrefContrastDesc() string { return In(i18n.Locale()).PrefContrastDesc() }
+
+// PrefContrastDesc says "Follow the system, or force high contrast on / off."
+// in the language of msgs.
+func (msgs Messages) PrefContrastDesc() string {
+	return Catalog.Format(msgs.locale, "prefContrastDesc", nil)
+}
+
+// PrefFollowAccentTitle says "Follow system accent"
+// in the language the app shows.
+func PrefFollowAccentTitle() string { return In(i18n.Locale()).PrefFollowAccentTitle() }
+
+// PrefFollowAccentTitle says "Follow system accent"
+// in the language of msgs.
+func (msgs Messages) PrefFollowAccentTitle() string {
+	return Catalog.Format(msgs.locale, "prefFollowAccentTitle", nil)
+}
+
+// PrefFollowAccentDesc says "Use the accent colour the desktop chose."
+// in the language the app shows.
+func PrefFollowAccentDesc() string { return In(i18n.Locale()).PrefFollowAccentDesc() }
+
+// PrefFollowAccentDesc says "Use the accent colour the desktop chose."
+// in the language of msgs.
+func (msgs Messages) PrefFollowAccentDesc() string {
+	return Catalog.Format(msgs.locale, "prefFollowAccentDesc", nil)
+}
+
+// PrefWorkspaceTitle says "Default workspace"
+// in the language the app shows.
+func PrefWorkspaceTitle() string { return In(i18n.Locale()).PrefWorkspaceTitle() }
+
+// PrefWorkspaceTitle says "Default workspace"
+// in the language of msgs.
+func (msgs Messages) PrefWorkspaceTitle() string {
+	return Catalog.Format(msgs.locale, "prefWorkspaceTitle", nil)
+}
+
+// PrefWorkspaceDesc says "The directory new conversations use; empty means unset."
+// in the language the app shows.
+func PrefWorkspaceDesc() string { return In(i18n.Locale()).PrefWorkspaceDesc() }
+
+// PrefWorkspaceDesc says "The directory new conversations use; empty means unset."
+// in the language of msgs.
+func (msgs Messages) PrefWorkspaceDesc() string {
+	return Catalog.Format(msgs.locale, "prefWorkspaceDesc", nil)
+}
+
+// PrefGroupWorkspace says "Workspace"
+// in the language the app shows.
+func PrefGroupWorkspace() string { return In(i18n.Locale()).PrefGroupWorkspace() }
+
+// PrefGroupWorkspace says "Workspace"
+// in the language of msgs.
+func (msgs Messages) PrefGroupWorkspace() string {
+	return Catalog.Format(msgs.locale, "prefGroupWorkspace", nil)
+}
+
+// PrefConfirmDeleteTitle says "Confirm before deleting"
+// in the language the app shows.
+func PrefConfirmDeleteTitle() string { return In(i18n.Locale()).PrefConfirmDeleteTitle() }
+
+// PrefConfirmDeleteTitle says "Confirm before deleting"
+// in the language of msgs.
+func (msgs Messages) PrefConfirmDeleteTitle() string {
+	return Catalog.Format(msgs.locale, "prefConfirmDeleteTitle", nil)
+}
+
+// PrefConfirmDeleteDesc says "Ask before deleting a conversation or a file."
+// in the language the app shows.
+func PrefConfirmDeleteDesc() string { return In(i18n.Locale()).PrefConfirmDeleteDesc() }
+
+// PrefConfirmDeleteDesc says "Ask before deleting a conversation or a file."
+// in the language of msgs.
+func (msgs Messages) PrefConfirmDeleteDesc() string {
+	return Catalog.Format(msgs.locale, "prefConfirmDeleteDesc", nil)
+}
+
+// PrefGroupSafety says "Safety"
+// in the language the app shows.
+func PrefGroupSafety() string { return In(i18n.Locale()).PrefGroupSafety() }
+
+// PrefGroupSafety says "Safety"
+// in the language of msgs.
+func (msgs Messages) PrefGroupSafety() string {
+	return Catalog.Format(msgs.locale, "prefGroupSafety", nil)
+}
+
+// PrefNotifyDoneTitle says "Notify when a turn finishes"
+// in the language the app shows.
+func PrefNotifyDoneTitle() string { return In(i18n.Locale()).PrefNotifyDoneTitle() }
+
+// PrefNotifyDoneTitle says "Notify when a turn finishes"
+// in the language of msgs.
+func (msgs Messages) PrefNotifyDoneTitle() string {
+	return Catalog.Format(msgs.locale, "prefNotifyDoneTitle", nil)
+}
+
+// PrefNotifyDoneDesc says "Send a system notification when the window is not focused."
+// in the language the app shows.
+func PrefNotifyDoneDesc() string { return In(i18n.Locale()).PrefNotifyDoneDesc() }
+
+// PrefNotifyDoneDesc says "Send a system notification when the window is not focused."
+// in the language of msgs.
+func (msgs Messages) PrefNotifyDoneDesc() string {
+	return Catalog.Format(msgs.locale, "prefNotifyDoneDesc", nil)
+}
+
+// PrefGroupNotify says "Notifications"
+// in the language the app shows.
+func PrefGroupNotify() string { return In(i18n.Locale()).PrefGroupNotify() }
+
+// PrefGroupNotify says "Notifications"
+// in the language of msgs.
+func (msgs Messages) PrefGroupNotify() string {
+	return Catalog.Format(msgs.locale, "prefGroupNotify", nil)
+}
+
+// PrefNotifySystemTitle says "Enable system notifications"
+// in the language the app shows.
+func PrefNotifySystemTitle() string { return In(i18n.Locale()).PrefNotifySystemTitle() }
+
+// PrefNotifySystemTitle says "Enable system notifications"
+// in the language of msgs.
+func (msgs Messages) PrefNotifySystemTitle() string {
+	return Catalog.Format(msgs.locale, "prefNotifySystemTitle", nil)
+}
+
+// PrefNotifySystemDesc says "Allow Veylo to send notifications."
+// in the language the app shows.
+func PrefNotifySystemDesc() string { return In(i18n.Locale()).PrefNotifySystemDesc() }
+
+// PrefNotifySystemDesc says "Allow Veylo to send notifications."
+// in the language of msgs.
+func (msgs Messages) PrefNotifySystemDesc() string {
+	return Catalog.Format(msgs.locale, "prefNotifySystemDesc", nil)
+}
+
+// PrefShowArchivedTitle says "Show archived conversations in the sidebar"
+// in the language the app shows.
+func PrefShowArchivedTitle() string { return In(i18n.Locale()).PrefShowArchivedTitle() }
+
+// PrefShowArchivedTitle says "Show archived conversations in the sidebar"
+// in the language of msgs.
+func (msgs Messages) PrefShowArchivedTitle() string {
+	return Catalog.Format(msgs.locale, "prefShowArchivedTitle", nil)
+}
+
+// PrefShowArchivedDesc says "Archived conversations are hidden by default."
+// in the language the app shows.
+func PrefShowArchivedDesc() string { return In(i18n.Locale()).PrefShowArchivedDesc() }
+
+// PrefShowArchivedDesc says "Archived conversations are hidden by default."
+// in the language of msgs.
+func (msgs Messages) PrefShowArchivedDesc() string {
+	return Catalog.Format(msgs.locale, "prefShowArchivedDesc", nil)
+}
+
+// PrefGroupInterface says "Interface"
+// in the language the app shows.
+func PrefGroupInterface() string { return In(i18n.Locale()).PrefGroupInterface() }
+
+// PrefGroupInterface says "Interface"
+// in the language of msgs.
+func (msgs Messages) PrefGroupInterface() string {
+	return Catalog.Format(msgs.locale, "prefGroupInterface", nil)
+}
+
+// PrefMaxStepsTitle says "Safety turn limit"
+// in the language the app shows.
+func PrefMaxStepsTitle() string { return In(i18n.Locale()).PrefMaxStepsTitle() }
+
+// PrefMaxStepsTitle says "Safety turn limit"
+// in the language of msgs.
+func (msgs Messages) PrefMaxStepsTitle() string {
+	return Catalog.Format(msgs.locale, "prefMaxStepsTitle", nil)
+}
+
+// PrefMaxStepsDesc says "The most model calls one turn may make; 0 means no limit."
+// in the language the app shows.
+func PrefMaxStepsDesc() string { return In(i18n.Locale()).PrefMaxStepsDesc() }
+
+// PrefMaxStepsDesc says "The most model calls one turn may make; 0 means no limit."
+// in the language of msgs.
+func (msgs Messages) PrefMaxStepsDesc() string {
+	return Catalog.Format(msgs.locale, "prefMaxStepsDesc", nil)
+}
+
+// PrefGroupLoop says "Loop"
+// in the language the app shows.
+func PrefGroupLoop() string { return In(i18n.Locale()).PrefGroupLoop() }
+
+// PrefGroupLoop says "Loop"
+// in the language of msgs.
+func (msgs Messages) PrefGroupLoop() string {
+	return Catalog.Format(msgs.locale, "prefGroupLoop", nil)
+}
+
+// PrefToneTitle says "Tone"
+// in the language the app shows.
+func PrefToneTitle() string { return In(i18n.Locale()).PrefToneTitle() }
+
+// PrefToneTitle says "Tone"
+// in the language of msgs.
+func (msgs Messages) PrefToneTitle() string {
+	return Catalog.Format(msgs.locale, "prefToneTitle", nil)
+}
+
+// PrefToneDesc says "How detailed and how phrased the answers are."
+// in the language the app shows.
+func PrefToneDesc() string { return In(i18n.Locale()).PrefToneDesc() }
+
+// PrefToneDesc says "How detailed and how phrased the answers are."
+// in the language of msgs.
+func (msgs Messages) PrefToneDesc() string {
+	return Catalog.Format(msgs.locale, "prefToneDesc", nil)
+}
+
+// PrefGroupAnswer says "Answer"
+// in the language the app shows.
+func PrefGroupAnswer() string { return In(i18n.Locale()).PrefGroupAnswer() }
+
+// PrefGroupAnswer says "Answer"
+// in the language of msgs.
+func (msgs Messages) PrefGroupAnswer() string {
+	return Catalog.Format(msgs.locale, "prefGroupAnswer", nil)
+}
+
+// PrefLanguageTitle says "Interface and answer language"
+// in the language the app shows.
+func PrefLanguageTitle() string { return In(i18n.Locale()).PrefLanguageTitle() }
+
+// PrefLanguageTitle says "Interface and answer language"
+// in the language of msgs.
+func (msgs Messages) PrefLanguageTitle() string {
+	return Catalog.Format(msgs.locale, "prefLanguageTitle", nil)
+}
+
+// PrefLanguageDesc says "The language the agent answers in by default."
+// in the language the app shows.
+func PrefLanguageDesc() string { return In(i18n.Locale()).PrefLanguageDesc() }
+
+// PrefLanguageDesc says "The language the agent answers in by default."
+// in the language of msgs.
+func (msgs Messages) PrefLanguageDesc() string {
+	return Catalog.Format(msgs.locale, "prefLanguageDesc", nil)
+}
+
+// PrefMemoryEnabledTitle says "Enable memory"
+// in the language the app shows.
+func PrefMemoryEnabledTitle() string { return In(i18n.Locale()).PrefMemoryEnabledTitle() }
+
+// PrefMemoryEnabledTitle says "Enable memory"
+// in the language of msgs.
+func (msgs Messages) PrefMemoryEnabledTitle() string {
+	return Catalog.Format(msgs.locale, "prefMemoryEnabledTitle", nil)
+}
+
+// PrefMemoryEnabledDesc says "Let the agent keep workspace conventions between conversations."
+// in the language the app shows.
+func PrefMemoryEnabledDesc() string { return In(i18n.Locale()).PrefMemoryEnabledDesc() }
+
+// PrefMemoryEnabledDesc says "Let the agent keep workspace conventions between conversations."
+// in the language of msgs.
+func (msgs Messages) PrefMemoryEnabledDesc() string {
+	return Catalog.Format(msgs.locale, "prefMemoryEnabledDesc", nil)
+}
+
+// PrefGroupMemory says "Memory"
+// in the language the app shows.
+func PrefGroupMemory() string { return In(i18n.Locale()).PrefGroupMemory() }
+
+// PrefGroupMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) PrefGroupMemory() string {
+	return Catalog.Format(msgs.locale, "prefGroupMemory", nil)
+}
+
+// PrefMemoryConfirmTitle says "Confirm before writing"
+// in the language the app shows.
+func PrefMemoryConfirmTitle() string { return In(i18n.Locale()).PrefMemoryConfirmTitle() }
+
+// PrefMemoryConfirmTitle says "Confirm before writing"
+// in the language of msgs.
+func (msgs Messages) PrefMemoryConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "prefMemoryConfirmTitle", nil)
+}
+
+// PrefMemoryConfirmDesc says "Ask before writing a new long-term memory into the workspace."
+// in the language the app shows.
+func PrefMemoryConfirmDesc() string { return In(i18n.Locale()).PrefMemoryConfirmDesc() }
+
+// PrefMemoryConfirmDesc says "Ask before writing a new long-term memory into the workspace."
+// in the language of msgs.
+func (msgs Messages) PrefMemoryConfirmDesc() string {
+	return Catalog.Format(msgs.locale, "prefMemoryConfirmDesc", nil)
+}
+
+// PrefComputerUseTitle says "Computer control"
+// in the language the app shows.
+func PrefComputerUseTitle() string { return In(i18n.Locale()).PrefComputerUseTitle() }
+
+// PrefComputerUseTitle says "Computer control"
+// in the language of msgs.
+func (msgs Messages) PrefComputerUseTitle() string {
+	return Catalog.Format(msgs.locale, "prefComputerUseTitle", nil)
+}
+
+// PrefComputerUseDesc says "Let it see the screen, move the mouse and type for you."
+// in the language the app shows.
+func PrefComputerUseDesc() string { return In(i18n.Locale()).PrefComputerUseDesc() }
+
+// PrefComputerUseDesc says "Let it see the screen, move the mouse and type for you."
+// in the language of msgs.
+func (msgs Messages) PrefComputerUseDesc() string {
+	return Catalog.Format(msgs.locale, "prefComputerUseDesc", nil)
+}
+
+// PrefGroupCapabilities says "Capabilities"
+// in the language the app shows.
+func PrefGroupCapabilities() string { return In(i18n.Locale()).PrefGroupCapabilities() }
+
+// PrefGroupCapabilities says "Capabilities"
+// in the language of msgs.
+func (msgs Messages) PrefGroupCapabilities() string {
+	return Catalog.Format(msgs.locale, "prefGroupCapabilities", nil)
+}
+
+// PrefBrowserControlTitle says "Browser control"
+// in the language the app shows.
+func PrefBrowserControlTitle() string { return In(i18n.Locale()).PrefBrowserControlTitle() }
+
+// PrefBrowserControlTitle says "Browser control"
+// in the language of msgs.
+func (msgs Messages) PrefBrowserControlTitle() string {
+	return Catalog.Format(msgs.locale, "prefBrowserControlTitle", nil)
+}
+
+// PrefBrowserControlDesc says "Let the agent open and operate pages in its own browser."
+// in the language the app shows.
+func PrefBrowserControlDesc() string { return In(i18n.Locale()).PrefBrowserControlDesc() }
+
+// PrefBrowserControlDesc says "Let the agent open and operate pages in its own browser."
+// in the language of msgs.
+func (msgs Messages) PrefBrowserControlDesc() string {
+	return Catalog.Format(msgs.locale, "prefBrowserControlDesc", nil)
+}
+
+// PrefOptionSystem says "System"
+// in the language the app shows.
+func PrefOptionSystem() string { return In(i18n.Locale()).PrefOptionSystem() }
+
+// PrefOptionSystem says "System"
+// in the language of msgs.
+func (msgs Messages) PrefOptionSystem() string {
+	return Catalog.Format(msgs.locale, "prefOptionSystem", nil)
+}
+
+// PrefOptionLight says "Light"
+// in the language the app shows.
+func PrefOptionLight() string { return In(i18n.Locale()).PrefOptionLight() }
+
+// PrefOptionLight says "Light"
+// in the language of msgs.
+func (msgs Messages) PrefOptionLight() string {
+	return Catalog.Format(msgs.locale, "prefOptionLight", nil)
+}
+
+// PrefOptionDark says "Dark"
+// in the language the app shows.
+func PrefOptionDark() string { return In(i18n.Locale()).PrefOptionDark() }
+
+// PrefOptionDark says "Dark"
+// in the language of msgs.
+func (msgs Messages) PrefOptionDark() string {
+	return Catalog.Format(msgs.locale, "prefOptionDark", nil)
+}
+
+// PrefOptionOn says "On"
+// in the language the app shows.
+func PrefOptionOn() string { return In(i18n.Locale()).PrefOptionOn() }
+
+// PrefOptionOn says "On"
+// in the language of msgs.
+func (msgs Messages) PrefOptionOn() string {
+	return Catalog.Format(msgs.locale, "prefOptionOn", nil)
+}
+
+// PrefOptionOff says "Off"
+// in the language the app shows.
+func PrefOptionOff() string { return In(i18n.Locale()).PrefOptionOff() }
+
+// PrefOptionOff says "Off"
+// in the language of msgs.
+func (msgs Messages) PrefOptionOff() string {
+	return Catalog.Format(msgs.locale, "prefOptionOff", nil)
+}
+
+// PrefToneDefault says "Default"
+// in the language the app shows.
+func PrefToneDefault() string { return In(i18n.Locale()).PrefToneDefault() }
+
+// PrefToneDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) PrefToneDefault() string {
+	return Catalog.Format(msgs.locale, "prefToneDefault", nil)
+}
+
+// PrefToneConcise says "Concise"
+// in the language the app shows.
+func PrefToneConcise() string { return In(i18n.Locale()).PrefToneConcise() }
+
+// PrefToneConcise says "Concise"
+// in the language of msgs.
+func (msgs Messages) PrefToneConcise() string {
+	return Catalog.Format(msgs.locale, "prefToneConcise", nil)
+}
+
+// PrefToneDetailed says "Detailed"
+// in the language the app shows.
+func PrefToneDetailed() string { return In(i18n.Locale()).PrefToneDetailed() }
+
+// PrefToneDetailed says "Detailed"
+// in the language of msgs.
+func (msgs Messages) PrefToneDetailed() string {
+	return Catalog.Format(msgs.locale, "prefToneDetailed", nil)
+}
+
+// PrefLangChinese says "简体中文"
+// in the language the app shows.
+func PrefLangChinese() string { return In(i18n.Locale()).PrefLangChinese() }
+
+// PrefLangChinese says "简体中文"
+// in the language of msgs.
+func (msgs Messages) PrefLangChinese() string {
+	return Catalog.Format(msgs.locale, "prefLangChinese", nil)
+}
+
+// PrefLangEnglish says "English"
+// in the language the app shows.
+func PrefLangEnglish() string { return In(i18n.Locale()).PrefLangEnglish() }
+
+// PrefLangEnglish says "English"
+// in the language of msgs.
+func (msgs Messages) PrefLangEnglish() string {
+	return Catalog.Format(msgs.locale, "prefLangEnglish", nil)
+}
+
+// PrefBuildInfo says "Build information"
+// in the language the app shows.
+func PrefBuildInfo() string { return In(i18n.Locale()).PrefBuildInfo() }
+
+// PrefBuildInfo says "Build information"
+// in the language of msgs.
+func (msgs Messages) PrefBuildInfo() string {
+	return Catalog.Format(msgs.locale, "prefBuildInfo", nil)
+}
+
+// PrefVersion says "Version"
+// in the language the app shows.
+func PrefVersion() string { return In(i18n.Locale()).PrefVersion() }
+
+// PrefVersion says "Version"
+// in the language of msgs.
+func (msgs Messages) PrefVersion() string {
+	return Catalog.Format(msgs.locale, "prefVersion", nil)
+}
+
+// PrefDevBuild says "Development build"
+// in the language the app shows.
+func PrefDevBuild() string { return In(i18n.Locale()).PrefDevBuild() }
+
+// PrefDevBuild says "Development build"
+// in the language of msgs.
+func (msgs Messages) PrefDevBuild() string {
+	return Catalog.Format(msgs.locale, "prefDevBuild", nil)
+}
+
+// PrefDataDir says "Data directory"
+// in the language the app shows.
+func PrefDataDir() string { return In(i18n.Locale()).PrefDataDir() }
+
+// PrefDataDir says "Data directory"
+// in the language of msgs.
+func (msgs Messages) PrefDataDir() string {
+	return Catalog.Format(msgs.locale, "prefDataDir", nil)
+}
+
+// PrefRuntime says "Runtime"
+// in the language the app shows.
+func PrefRuntime() string { return In(i18n.Locale()).PrefRuntime() }
+
+// PrefRuntime says "Runtime"
+// in the language of msgs.
+func (msgs Messages) PrefRuntime() string {
+	return Catalog.Format(msgs.locale, "prefRuntime", nil)
+}
+
+// PrefInterface says "Interface"
+// in the language the app shows.
+func PrefInterface() string { return In(i18n.Locale()).PrefInterface() }
+
+// PrefInterface says "Interface"
+// in the language of msgs.
+func (msgs Messages) PrefInterface() string {
+	return Catalog.Format(msgs.locale, "prefInterface", nil)
+}
+
+// PrefSystemPromptTitle says "System prompt"
+// in the language the app shows.
+func PrefSystemPromptTitle() string { return In(i18n.Locale()).PrefSystemPromptTitle() }
+
+// PrefSystemPromptTitle says "System prompt"
+// in the language of msgs.
+func (msgs Messages) PrefSystemPromptTitle() string {
+	return Catalog.Format(msgs.locale, "prefSystemPromptTitle", nil)
+}
+
+// PrefSystemPromptPlaceholder says "Extra instructions appended to every system prompt…"
+// in the language the app shows.
+func PrefSystemPromptPlaceholder() string { return In(i18n.Locale()).PrefSystemPromptPlaceholder() }
+
+// PrefSystemPromptPlaceholder says "Extra instructions appended to every system prompt…"
+// in the language of msgs.
+func (msgs Messages) PrefSystemPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "prefSystemPromptPlaceholder", nil)
+}
+
+// PrefSystemPromptLabel says "System prompt extra"
+// in the language the app shows.
+func PrefSystemPromptLabel() string { return In(i18n.Locale()).PrefSystemPromptLabel() }
+
+// PrefSystemPromptLabel says "System prompt extra"
+// in the language of msgs.
+func (msgs Messages) PrefSystemPromptLabel() string {
+	return Catalog.Format(msgs.locale, "prefSystemPromptLabel", nil)
+}
+
+// PrefSavePrompt says "Save prompt"
+// in the language the app shows.
+func PrefSavePrompt() string { return In(i18n.Locale()).PrefSavePrompt() }
+
+// PrefSavePrompt says "Save prompt"
+// in the language of msgs.
+func (msgs Messages) PrefSavePrompt() string {
+	return Catalog.Format(msgs.locale, "prefSavePrompt", nil)
+}
+
+// PrefSystemPromptSaved says "System prompt saved."
+// in the language the app shows.
+func PrefSystemPromptSaved() string { return In(i18n.Locale()).PrefSystemPromptSaved() }
+
+// PrefSystemPromptSaved says "System prompt saved."
+// in the language of msgs.
+func (msgs Messages) PrefSystemPromptSaved() string {
+	return Catalog.Format(msgs.locale, "prefSystemPromptSaved", nil)
+}
+
+// PrefWorkspaceInstructions says "Workspace instructions"
+// in the language the app shows.
+func PrefWorkspaceInstructions() string { return In(i18n.Locale()).PrefWorkspaceInstructions() }
+
+// PrefWorkspaceInstructions says "Workspace instructions"
+// in the language of msgs.
+func (msgs Messages) PrefWorkspaceInstructions() string {
+	return Catalog.Format(msgs.locale, "prefWorkspaceInstructions", nil)
+}
+
+// PrefNoWorkspace says "No workspace selected"
+// in the language the app shows.
+func PrefNoWorkspace() string { return In(i18n.Locale()).PrefNoWorkspace() }
+
+// PrefNoWorkspace says "No workspace selected"
+// in the language of msgs.
+func (msgs Messages) PrefNoWorkspace() string {
+	return Catalog.Format(msgs.locale, "prefNoWorkspace", nil)
+}
+
+// PrefOpen says "Open"
+// in the language the app shows.
+func PrefOpen() string { return In(i18n.Locale()).PrefOpen() }
+
+// PrefOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) PrefOpen() string {
+	return Catalog.Format(msgs.locale, "prefOpen", nil)
+}
+
+// PrefCreate says "Create"
+// in the language the app shows.
+func PrefCreate() string { return In(i18n.Locale()).PrefCreate() }
+
+// PrefCreate says "Create"
+// in the language of msgs.
+func (msgs Messages) PrefCreate() string {
+	return Catalog.Format(msgs.locale, "prefCreate", nil)
+}
+
+// PrefMemoryNotesTitle says "Long-term memory"
+// in the language the app shows.
+func PrefMemoryNotesTitle() string { return In(i18n.Locale()).PrefMemoryNotesTitle() }
+
+// PrefMemoryNotesTitle says "Long-term memory"
+// in the language of msgs.
+func (msgs Messages) PrefMemoryNotesTitle() string {
+	return Catalog.Format(msgs.locale, "prefMemoryNotesTitle", nil)
+}
+
+// PrefMemoryPlaceholder says "Long-term preferences written into every system prompt…"
+// in the language the app shows.
+func PrefMemoryPlaceholder() string { return In(i18n.Locale()).PrefMemoryPlaceholder() }
+
+// PrefMemoryPlaceholder says "Long-term preferences written into every system prompt…"
+// in the language of msgs.
+func (msgs Messages) PrefMemoryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "prefMemoryPlaceholder", nil)
+}
+
+// PrefMemoryLabel says "Long-term memory"
+// in the language the app shows.
+func PrefMemoryLabel() string { return In(i18n.Locale()).PrefMemoryLabel() }
+
+// PrefMemoryLabel says "Long-term memory"
+// in the language of msgs.
+func (msgs Messages) PrefMemoryLabel() string {
+	return Catalog.Format(msgs.locale, "prefMemoryLabel", nil)
+}
+
+// PrefSaveMemory says "Save memory"
+// in the language the app shows.
+func PrefSaveMemory() string { return In(i18n.Locale()).PrefSaveMemory() }
+
+// PrefSaveMemory says "Save memory"
+// in the language of msgs.
+func (msgs Messages) PrefSaveMemory() string {
+	return Catalog.Format(msgs.locale, "prefSaveMemory", nil)
+}
+
+// PrefMemorySaved says "Memory saved."
+// in the language the app shows.
+func PrefMemorySaved() string { return In(i18n.Locale()).PrefMemorySaved() }
+
+// PrefMemorySaved says "Memory saved."
+// in the language of msgs.
+func (msgs Messages) PrefMemorySaved() string {
+	return Catalog.Format(msgs.locale, "prefMemorySaved", nil)
+}
+
+// PrefStorageTitle says "Storage locations"
+// in the language the app shows.
+func PrefStorageTitle() string { return In(i18n.Locale()).PrefStorageTitle() }
+
+// PrefStorageTitle says "Storage locations"
+// in the language of msgs.
+func (msgs Messages) PrefStorageTitle() string {
+	return Catalog.Format(msgs.locale, "prefStorageTitle", nil)
+}
+
+// PrefDatabase says "Database"
+// in the language the app shows.
+func PrefDatabase() string { return In(i18n.Locale()).PrefDatabase() }
+
+// PrefDatabase says "Database"
+// in the language of msgs.
+func (msgs Messages) PrefDatabase() string {
+	return Catalog.Format(msgs.locale, "prefDatabase", nil)
+}
+
+// PrefPluginsDir says "Plugins directory"
+// in the language the app shows.
+func PrefPluginsDir() string { return In(i18n.Locale()).PrefPluginsDir() }
+
+// PrefPluginsDir says "Plugins directory"
+// in the language of msgs.
+func (msgs Messages) PrefPluginsDir() string {
+	return Catalog.Format(msgs.locale, "prefPluginsDir", nil)
+}
+
+// PrefArtifactsDir says "Tool output archive"
+// in the language the app shows.
+func PrefArtifactsDir() string { return In(i18n.Locale()).PrefArtifactsDir() }
+
+// PrefArtifactsDir says "Tool output archive"
+// in the language of msgs.
+func (msgs Messages) PrefArtifactsDir() string {
+	return Catalog.Format(msgs.locale, "prefArtifactsDir", nil)
+}
+
+// PrefStorageNote says "Conversations, events, settings, usage and plugin state all live in one local SQLite file; there is no remote account."
+// in the language the app shows.
+func PrefStorageNote() string { return In(i18n.Locale()).PrefStorageNote() }
+
+// PrefStorageNote says "Conversations, events, settings, usage and plugin state all live in one local SQLite file; there is no remote account."
+// in the language of msgs.
+func (msgs Messages) PrefStorageNote() string {
+	return Catalog.Format(msgs.locale, "prefStorageNote", nil)
+}
+
+// AutoPageTitle says "Automations"
+// in the language the app shows.
+func AutoPageTitle() string { return In(i18n.Locale()).AutoPageTitle() }
+
+// AutoPageTitle says "Automations"
+// in the language of msgs.
+func (msgs Messages) AutoPageTitle() string {
+	return Catalog.Format(msgs.locale, "autoPageTitle", nil)
+}
+
+// AutoPageDesc says "Starts a conversation in a project on a schedule and runs a prompt; the Veylo runtime executes it."
+// in the language the app shows.
+func AutoPageDesc() string { return In(i18n.Locale()).AutoPageDesc() }
+
+// AutoPageDesc says "Starts a conversation in a project on a schedule and runs a prompt; the Veylo runtime executes it."
+// in the language of msgs.
+func (msgs Messages) AutoPageDesc() string {
+	return Catalog.Format(msgs.locale, "autoPageDesc", nil)
+}
+
+// AutoNew says "New automation"
+// in the language the app shows.
+func AutoNew() string { return In(i18n.Locale()).AutoNew() }
+
+// AutoNew says "New automation"
+// in the language of msgs.
+func (msgs Messages) AutoNew() string {
+	return Catalog.Format(msgs.locale, "autoNew", nil)
+}
+
+// AutoEmptyTitle says "No automations yet"
+// in the language the app shows.
+func AutoEmptyTitle() string { return In(i18n.Locale()).AutoEmptyTitle() }
+
+// AutoEmptyTitle says "No automations yet"
+// in the language of msgs.
+func (msgs Messages) AutoEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "autoEmptyTitle", nil)
+}
+
+// AutoEmptyDesc says "Create a scheduled job that runs a prompt in a project on an interval or every day."
+// in the language the app shows.
+func AutoEmptyDesc() string { return In(i18n.Locale()).AutoEmptyDesc() }
+
+// AutoEmptyDesc says "Create a scheduled job that runs a prompt in a project on an interval or every day."
+// in the language of msgs.
+func (msgs Messages) AutoEmptyDesc() string {
+	return Catalog.Format(msgs.locale, "autoEmptyDesc", nil)
+}
+
+// AutoSaved says "Saved"
+// in the language the app shows.
+func AutoSaved() string { return In(i18n.Locale()).AutoSaved() }
+
+// AutoSaved says "Saved"
+// in the language of msgs.
+func (msgs Messages) AutoSaved() string {
+	return Catalog.Format(msgs.locale, "autoSaved", nil)
+}
+
+// AutoCannotContinue says "Cannot continue"
+// in the language the app shows.
+func AutoCannotContinue() string { return In(i18n.Locale()).AutoCannotContinue() }
+
+// AutoCannotContinue says "Cannot continue"
+// in the language of msgs.
+func (msgs Messages) AutoCannotContinue() string {
+	return Catalog.Format(msgs.locale, "autoCannotContinue", nil)
+}
+
+// AutoEnabled says "Enabled"
+// in the language the app shows.
+func AutoEnabled() string { return In(i18n.Locale()).AutoEnabled() }
+
+// AutoEnabled says "Enabled"
+// in the language of msgs.
+func (msgs Messages) AutoEnabled() string {
+	return Catalog.Format(msgs.locale, "autoEnabled", nil)
+}
+
+// AutoPaused says "Paused"
+// in the language the app shows.
+func AutoPaused() string { return In(i18n.Locale()).AutoPaused() }
+
+// AutoPaused says "Paused"
+// in the language of msgs.
+func (msgs Messages) AutoPaused() string {
+	return Catalog.Format(msgs.locale, "autoPaused", nil)
+}
+
+// AutoWorkspaceLine says "Workspace {workspace} · {mode}"
+// in the language the app shows.
+func AutoWorkspaceLine(workspace string, mode string) string {
+	return In(i18n.Locale()).AutoWorkspaceLine(workspace, mode)
+}
+
+// AutoWorkspaceLine says "Workspace {workspace} · {mode}"
+// in the language of msgs.
+func (msgs Messages) AutoWorkspaceLine(workspace string, mode string) string {
+	return Catalog.Format(msgs.locale, "autoWorkspaceLine", map[string]any{"workspace": workspace, "mode": mode})
+}
+
+// AutoRunNow says "Run now"
+// in the language the app shows.
+func AutoRunNow() string { return In(i18n.Locale()).AutoRunNow() }
+
+// AutoRunNow says "Run now"
+// in the language of msgs.
+func (msgs Messages) AutoRunNow() string {
+	return Catalog.Format(msgs.locale, "autoRunNow", nil)
+}
+
+// AutoEdit says "Edit"
+// in the language the app shows.
+func AutoEdit() string { return In(i18n.Locale()).AutoEdit() }
+
+// AutoEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) AutoEdit() string {
+	return Catalog.Format(msgs.locale, "autoEdit", nil)
+}
+
+// AutoDelete says "Delete"
+// in the language the app shows.
+func AutoDelete() string { return In(i18n.Locale()).AutoDelete() }
+
+// AutoDelete says "Delete"
+// in the language of msgs.
+func (msgs Messages) AutoDelete() string {
+	return Catalog.Format(msgs.locale, "autoDelete", nil)
+}
+
+// AutoEditTitle says "Edit automation"
+// in the language the app shows.
+func AutoEditTitle() string { return In(i18n.Locale()).AutoEditTitle() }
+
+// AutoEditTitle says "Edit automation"
+// in the language of msgs.
+func (msgs Messages) AutoEditTitle() string {
+	return Catalog.Format(msgs.locale, "autoEditTitle", nil)
+}
+
+// AutoFieldTitle says "Title"
+// in the language the app shows.
+func AutoFieldTitle() string { return In(i18n.Locale()).AutoFieldTitle() }
+
+// AutoFieldTitle says "Title"
+// in the language of msgs.
+func (msgs Messages) AutoFieldTitle() string {
+	return Catalog.Format(msgs.locale, "autoFieldTitle", nil)
+}
+
+// AutoTitlePlaceholder says "For example: check dependency updates daily"
+// in the language the app shows.
+func AutoTitlePlaceholder() string { return In(i18n.Locale()).AutoTitlePlaceholder() }
+
+// AutoTitlePlaceholder says "For example: check dependency updates daily"
+// in the language of msgs.
+func (msgs Messages) AutoTitlePlaceholder() string {
+	return Catalog.Format(msgs.locale, "autoTitlePlaceholder", nil)
+}
+
+// AutoFieldPrompt says "Prompt"
+// in the language the app shows.
+func AutoFieldPrompt() string { return In(i18n.Locale()).AutoFieldPrompt() }
+
+// AutoFieldPrompt says "Prompt"
+// in the language of msgs.
+func (msgs Messages) AutoFieldPrompt() string {
+	return Catalog.Format(msgs.locale, "autoFieldPrompt", nil)
+}
+
+// AutoPromptPlaceholder says "What the agent should do on each run"
+// in the language the app shows.
+func AutoPromptPlaceholder() string { return In(i18n.Locale()).AutoPromptPlaceholder() }
+
+// AutoPromptPlaceholder says "What the agent should do on each run"
+// in the language of msgs.
+func (msgs Messages) AutoPromptPlaceholder() string {
+	return Catalog.Format(msgs.locale, "autoPromptPlaceholder", nil)
+}
+
+// AutoFieldWorkspace says "Workspace"
+// in the language the app shows.
+func AutoFieldWorkspace() string { return In(i18n.Locale()).AutoFieldWorkspace() }
+
+// AutoFieldWorkspace says "Workspace"
+// in the language of msgs.
+func (msgs Messages) AutoFieldWorkspace() string {
+	return Catalog.Format(msgs.locale, "autoFieldWorkspace", nil)
+}
+
+// AutoFieldSchedule says "Schedule"
+// in the language the app shows.
+func AutoFieldSchedule() string { return In(i18n.Locale()).AutoFieldSchedule() }
+
+// AutoFieldSchedule says "Schedule"
+// in the language of msgs.
+func (msgs Messages) AutoFieldSchedule() string {
+	return Catalog.Format(msgs.locale, "autoFieldSchedule", nil)
+}
+
+// AutoEveryInterval says "On an interval"
+// in the language the app shows.
+func AutoEveryInterval() string { return In(i18n.Locale()).AutoEveryInterval() }
+
+// AutoEveryInterval says "On an interval"
+// in the language of msgs.
+func (msgs Messages) AutoEveryInterval() string {
+	return Catalog.Format(msgs.locale, "autoEveryInterval", nil)
+}
+
+// AutoDaily says "Daily"
+// in the language the app shows.
+func AutoDaily() string { return In(i18n.Locale()).AutoDaily() }
+
+// AutoDaily says "Daily"
+// in the language of msgs.
+func (msgs Messages) AutoDaily() string {
+	return Catalog.Format(msgs.locale, "autoDaily", nil)
+}
+
+// AutoIntervalHelp says "Interval (minutes, at least 5)"
+// in the language the app shows.
+func AutoIntervalHelp() string { return In(i18n.Locale()).AutoIntervalHelp() }
+
+// AutoIntervalHelp says "Interval (minutes, at least 5)"
+// in the language of msgs.
+func (msgs Messages) AutoIntervalHelp() string {
+	return Catalog.Format(msgs.locale, "autoIntervalHelp", nil)
+}
+
+// AutoDailyTimeHelp says "Time of day (HH:MM)"
+// in the language the app shows.
+func AutoDailyTimeHelp() string { return In(i18n.Locale()).AutoDailyTimeHelp() }
+
+// AutoDailyTimeHelp says "Time of day (HH:MM)"
+// in the language of msgs.
+func (msgs Messages) AutoDailyTimeHelp() string {
+	return Catalog.Format(msgs.locale, "autoDailyTimeHelp", nil)
+}
+
+// AutoFieldMode says "Permission mode"
+// in the language the app shows.
+func AutoFieldMode() string { return In(i18n.Locale()).AutoFieldMode() }
+
+// AutoFieldMode says "Permission mode"
+// in the language of msgs.
+func (msgs Messages) AutoFieldMode() string {
+	return Catalog.Format(msgs.locale, "autoFieldMode", nil)
+}
+
+// AutoCancel says "Cancel"
+// in the language the app shows.
+func AutoCancel() string { return In(i18n.Locale()).AutoCancel() }
+
+// AutoCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) AutoCancel() string {
+	return Catalog.Format(msgs.locale, "autoCancel", nil)
+}
+
+// AutoSave says "Save"
+// in the language the app shows.
+func AutoSave() string { return In(i18n.Locale()).AutoSave() }
+
+// AutoSave says "Save"
+// in the language of msgs.
+func (msgs Messages) AutoSave() string {
+	return Catalog.Format(msgs.locale, "autoSave", nil)
+}
+
+// AutoDailyDefault says "Daily 09:00"
+// in the language the app shows.
+func AutoDailyDefault() string { return In(i18n.Locale()).AutoDailyDefault() }
+
+// AutoDailyDefault says "Daily 09:00"
+// in the language of msgs.
+func (msgs Messages) AutoDailyDefault() string {
+	return Catalog.Format(msgs.locale, "autoDailyDefault", nil)
+}
+
+// AutoDailyAt says "Daily {time}"
+// in the language the app shows.
+func AutoDailyAt(time_ string) string { return In(i18n.Locale()).AutoDailyAt(time_) }
+
+// AutoDailyAt says "Daily {time}"
+// in the language of msgs.
+func (msgs Messages) AutoDailyAt(time_ string) string {
+	return Catalog.Format(msgs.locale, "autoDailyAt", map[string]any{"time": time_})
+}
+
+// AutoEveryHours says "Every {count} hours"
+// in the language the app shows.
+func AutoEveryHours(count string) string { return In(i18n.Locale()).AutoEveryHours(count) }
+
+// AutoEveryHours says "Every {count} hours"
+// in the language of msgs.
+func (msgs Messages) AutoEveryHours(count string) string {
+	return Catalog.Format(msgs.locale, "autoEveryHours", map[string]any{"count": count})
+}
+
+// AutoEveryMinutes says "Every {count} minutes"
+// in the language the app shows.
+func AutoEveryMinutes(count string) string { return In(i18n.Locale()).AutoEveryMinutes(count) }
+
+// AutoEveryMinutes says "Every {count} minutes"
+// in the language of msgs.
+func (msgs Messages) AutoEveryMinutes(count string) string {
+	return Catalog.Format(msgs.locale, "autoEveryMinutes", map[string]any{"count": count})
+}
+
+// AutoModePlan says "Plan"
+// in the language the app shows.
+func AutoModePlan() string { return In(i18n.Locale()).AutoModePlan() }
+
+// AutoModePlan says "Plan"
+// in the language of msgs.
+func (msgs Messages) AutoModePlan() string {
+	return Catalog.Format(msgs.locale, "autoModePlan", nil)
+}
+
+// AutoModeAsk says "Ask"
+// in the language the app shows.
+func AutoModeAsk() string { return In(i18n.Locale()).AutoModeAsk() }
+
+// AutoModeAsk says "Ask"
+// in the language of msgs.
+func (msgs Messages) AutoModeAsk() string {
+	return Catalog.Format(msgs.locale, "autoModeAsk", nil)
+}
+
+// AutoModeAutoEdit says "Auto edit"
+// in the language the app shows.
+func AutoModeAutoEdit() string { return In(i18n.Locale()).AutoModeAutoEdit() }
+
+// AutoModeAutoEdit says "Auto edit"
+// in the language of msgs.
+func (msgs Messages) AutoModeAutoEdit() string {
+	return Catalog.Format(msgs.locale, "autoModeAutoEdit", nil)
+}
+
+// AutoModeAuto says "Auto"
+// in the language the app shows.
+func AutoModeAuto() string { return In(i18n.Locale()).AutoModeAuto() }
+
+// AutoModeAuto says "Auto"
+// in the language of msgs.
+func (msgs Messages) AutoModeAuto() string {
+	return Catalog.Format(msgs.locale, "autoModeAuto", nil)
+}
+
+// AutoLastRun says "last {time}"
+// in the language the app shows.
+func AutoLastRun(time_ string) string { return In(i18n.Locale()).AutoLastRun(time_) }
+
+// AutoLastRun says "last {time}"
+// in the language of msgs.
+func (msgs Messages) AutoLastRun(time_ string) string {
+	return Catalog.Format(msgs.locale, "autoLastRun", map[string]any{"time": time_})
+}
+
+// AutoNextRun says "next {time}"
+// in the language the app shows.
+func AutoNextRun(time_ string) string { return In(i18n.Locale()).AutoNextRun(time_) }
+
+// AutoNextRun says "next {time}"
+// in the language of msgs.
+func (msgs Messages) AutoNextRun(time_ string) string {
+	return Catalog.Format(msgs.locale, "autoNextRun", map[string]any{"time": time_})
+}
+
+// AutoRunCount says "ran {count} times"
+// in the language the app shows.
+func AutoRunCount(count string) string { return In(i18n.Locale()).AutoRunCount(count) }
+
+// AutoRunCount says "ran {count} times"
+// in the language of msgs.
+func (msgs Messages) AutoRunCount(count string) string {
+	return Catalog.Format(msgs.locale, "autoRunCount", map[string]any{"count": count})
+}
+
+// AutoNeverRun says "Never run"
+// in the language the app shows.
+func AutoNeverRun() string { return In(i18n.Locale()).AutoNeverRun() }
+
+// AutoNeverRun says "Never run"
+// in the language of msgs.
+func (msgs Messages) AutoNeverRun() string {
+	return Catalog.Format(msgs.locale, "autoNeverRun", nil)
+}
+
+// AutoErrTitle says "Automation needs a title"
+// in the language the app shows.
+func AutoErrTitle() string { return In(i18n.Locale()).AutoErrTitle() }
+
+// AutoErrTitle says "Automation needs a title"
+// in the language of msgs.
+func (msgs Messages) AutoErrTitle() string {
+	return Catalog.Format(msgs.locale, "autoErrTitle", nil)
+}
+
+// AutoErrPrompt says "Automation needs a prompt"
+// in the language the app shows.
+func AutoErrPrompt() string { return In(i18n.Locale()).AutoErrPrompt() }
+
+// AutoErrPrompt says "Automation needs a prompt"
+// in the language of msgs.
+func (msgs Messages) AutoErrPrompt() string {
+	return Catalog.Format(msgs.locale, "autoErrPrompt", nil)
+}
+
+// AutoErrWorkspace says "Automation needs a workspace"
+// in the language the app shows.
+func AutoErrWorkspace() string { return In(i18n.Locale()).AutoErrWorkspace() }
+
+// AutoErrWorkspace says "Automation needs a workspace"
+// in the language of msgs.
+func (msgs Messages) AutoErrWorkspace() string {
+	return Catalog.Format(msgs.locale, "autoErrWorkspace", nil)
+}
+
+// AutoErrSchedule says "Unknown schedule type {kind}"
+// in the language the app shows.
+func AutoErrSchedule(kind string) string { return In(i18n.Locale()).AutoErrSchedule(kind) }
+
+// AutoErrSchedule says "Unknown schedule type {kind}"
+// in the language of msgs.
+func (msgs Messages) AutoErrSchedule(kind string) string {
+	return Catalog.Format(msgs.locale, "autoErrSchedule", map[string]any{"kind": kind})
+}
+
+// AutoErrInterval says "The interval must be at least 5 minutes"
+// in the language the app shows.
+func AutoErrInterval() string { return In(i18n.Locale()).AutoErrInterval() }
+
+// AutoErrInterval says "The interval must be at least 5 minutes"
+// in the language of msgs.
+func (msgs Messages) AutoErrInterval() string {
+	return Catalog.Format(msgs.locale, "autoErrInterval", nil)
+}
+
+// AutoErrMode says "Unknown permission mode {mode}"
+// in the language the app shows.
+func AutoErrMode(mode string) string { return In(i18n.Locale()).AutoErrMode(mode) }
+
+// AutoErrMode says "Unknown permission mode {mode}"
+// in the language of msgs.
+func (msgs Messages) AutoErrMode(mode string) string {
+	return Catalog.Format(msgs.locale, "autoErrMode", map[string]any{"mode": mode})
+}
+
+// AutoErrTime says "Time must be HH:MM"
+// in the language the app shows.
+func AutoErrTime() string { return In(i18n.Locale()).AutoErrTime() }
+
+// AutoErrTime says "Time must be HH:MM"
+// in the language of msgs.
+func (msgs Messages) AutoErrTime() string {
+	return Catalog.Format(msgs.locale, "autoErrTime", nil)
+}
+
+// WsUntrustedRun says "The workspace is not trusted; trust it before running commands."
+// in the language the app shows.
+func WsUntrustedRun() string { return In(i18n.Locale()).WsUntrustedRun() }
+
+// WsUntrustedRun says "The workspace is not trusted; trust it before running commands."
+// in the language of msgs.
+func (msgs Messages) WsUntrustedRun() string {
+	return Catalog.Format(msgs.locale, "wsUntrustedRun", nil)
+}
+
+// ModelErrNoKey says "{model} has no API key yet; add one in Settings → Models."
+// in the language the app shows.
+func ModelErrNoKey(model string) string { return In(i18n.Locale()).ModelErrNoKey(model) }
+
+// ModelErrNoKey says "{model} has no API key yet; add one in Settings → Models."
+// in the language of msgs.
+func (msgs Messages) ModelErrNoKey(model string) string {
+	return Catalog.Format(msgs.locale, "modelErrNoKey", map[string]any{"model": model})
+}
+
+// ModelErrNoModelID says "{model} has no model id."
+// in the language the app shows.
+func ModelErrNoModelID(model string) string { return In(i18n.Locale()).ModelErrNoModelID(model) }
+
+// ModelErrNoModelID says "{model} has no model id."
+// in the language of msgs.
+func (msgs Messages) ModelErrNoModelID(model string) string {
+	return Catalog.Format(msgs.locale, "modelErrNoModelID", map[string]any{"model": model})
+}
+
+// IntegErrServerName says "Server names may contain lowercase letters, digits and hyphens only, 1–24 characters."
+// in the language the app shows.
+func IntegErrServerName() string { return In(i18n.Locale()).IntegErrServerName() }
+
+// IntegErrServerName says "Server names may contain lowercase letters, digits and hyphens only, 1–24 characters."
+// in the language of msgs.
+func (msgs Messages) IntegErrServerName() string {
+	return Catalog.Format(msgs.locale, "integErrServerName", nil)
+}
+
+// IntegErrServerCommand says "An MCP server needs a command."
+// in the language the app shows.
+func IntegErrServerCommand() string { return In(i18n.Locale()).IntegErrServerCommand() }
+
+// IntegErrServerCommand says "An MCP server needs a command."
+// in the language of msgs.
+func (msgs Messages) IntegErrServerCommand() string {
+	return Catalog.Format(msgs.locale, "integErrServerCommand", nil)
+}
+
+// IntegErrEnvName says "Invalid environment variable name: {key}"
+// in the language the app shows.
+func IntegErrEnvName(key string) string { return In(i18n.Locale()).IntegErrEnvName(key) }
+
+// IntegErrEnvName says "Invalid environment variable name: {key}"
+// in the language of msgs.
+func (msgs Messages) IntegErrEnvName(key string) string {
+	return Catalog.Format(msgs.locale, "integErrEnvName", map[string]any{"key": key})
+}
+
+// IntegServerSaved says "Server saved."
+// in the language the app shows.
+func IntegServerSaved() string { return In(i18n.Locale()).IntegServerSaved() }
+
+// IntegServerSaved says "Server saved."
+// in the language of msgs.
+func (msgs Messages) IntegServerSaved() string {
+	return Catalog.Format(msgs.locale, "integServerSaved", nil)
+}
+
+// WbPlugins says "Plugins"
+// in the language the app shows.
+func WbPlugins() string { return In(i18n.Locale()).WbPlugins() }
+
+// WbPlugins says "Plugins"
+// in the language of msgs.
+func (msgs Messages) WbPlugins() string {
+	return Catalog.Format(msgs.locale, "wbPlugins", nil)
+}
+
+// WbTerminal says "Command runner"
+// in the language the app shows.
+func WbTerminal() string { return In(i18n.Locale()).WbTerminal() }
+
+// WbTerminal says "Command runner"
+// in the language of msgs.
+func (msgs Messages) WbTerminal() string {
+	return Catalog.Format(msgs.locale, "wbTerminal", nil)
+}
+
+// WbGallery says "Component gallery"
+// in the language the app shows.
+func WbGallery() string { return In(i18n.Locale()).WbGallery() }
+
+// WbGallery says "Component gallery"
+// in the language of msgs.
+func (msgs Messages) WbGallery() string {
+	return Catalog.Format(msgs.locale, "wbGallery", nil)
+}
+
+// WbSearchResults says "Search results"
+// in the language the app shows.
+func WbSearchResults() string { return In(i18n.Locale()).WbSearchResults() }
+
+// WbSearchResults says "Search results"
+// in the language of msgs.
+func (msgs Messages) WbSearchResults() string {
+	return Catalog.Format(msgs.locale, "wbSearchResults", nil)
+}
+
+// WbNoProjects says "No projects yet"
+// in the language the app shows.
+func WbNoProjects() string { return In(i18n.Locale()).WbNoProjects() }
+
+// WbNoProjects says "No projects yet"
+// in the language of msgs.
+func (msgs Messages) WbNoProjects() string {
+	return Catalog.Format(msgs.locale, "wbNoProjects", nil)
+}
+
+// WbMoreThreads says "Show {count} more conversations"
+// in the language the app shows.
+func WbMoreThreads(count string) string { return In(i18n.Locale()).WbMoreThreads(count) }
+
+// WbMoreThreads says "Show {count} more conversations"
+// in the language of msgs.
+func (msgs Messages) WbMoreThreads(count string) string {
+	return Catalog.Format(msgs.locale, "wbMoreThreads", map[string]any{"count": count})
+}
+
+// WbArchived says "Archived"
+// in the language the app shows.
+func WbArchived() string { return In(i18n.Locale()).WbArchived() }
+
+// WbArchived says "Archived"
+// in the language of msgs.
+func (msgs Messages) WbArchived() string {
+	return Catalog.Format(msgs.locale, "wbArchived", nil)
+}
+
+// WbNavGeneral says "General"
+// in the language the app shows.
+func WbNavGeneral() string { return In(i18n.Locale()).WbNavGeneral() }
+
+// WbNavGeneral says "General"
+// in the language of msgs.
+func (msgs Messages) WbNavGeneral() string {
+	return Catalog.Format(msgs.locale, "wbNavGeneral", nil)
+}
+
+// WbNavAppearance says "Appearance"
+// in the language the app shows.
+func WbNavAppearance() string { return In(i18n.Locale()).WbNavAppearance() }
+
+// WbNavAppearance says "Appearance"
+// in the language of msgs.
+func (msgs Messages) WbNavAppearance() string {
+	return Catalog.Format(msgs.locale, "wbNavAppearance", nil)
+}
+
+// WbNavProviders says "Models"
+// in the language the app shows.
+func WbNavProviders() string { return In(i18n.Locale()).WbNavProviders() }
+
+// WbNavProviders says "Models"
+// in the language of msgs.
+func (msgs Messages) WbNavProviders() string {
+	return Catalog.Format(msgs.locale, "wbNavProviders", nil)
+}
+
+// WbNavRoles says "Model roles"
+// in the language the app shows.
+func WbNavRoles() string { return In(i18n.Locale()).WbNavRoles() }
+
+// WbNavRoles says "Model roles"
+// in the language of msgs.
+func (msgs Messages) WbNavRoles() string {
+	return Catalog.Format(msgs.locale, "wbNavRoles", nil)
+}
+
+// WbNavAgent says "Agent"
+// in the language the app shows.
+func WbNavAgent() string { return In(i18n.Locale()).WbNavAgent() }
+
+// WbNavAgent says "Agent"
+// in the language of msgs.
+func (msgs Messages) WbNavAgent() string {
+	return Catalog.Format(msgs.locale, "wbNavAgent", nil)
+}
+
+// WbNavMemory says "Memory"
+// in the language the app shows.
+func WbNavMemory() string { return In(i18n.Locale()).WbNavMemory() }
+
+// WbNavMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) WbNavMemory() string {
+	return Catalog.Format(msgs.locale, "wbNavMemory", nil)
+}
+
+// WbNavPersona says "Persona"
+// in the language the app shows.
+func WbNavPersona() string { return In(i18n.Locale()).WbNavPersona() }
+
+// WbNavPersona says "Persona"
+// in the language of msgs.
+func (msgs Messages) WbNavPersona() string {
+	return Catalog.Format(msgs.locale, "wbNavPersona", nil)
+}
+
+// WbNavSkills says "Skills"
+// in the language the app shows.
+func WbNavSkills() string { return In(i18n.Locale()).WbNavSkills() }
+
+// WbNavSkills says "Skills"
+// in the language of msgs.
+func (msgs Messages) WbNavSkills() string {
+	return Catalog.Format(msgs.locale, "wbNavSkills", nil)
+}
+
+// WbNavSubagents says "Subagents"
+// in the language the app shows.
+func WbNavSubagents() string { return In(i18n.Locale()).WbNavSubagents() }
+
+// WbNavSubagents says "Subagents"
+// in the language of msgs.
+func (msgs Messages) WbNavSubagents() string {
+	return Catalog.Format(msgs.locale, "wbNavSubagents", nil)
+}
+
+// WbNavCapabilities says "Computer control"
+// in the language the app shows.
+func WbNavCapabilities() string { return In(i18n.Locale()).WbNavCapabilities() }
+
+// WbNavCapabilities says "Computer control"
+// in the language of msgs.
+func (msgs Messages) WbNavCapabilities() string {
+	return Catalog.Format(msgs.locale, "wbNavCapabilities", nil)
+}
+
+// WbNavProxy says "Reverse proxy"
+// in the language the app shows.
+func WbNavProxy() string { return In(i18n.Locale()).WbNavProxy() }
+
+// WbNavProxy says "Reverse proxy"
+// in the language of msgs.
+func (msgs Messages) WbNavProxy() string {
+	return Catalog.Format(msgs.locale, "wbNavProxy", nil)
+}
+
+// WbNavUsage says "Usage"
+// in the language the app shows.
+func WbNavUsage() string { return In(i18n.Locale()).WbNavUsage() }
+
+// WbNavUsage says "Usage"
+// in the language of msgs.
+func (msgs Messages) WbNavUsage() string {
+	return Catalog.Format(msgs.locale, "wbNavUsage", nil)
+}
+
+// WbNavStorage says "Storage"
+// in the language the app shows.
+func WbNavStorage() string { return In(i18n.Locale()).WbNavStorage() }
+
+// WbNavStorage says "Storage"
+// in the language of msgs.
+func (msgs Messages) WbNavStorage() string {
+	return Catalog.Format(msgs.locale, "wbNavStorage", nil)
+}
+
+// WbNavAbout says "About"
+// in the language the app shows.
+func WbNavAbout() string { return In(i18n.Locale()).WbNavAbout() }
+
+// WbNavAbout says "About"
+// in the language of msgs.
+func (msgs Messages) WbNavAbout() string {
+	return Catalog.Format(msgs.locale, "wbNavAbout", nil)
+}
+
+// WbCmdNewDetail says "Start a new conversation"
+// in the language the app shows.
+func WbCmdNewDetail() string { return In(i18n.Locale()).WbCmdNewDetail() }
+
+// WbCmdNewDetail says "Start a new conversation"
+// in the language of msgs.
+func (msgs Messages) WbCmdNewDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdNewDetail", nil)
+}
+
+// WbCmdSettingsDetail says "General preferences"
+// in the language the app shows.
+func WbCmdSettingsDetail() string { return In(i18n.Locale()).WbCmdSettingsDetail() }
+
+// WbCmdSettingsDetail says "General preferences"
+// in the language of msgs.
+func (msgs Messages) WbCmdSettingsDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdSettingsDetail", nil)
+}
+
+// WbCmdProvidersDetail says "Models and API keys"
+// in the language the app shows.
+func WbCmdProvidersDetail() string { return In(i18n.Locale()).WbCmdProvidersDetail() }
+
+// WbCmdProvidersDetail says "Models and API keys"
+// in the language of msgs.
+func (msgs Messages) WbCmdProvidersDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdProvidersDetail", nil)
+}
+
+// WbCmdAgentTitle says "Veylo settings"
+// in the language the app shows.
+func WbCmdAgentTitle() string { return In(i18n.Locale()).WbCmdAgentTitle() }
+
+// WbCmdAgentTitle says "Veylo settings"
+// in the language of msgs.
+func (msgs Messages) WbCmdAgentTitle() string {
+	return Catalog.Format(msgs.locale, "wbCmdAgentTitle", nil)
+}
+
+// WbCmdAgentDetail says "Loop, context and tools"
+// in the language the app shows.
+func WbCmdAgentDetail() string { return In(i18n.Locale()).WbCmdAgentDetail() }
+
+// WbCmdAgentDetail says "Loop, context and tools"
+// in the language of msgs.
+func (msgs Messages) WbCmdAgentDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdAgentDetail", nil)
+}
+
+// WbCmdPluginsDetail says "Runtime extensions"
+// in the language the app shows.
+func WbCmdPluginsDetail() string { return In(i18n.Locale()).WbCmdPluginsDetail() }
+
+// WbCmdPluginsDetail says "Runtime extensions"
+// in the language of msgs.
+func (msgs Messages) WbCmdPluginsDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdPluginsDetail", nil)
+}
+
+// WbCmdUsageDetail says "Token statistics"
+// in the language the app shows.
+func WbCmdUsageDetail() string { return In(i18n.Locale()).WbCmdUsageDetail() }
+
+// WbCmdUsageDetail says "Token statistics"
+// in the language of msgs.
+func (msgs Messages) WbCmdUsageDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdUsageDetail", nil)
+}
+
+// WbCmdProxyDetail says "Account and local proxy"
+// in the language the app shows.
+func WbCmdProxyDetail() string { return In(i18n.Locale()).WbCmdProxyDetail() }
+
+// WbCmdProxyDetail says "Account and local proxy"
+// in the language of msgs.
+func (msgs Messages) WbCmdProxyDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdProxyDetail", nil)
+}
+
+// WbCmdAutomationsDetail says "Scheduled jobs"
+// in the language the app shows.
+func WbCmdAutomationsDetail() string { return In(i18n.Locale()).WbCmdAutomationsDetail() }
+
+// WbCmdAutomationsDetail says "Scheduled jobs"
+// in the language of msgs.
+func (msgs Messages) WbCmdAutomationsDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdAutomationsDetail", nil)
+}
+
+// WbCmdWorkspaceDetail says "Files, preview and Git"
+// in the language the app shows.
+func WbCmdWorkspaceDetail() string { return In(i18n.Locale()).WbCmdWorkspaceDetail() }
+
+// WbCmdWorkspaceDetail says "Files, preview and Git"
+// in the language of msgs.
+func (msgs Messages) WbCmdWorkspaceDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdWorkspaceDetail", nil)
+}
+
+// WbCmdReviewDetail says "Git status and diffs"
+// in the language the app shows.
+func WbCmdReviewDetail() string { return In(i18n.Locale()).WbCmdReviewDetail() }
+
+// WbCmdReviewDetail says "Git status and diffs"
+// in the language of msgs.
+func (msgs Messages) WbCmdReviewDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdReviewDetail", nil)
+}
+
+// WbCmdTerminalDetail says "Run one shell command"
+// in the language the app shows.
+func WbCmdTerminalDetail() string { return In(i18n.Locale()).WbCmdTerminalDetail() }
+
+// WbCmdTerminalDetail says "Run one shell command"
+// in the language of msgs.
+func (msgs Messages) WbCmdTerminalDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdTerminalDetail", nil)
+}
+
+// WbCmdOpenData says "Open data directory"
+// in the language the app shows.
+func WbCmdOpenData() string { return In(i18n.Locale()).WbCmdOpenData() }
+
+// WbCmdOpenData says "Open data directory"
+// in the language of msgs.
+func (msgs Messages) WbCmdOpenData() string {
+	return Catalog.Format(msgs.locale, "wbCmdOpenData", nil)
+}
+
+// WbCmdOpenPlugins says "Open plugins directory"
+// in the language the app shows.
+func WbCmdOpenPlugins() string { return In(i18n.Locale()).WbCmdOpenPlugins() }
+
+// WbCmdOpenPlugins says "Open plugins directory"
+// in the language of msgs.
+func (msgs Messages) WbCmdOpenPlugins() string {
+	return Catalog.Format(msgs.locale, "wbCmdOpenPlugins", nil)
+}
+
+// WbCmdChooseWorkspace says "Choose workspace…"
+// in the language the app shows.
+func WbCmdChooseWorkspace() string { return In(i18n.Locale()).WbCmdChooseWorkspace() }
+
+// WbCmdChooseWorkspace says "Choose workspace…"
+// in the language of msgs.
+func (msgs Messages) WbCmdChooseWorkspace() string {
+	return Catalog.Format(msgs.locale, "wbCmdChooseWorkspace", nil)
+}
+
+// WbCmdToggleDock says "Toggle auxiliary panel"
+// in the language the app shows.
+func WbCmdToggleDock() string { return In(i18n.Locale()).WbCmdToggleDock() }
+
+// WbCmdToggleDock says "Toggle auxiliary panel"
+// in the language of msgs.
+func (msgs Messages) WbCmdToggleDock() string {
+	return Catalog.Format(msgs.locale, "wbCmdToggleDock", nil)
+}
+
+// WbCmdToggleDockDetail says "The panel beside the conversation"
+// in the language the app shows.
+func WbCmdToggleDockDetail() string { return In(i18n.Locale()).WbCmdToggleDockDetail() }
+
+// WbCmdToggleDockDetail says "The panel beside the conversation"
+// in the language of msgs.
+func (msgs Messages) WbCmdToggleDockDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdToggleDockDetail", nil)
+}
+
+// WbCmdStop says "Stop the current run"
+// in the language the app shows.
+func WbCmdStop() string { return In(i18n.Locale()).WbCmdStop() }
+
+// WbCmdStop says "Stop the current run"
+// in the language of msgs.
+func (msgs Messages) WbCmdStop() string {
+	return Catalog.Format(msgs.locale, "wbCmdStop", nil)
+}
+
+// WbCmdRename says "Rename this conversation…"
+// in the language the app shows.
+func WbCmdRename() string { return In(i18n.Locale()).WbCmdRename() }
+
+// WbCmdRename says "Rename this conversation…"
+// in the language of msgs.
+func (msgs Messages) WbCmdRename() string {
+	return Catalog.Format(msgs.locale, "wbCmdRename", nil)
+}
+
+// WbCmdExport says "Export this conversation as Markdown…"
+// in the language the app shows.
+func WbCmdExport() string { return In(i18n.Locale()).WbCmdExport() }
+
+// WbCmdExport says "Export this conversation as Markdown…"
+// in the language of msgs.
+func (msgs Messages) WbCmdExport() string {
+	return Catalog.Format(msgs.locale, "wbCmdExport", nil)
+}
+
+// WbArchivedEmpty says "No archived conversations"
+// in the language the app shows.
+func WbArchivedEmpty() string { return In(i18n.Locale()).WbArchivedEmpty() }
+
+// WbArchivedEmpty says "No archived conversations"
+// in the language of msgs.
+func (msgs Messages) WbArchivedEmpty() string {
+	return Catalog.Format(msgs.locale, "wbArchivedEmpty", nil)
+}
+
+// WbArchivedEmptyHint says "Choose Archive in a conversation's sidebar menu and it appears here."
+// in the language the app shows.
+func WbArchivedEmptyHint() string { return In(i18n.Locale()).WbArchivedEmptyHint() }
+
+// WbArchivedEmptyHint says "Choose Archive in a conversation's sidebar menu and it appears here."
+// in the language of msgs.
+func (msgs Messages) WbArchivedEmptyHint() string {
+	return Catalog.Format(msgs.locale, "wbArchivedEmptyHint", nil)
+}
+
+// WbArchivedSection says "Archived conversations"
+// in the language the app shows.
+func WbArchivedSection() string { return In(i18n.Locale()).WbArchivedSection() }
+
+// WbArchivedSection says "Archived conversations"
+// in the language of msgs.
+func (msgs Messages) WbArchivedSection() string {
+	return Catalog.Format(msgs.locale, "wbArchivedSection", nil)
+}
+
+// WbOpen says "Open"
+// in the language the app shows.
+func WbOpen() string { return In(i18n.Locale()).WbOpen() }
+
+// WbOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) WbOpen() string {
+	return Catalog.Format(msgs.locale, "wbOpen", nil)
+}
+
+// WbRestore says "Restore"
+// in the language the app shows.
+func WbRestore() string { return In(i18n.Locale()).WbRestore() }
+
+// WbRestore says "Restore"
+// in the language of msgs.
+func (msgs Messages) WbRestore() string {
+	return Catalog.Format(msgs.locale, "wbRestore", nil)
+}
+
+// WbDeleteConversation says "Delete conversation"
+// in the language the app shows.
+func WbDeleteConversation() string { return In(i18n.Locale()).WbDeleteConversation() }
+
+// WbDeleteConversation says "Delete conversation"
+// in the language of msgs.
+func (msgs Messages) WbDeleteConversation() string {
+	return Catalog.Format(msgs.locale, "wbDeleteConversation", nil)
+}
+
+// WbNoDefaultWorkspace says "No default workspace yet: choose one in Settings → General."
+// in the language the app shows.
+func WbNoDefaultWorkspace() string { return In(i18n.Locale()).WbNoDefaultWorkspace() }
+
+// WbNoDefaultWorkspace says "No default workspace yet: choose one in Settings → General."
+// in the language of msgs.
+func (msgs Messages) WbNoDefaultWorkspace() string {
+	return Catalog.Format(msgs.locale, "wbNoDefaultWorkspace", nil)
+}
+
+// WbPluginApproved says "Approved {name}"
+// in the language the app shows.
+func WbPluginApproved(name string) string { return In(i18n.Locale()).WbPluginApproved(name) }
+
+// WbPluginApproved says "Approved {name}"
+// in the language of msgs.
+func (msgs Messages) WbPluginApproved(name string) string {
+	return Catalog.Format(msgs.locale, "wbPluginApproved", map[string]any{"name": name})
+}
+
+// WbPluginCommandDetail says "Plugin command"
+// in the language the app shows.
+func WbPluginCommandDetail() string { return In(i18n.Locale()).WbPluginCommandDetail() }
+
+// WbPluginCommandDetail says "Plugin command"
+// in the language of msgs.
+func (msgs Messages) WbPluginCommandDetail() string {
+	return Catalog.Format(msgs.locale, "wbPluginCommandDetail", nil)
+}
+
+// WbChatUnavailable says "The new conversation engine is unavailable"
+// in the language the app shows.
+func WbChatUnavailable() string { return In(i18n.Locale()).WbChatUnavailable() }
+
+// WbChatUnavailable says "The new conversation engine is unavailable"
+// in the language of msgs.
+func (msgs Messages) WbChatUnavailable() string {
+	return Catalog.Format(msgs.locale, "wbChatUnavailable", nil)
+}
+
+// WbNoChatOpen says "No conversation is open"
+// in the language the app shows.
+func WbNoChatOpen() string { return In(i18n.Locale()).WbNoChatOpen() }
+
+// WbNoChatOpen says "No conversation is open"
+// in the language of msgs.
+func (msgs Messages) WbNoChatOpen() string {
+	return Catalog.Format(msgs.locale, "wbNoChatOpen", nil)
+}
+
+// WbConversation says "Conversation"
+// in the language the app shows.
+func WbConversation() string { return In(i18n.Locale()).WbConversation() }
+
+// WbConversation says "Conversation"
+// in the language of msgs.
+func (msgs Messages) WbConversation() string {
+	return Catalog.Format(msgs.locale, "wbConversation", nil)
+}
+
+// WbNoModelModule says "The model module is unavailable"
+// in the language the app shows.
+func WbNoModelModule() string { return In(i18n.Locale()).WbNoModelModule() }
+
+// WbNoModelModule says "The model module is unavailable"
+// in the language of msgs.
+func (msgs Messages) WbNoModelModule() string {
+	return Catalog.Format(msgs.locale, "wbNoModelModule", nil)
+}
+
+// WbNoModelConfigured says "No model is configured yet"
+// in the language the app shows.
+func WbNoModelConfigured() string { return In(i18n.Locale()).WbNoModelConfigured() }
+
+// WbNoModelConfigured says "No model is configured yet"
+// in the language of msgs.
+func (msgs Messages) WbNoModelConfigured() string {
+	return Catalog.Format(msgs.locale, "wbNoModelConfigured", nil)
+}
+
+// WbPluginsUpdated says "Plugins updated."
+// in the language the app shows.
+func WbPluginsUpdated() string { return In(i18n.Locale()).WbPluginsUpdated() }
+
+// WbPluginsUpdated says "Plugins updated."
+// in the language of msgs.
+func (msgs Messages) WbPluginsUpdated() string {
+	return Catalog.Format(msgs.locale, "wbPluginsUpdated", nil)
+}
+
+// WbPluginReloaded says "Plugin reloaded."
+// in the language the app shows.
+func WbPluginReloaded() string { return In(i18n.Locale()).WbPluginReloaded() }
+
+// WbPluginReloaded says "Plugin reloaded."
+// in the language of msgs.
+func (msgs Messages) WbPluginReloaded() string {
+	return Catalog.Format(msgs.locale, "wbPluginReloaded", nil)
+}
+
+// WbAllPluginsReloaded says "All plugins reloaded."
+// in the language the app shows.
+func WbAllPluginsReloaded() string { return In(i18n.Locale()).WbAllPluginsReloaded() }
+
+// WbAllPluginsReloaded says "All plugins reloaded."
+// in the language of msgs.
+func (msgs Messages) WbAllPluginsReloaded() string {
+	return Catalog.Format(msgs.locale, "wbAllPluginsReloaded", nil)
+}
+
+// WbServerDeleted says "Server deleted."
+// in the language the app shows.
+func WbServerDeleted() string { return In(i18n.Locale()).WbServerDeleted() }
+
+// WbServerDeleted says "Server deleted."
+// in the language of msgs.
+func (msgs Messages) WbServerDeleted() string {
+	return Catalog.Format(msgs.locale, "wbServerDeleted", nil)
+}
+
+// WbIntegrationsUnavailable says "The integrations module is unavailable"
+// in the language the app shows.
+func WbIntegrationsUnavailable() string { return In(i18n.Locale()).WbIntegrationsUnavailable() }
+
+// WbIntegrationsUnavailable says "The integrations module is unavailable"
+// in the language of msgs.
+func (msgs Messages) WbIntegrationsUnavailable() string {
+	return Catalog.Format(msgs.locale, "wbIntegrationsUnavailable", nil)
+}
+
+// WbInvalidEnv says "Environment variables go one KEY=VALUE per line"
+// in the language the app shows.
+func WbInvalidEnv() string { return In(i18n.Locale()).WbInvalidEnv() }
+
+// WbInvalidEnv says "Environment variables go one KEY=VALUE per line"
+// in the language of msgs.
+func (msgs Messages) WbInvalidEnv() string {
+	return Catalog.Format(msgs.locale, "wbInvalidEnv", nil)
+}
+
+// WbModelNameRequired says "Name and model are required"
+// in the language the app shows.
+func WbModelNameRequired() string { return In(i18n.Locale()).WbModelNameRequired() }
+
+// WbModelNameRequired says "Name and model are required"
+// in the language of msgs.
+func (msgs Messages) WbModelNameRequired() string {
+	return Catalog.Format(msgs.locale, "wbModelNameRequired", nil)
+}
+
+// WbModelSaved says "Model saved."
+// in the language the app shows.
+func WbModelSaved() string { return In(i18n.Locale()).WbModelSaved() }
+
+// WbModelSaved says "Model saved."
+// in the language of msgs.
+func (msgs Messages) WbModelSaved() string {
+	return Catalog.Format(msgs.locale, "wbModelSaved", nil)
+}
+
+// WbModelDeleted says "Model deleted."
+// in the language the app shows.
+func WbModelDeleted() string { return In(i18n.Locale()).WbModelDeleted() }
+
+// WbModelDeleted says "Model deleted."
+// in the language of msgs.
+func (msgs Messages) WbModelDeleted() string {
+	return Catalog.Format(msgs.locale, "wbModelDeleted", nil)
+}
+
+// WbJobStarted says "Started in {thread}."
+// in the language the app shows.
+func WbJobStarted(thread string) string { return In(i18n.Locale()).WbJobStarted(thread) }
+
+// WbJobStarted says "Started in {thread}."
+// in the language of msgs.
+func (msgs Messages) WbJobStarted(thread string) string {
+	return Catalog.Format(msgs.locale, "wbJobStarted", map[string]any{"thread": thread})
+}
+
+// WbJobSaved says "Saved “{title}”."
+// in the language the app shows.
+func WbJobSaved(title string) string { return In(i18n.Locale()).WbJobSaved(title) }
+
+// WbJobSaved says "Saved “{title}”."
+// in the language of msgs.
+func (msgs Messages) WbJobSaved(title string) string {
+	return Catalog.Format(msgs.locale, "wbJobSaved", map[string]any{"title": title})
+}
+
+// WbDockNoWorkspace says "No workspace selected"
+// in the language the app shows.
+func WbDockNoWorkspace() string { return In(i18n.Locale()).WbDockNoWorkspace() }
+
+// WbDockNoWorkspace says "No workspace selected"
+// in the language of msgs.
+func (msgs Messages) WbDockNoWorkspace() string {
+	return Catalog.Format(msgs.locale, "wbDockNoWorkspace", nil)
+}
+
+// WbJustNow says "just now"
+// in the language the app shows.
+func WbJustNow() string { return In(i18n.Locale()).WbJustNow() }
+
+// WbJustNow says "just now"
+// in the language of msgs.
+func (msgs Messages) WbJustNow() string {
+	return Catalog.Format(msgs.locale, "wbJustNow", nil)
+}
+
+// WbMinutesAgo says "{count} min ago"
+// in the language the app shows.
+func WbMinutesAgo(count string) string { return In(i18n.Locale()).WbMinutesAgo(count) }
+
+// WbMinutesAgo says "{count} min ago"
+// in the language of msgs.
+func (msgs Messages) WbMinutesAgo(count string) string {
+	return Catalog.Format(msgs.locale, "wbMinutesAgo", map[string]any{"count": count})
+}
+
+// WbHoursAgo says "{count} h ago"
+// in the language the app shows.
+func WbHoursAgo(count string) string { return In(i18n.Locale()).WbHoursAgo(count) }
+
+// WbHoursAgo says "{count} h ago"
+// in the language of msgs.
+func (msgs Messages) WbHoursAgo(count string) string {
+	return Catalog.Format(msgs.locale, "wbHoursAgo", map[string]any{"count": count})
+}
+
+// WbDaysAgo says "{count} d ago"
+// in the language the app shows.
+func WbDaysAgo(count string) string { return In(i18n.Locale()).WbDaysAgo(count) }
+
+// WbDaysAgo says "{count} d ago"
+// in the language of msgs.
+func (msgs Messages) WbDaysAgo(count string) string {
+	return Catalog.Format(msgs.locale, "wbDaysAgo", map[string]any{"count": count})
 }

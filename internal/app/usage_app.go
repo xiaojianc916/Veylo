@@ -72,7 +72,7 @@ func (a *App) refreshUsageNew() {
 }
 
 // usageSettingsPage renders usage inside the settings frame, where the
-// settings navigation's 用量 section lives.
+// settings navigation's usage section lives.
 func (a *App) usageSettingsPage(c *ui.Context) {
 	if a.usageMod == nil {
 		return

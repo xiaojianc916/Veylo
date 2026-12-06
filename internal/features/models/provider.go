@@ -18,6 +18,26 @@ func secretRef(id string) secret.Ref {
 	return secret.Ref{Owner: "model", Name: id}
 }
 
+// ConfigError says a profile cannot be used yet. The code is stable; the view
+// supplies the sentence.
+type ConfigError struct {
+	Code    ConfigCode
+	Profile string
+}
+
+// Error implements error.
+func (e *ConfigError) Error() string { return "model " + e.Profile + ": " + string(e.Code) }
+
+// ConfigCode names what a profile is missing.
+type ConfigCode string
+
+const (
+	// ErrMissingKey means no credential is stored for the profile.
+	ErrMissingKey ConfigCode = "missing_api_key"
+	// ErrMissingModel means the profile has no model id.
+	ErrMissingModel ConfigCode = "missing_model_id"
+)
+
 // apiKey reads a profile's key from the credential store.
 func (m *Module) apiKey(p Profile) (string, error) {
 	if m.deps.Secrets == nil {
@@ -32,7 +52,7 @@ func (m *Module) apiKey(p Profile) (string, error) {
 	}
 	value, err := m.deps.Secrets.Get(ref)
 	if err != nil || len(value) == 0 {
-		return "", fmt.Errorf("模型 %s 还没有 API Key：请在设置 → 模型中填写", p.Name)
+		return "", &ConfigError{Code: ErrMissingKey, Profile: p.Name}
 	}
 	return string(value), nil
 }
@@ -40,7 +60,7 @@ func (m *Module) apiKey(p Profile) (string, error) {
 // buildProvider returns the adapter and model description for a profile.
 func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.ModelInfo, error) {
 	if p.Model == "" {
-		return nil, llm.ModelInfo{}, fmt.Errorf("模型 %s 没有选择 model id", p.Name)
+		return nil, llm.ModelInfo{}, &ConfigError{Code: ErrMissingModel, Profile: p.Name}
 	}
 	info := p.Info()
 	if info.ContextWindow <= 0 {

@@ -103,7 +103,7 @@ func (a *App) dockView(c *ui.Context) {
 // dockPanels maps every built-in panel onto its builder, in the old dock's
 // order: the side chat first, then files, review, terminal and the browser.
 func (a *App) dockPanels() []dock.Panel {
-	return []dock.Panel{
+	panels := []dock.Panel{
 		{Kind: dock.KindSideChat, Title: locales.ConvDockAuxChat(), Icon: iconset.MessageSquare, Offer: true,
 			Build: func(c *ui.Context) { a.dockSideChat(c) }},
 		{Kind: dock.KindFiles, Title: locales.ConvDockFiles(), Icon: iconset.Folder, Offer: true,
@@ -115,6 +115,7 @@ func (a *App) dockPanels() []dock.Panel {
 		{Kind: dock.KindBrowser, Title: locales.ConvDockBrowser(), Icon: iconset.Globe, Offer: true,
 			Build: func(c *ui.Context) { a.dockBrowser(c) }},
 	}
+	return append(panels, a.pluginPanels()...)
 }
 
 // dockSideChat is the side question: a short read of this thread's last
@@ -203,7 +204,7 @@ func (a *App) dockFiles(c *ui.Context) {
 			comp.Icon(c, comp.IconProps{Name: iconset.Folder, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
 			name := baseName(a.wsView.Root)
 			if name == "" {
-				name = "尚未选择工作区"
+				name = locales.WbDockNoWorkspace()
 			}
 			comp.Text(c, comp.TextProps{Text: name, Style: t.Text.Label, Color: t.Color.Fg.Default}).Grow(1).MaxLines(1)
 			if a.wsView.Branch != "" {
@@ -217,7 +218,7 @@ func (a *App) dockFiles(c *ui.Context) {
 		})
 		if a.wsView.Root == "" {
 			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: iconset.Folder, Title: "尚未选择工作区", Description: locales.ConvDockPickProject(),
+				Icon: iconset.Folder, Title: locales.WbDockNoWorkspace(), Description: locales.ConvDockPickProject(),
 			})
 			return
 		}

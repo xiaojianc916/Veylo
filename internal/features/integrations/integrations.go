@@ -61,6 +61,9 @@ type Plugin struct {
 	Error       string
 	// Settings is the settings route for an official plugin.
 	Settings string
+	// NeedsConsent lists permissions this version adds that the user has not
+	// approved; the plugin does not run until they are granted.
+	NeedsConsent []string
 }
 
 // PluginSource is the headless plugin host. P5's WASM host implements it.
@@ -70,6 +73,8 @@ type PluginSource interface {
 	SetEnabled(id string, enabled bool) error
 	Reload(id string) error
 	ReloadAll()
+	// Approve grants a plugin's declared permissions and enables it.
+	Approve(ctx context.Context, id string) error
 }
 
 // MCPStatus is one server's connection state, supplied by the runtime that
@@ -100,6 +105,10 @@ type Deps struct {
 	// OnServersChanged runs after an MCP server is created, updated or
 	// deleted, so the composition root can mirror the list to the runtime.
 	OnServersChanged func([]MCPServer)
+	// ExtraSkillRoots and ExtraAgentRoots are plugin-provided directories, in
+	// addition to the user and workspace roots.
+	ExtraSkillRoots []string
+	ExtraAgentRoots []string
 }
 
 // Module owns extension management.
@@ -159,6 +168,21 @@ func (m *Module) ReloadAllPlugins() {
 	if m.deps.Plugins != nil {
 		m.deps.Plugins.ReloadAll()
 	}
+}
+
+// SetExtraRoots replaces the plugin-provided skill and agent directories after
+// a plugin was enabled, disabled or updated.
+func (m *Module) SetExtraRoots(skills, agents []string) {
+	m.deps.ExtraSkillRoots = append([]string(nil), skills...)
+	m.deps.ExtraAgentRoots = append([]string(nil), agents...)
+}
+
+// ApprovePlugin grants a plugin's declared permissions.
+func (m *Module) ApprovePlugin(ctx context.Context, pluginID string) error {
+	if m.deps.Plugins == nil {
+		return errs.Newf(errs.ErrUnsupported, "plugin host is not available")
+	}
+	return m.deps.Plugins.Approve(ctx, pluginID)
 }
 
 // MCPStatuses returns live connection state by server name.

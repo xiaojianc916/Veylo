@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 
+	"github.com/egoist/mygo/i18n"
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
@@ -41,9 +42,14 @@ import (
 	workspaceview "veylo/internal/features/workspace/view"
 	"veylo/internal/locales"
 	"veylo/internal/platform"
+	"veylo/internal/plugin/grant"
+	pluginhost "veylo/internal/plugin/host"
+	"veylo/internal/plugin/mcp"
+	"veylo/internal/plugin/view"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench/dispatch"
 	"veylo/internal/workbench/dock"
+	"veylo/internal/workbench/settingsui"
 )
 
 // Options configures a new App.
@@ -127,13 +133,14 @@ type App struct {
 
 	// Preferences feature. Appearance values are cached because the shell
 	// resolves the theme every frame and must not read the database there.
-	settingsReg    *setting.Registry
-	settingsStore  *setting.Store
-	prefs          *preferences.Module
-	appearMode     string
-	appearContrast string
-	appearFollow   bool
-	appearLoaded   bool
+	settingsReg      *setting.Registry
+	settingsStore    *setting.Store
+	pluginSettingsUI *settingsui.Builder
+	prefs            *preferences.Module
+	appearMode       string
+	appearContrast   string
+	appearFollow     bool
+	appearLoaded     bool
 
 	// Automation feature.
 	autom       *automation.Module
@@ -151,6 +158,12 @@ type App struct {
 	wsRunning      bool
 	wsLoaded       bool
 	wsLoading      bool
+
+	// Plugin host, panel snapshots and MCP servers.
+	plugins      *pluginhost.Host
+	pluginView   *view.Model
+	mcp          *mcp.Manager
+	pluginGrants *grant.Store
 
 	// Integrations feature.
 	integrations *integrations.Module
@@ -288,6 +301,7 @@ func (a *App) StartBackground(ctx context.Context) {
 	for _, module := range a.bundledMods {
 		_ = module.Start(ctx)
 	}
+	a.startPlugins(ctx)
 }
 
 // Close stops runs, the watcher and the store.
@@ -298,6 +312,7 @@ func (a *App) Close() {
 	for i := len(a.bundledMods) - 1; i >= 0; i-- {
 		_ = a.bundledMods[i].Stop(context.Background())
 	}
+	a.closePlugins()
 	a.closeChatSubscription()
 	if a.autom != nil {
 		_ = a.autom.Stop(context.Background())
@@ -509,15 +524,15 @@ func relativeTime(t time.Time) string {
 	d := time.Since(t)
 	switch {
 	case d < time.Minute:
-		return "刚刚"
+		return locales.WbJustNow()
 	case d < time.Hour:
-		return fmt.Sprintf("%d分钟", int(d.Minutes()))
+		return locales.WbMinutesAgo(fmt.Sprint(int(d.Minutes())))
 	case d < 24*time.Hour:
-		return fmt.Sprintf("%d小时", int(d.Hours()))
+		return locales.WbHoursAgo(fmt.Sprint(int(d.Hours())))
 	case d < 7*24*time.Hour:
-		return fmt.Sprintf("%d天", int(d.Hours()/24))
+		return locales.WbDaysAgo(fmt.Sprint(int(d.Hours() / 24)))
 	default:
-		return t.Format("1月2日")
+		return i18n.FormatDate(i18n.Locale(), t, i18n.DateOptions{Skeleton: "MMMd"})
 	}
 }
 

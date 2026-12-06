@@ -57,6 +57,9 @@ type Definition struct {
 	Group string
 	// Options, when non-empty, restricts a string setting to these values.
 	Options []string
+	// OptionLabels localizes the display of an option without changing the
+	// stored value, which is data: a missing label falls back to the value.
+	OptionLabels map[string]string
 	// WorkspaceOverridable allows a plain workspace value to replace the user
 	// value.
 	WorkspaceOverridable bool

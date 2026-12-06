@@ -33,6 +33,10 @@ type Spec struct {
 	Env map[string]string
 	// Stdin is written and then closed. Nil leaves an empty, closed stdin.
 	Stdin []byte
+	// KeepStdin leaves stdin open for an interactive child, such as an MCP
+	// server speaking JSON-RPC. The caller writes through Stdin and closes it
+	// with CloseStdin.
+	KeepStdin bool
 	// Timeout kills the tree after this long. Zero means no limit.
 	Timeout time.Duration
 	// MaxOutput caps each captured stream in bytes. Zero means 1 MiB.
@@ -109,12 +113,15 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 	p.kill = func() error { return killTree(cmd.Process.Pid) }
 	p.cleanup = cleanup
 
-	if spec.Stdin != nil {
+	switch {
+	case spec.Stdin != nil:
 		go func() {
 			_, _ = stdin.Write(spec.Stdin)
 			_ = stdin.Close()
 		}()
-	} else {
+	case spec.KeepStdin:
+		// The caller owns the pipe.
+	default:
 		_ = stdin.Close()
 	}
 
@@ -129,6 +136,9 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 
 // Stdin is the child's input.
 func (p *Process) Stdin() io.Writer { return p.stdin }
+
+// CloseStdin closes the child's input, which an interactive child sees as EOF.
+func (p *Process) CloseStdin() error { return p.stdin.Close() }
 
 // Stdout is the child's output.
 func (p *Process) Stdout() io.Reader { return p.stdout }

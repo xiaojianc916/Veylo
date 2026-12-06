@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/setting"
+	"veylo/internal/locales"
 	"veylo/internal/ui/comp"
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
@@ -34,16 +35,16 @@ func (m *Module) agentPage(c *ui.Context, info PageInfo) ui.Element {
 	return m.pageFrame(c, info, func() {
 		m.builder.Body(c, PageAgent)
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
-			Title: "系统提示词",
+			Title: locales.PrefSystemPromptTitle(),
 			Build: func() {
 				pattern.SettingsBlock(c, func() {
 					comp.TextArea(c, comp.TextAreaProps{
 						Value: &m.systemPrompt, MinHeight: t.Space.Px64 + t.Space.Px24,
-						Placeholder: "追加到每个系统提示词末尾的额外指令…", A11yName: "系统提示词追加",
+						Placeholder: locales.PrefSystemPromptPlaceholder(), A11yName: locales.PrefSystemPromptLabel(),
 					})
 					ui.Row(c).Children(func() {
-						if btn := comp.Button(c, comp.ButtonProps{Label: "保存提示词", Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
-							m.saveCustom(KeySystemPrompt, m.systemPrompt, "系统提示词已保存。")
+						if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefSavePrompt(), Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
+							m.saveCustom(KeySystemPrompt, m.systemPrompt, locales.PrefSystemPromptSaved())
 						}
 					})
 				})
@@ -70,14 +71,14 @@ func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
 	return m.pageFrame(c, info, func() {
 		m.builder.Body(c, PageMemory)
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
-			Title: "工作区指令",
+			Title: locales.PrefWorkspaceInstructions(),
 			Build: func() {
 				pattern.SettingsRow(c, pattern.SettingsRowProps{
-					Title: "AGENTS.md", Description: orDefault(agentsPath, "还没有选择工作区"),
+					Title: "AGENTS.md", Description: orDefault(agentsPath, locales.PrefNoWorkspace()),
 					Control: func() {
-						label := "打开"
+						label := locales.PrefOpen()
 						if !exists {
-							label = "创建"
+							label = locales.PrefCreate()
 						}
 						if btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && workspace != "" {
 							if !exists {
@@ -91,16 +92,16 @@ func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
 			},
 		})
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
-			Title: "长期记忆",
+			Title: locales.PrefMemoryNotesTitle(),
 			Build: func() {
 				pattern.SettingsBlock(c, func() {
 					comp.TextArea(c, comp.TextAreaProps{
 						Value: &m.memoryNotes, MinHeight: t.Space.Px64,
-						Placeholder: "写进每个系统提示词的长期偏好…", A11yName: "长期记忆",
+						Placeholder: locales.PrefMemoryPlaceholder(), A11yName: locales.PrefMemoryLabel(),
 					})
 					ui.Row(c).Children(func() {
-						if btn := comp.Button(c, comp.ButtonProps{Label: "保存记忆", Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
-							m.saveCustom(KeyMemoryNotes, m.memoryNotes, "记忆已保存。")
+						if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefSaveMemory(), Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
+							m.saveCustom(KeyMemoryNotes, m.memoryNotes, locales.PrefMemorySaved())
 						}
 					})
 				})
@@ -117,20 +118,20 @@ func (m *Module) storagePage(c *ui.Context, info PageInfo) ui.Element {
 			title string
 			path  string
 		}{
-			{"数据目录", m.deps.DataDir},
-			{"数据库", filepath.Join(m.deps.DataDir, "veylo.db")},
-			{"插件目录", filepath.Join(m.deps.DataDir, "plugins")},
-			{"工具输出归档", filepath.Join(m.deps.DataDir, "artifacts")},
+			{locales.PrefDataDir(), m.deps.DataDir},
+			{locales.PrefDatabase(), filepath.Join(m.deps.DataDir, "veylo.db")},
+			{locales.PrefPluginsDir(), filepath.Join(m.deps.DataDir, "plugins")},
+			{locales.PrefArtifactsDir(), filepath.Join(m.deps.DataDir, "artifacts")},
 		}
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
-			Title: "存储位置",
+			Title: locales.PrefStorageTitle(),
 			Build: func() {
 				for i, row := range rows {
 					row := row
 					pattern.SettingsRow(c, pattern.SettingsRowProps{
 						Title: row.title, Description: row.path, Divider: i > 0,
 						Control: func() {
-							if btn := comp.Button(c, comp.ButtonProps{Label: "打开", Icon: icon.Folder, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() {
+							if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefOpen(), Icon: icon.Folder, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() {
 								_ = mygo.Shell.OpenPath(row.path)
 							}
 						},
@@ -139,7 +140,7 @@ func (m *Module) storagePage(c *ui.Context, info PageInfo) ui.Element {
 			},
 		})
 		comp.Text(c, comp.TextProps{
-			Text:  "对话、事件、设置、用量与插件状态都写入本机同一个 SQLite 文件；没有远端账户。",
+			Text:  locales.PrefStorageNote(),
 			Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 		})
 	})

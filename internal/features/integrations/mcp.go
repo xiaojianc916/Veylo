@@ -7,8 +7,29 @@ import (
 	"time"
 
 	"veylo/internal/base/db"
-	"veylo/internal/kit/errs"
 	"veylo/internal/kit/id"
+)
+
+// ValidationError is a refused MCP server definition. The code is stable; the
+// management view owns the wording.
+type ValidationError struct {
+	Code ValidationCode
+	Arg  string
+}
+
+// Error implements error.
+func (e *ValidationError) Error() string { return "mcp: " + string(e.Code) }
+
+// ValidationCode names what is wrong with a server definition.
+type ValidationCode string
+
+const (
+	// ErrServerName means the name failed the [a-z0-9-]{1,24} rule.
+	ErrServerName ValidationCode = "server_name"
+	// ErrServerCommand means a stdio server has no command.
+	ErrServerCommand ValidationCode = "server_command"
+	// ErrEnvName means an environment variable name is not a valid identifier.
+	ErrEnvName ValidationCode = "env_name"
 )
 
 // MCPServer is one configured Model Context Protocol server. The management
@@ -148,14 +169,14 @@ func scanMCPServer(s scanner) (MCPServer, error) {
 
 func validateMCP(server MCPServer) error {
 	if !validServerName(server.Name) {
-		return errs.Newf(errs.ErrInvalid, "服务器名只能包含小写字母、数字和连字符，长度 1–24")
+		return &ValidationError{Code: ErrServerName}
 	}
 	if strings.TrimSpace(server.Command) == "" {
-		return errs.Newf(errs.ErrInvalid, "MCP 服务器需要启动命令")
+		return &ValidationError{Code: ErrServerCommand}
 	}
 	for key := range server.Env {
 		if strings.TrimSpace(key) == "" || strings.ContainsAny(key, "= \t") {
-			return errs.Newf(errs.ErrInvalid, "环境变量名 %q 无效", key)
+			return &ValidationError{Code: ErrEnvName, Arg: key}
 		}
 	}
 	return nil

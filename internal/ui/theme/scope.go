@@ -78,7 +78,10 @@ var fallback struct {
 }
 
 // FallbackHits counts the frames that asked for tokens outside a scope. A
-// frame that hits it draws the neutral light set.
+// frame that hits it draws the neutral light set. It is written and read on the
+// UI thread only, like the fallback set itself.
+//
+// archcheck:ui-thread-state
 var FallbackHits int
 
 // fallbackTokens builds the neutral set used outside any scope.

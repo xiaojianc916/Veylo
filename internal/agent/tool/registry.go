@@ -49,9 +49,25 @@ func (r *Registry) Get(id ID) (Tool, bool) {
 	return t, ok
 }
 
+// Remove unregisters a tool. The plugin host calls it when a plugin is
+// disabled or unloaded, so the next turn's frozen set no longer contains it.
+func (r *Registry) Remove(id ID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.byID[id]; !ok {
+		return
+	}
+	delete(r.byID, id)
+	for i, existing := range r.order {
+		if existing == id {
+			r.order = append(r.order[:i], r.order[i+1:]...)
+			break
+		}
+	}
+}
+
 // All returns every tool, in registration order.
-func (r *Registry) All() []Tool {
-	r.mu.RLock()
+func (r *Registry) All() []Tool {	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]Tool, 0, len(r.order))
 	for _, id := range r.order {

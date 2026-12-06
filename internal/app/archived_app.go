@@ -6,12 +6,13 @@ import (
 	"veylo/internal/features/conversation"
 	"veylo/internal/ui/comp"
 
+	"veylo/internal/locales"
 	"veylo/internal/ui/pattern"
 )
 
 // archivedPage lists archived conversations from the conversation module.
 func (a *App) archivedPage(c *ui.Context) {
-	a.settingsPage(c, "已归档", func() {
+	a.settingsPage(c, locales.WbArchived(), func() {
 		var archived []conversation.Thread
 		for _, thread := range a.convThreads {
 			if thread.Archived {
@@ -21,13 +22,13 @@ func (a *App) archivedPage(c *ui.Context) {
 		if len(archived) == 0 {
 			pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() {
 				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: "archive", Title: "没有已归档的对话",
-					Description: "在侧栏的对话菜单里选择「归档」，它就会出现在这里。",
+					Icon: "archive", Title: locales.WbArchivedEmpty(),
+					Description: locales.WbArchivedEmptyHint(),
 				})
 			}})
 			return
 		}
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "已归档的对话", Build: func() {
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.WbArchivedSection(), Build: func() {
 			for i, thread := range archived {
 				thread := thread
 				if i > 0 {
@@ -40,11 +41,11 @@ func (a *App) archivedPage(c *ui.Context) {
 				pattern.SettingsRow(c, pattern.SettingsRowProps{
 					Title: thread.Title, Description: detail,
 					Control: func() {
-						shellButton(c, "打开", "", comp.Ghost, func() { a.OpenChat(string(thread.ID), true) })
-						shellButton(c, "恢复", "", comp.Secondary, func() {
+						shellButton(c, locales.WbOpen(), "", comp.Ghost, func() { a.OpenChat(string(thread.ID), true) })
+						shellButton(c, locales.WbRestore(), "", comp.Secondary, func() {
 							a.SetThreadArchived(string(thread.ID), false)
 						})
-						shellIconButton(c, "trash", "删除对话", 28, false, func() {
+						shellIconButton(c, "trash", locales.WbDeleteConversation(), 28, false, func() {
 							a.requestAction("delete", string(thread.ID), 0)
 						})
 					},

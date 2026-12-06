@@ -1,0 +1,48 @@
+{
+  "id": "fixture.demo",
+  "name": "Fixture",
+  "version": "1.0.0",
+  "description": "Host test plugin",
+  "author": "Veylo",
+  "engines": { "veylo": ">=2.0", "api": 1 },
+  "main": "plugin.wasm",
+  "permissions": [
+    "agent:tools",
+    "agent:hooks",
+    "storage",
+    "ui:panel",
+    "ui:commands",
+    "fs:read:plugin"
+  ],
+  "contributes": {
+    "tools": [
+      {
+        "name": "echo",
+        "description": "Echo text back, through the plugin's key-value store",
+        "effects": ["read"],
+        "schema": "schemas/echo.json"
+      },
+      {
+        "name": "read_own",
+        "description": "Read the plugin's own manifest",
+        "effects": ["read"],
+        "schema": "schemas/echo.json"
+      },
+      {
+        "name": "spin",
+        "description": "Never returns",
+        "effects": ["read"],
+        "schema": "schemas/echo.json"
+      }
+    ],
+    "commands": [{ "id": "fixture.demo.run", "title": "Run fixture" }],
+    "slots": [{
+      "slot": "shell.dock.panel",
+      "id": "fixture.demo.panel",
+      "title": "Fixture",
+      "when": "workspace.open"
+    }],
+    "settings": { "fixture.demo.mode": { "type": "string", "default": "auto" } },
+    "hooks": ["PreToolUse"]
+  }
+}

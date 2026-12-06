@@ -170,7 +170,7 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 			current, _ := value.(string)
 			options := make([]comp.Option[string], 0, len(def.Options))
 			for _, o := range def.Options {
-				options = append(options, comp.Option[string]{Value: o, Label: optionLabel(o)})
+				options = append(options, comp.Option[string]{Value: o, Label: optionLabel(def, o)})
 			}
 			comp.Select(c, comp.SelectProps[string]{
 				Selected: &current,
@@ -264,7 +264,10 @@ func (b *Builder) fail(def setting.Definition, msg string) {
 	b.State.Errors[def.Key] = msg
 }
 
-func optionLabel(v string) string {
+func optionLabel(def setting.Definition, v string) string {
+	if label := def.OptionLabels[v]; label != "" {
+		return label
+	}
 	if v == "" {
 		return locales.WbNone()
 	}

@@ -107,19 +107,19 @@ func scanJob(s scanner) (Job, error) {
 
 func validate(job Job) error {
 	if strings.TrimSpace(job.Title) == "" {
-		return errs.Newf(errs.ErrInvalid, "自动化需要标题")
+		return &ValidationError{Code: ErrTitle}
 	}
 	if strings.TrimSpace(job.Prompt) == "" {
-		return errs.Newf(errs.ErrInvalid, "自动化需要提示词")
+		return &ValidationError{Code: ErrPrompt}
 	}
 	if strings.TrimSpace(string(job.Workspace)) == "" {
-		return errs.Newf(errs.ErrInvalid, "自动化需要工作区")
+		return &ValidationError{Code: ErrWorkspace}
 	}
 	if job.Schedule != ScheduleDaily && job.Schedule != ScheduleInterval {
-		return errs.Newf(errs.ErrInvalid, "未知的计划类型 %q", job.Schedule)
+		return &ValidationError{Code: ErrSchedule, Arg: string(job.Schedule)}
 	}
 	if job.Schedule == ScheduleInterval && job.IntervalMinutes < 5 {
-		return errs.Newf(errs.ErrInvalid, "间隔至少 5 分钟")
+		return &ValidationError{Code: ErrInterval}
 	}
 	if job.Schedule == ScheduleDaily {
 		if _, _, err := parseDaily(job.DailyTime); err != nil {
@@ -127,7 +127,7 @@ func validate(job Job) error {
 		}
 	}
 	if job.Mode != "" && !job.Mode.Valid() {
-		return errs.Newf(errs.ErrInvalid, "未知的权限模式 %q", job.Mode)
+		return &ValidationError{Code: ErrMode, Arg: string(job.Mode)}
 	}
 	return nil
 }
@@ -155,12 +155,12 @@ func nextRun(job Job, now time.Time) time.Time {
 func parseDaily(value string) (int, int, error) {
 	parts := strings.Split(strings.TrimSpace(value), ":")
 	if len(parts) != 2 {
-		return 0, 0, errs.Newf(errs.ErrInvalid, "时间格式应为 HH:MM")
+		return 0, 0, &ValidationError{Code: ErrTime}
 	}
 	hour, err1 := strconv.Atoi(parts[0])
 	minute, err2 := strconv.Atoi(parts[1])
 	if err1 != nil || err2 != nil || hour < 0 || hour > 23 || minute < 0 || minute > 59 {
-		return 0, 0, errs.Newf(errs.ErrInvalid, "时间格式应为 HH:MM")
+		return 0, 0, &ValidationError{Code: ErrTime}
 	}
 	return hour, minute, nil
 }

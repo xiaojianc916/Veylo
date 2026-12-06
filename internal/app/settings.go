@@ -20,27 +20,27 @@ type settingsSection struct {
 func settingsGroups() [][]settingsSection {
 	return [][]settingsSection{
 		{
-			{"general", "通用", "settings"},
-			{"appearance", "外观", "sparkles"},
+			{"general", locales.WbNavGeneral(), "settings"},
+			{"appearance", locales.WbNavAppearance(), "sparkles"},
 		},
 		{
-			{"providers", "模型", "sparkles"},
-			{"roles", "模型角色", "cpu"},
-			{"agent", "智能体", "terminal"},
-			{"memory", "记忆", "brain"},
-			{"persona", "个性化", "wand"},
-			{"plugins", "插件", "plugins"},
-			{"skills", "技能", "package"},
+			{"providers", locales.WbNavProviders(), "sparkles"},
+			{"roles", locales.WbNavRoles(), "cpu"},
+			{"agent", locales.WbNavAgent(), "terminal"},
+			{"memory", locales.WbNavMemory(), "brain"},
+			{"persona", locales.WbNavPersona(), "wand"},
+			{"plugins", locales.WbPlugins(), "plugins"},
+			{"skills", locales.WbNavSkills(), "package"},
 			{"mcp", "MCP", "plug"},
-			{"subagents", "子代理", "cpu"},
-			{"capabilities", "电脑控制", "monitor"},
-			{"proxy", "反向代理", "component"},
+			{"subagents", locales.WbNavSubagents(), "cpu"},
+			{"capabilities", locales.WbNavCapabilities(), "monitor"},
+			{"proxy", locales.WbNavProxy(), "component"},
 		},
 		{
-			{"usage", "用量", "chart"},
-			{"archived", "已归档", "archive"},
-			{"storage", "存储", "folder"},
-			{"about", "关于", "message"},
+			{"usage", locales.WbNavUsage(), "chart"},
+			{"archived", locales.WbArchived(), "archive"},
+			{"storage", locales.WbNavStorage(), "folder"},
+			{"about", locales.WbNavAbout(), "message"},
 		},
 	}
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -31,6 +32,9 @@ import (
 	"veylo/internal/features/preferences"
 	"veylo/internal/features/usage"
 	"veylo/internal/features/workspace"
+	"veylo/internal/locales"
+	"veylo/internal/plugin/grant"
+	pluginhost "veylo/internal/plugin/host"
 	"veylo/internal/ui/theme"
 )
 
@@ -106,6 +110,8 @@ func (a *App) initChat() {
 	migrations = append(migrations, workspace.Migrations()...)
 	migrations = append(migrations, automation.Migrations()...)
 	migrations = append(migrations, integrations.Migrations()...)
+	migrations = append(migrations, pluginhost.Migrations()...)
+	migrations = append(migrations, grant.Migrations()...)
 	migrations = append(migrations, bundledMigrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "veylo.db"),
@@ -124,6 +130,9 @@ func (a *App) initChat() {
 	a.convBroker = newChatBroker()
 	a.settingsReg = setting.NewRegistry()
 	a.settingsStore = setting.NewStore(a.settingsReg, convDB.DB)
+	// The plugin host discovers packages and declares their settings before the
+	// registry freezes; its tools go into the same registry as the builtins.
+	a.initPlugins(convDB)
 	a.prefs = preferences.New(preferences.Deps{
 		Registry: a.settingsReg, Store: a.settingsStore,
 		Themes: a.uiTheme, Version: a.opts.Version, DataDir: a.paths.Dir,
@@ -175,8 +184,13 @@ func (a *App) initChat() {
 		a.logger.Warn("start automation module", "err", err)
 	}
 	a.integrations = integrations.New(integrations.Deps{
-		DB:      convDB.DB,
-		UserDir: a.paths.Dir,
+		DB:               convDB.DB,
+		UserDir:          a.paths.Dir,
+		Plugins:          pluginSource{a: a},
+		MCPStatus:        mcpStatus{a: a},
+		ExtraSkillRoots:  a.pluginResourceRoots(),
+		ExtraAgentRoots:  a.pluginAgentRoots(),
+		OnServersChanged: func([]integrations.MCPServer) { a.syncMCPServers() },
 	})
 	if err := a.integrations.Start(context.Background()); err != nil {
 		a.logger.Warn("start integrations module", "err", err)
@@ -198,7 +212,7 @@ func (a *App) initChatView() {
 func (a *App) newChatView() chatview.Model {
 	return chatview.Model{
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
-		List: &ui.ListState{FollowEnd: true},
+		List:   &ui.ListState{FollowEnd: true},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
@@ -262,6 +276,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		// The integrations module owns skill bodies, project instructions and
 		// the memory index; user memory lives under the data directory.
 		MemoryDir: filepath.Join(a.paths.Dir, "memory"),
+		Hooks:     a.pluginHooks(),
 	}
 	if a.integrations != nil {
 		cfg.Skills = a.integrations
@@ -373,13 +388,17 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 		return a.chatProviderOverride()
 	}
 	if a.models == nil {
-		return nil, llm.ModelInfo{}, fmt.Errorf("模型模块不可用")
+		return nil, llm.ModelInfo{}, errors.New(locales.WbNoModelModule())
 	}
 	active, err := a.models.Active(context.Background())
 	if err != nil {
-		return nil, llm.ModelInfo{}, fmt.Errorf("还没有可用的模型配置")
+		return nil, llm.ModelInfo{}, errors.New(locales.WbNoModelConfigured())
 	}
-	return a.models.Provider(context.Background(), active.ID)
+	provider, info, err := a.models.Provider(context.Background(), active.ID)
+	if err != nil {
+		return nil, llm.ModelInfo{}, a.modelError(err)
+	}
+	return provider, info, nil
 }
 
 // chatThemeInputs builds the resolver inputs for the new surfaces from the
@@ -477,7 +496,7 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	a.fillThreadActions(model, id)
 	a.refreshBranch(id, a.chatWorkspace)
 	if a.chatSession == nil && !a.chatOpening {
-		model.Empty = "对话尚未打开"
+		model.Empty = locales.WbNoChatOpen()
 	} else {
 		model.Empty = ""
 	}
@@ -547,6 +566,7 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 				return
 			}
 			live := batch.Live
+			a.dispatchPluginEvents(batch.Events)
 			snap := sess.Snapshot()
 			a.uiPost(func() {
 				a.chatView.Projection = snap
@@ -701,7 +721,7 @@ func (a *App) chatTitle(id string) string {
 			return t.Title
 		}
 	}
-	return "对话"
+	return locales.WbConversation()
 }
 
 // chatMode is the open thread's permission posture, or the home default when
@@ -782,7 +802,7 @@ func (a *App) refreshBranch(threadID, workspace string) {
 
 func (a *App) chatError() string {
 	if a.conv == nil {
-		return "新对话引擎不可用"
+		return locales.WbChatUnavailable()
 	}
 	if _, _, err := a.chatProvider(); err != nil {
 		return err.Error()
@@ -829,6 +849,21 @@ How you work:
 - When you cite code, cite file_path:line_number so the user can jump there.
 - Never claim a command ran or a file changed unless the tool result says so.`
 
+// modelError maps a profile configuration code onto the user's language.
+func (a *App) modelError(err error) error {
+	var c *models.ConfigError
+	if !errors.As(err, &c) {
+		return err
+	}
+	switch c.Code {
+	case models.ErrMissingKey:
+		return errors.New(locales.ModelErrNoKey(c.Profile))
+	case models.ErrMissingModel:
+		return errors.New(locales.ModelErrNoModelID(c.Profile))
+	}
+	return err
+}
+
 // agentSystemPrompt adds the user's prompt and memory preferences.
 func (a *App) agentSystemPrompt() string {
 	text := chatSystemPrompt
@@ -842,11 +877,21 @@ func (a *App) agentSystemPrompt() string {
 	if value, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyMemoryNotes); err == nil && strings.TrimSpace(value) != "" {
 		text += "\n\nLong-term memory:\n" + strings.TrimSpace(value)
 	}
-	if tone, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaTone); err == nil && tone != "" && tone != "默认" {
-		text += "\n\nAnswer tone: " + tone + "."
+	if tone, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaTone); err == nil {
+		switch tone {
+		case preferences.ToneConcise:
+			text += "\n\nAnswer tone: concise."
+		case preferences.ToneDetailed:
+			text += "\n\nAnswer tone: detailed."
+		}
 	}
-	if language, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaLanguage); err == nil && language != "" {
-		text += "\nAnswer in " + language + "."
+	if language, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaLanguage); err == nil {
+		switch language {
+		case preferences.LangChinese:
+			text += "\nAnswer in Simplified Chinese."
+		case preferences.LangEnglish:
+			text += "\nAnswer in English."
+		}
 	}
 	return text
 }

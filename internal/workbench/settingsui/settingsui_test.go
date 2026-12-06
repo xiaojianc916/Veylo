@@ -25,7 +25,9 @@ func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
 	t.Cleanup(func() { h.Close() })
 	reg := setting.NewRegistry()
 	for _, def := range []setting.Definition{
-		{Key: "ui.theme", Kind: setting.KindString, Default: "veylo", Title: "Theme", Page: "appearance", Group: "Colors", Options: []string{"veylo", "nord"}},
+		{Key: "ui.theme", Kind: setting.KindString, Default: "veylo", Title: "Theme", Page: "appearance", Group: "Colors",
+			Options:      []string{"veylo", "nord"},
+			OptionLabels: map[string]string{"veylo": "Veylo", "nord": "Nord"}},
 		{Key: "ui.zoom", Kind: setting.KindInt, Default: 100, Title: "Zoom", Page: "appearance", Group: "Layout"},
 		{Key: "ui.reduceMotion", Kind: setting.KindBool, Default: false, Title: "Reduce motion", Page: "appearance", Group: "Layout"},
 		{Key: "app.language", Kind: setting.KindString, Default: "zh-Hans", Title: "Language", Page: "general"},
@@ -47,6 +49,25 @@ func TestPageGroupsAndRenders(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
+	}
+}
+
+// TestOptionLabelsRenderWithoutChangingTheValue checks that a localized label is
+// drawn while the stored value stays the stable ID.
+func TestOptionLabelsRenderWithoutChangingTheValue(t *testing.T) {
+	b, store := testBuilder(t)
+	tt := ui.NewTester(func(c *ui.Context) {
+		_ = b.Page(c, "appearance", "Appearance", "")
+	}, 800, 600)
+	if !tt.HasText("Veylo") {
+		t.Fatalf("the selected option's label is missing in %q", tt.Texts())
+	}
+	if tt.HasText("veylo") {
+		t.Fatalf("the raw value is shown instead of its label in %q", tt.Texts())
+	}
+	value, err := setting.GetString(context.Background(), store, setting.Workspace{}, "ui.theme")
+	if err != nil || value != "veylo" {
+		t.Fatalf("value = %q err %v", value, err)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"veylo/internal/features/models"
 	modelsettings "veylo/internal/features/models/settings"
 	"veylo/internal/kit/id"
+	"veylo/internal/locales"
 	"veylo/internal/ui/theme"
 )
 
@@ -73,7 +74,7 @@ func (a *App) saveModelForm(form modelsettings.Form) {
 		return
 	}
 	if strings.TrimSpace(profile.Name) == "" || strings.TrimSpace(profile.Model) == "" {
-		a.modelSettings.Error = "名称和模型不能为空"
+		a.modelSettings.Error = locales.WbModelNameRequired()
 		return
 	}
 	if profile.ID == "" {
@@ -103,7 +104,7 @@ func (a *App) saveModelForm(form modelsettings.Form) {
 				return
 			}
 			a.modelSettings.FormOpen = false
-			a.modelSettings.Message = "模型已保存。"
+			a.modelSettings.Message = locales.WbModelSaved()
 			a.modelSettings.Error = ""
 			a.reloadModels()
 			a.invalidate()
@@ -118,7 +119,7 @@ func (a *App) deleteModel(profileID string) {
 			if err != nil {
 				a.modelSettings.Error = err.Error()
 			} else {
-				a.modelSettings.Message = "模型已删除。"
+				a.modelSettings.Message = locales.WbModelDeleted()
 				a.reloadModels()
 			}
 			a.invalidate()

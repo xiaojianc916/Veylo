@@ -101,6 +101,9 @@ func (m *Module) skillRoots(workspace string) []skillRoot {
 	for _, base := range workspaceRoots(workspace) {
 		out = append(out, skillRoot{path: filepath.Join(base, "skills"), source: "workspace"})
 	}
+	for _, root := range m.deps.ExtraSkillRoots {
+		out = append(out, skillRoot{path: root, source: "plugin"})
+	}
 	return out
 }
 

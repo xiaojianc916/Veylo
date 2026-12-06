@@ -344,17 +344,26 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return false, "workbench-layer"
 
 	case "plugin-view":
-		if hasPrefix(imp, m+"/internal/plugin/host", m+"/internal/workbench", m+"/internal/ui",
-			m+"/internal/sdk", m+"/internal/locales", m+"/internal/kit", m+"/internal/contract",
-			m+"/internal/base") {
+		// This is the one package that may see both the plugin host and the
+		// widget toolkit (plan §6.2), so it is allowed the same mygo access as
+		// the feature views.
+		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/workbench", m+"/internal/ui",
+			m+"/sdk", m+"/internal/locales", m+"/internal/kit", m+"/internal/contract",
+			m+"/internal/base") || strings.HasPrefix(imp, "github.com/egoist/mygo") {
 			return true, ""
 		}
 		return false, "plugin-view-layer"
 
 	case "plugin":
-		if hasPrefix(imp, m+"/internal/agent", m+"/internal/base", m+"/internal/contract",
-			m+"/internal/kit", m+"/internal/sdk") {
+		// The headless plugin host. Its own subpackages are the plugin system;
+		// veylo/sdk is the ABI it implements; wazero is the sanctioned sandbox
+		// (plan §6.1) and only plugin/wasm may import it.
+		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/agent", m+"/internal/base",
+			m+"/internal/contract", m+"/internal/kit", m+"/sdk") {
 			return true, ""
+		}
+		if strings.HasPrefix(imp, "github.com/tetratelabs/wazero") {
+			return strings.HasPrefix(pkg, m+"/internal/plugin/wasm"), "plugin-headless"
 		}
 		return false, "plugin-headless"
 
@@ -613,9 +622,12 @@ func localesAllowed(pkg string) bool {
 		return true
 	case "feature", "bundled":
 		// Settings packages are views too; the plan's boundary is "no copy in
-		// domain code", and these packages only render.
+		// domain code", and these packages only render. The preferences module
+		// is the settings surface itself: its module code declares the settings
+		// metadata and draws the custom pages, so its copy comes from the
+		// catalog like a view's.
 		return strings.Contains(pkg, "/view") || strings.HasSuffix(pkg, "/view") ||
-			strings.Contains(pkg, "/settings")
+			strings.Contains(pkg, "/settings") || pkg == modulePath+"/internal/features/preferences"
 	}
 	return false
 }

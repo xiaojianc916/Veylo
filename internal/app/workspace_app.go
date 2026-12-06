@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/features/workspace"
 	workspaceview "veylo/internal/features/workspace/view"
+	"veylo/internal/locales"
 	"veylo/internal/ui/theme"
 )
 
@@ -18,7 +20,7 @@ func (a *App) ensureWorkspace() {
 	root := a.defaultWorkspace()
 	if root == "" {
 		a.wsLoaded = true
-		a.wsView.Error = "还没有默认工作区：请在设置 → 通用中选择。"
+		a.wsView.Error = locales.WbNoDefaultWorkspace()
 		return
 	}
 	a.wsLoading = true
@@ -239,7 +241,11 @@ func (a *App) runWorkspaceCommand(command string) {
 			a.wsRunning = false
 			a.wsView.Running = false
 			if err != nil {
-				a.wsTerminalText += err.Error() + "\n"
+				if errors.Is(err, workspace.ErrUntrusted) {
+					a.wsTerminalText += locales.WsUntrustedRun() + "\n"
+				} else {
+					a.wsTerminalText += err.Error() + "\n"
+				}
 			} else {
 				a.wsTerminalText += res.Output + "\n"
 				if res.ExitCode != 0 {

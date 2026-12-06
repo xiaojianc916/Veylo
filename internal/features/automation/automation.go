@@ -6,7 +6,6 @@ package automation
 import (
 	"context"
 	"embed"
-	"strings"
 	"sync"
 	"time"
 
@@ -261,34 +260,4 @@ func (m *Module) changed() {
 	if m.deps.OnChanged != nil {
 		m.deps.OnChanged()
 	}
-}
-
-// scheduleLabel renders the schedule for the UI.
-func scheduleLabel(job Job) string {
-	if job.Schedule == ScheduleDaily {
-		if strings.TrimSpace(job.DailyTime) == "" {
-			return "每天 09:00"
-		}
-		return "每天 " + job.DailyTime
-	}
-	minutes := job.IntervalMinutes
-	if minutes < 5 {
-		minutes = 60
-	}
-	if minutes%60 == 0 {
-		return "每 " + itoa(minutes/60) + " 小时"
-	}
-	return "每 " + itoa(minutes) + " 分钟"
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
 }
