@@ -329,25 +329,15 @@ func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
 	})
 }
 
-// pageFrame is the settings page geometry: a scrolling 720 DIP column with
-// the title, optional description and the page body.
+// pageFrame is the settings page geometry: the one centered column, its title,
+// optional description and the page body. It is pattern.SettingsPage so every
+// preference page measures like the bundled pages.
 func (m *Module) pageFrame(c *ui.Context, info PageInfo, body func()) ui.Element {
-	t := theme.T(c)
-	scroll := ui.Scroll(c).Fill()
-	scroll.Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).
-			Gap(t.Space.Px24).Children(func() {
-			ui.Column(c).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: info.Title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
-				if info.Description != "" {
-					comp.Text(c, comp.TextProps{Text: info.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-				}
-			})
-			body()
-		})
+	return pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title:       info.Title,
+		Description: info.Description,
+		Body:        body,
 	})
-	return scroll
 }
 
 func orDefault(value, fallback string) string {

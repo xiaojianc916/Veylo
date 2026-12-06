@@ -58,37 +58,23 @@ type Page struct {
 	OnRefresh func()
 }
 
-// View builds the page.
+// View builds the page. It is the settings page frame, so the usage page lines up
+// with the rest of settings.
 func (p *Page) View(c *ui.Context) {
 	t := theme.T(c)
-	ui.Column(c).Fill().Children(func() {
-		header := ui.Row(c).Padding(t.Space.Px16, t.Space.Px24).Gap(t.Space.Px8).AlignItems(ui.Center)
-		header.Children(func() {
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: locales.UsageTitle(), Style: t.Text.Heading, Color: t.Color.Fg.Default})
-				comp.Text(c, comp.TextProps{
-					Text:  locales.UsageSubtitle(p.Data.Days),
-					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-				})
-			})
+	pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title:       locales.UsageTitle(),
+		Description: locales.UsageSubtitle(p.Data.Days),
+		Action: func() {
 			refresh := comp.Button(c, comp.ButtonProps{Label: locales.UsageRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
 			if refresh.Clicked() && p.OnRefresh != nil {
 				p.OnRefresh()
 			}
-		})
-		if p.Data.Calls == 0 {
-			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
-				Description: locales.UsageEmptyDescription(),
-			})
-			return
-		}
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(900).Margin(0, ui.Auto).
-				Padding(0, t.Space.Px24, t.Space.Px24, t.Space.Px24).Children(func() {
-				p.Body(c)
-			})
-		})
+		},
+		Body: func() {
+			_ = t
+			p.Body(c)
+		},
 	})
 }
 
@@ -97,49 +83,58 @@ func (p *Page) View(c *ui.Context) {
 func (p *Page) Body(c *ui.Context) {
 	t := theme.T(c)
 	if p.Data.Calls == 0 {
-		pattern.EmptyState(c, pattern.EmptyStateProps{
-			Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
-			Description: locales.UsageEmptyDescription(),
-		})
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() {
+			pattern.EmptyState(c, pattern.EmptyStateProps{
+				Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
+				Description: locales.UsageEmptyDescription(),
+			})
+		}})
 		return
 	}
-	ui.Column(c).WidthPercent(100).Gap(t.Space.Px16).Children(func() {
-		ui.Row(c).Gap(t.Space.Px12).Wrap().Children(func() {
-			statCard(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
-			statCard(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
-			statCard(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
+	pattern.SettingsCard(c, func() {
+		ui.Row(c).Gap(t.Space.Px16).Wrap().Padding(pattern.SettingsRowPaddingY, pattern.SettingsRowPaddingX).Children(func() {
+			stat(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
+			stat(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
+			stat(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
 			if p.Data.Cost > 0 {
-				statCard(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
+				stat(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
 			}
 		})
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByDate()})
-		tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
-		for _, day := range p.Data.Daily {
-			row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8)
-			row.Children(func() {
-				cell(c, day.Label, dayCol, ui.Start)
-				cell(c, formatTokens(day.Input), numCol, ui.End)
-				cell(c, formatTokens(day.Output), numCol, ui.End)
-				cell(c, formatTokens(day.CacheRead), numCol, ui.End)
-				cell(c, formatTokens(day.Calls), callsCol, ui.End)
-				cell(c, formatCost(day.Cost), numCol, ui.End)
-			})
-		}
-		if len(p.Data.Models) > 0 {
-			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByModel()})
-			for _, model := range p.Data.Models {
-				row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8).AlignItems(ui.Center)
+		pattern.SettingsDivider(c)
+		table(c, locales.UsageByDate(), func() {
+			tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
+			for _, day := range p.Data.Daily {
+				row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px6, pattern.SettingsRowPaddingX)
 				row.Children(func() {
-					cell(c, model.Name, 0, ui.Start)
-					ui.Spacer(c)
-					comp.Text(c, comp.TextProps{
-						Text: fmt.Sprintf("%s in · %s out · %s calls%s",
-							formatTokens(model.Input), formatTokens(model.Output),
-							formatTokens(model.Calls), costSuffix(model.Cost)),
-						Style: t.Text.Caption, Color: t.Color.Fg.Muted,
-					})
+					cell(c, day.Label, dayCol, ui.Start)
+					cell(c, formatTokens(day.Input), numCol, ui.End)
+					cell(c, formatTokens(day.Output), numCol, ui.End)
+					cell(c, formatTokens(day.CacheRead), numCol, ui.End)
+					cell(c, formatTokens(day.Calls), callsCol, ui.End)
+					cell(c, formatCost(day.Cost), numCol, ui.End)
 				})
 			}
+		})
+		if len(p.Data.Models) > 0 {
+			pattern.SettingsDivider(c)
+			table(c, locales.UsageByModel(), func() {
+				for i, model := range p.Data.Models {
+					if i > 0 {
+						pattern.SettingsDivider(c)
+					}
+					row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px6, pattern.SettingsRowPaddingX).AlignItems(ui.Center)
+					row.Children(func() {
+						cell(c, model.Name, 0, ui.Start)
+						ui.Spacer(c)
+						comp.Text(c, comp.TextProps{
+							Text: fmt.Sprintf("%s in · %s out · %s calls%s",
+								formatTokens(model.Input), formatTokens(model.Output),
+								formatTokens(model.Calls), costSuffix(model.Cost)),
+							Style: t.Text.Caption, Color: t.Color.Fg.Muted,
+						})
+					})
+				}
+			})
 		}
 	})
 }
@@ -152,6 +147,25 @@ func statCard(c *ui.Context, label, value string) {
 	card.Children(func() {
 		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 		comp.Text(c, comp.TextProps{Text: value, Style: t.Text.Heading, Color: t.Color.Fg.Default})
+	})
+}
+
+// stat is one inline statistic of the summary row.
+func stat(c *ui.Context, label, value string) {
+	t := theme.T(c)
+	ui.Column(c).Gap(t.Space.Px2).Children(func() {
+		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: value, Style: t.Text.Title, Color: t.Color.Fg.Default})
+	})
+}
+
+// table is one titled block of the usage card: a small label, then its rows.
+func table(c *ui.Context, title string, build func()) {
+	t := theme.T(c)
+	ui.Column(c).Padding(t.Space.Px8, 0, t.Space.Px4, 0).Gap(t.Space.Px2).Children(func() {
+		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).
+			FontSize(11).FontWeight(600).Padding(t.Space.Px6, pattern.SettingsRowPaddingX)
+		build()
 	})
 }
 

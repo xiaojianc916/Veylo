@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
+	"poietica/internal/ui/pattern"
 	"poietica/internal/ui/theme"
 	"poietica/internal/workbench/shell"
 )
@@ -90,56 +90,31 @@ func (a *App) settingsSidebar(c *ui.Context) {
 	})
 }
 
-// settingsPage is the 720 DIP centered settings column.
-func (a *App) settingsPage(c *ui.Context, title string, body func()) {
-	t := theme.T(c)
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).
-			Gap(t.Space.Px24).Children(func() {
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
-			body()
-		})
-	})
-}
-
 type settingsRowSpec struct {
 	label   string
 	desc    string
 	control func()
 }
 
-// settingsGroup is one titled surface of rows, as Poietica's SettingsGroup.
+// settingsPage is the 720 DIP centered settings column. It is pattern.SettingsPage,
+// the one settings frame, so the shell's own pages and the feature pages match.
+func (a *App) settingsPage(c *ui.Context, title string, body func()) {
+	pattern.SettingsPage(c, pattern.SettingsPageProps{Title: title, Body: body})
+}
+
+// settingsGroup is one titled surface of rows, as pattern.SettingsSection.
 func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec) {
-	t := theme.T(c)
-	ui.Column(c).Gap(t.Space.Px8).Children(func() {
-		if title != "" {
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Padding(0, t.Space.Px2)
-		}
-		surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(10).
-			Border(t.Border.Default, t.Color.Border.Card).Clip()
-		surface.Children(func() {
+	pattern.SettingsSection(c, pattern.SettingsSectionProps{
+		Title: title,
+		Build: func() {
 			for i, row := range rows {
-				if i > 0 {
-					ui.Box(c).Height(t.Border.Default).FillWidth().
-						Background(t.Color.Border.Divider).Margin(0, 14)
-				}
 				row := row
-				ui.Row(c).Padding(11, 14).Gap(16).
-					AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-						ui.Text(c, row.label).FontSize(13).FontWeight(500).
-							TextColor(t.Color.Fg.Default)
-						if row.desc != "" {
-							ui.Text(c, row.desc).FontSize(t.Text.Caption.Size).TextColor(t.Color.Fg.Muted)
-						}
-					})
-					if row.control != nil {
-						row.control()
-					}
+				pattern.SettingsRow(c, pattern.SettingsRowProps{
+					Title: row.label, Description: row.desc, Divider: i > 0,
+					Control: row.control,
 				})
 			}
-		})
+		},
 	})
 }
 

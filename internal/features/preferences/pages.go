@@ -36,12 +36,12 @@ func (m *Module) agentPage(c *ui.Context, info PageInfo) ui.Element {
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
 			Title: "系统提示词",
 			Build: func() {
-				ui.Column(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px8).Children(func() {
+				pattern.SettingsBlock(c, func() {
 					comp.TextArea(c, comp.TextAreaProps{
 						Value: &m.systemPrompt, MinHeight: t.Space.Px64 + t.Space.Px24,
 						Placeholder: "追加到每个系统提示词末尾的额外指令…", A11yName: "系统提示词追加",
 					})
-					ui.Row(c).Gap(t.Space.Px6).Children(func() {
+					ui.Row(c).Children(func() {
 						if btn := comp.Button(c, comp.ButtonProps{Label: "保存提示词", Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
 							m.saveCustom(KeySystemPrompt, m.systemPrompt, "系统提示词已保存。")
 						}
@@ -63,7 +63,7 @@ func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
 	exists := false
 	if workspace != "" {
 		agentsPath = filepath.Join(workspace, "AGENTS.md")
-		if info, err := os.Stat(agentsPath); err == nil && !info.IsDir() {
+		if stat, err := os.Stat(agentsPath); err == nil && !stat.IsDir() {
 			exists = true
 		}
 	}
@@ -93,12 +93,12 @@ func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
 		pattern.SettingsSection(c, pattern.SettingsSectionProps{
 			Title: "长期记忆",
 			Build: func() {
-				ui.Column(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px8).Children(func() {
+				pattern.SettingsBlock(c, func() {
 					comp.TextArea(c, comp.TextAreaProps{
 						Value: &m.memoryNotes, MinHeight: t.Space.Px64,
 						Placeholder: "写进每个系统提示词的长期偏好…", A11yName: "长期记忆",
 					})
-					ui.Row(c).Gap(t.Space.Px6).Children(func() {
+					ui.Row(c).Children(func() {
 						if btn := comp.Button(c, comp.ButtonProps{Label: "保存记忆", Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
 							m.saveCustom(KeyMemoryNotes, m.memoryNotes, "记忆已保存。")
 						}

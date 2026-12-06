@@ -8,8 +8,7 @@ import (
 	"poietica/internal/contract"
 	usageview "poietica/internal/features/usage/view"
 	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/theme"
+	"poietica/internal/ui/pattern"
 )
 
 // modelPrices implements usage.PriceSource over the model profiles.
@@ -81,12 +80,10 @@ func (a *App) usageSettingsPage(c *ui.Context) {
 	if !a.usageNewLoaded && !a.usageNewLoading {
 		a.refreshUsageNew()
 	}
-	t := theme.T(c)
 	p := &usageview.Page{Data: a.usageData, OnRefresh: a.refreshUsageNew}
-	a.settingsPage(c, locales.UsageTitle(), func() {
-		comp.Text(c, comp.TextProps{
-			Text: locales.UsageSubtitle(p.Data.Days), Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-		})
-		p.Body(c)
+	pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title:       locales.UsageTitle(),
+		Description: locales.UsageSubtitle(p.Data.Days),
+		Body:        func() { p.Body(c) },
 	})
 }

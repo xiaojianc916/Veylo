@@ -152,13 +152,17 @@ func (m *Model) PluginsPage(c *ui.Context) {
 			}
 			official, runtime := splitPlugins(m.Plugins)
 			if len(official) > 0 {
-				m.section(c, "官方内置", func() {
-					for _, plugin := range official {
-						m.pluginCard(c, plugin)
+				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "官方内置", Build: func() {
+					for i, plugin := range official {
+						plugin := plugin
+						if i > 0 {
+							pattern.SettingsDivider(c)
+						}
+						m.pluginRow(c, plugin)
 					}
-				})
+				}})
 			}
-			m.section(c, "运行时插件", func() {
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "运行时插件", Build: func() {
 				if len(runtime) == 0 {
 					pattern.EmptyState(c, pattern.EmptyStateProps{
 						Icon: icon.Plugins, Title: "未安装插件",
@@ -166,75 +170,68 @@ func (m *Model) PluginsPage(c *ui.Context) {
 					})
 					return
 				}
-				for _, plugin := range runtime {
-					m.pluginCard(c, plugin)
+				for i, plugin := range runtime {
+					plugin := plugin
+					if i > 0 {
+						pattern.SettingsDivider(c)
+					}
+					m.pluginRow(c, plugin)
 				}
-			})
+			}})
 		})
 }
 
-func (m *Model) pluginCard(c *ui.Context, plugin Plugin) {
+func (m *Model) pluginRow(c *ui.Context, plugin Plugin) {
 	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px12, Build: func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Component, Size: t.Size.IconMD})
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-					comp.Text(c, comp.TextProps{Text: plugin.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
-					comp.Text(c, comp.TextProps{Text: plugin.Version, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-					comp.Text(c, comp.TextProps{Text: plugin.ID, Style: t.Text.Code, Color: t.Color.Fg.Subtle})
-					if plugin.Official {
-						comp.Badge(c, comp.BadgeProps{Label: "官方内置", Tone: comp.RoleSuccess})
-					}
-					if !plugin.Loaded && plugin.Enabled && !plugin.Official {
-						comp.Badge(c, comp.BadgeProps{Label: "加载失败", Tone: comp.RoleDanger})
-					}
-				})
-				if plugin.Description != "" {
-					comp.Text(c, comp.TextProps{Text: plugin.Description, Style: t.Text.Caption,
-						Color: t.Color.Fg.Muted, MaxLines: 3})
-				}
-			})
-			if plugin.Official {
-				settings := plugin.Settings
-				btn := comp.Button(c, comp.ButtonProps{Label: "设置", Icon: icon.Settings, Variant: comp.Secondary, Size: comp.SizeSM})
-				if btn.Clicked() && m.OnPluginSettings != nil {
-					m.OnPluginSettings(settings)
-				}
-			} else {
-				on := plugin.Enabled
-				sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用 " + plugin.Name})
-				if sw.Changed() && m.OnPluginToggle != nil {
-					m.OnPluginToggle(plugin.ID, on)
-				}
-				btn := comp.Button(c, comp.ButtonProps{Label: "重载", Icon: icon.Refresh, Variant: comp.Ghost, Size: comp.SizeSM})
-				if btn.Clicked() && m.OnPluginReload != nil {
-					m.OnPluginReload(plugin.ID)
-				}
+	control := func() {
+		if plugin.Official {
+			settings := plugin.Settings
+			btn := comp.Button(c, comp.ButtonProps{Label: "设置", Icon: icon.Settings, Variant: comp.Secondary, Size: comp.SizeSM})
+			if btn.Clicked() && m.OnPluginSettings != nil {
+				m.OnPluginSettings(settings)
 			}
-		})
-		if len(plugin.Permissions) > 0 {
-			ui.Row(c).Gap(t.Space.Px4).Wrap().Children(func() {
+			return
+		}
+		on := plugin.Enabled
+		sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用 " + plugin.Name})
+		if sw.Changed() && m.OnPluginToggle != nil {
+			m.OnPluginToggle(plugin.ID, on)
+		}
+		btn := comp.Button(c, comp.ButtonProps{Label: "重载", Icon: icon.Refresh, Variant: comp.Ghost, Size: comp.SizeSM})
+		if btn.Clicked() && m.OnPluginReload != nil {
+			m.OnPluginReload(plugin.ID)
+		}
+	}
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title:       plugin.Name,
+		Description: plugin.Description,
+		Detail: func() {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
+				comp.Text(c, comp.TextProps{Text: plugin.Version, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				comp.Text(c, comp.TextProps{Text: plugin.ID, Style: t.Text.Code, Color: t.Color.Fg.Subtle})
+				if plugin.Official {
+					comp.Badge(c, comp.BadgeProps{Label: "官方内置", Tone: comp.RoleSuccess})
+				}
+				if !plugin.Loaded && plugin.Enabled && !plugin.Official {
+					comp.Badge(c, comp.BadgeProps{Label: "加载失败", Tone: comp.RoleDanger})
+				}
 				for _, permission := range plugin.Permissions {
 					comp.Badge(c, comp.BadgeProps{Label: permission, Tone: comp.RoleNeutral})
 				}
+				comp.Text(c, comp.TextProps{
+					Text:  fmt.Sprintf("%d 个工具 · %d 个命令 · %d 个面板", plugin.Tools, plugin.Commands, plugin.Panels),
+					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
+				})
 			})
-		}
-		ui.Row(c).Gap(t.Space.Px12).AlignItems(ui.Center).Children(func() {
-			comp.Text(c, comp.TextProps{
-				Text:  fmt.Sprintf("%d 个工具 · %d 个命令 · %d 个面板", plugin.Tools, plugin.Commands, plugin.Panels),
-				Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-			}).Grow(1)
 			if plugin.Dir != "" {
-				comp.Text(c, comp.TextProps{Text: plugin.Dir, Style: t.Text.Caption,
-					Color: t.Color.Fg.Subtle, MaxLines: 1})
+				comp.Text(c, comp.TextProps{Text: plugin.Dir, Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1})
 			}
-		})
-		if plugin.Error != "" {
-			comp.Text(c, comp.TextProps{Text: plugin.Error, Style: t.Text.Code, Color: t.Color.Danger.Fg,
-				MaxLines: 6, Selectable: true})
-		}
-	}})
+			if plugin.Error != "" {
+				comp.Text(c, comp.TextProps{Text: plugin.Error, Style: t.Text.Code, Color: t.Color.Danger.Fg, MaxLines: 6, Selectable: true})
+			}
+		},
+		Control: control,
+	})
 }
 
 // SkillsPage renders discovered prompt skills.
@@ -246,25 +243,80 @@ func (m *Model) SkillsPage(c *ui.Context) {
 			}
 		}, func() {
 			t := theme.T(c)
-			search := comp.Input(c, comp.InputProps{Value: &m.SkillQuery, Placeholder: "搜索名称、说明或路径", A11yName: "搜索技能"})
-			_ = search
-			if m.Loading && len(m.Skills) == 0 {
-				m.loading(c)
-				return
-			}
-			skills := m.filteredSkills()
-			comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个技能", len(skills)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			if len(skills) == 0 {
-				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: icon.Package, Title: "没有匹配的技能",
-					Description: "把 SKILL.md 文件夹放进用户技能目录或工作区的 .poietica/skills。",
-				})
-				return
-			}
-			for _, skill := range skills {
-				m.skillCard(c, skill)
-			}
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{
+				Title: "技能",
+				Action: func() {
+					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个技能", len(m.filteredSkills())), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				},
+				Build: func() {
+					comp.Input(c, comp.InputProps{Value: &m.SkillQuery, Placeholder: "搜索名称、说明或路径", A11yName: "搜索技能"}).WidthPercent(100)
+					if m.Loading && len(m.Skills) == 0 {
+						m.loading(c)
+						return
+					}
+					skills := m.filteredSkills()
+					if len(skills) == 0 {
+						pattern.EmptyState(c, pattern.EmptyStateProps{
+							Icon: icon.Package, Title: "没有匹配的技能",
+							Description: "把 SKILL.md 文件夹放进用户技能目录或工作区的 .poietica/skills。",
+						})
+						return
+					}
+					for i, skill := range skills {
+						skill := skill
+						if i > 0 {
+							pattern.SettingsDivider(c)
+						}
+						m.skillRow(c, skill)
+					}
+				},
+			})
 		})
+}
+
+func (m *Model) skillRow(c *ui.Context, skill Skill) {
+	t := theme.T(c)
+	label := "查看"
+	if m.SelectedSkill == skill.Path {
+		label = "收起"
+	}
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title:       skill.Name,
+		Description: skill.Description,
+		Detail: func() {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
+				comp.Badge(c, comp.BadgeProps{Label: sourceLabel(skill.Source), Tone: comp.RoleAccent})
+				for _, tool := range skill.Tools {
+					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
+				}
+				comp.Text(c, comp.TextProps{Text: skill.Path, Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1, Selectable: true})
+			})
+		},
+		Control: func() {
+			on := skill.Enabled
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用技能 " + skill.Name})
+			if sw.Changed() && m.OnSkillToggle != nil {
+				m.OnSkillToggle(skill.Path, on)
+			}
+			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
+			if btn.Clicked() {
+				if m.SelectedSkill == skill.Path {
+					m.SelectedSkill = ""
+				} else {
+					m.SelectedSkill = skill.Path
+				}
+			}
+		},
+	})
+	if m.SelectedSkill == skill.Path && skill.Content != "" {
+		pattern.SettingsDivider(c)
+		ui.Column(c).Padding(t.Space.Px8, pattern.SettingsRowPaddingX).Children(func() {
+			ui.Text(c, truncate(skill.Content, 6000)).Font("Consolas").FontSize(t.Text.Code.Size).
+				LineHeight(t.Text.Code.LineHeight).TextColor(t.Color.Fg.Default).
+				Selectable().Padding(t.Space.Px8).Background(t.Color.Bg.Sunken).
+				Radius(t.Radius.Control)
+		})
+	}
 }
 
 func (m *Model) skillCard(c *ui.Context, skill Skill) {
@@ -329,24 +381,77 @@ func (m *Model) MCPPage(c *ui.Context) {
 		}, func() {
 			t := theme.T(c)
 			if m.MCPFormOpen {
-				m.mcpForm(c)
+				pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() { m.mcpForm(c) }})
 			}
-			if m.Loading && len(m.Servers) == 0 {
-				m.loading(c)
-				return
-			}
-			if len(m.Servers) == 0 {
-				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: icon.Plug, Title: "还没有 MCP 服务器",
-					Description: "添加一个 stdio 服务器；工具会在下次启动时连接。",
-				})
-				return
-			}
-			comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个服务器", len(m.Servers)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			for _, server := range m.Servers {
-				m.mcpCard(c, server)
-			}
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{
+				Title: "服务器",
+				Action: func() {
+					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个服务器", len(m.Servers)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				},
+				Build: func() {
+					if m.Loading && len(m.Servers) == 0 {
+						m.loading(c)
+						return
+					}
+					if len(m.Servers) == 0 {
+						pattern.EmptyState(c, pattern.EmptyStateProps{
+							Icon: icon.Plug, Title: "还没有 MCP 服务器",
+							Description: "添加一个 stdio 服务器；工具会在下次启动时连接。",
+						})
+						return
+					}
+					for i, server := range m.Servers {
+						server := server
+						if i > 0 {
+							pattern.SettingsDivider(c)
+						}
+						m.mcpRow(c, server)
+					}
+				},
+			})
 		})
+}
+
+func (m *Model) mcpRow(c *ui.Context, server MCPServer) {
+	t := theme.T(c)
+	status, tone := mcpStatus(server)
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title:       server.Name,
+		Description: commandLine(server),
+		Detail: func() {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
+				comp.Badge(c, comp.BadgeProps{Label: status, Tone: tone, Dot: true})
+				if server.StatusError != "" {
+					comp.Text(c, comp.TextProps{Text: server.StatusError, Style: t.Text.Caption, Color: t.Color.Danger.Fg, MaxLines: 2})
+				}
+				if len(server.Env) > 0 {
+					keys := make([]string, 0, len(server.Env))
+					for key := range server.Env {
+						keys = append(keys, key)
+					}
+					sort.Strings(keys)
+					comp.Text(c, comp.TextProps{
+						Text: "环境变量 " + strings.Join(keys, ", "), Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1,
+					})
+				}
+			})
+		},
+		Control: func() {
+			on := server.Enabled
+			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: "启用服务器 " + server.Name})
+			if sw.Changed() && m.OnMCPToggle != nil {
+				m.OnMCPToggle(server.ID, on)
+			}
+			edit := comp.Button(c, comp.ButtonProps{Label: "编辑", Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
+			if edit.Clicked() && m.OnMCPEdit != nil {
+				m.OnMCPEdit(server.ID)
+			}
+			del := comp.Button(c, comp.ButtonProps{Label: "删除", Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
+			if del.Clicked() && m.OnMCPDelete != nil {
+				m.OnMCPDelete(server.ID)
+			}
+		},
+	})
 }
 
 func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
@@ -395,7 +500,7 @@ func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
 
 func (m *Model) mcpForm(c *ui.Context) {
 	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px16, Build: func() {
+	ui.Column(c).Padding(t.Space.Px16).Gap(t.Space.Px12).Children(func() {
 		title := "添加 MCP 服务器"
 		if m.MCPForm.ID != "" {
 			title = "编辑 MCP 服务器"
@@ -434,7 +539,7 @@ func (m *Model) mcpForm(c *ui.Context) {
 				m.OnMCPSave(m.MCPForm)
 			}
 		})
-	}})
+	})
 }
 
 // AgentsPage renders subagent definitions.
@@ -446,22 +551,97 @@ func (m *Model) AgentsPage(c *ui.Context) {
 			}
 		}, func() {
 			t := theme.T(c)
-			if m.Loading && len(m.Agents) == 0 {
-				m.loading(c)
-				return
-			}
-			comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个子代理", len(m.Agents)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			if len(m.Agents) == 0 {
-				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: icon.Cpu, Title: "没有子代理",
-					Description: "把 Markdown 定义放进 .poietica/agents 后刷新。",
-				})
-				return
-			}
-			for _, agent := range m.Agents {
-				m.agentCard(c, agent)
-			}
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{
+				Title: "子代理",
+				Action: func() {
+					comp.Text(c, comp.TextProps{Text: fmt.Sprintf("%d 个子代理", len(m.Agents)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				},
+				Build: func() {
+					if m.Loading && len(m.Agents) == 0 {
+						m.loading(c)
+						return
+					}
+					if len(m.Agents) == 0 {
+						pattern.EmptyState(c, pattern.EmptyStateProps{
+							Icon: icon.Cpu, Title: "没有子代理",
+							Description: "把 Markdown 定义放进 .poietica/agents 后刷新。",
+						})
+						return
+					}
+					for i, agent := range m.Agents {
+						agent := agent
+						if i > 0 {
+							pattern.SettingsDivider(c)
+						}
+						m.agentRow(c, agent)
+					}
+				},
+			})
 		})
+}
+
+func (m *Model) agentRow(c *ui.Context, agent Agent) {
+	t := theme.T(c)
+	label := "查看提示词"
+	if m.SelectedAgent == agent.Name {
+		label = "收起"
+	}
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title:       agent.Name,
+		Description: agent.Description,
+		Detail: func() {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
+				comp.Badge(c, comp.BadgeProps{Label: sourceLabel(agent.Source), Tone: comp.RoleAccent})
+				if agent.ReadOnly {
+					comp.Badge(c, comp.BadgeProps{Label: "只读", Tone: comp.RoleNeutral})
+				}
+				if agent.Background {
+					comp.Badge(c, comp.BadgeProps{Label: "后台", Tone: comp.RoleInfo})
+				}
+				for _, tool := range agent.Tools {
+					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
+				}
+				for _, tool := range agent.Disallowed {
+					comp.Badge(c, comp.BadgeProps{Label: "禁用 " + tool, Tone: comp.RoleDanger})
+				}
+				facts := []string{}
+				if agent.Model != "" {
+					facts = append(facts, "模型 "+agent.Model)
+				}
+				if agent.Mode != "" {
+					facts = append(facts, "模式 "+agent.Mode)
+				}
+				if agent.MaxSteps > 0 {
+					facts = append(facts, fmt.Sprintf("最多 %d 步", agent.MaxSteps))
+				}
+				if agent.Path != "" {
+					facts = append(facts, agent.Path)
+				}
+				if len(facts) > 0 {
+					comp.Text(c, comp.TextProps{Text: strings.Join(facts, " · "), Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1})
+				}
+			})
+		},
+		Control: func() {
+			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
+			if btn.Clicked() {
+				if m.SelectedAgent == agent.Name {
+					m.SelectedAgent = ""
+				} else {
+					m.SelectedAgent = agent.Name
+				}
+			}
+		},
+	})
+	if m.SelectedAgent == agent.Name && agent.SystemPrompt != "" {
+		pattern.SettingsDivider(c)
+		ui.Column(c).Padding(t.Space.Px8, pattern.SettingsRowPaddingX).Children(func() {
+			ui.Text(c, truncate(agent.SystemPrompt, 6000)).Font("Consolas").FontSize(t.Text.Code.Size).
+				LineHeight(t.Text.Code.LineHeight).TextColor(t.Color.Fg.Default).
+				Selectable().Padding(t.Space.Px8).Background(t.Color.Bg.Sunken).
+				Radius(t.Radius.Control)
+		})
+	}
 }
 
 func (m *Model) agentCard(c *ui.Context, agent Agent) {
@@ -535,26 +715,18 @@ func (m *Model) agentCard(c *ui.Context, agent Agent) {
 	}})
 }
 
-// page draws the shared header, scroll area and banners.
+// page draws the shared header, scroll area and banners. It is the one settings
+// frame, so a plugin card, a skill card and an MCP row all sit in the same
+// centered column.
 func (m *Model) page(c *ui.Context, title, description string, action func(), body func()) {
-	t := theme.T(c)
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Padding(t.Space.Px16, t.Space.Px24).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-				comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			})
-			if action != nil {
-				ui.Row(c).Gap(t.Space.Px6).Children(action)
-			}
-		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-				Padding(0, t.Space.Px24, t.Space.Px32, t.Space.Px24).Gap(t.Space.Px12).Children(func() {
-				m.banners(c)
-				body()
-			})
-		})
+	pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title:       title,
+		Description: description,
+		Action:      action,
+		Body: func() {
+			m.banners(c)
+			body()
+		},
 	})
 }
 

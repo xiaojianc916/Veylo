@@ -26,9 +26,6 @@ func EmptyState(c *ui.Context, p EmptyStateProps) ui.Element {
 		Gap(t.Space.Px8).Padding(t.Space.Px24)
 	col.Children(func() {
 		if p.Icon != "" {
-			iconWrap := ui.Row(c).Width(40).Height(40).Radius(t.Radius.Card).
-				Background(t.Color.Bg.Sunken).AlignItems(ui.Center).Justify(ui.Center)
-			_ = iconWrap
 			comp.Icon(c, comp.IconProps{Name: p.Icon, Size: t.Size.IconLG * 1.5, Color: t.Color.Fg.Subtle})
 		}
 		comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Title, Color: t.Color.Fg.Default})

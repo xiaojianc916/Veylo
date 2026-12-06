@@ -67,25 +67,70 @@ func (m *Model) Page(c *ui.Context, section string) {
 
 func (m *Model) providersPage(c *ui.Context) {
 	m.page(c, locales.ModelTitle(), locales.ModelDescription(), func() {
-		if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelAdd(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() && m.OnNew != nil {
+		btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelAdd(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM})
+		if btn.Clicked() && m.OnNew != nil {
 			m.OnNew()
 		}
 	}, func() {
 		if m.FormOpen {
-			m.form(c)
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() { m.form(c) }})
 		}
-		t := theme.T(c)
 		if len(m.Profiles) == 0 {
-			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Sparkles, Title: locales.ModelEmptyTitle(),
-				Description: locales.ModelEmptyDescription(),
-			})
+			pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() {
+				pattern.EmptyState(c, pattern.EmptyStateProps{
+					Icon: icon.Sparkles, Title: locales.ModelEmptyTitle(),
+					Description: locales.ModelEmptyDescription(),
+				})
+			}})
 			return
 		}
-		comp.Text(c, comp.TextProps{Text: locales.ModelConfigured(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
-		for _, profile := range m.Profiles {
-			m.profileCard(c, profile)
-		}
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+			Title: locales.ModelConfigured(),
+			Build: func() {
+				for i, profile := range m.Profiles {
+					profile := profile
+					if i > 0 {
+						pattern.SettingsDivider(c)
+					}
+					m.profileRow(c, profile)
+				}
+			},
+		})
+	})
+}
+
+// profileRow is one configured profile, drawn as a settings row so the page
+// matches every other settings surface.
+func (m *Model) profileRow(c *ui.Context, profile models.Profile) {
+	t := theme.T(c)
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title:       profile.Name,
+		Description: profile.BaseURL + " · " + profile.Model,
+		Detail: func() {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
+				if profile.ID == m.ActiveID {
+					comp.Badge(c, comp.BadgeProps{Label: locales.ModelDefault(), Tone: comp.RoleSuccess})
+				}
+				comp.Badge(c, comp.BadgeProps{Label: profile.Family, Tone: comp.RoleNeutral})
+				comp.Text(c, comp.TextProps{
+					Text:  locales.ModelMeta(profile.ContextWindow, profile.MaxOutput, profile.Temperature, keyState(profile.SecretRef)),
+					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
+				})
+			})
+		},
+		Control: func() {
+			if profile.ID != m.ActiveID {
+				if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelSetDefault(), Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnSetMain != nil {
+					m.OnSetMain(profile.ID)
+				}
+			}
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelEdit(), Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnEdit != nil {
+				m.OnEdit(profile.ID)
+			}
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnDelete != nil {
+				m.OnDelete(profile.ID)
+			}
+		},
 	})
 }
 
@@ -126,7 +171,7 @@ func (m *Model) profileCard(c *ui.Context, profile models.Profile) {
 
 func (m *Model) form(c *ui.Context) {
 	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px16, Build: func() {
+	ui.Column(c).Padding(t.Space.Px16).Gap(t.Space.Px12).Children(func() {
 		title := locales.ModelAddTitle()
 		if m.Form.ID != "" {
 			title = locales.ModelEditTitle()
@@ -198,7 +243,7 @@ func (m *Model) form(c *ui.Context) {
 				m.OnSave(m.Form)
 			}
 		})
-	}})
+	})
 }
 
 func (m *Model) rolesPage(c *ui.Context) {
@@ -219,50 +264,47 @@ func (m *Model) rolesPage(c *ui.Context) {
 			{models.RoleCompact, locales.ModelRoleCompact(), locales.ModelRoleCompactDescription()},
 			{models.RoleSubagent, locales.ModelRoleSubagent(), locales.ModelRoleSubagentDescription()},
 		}
-		for i, row := range rows {
-			row := row
-			pattern.SettingsRow(c, pattern.SettingsRowProps{Title: row.title, Description: row.desc, Divider: i > 0, Control: func() {
-				selected := m.Roles[row.role]
-				comp.Select(c, comp.SelectProps[string]{
-					Selected: &selected, Options: options, A11yName: row.title,
-				})
-				if selected != m.Roles[row.role] && m.OnSetRole != nil {
-					m.OnSetRole(row.role, selected)
+		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+			Title: locales.ModelRolesTitle(),
+			Build: func() {
+				for i, row := range rows {
+					row := row
+					pattern.SettingsRow(c, pattern.SettingsRowProps{
+						Title: row.title, Description: row.desc, Divider: i > 0,
+						Control: func() {
+							selected := m.Roles[row.role]
+							comp.Select(c, comp.SelectProps[string]{
+								Selected: &selected, Options: options, A11yName: row.title,
+							})
+							if selected != m.Roles[row.role] && m.OnSetRole != nil {
+								m.OnSetRole(row.role, selected)
+							}
+						},
+					})
 				}
-			}})
-		}
+			},
+		})
 		comp.Text(c, comp.TextProps{Text: locales.ModelRolesFootnote(),
 			Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 	})
 }
 
 func (m *Model) page(c *ui.Context, title, description string, action func(), body func()) {
-	t := theme.T(c)
-	ui.Column(c).Fill().Children(func() {
-		ui.Row(c).Padding(t.Space.Px16, t.Space.Px24).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-				comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			})
-			if action != nil {
-				ui.Row(c).Gap(t.Space.Px6).Children(action)
+	pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title:       title,
+		Description: description,
+		Action:      action,
+		Body: func() {
+			if m.Message != "" {
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ModelSaved(), Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
 			}
-		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-				Padding(0, t.Space.Px24, t.Space.Px32, t.Space.Px24).Gap(t.Space.Px12).Children(func() {
-				if m.Message != "" {
-					pattern.Banner(c, pattern.BannerProps{Title: locales.ModelSaved(), Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
-				}
-				if m.Error != "" && !m.FormOpen {
-					pattern.Banner(c, pattern.BannerProps{Title: locales.ModelCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
-				}
-				body()
-			})
-		})
+			if m.Error != "" && !m.FormOpen {
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ModelCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
+			}
+			body()
+		},
 	})
 }
-
 func keyState(ref string) string {
 	if ref == "" {
 		return locales.ModelKeyMissing()

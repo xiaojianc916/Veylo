@@ -49,6 +49,86 @@ func FormField(c *ui.Context, p FormFieldProps) ui.Element {
 	return col
 }
 
+// The settings page geometry. Every settings surface uses these values: one
+// centered column, one page title, one card per group of rows. A page that
+// builds its own frame drifts from the rest, so features call SettingsPage.
+const (
+	// SettingsPageWidth is the settings column's width, padding included.
+	SettingsPageWidth float32 = 720
+	// SettingsPagePaddingTop is the space above the page title.
+	SettingsPagePaddingTop float32 = 28
+	// SettingsPagePaddingX insets the page title and every card.
+	SettingsPagePaddingX float32 = 32
+	// SettingsPagePaddingBottom clears the last card from the window edge.
+	SettingsPagePaddingBottom float32 = 56
+	// SettingsRowPaddingX is a row's horizontal inset, and how far the divider
+	// between rows is inset from the card edge.
+	SettingsRowPaddingX float32 = 14
+	// SettingsRowPaddingY is a row's vertical inset.
+	SettingsRowPaddingY float32 = 11
+)
+
+// SettingsPageProps configures SettingsPage.
+type SettingsPageProps struct {
+	// Title is the page title: one per settings section.
+	Title string
+	// Description is the muted line under the title.
+	Description string
+	// Action builds trailing controls beside the title.
+	Action func()
+	// Body draws the sections. Each group is a SettingsSection.
+	Body func()
+}
+
+// SettingsPage is the frame of every settings page: a scrolling, centered 720
+// DIP column holding the page title, its description and the sections below.
+func SettingsPage(c *ui.Context, p SettingsPageProps) ui.Element {
+	t := theme.T(c)
+	scroll := ui.Scroll(c).Fill()
+	scroll.Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(SettingsPageWidth).Margin(0, ui.Auto).
+			Padding(SettingsPagePaddingTop, SettingsPagePaddingX, SettingsPagePaddingBottom, SettingsPagePaddingX).
+			Gap(t.Space.Px24).Children(func() {
+			header := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px12)
+			header.Children(func() {
+				ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
+					comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
+					if p.Description != "" {
+						comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+					}
+				})
+				if p.Action != nil {
+					ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(p.Action)
+				}
+			})
+			if p.Body != nil {
+				p.Body()
+			}
+		})
+	})
+	return scroll
+}
+
+// SettingsCard is the surface a settings section draws its rows on. Custom
+// content that is not one plain row, such as a preview or an account block,
+// uses it so it sits on the same surface as the rows around it.
+func SettingsCard(c *ui.Context, build func()) ui.Element {
+	t := theme.T(c)
+	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
+		Border(t.Border.Default, t.Color.Border.Card).Clip()
+	if build != nil {
+		card.Children(build)
+	}
+	return card
+}
+
+// SettingsDivider is the inset rule between rows of one card.
+func SettingsDivider(c *ui.Context) ui.Element {
+	t := theme.T(c)
+	return ui.Box(c).Height(t.Border.Default).FillWidth().
+		Background(t.Color.Border.Divider).Margin(0, SettingsRowPaddingX)
+}
+
 // SettingsSectionProps configures SettingsSection.
 type SettingsSectionProps struct {
 	Title       string
@@ -59,8 +139,8 @@ type SettingsSectionProps struct {
 	Build func()
 }
 
-// SettingsSection is a titled group of settings rows. The title sits above a
-// card surface, as the product's settings pages have always looked.
+// SettingsSection is a titled group of settings rows: a small muted label, an
+// optional header action, and a card holding the rows.
 func SettingsSection(c *ui.Context, p SettingsSectionProps) ui.Element {
 	t := theme.T(c)
 	section := ui.Column(c).Gap(t.Space.Px8)
@@ -82,9 +162,7 @@ func SettingsSection(c *ui.Context, p SettingsSectionProps) ui.Element {
 			comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
 		if p.Build != nil {
-			surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(10).
-				Border(t.Border.Default, t.Color.Border.Card).Clip()
-			surface.Children(p.Build)
+			SettingsCard(c, p.Build)
 		}
 	})
 	return section
@@ -94,7 +172,9 @@ func SettingsSection(c *ui.Context, p SettingsSectionProps) ui.Element {
 type SettingsRowProps struct {
 	Title       string
 	Description string
-	// Control builds the trailing control.
+	// Detail builds extra lines under the description: badges, chips, meta.
+	Detail func()
+	// Control builds the trailing controls.
 	Control func()
 	// Danger tints the title.
 	Danger bool
@@ -103,31 +183,34 @@ type SettingsRowProps struct {
 	Divider bool
 }
 
-// SettingsRow is one setting: title and description on the left, control on
+// SettingsRow is one setting: title and description on the left, controls on
 // the right. It is meant to be built inside a SettingsSection surface.
 func SettingsRow(c *ui.Context, p SettingsRowProps) ui.Element {
 	t := theme.T(c)
 	col := ui.Column(c).FillWidth()
 	col.Children(func() {
 		if p.Divider {
-			ui.Box(c).Height(t.Border.Default).FillWidth().
-				Background(t.Color.Border.Divider).Margin(0, 14)
+			SettingsDivider(c)
 		}
-		row := ui.Row(c).AlignItems(ui.Center).Gap(16).
-			Padding(11, 14)
+		row := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px16).
+			Padding(SettingsRowPaddingY, SettingsRowPaddingX)
 		row.Children(func() {
 			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
 				color := t.Color.Fg.Default
 				if p.Danger {
 					color = t.Color.Danger.Fg
 				}
-				comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Body, Color: color}).FontSize(13).FontWeight(500)
+				comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Body, Color: color}).
+					FontSize(13).FontWeight(500)
 				if p.Description != "" {
 					comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				}
+				if p.Detail != nil {
+					p.Detail()
+				}
 			})
 			if p.Control != nil {
-				p.Control()
+				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(p.Control)
 			}
 		})
 	})
@@ -210,4 +293,15 @@ func Toolbar(c *ui.Context, p ToolbarProps) ui.Element {
 		}
 	})
 	return row
+}
+
+// SettingsBlock is a card of custom content: a preview, an account block or a
+// list of cards. It uses the same surface, padding and gap as a settings row,
+// so custom content lines up with the plain rows beside it.
+func SettingsBlock(c *ui.Context, build func()) ui.Element {
+	t := theme.T(c)
+	return SettingsCard(c, func() {
+		ui.Column(c).Padding(SettingsRowPaddingY, SettingsRowPaddingX).
+			Gap(t.Space.Px8).Children(build)
+	})
 }

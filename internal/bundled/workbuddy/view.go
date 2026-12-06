@@ -13,6 +13,7 @@ import (
 
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
+	"poietica/internal/ui/pattern"
 	"poietica/internal/ui/theme"
 )
 
@@ -57,19 +58,16 @@ func (u *UI) Page(c *ui.Context, section string) bool {
 	if section != "proxy" {
 		return false
 	}
-	t := theme.T(c)
 	snap := u.svc.Snapshot()
-	ui.Scroll(c).Fill().Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(t.Space.Px24, t.Space.Px32, t.Space.Px48, t.Space.Px32).
-			Gap(t.Space.Px24).Children(func() {
-			comp.Text(c, comp.TextProps{Text: "反向代理", Style: t.Text.Heading, Color: t.Color.Fg.Default})
+	pattern.SettingsPage(c, pattern.SettingsPageProps{
+		Title: "反向代理",
+		Body: func() {
 			if u.state.err != "" {
 				u.errorBanner(c)
 			}
 			u.accounts(c, snap)
 			u.proxy(c, snap)
-		})
+		},
 	})
 	return true
 }
@@ -392,33 +390,23 @@ func (u *UI) switchRow(c *ui.Context, title, desc string, value bool, disabled b
 	})
 }
 
-// row is one settings row: title and description on the left, control on the
-// right.
+// row is one settings row: title and description on the left, controls on the
+// right. It is pattern.SettingsRow, so the page measures like every other
+// settings surface.
 func (u *UI) row(c *ui.Context, title, desc string, control func()) {
-	t := theme.T(c)
-	ui.Row(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px16).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Body, Color: t.Color.Fg.Default})
-			if desc != "" {
-				comp.Text(c, comp.TextProps{Text: desc, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-			}
-		})
-		if control != nil {
-			control()
-		}
+	pattern.SettingsRow(c, pattern.SettingsRowProps{
+		Title: title, Description: desc, Control: control,
 	})
 }
 
+// settingsCard is the surface the page's sections draw their rows on.
 func (u *UI) settingsCard(c *ui.Context, build func()) {
-	t := theme.T(c)
-	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
-		Border(t.Border.Default, t.Color.Border.Card).Clip()
-	card.Children(build)
+	pattern.SettingsCard(c, build)
 }
 
+// divider is the inset rule between two rows of one card.
 func (u *UI) divider(c *ui.Context) {
-	t := theme.T(c)
-	ui.Box(c).Height(t.Border.Default).FillWidth().Background(t.Color.Border.Divider).Margin(0, 14)
+	pattern.SettingsDivider(c)
 }
 
 func (u *UI) textButton(c *ui.Context, label string, disabled bool, onClick func()) {
