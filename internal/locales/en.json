@@ -1,0 +1,168 @@
+{
+  "@@locale": "en",
+  "wbAppName": "Poietica",
+  "wbToggleSidebar": "Toggle sidebar",
+  "wbMinimize": "Minimize",
+  "wbMaximize": "Maximize",
+  "wbClose": "Close",
+  "wbNewChat": "New chat",
+  "wbWorkspace": "Workspace",
+  "wbReview": "Code review",
+  "wbAutomations": "Automations",
+  "wbProjects": "Projects",
+  "wbSearchThreads": "Search threads",
+  "wbShowOptions": "Display options",
+  "wbHelpAbout": "Help and about",
+  "wbSettings": "Settings",
+  "wbBack": "Back",
+  "convHomeTitle": "Start a new conversation",
+  "convHomeSubtitle": "This conversation runs on the new Agent runtime: Plan before execution, structured permissions and rollbackable file changes.",
+  "convCannotStart": "Cannot start",
+  "convToolsUnavailable": "Some tools are unavailable",
+  "convTypeToStart": "Type a message below to start.",
+  "convCannotContinue": "Cannot continue",
+  "convStop": "Stop",
+  "convComposerPlaceholder": "Message the Agent…",
+  "convComposerLabel": "Message",
+  "convSend": "Send",
+  "convModelMissing": "No model configured",
+  "convChooseModel": "Choose a model",
+  "convJumpToLatest": "Jump to latest",
+  "convReasoning": "Reasoning",
+  "convFailed": "Failed",
+  "convDone": "Done",
+  "convNeedsConfirmation": "Needs your confirmation",
+  "convNeedsAnswer": "Needs your answer",
+  "convBadQuestion": "The question could not be read.",
+  "convBadPlan": "The plan could not be read.",
+  "convReject": "Reject",
+  "convApprovePlan": "Approve plan",
+  "convBadApproval": "The approval could not be read.",
+  "convRejectAll": "Reject all",
+  "convAllowAll": "Allow all",
+  "dsRemove": "Remove",
+  "dsClear": "Clear",
+  "dsDismiss": "Dismiss",
+  "dsOk": "OK",
+  "dsCancel": "Cancel",
+  "dsShowAllLines": "Show all {count} lines",
+  "@dsShowAllLines": {
+    "description": "Expand a long code block.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "120"
+      }
+    }
+  },
+  "wbMore": "More",
+  "wbNoPageForRoute": "No page for this route",
+  "wbToggleDockSize": "Toggle dock size",
+  "wbCloseDock": "Close dock",
+  "wbNoPanels": "No panels",
+  "wbGeneral": "General",
+  "wbEnterWholeNumber": "Enter a whole number.",
+  "wbEnterNumber": "Enter a number.",
+  "wbNotValidJSON": "Not valid JSON.",
+  "wbNone": "None",
+  "usageTitle": "Usage",
+  "usageSubtitle": "Token usage for the last {days} days, by finished Turn",
+  "@usageSubtitle": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "usageRefresh": "Refresh",
+  "usageEmptyTitle": "No usage yet",
+  "usageEmptyDescription": "Send a message in a new conversation; after the Turn ends it appears here and in the status bar.",
+  "usageInputTokens": "Input tokens",
+  "usageOutputTokens": "Output tokens",
+  "usageCalls": "Model calls",
+  "usageCost": "Cost",
+  "usageByDate": "By date",
+  "usageDate": "Date",
+  "usageInput": "Input",
+  "usageOutput": "Output",
+  "usageCacheRead": "Cache read",
+  "usageCount": "Calls",
+  "usageCostColumn": "Cost",
+  "usageByModel": "By model",
+  "usageTodayBadge": "Today {tokens} tokens",
+  "@usageTodayBadge": {
+    "placeholders": {
+      "tokens": {
+        "type": "String",
+        "example": "12.3k"
+      }
+    }
+  },
+  "modelTitle": "Models",
+  "modelDescription": "Configure model endpoints and API keys; keys go only to the OS keychain and the database stores a reference.",
+  "modelAdd": "Add model",
+  "modelEmptyTitle": "No models yet",
+  "modelEmptyDescription": "Add an OpenAI-compatible or Anthropic endpoint, enter an API key and start chatting.",
+  "modelConfigured": "Configured models",
+  "modelDefault": "Default",
+  "modelSetDefault": "Set as default",
+  "modelEdit": "Edit",
+  "modelDelete": "Delete",
+  "modelMeta": "Context {context} · Max output {max} · Temperature {temp} · {key}",
+  "@modelMeta": {
+    "placeholders": {
+      "context": {
+        "type": "int",
+        "example": "128000"
+      },
+      "max": {
+        "type": "int",
+        "example": "4096"
+      },
+      "temp": {
+        "type": "double",
+        "example": "0.7"
+      },
+      "key": {
+        "type": "String",
+        "example": "Key saved"
+      }
+    }
+  },
+  "modelAddTitle": "Add model",
+  "modelEditTitle": "Edit model",
+  "modelName": "Name",
+  "modelNamePlaceholder": "My model",
+  "modelType": "Type",
+  "modelModel": "Model",
+  "modelAPIKey": "API Key",
+  "modelAPIKeyHelp": "Leave empty to keep the saved key.",
+  "modelDialect": "Tool schema dialect",
+  "modelDialectHelp": "The conservative dialect accepts only the common function-calling subset; tools it cannot express are hidden from this model.",
+  "modelDialectDefault": "Default (full JSON Schema)",
+  "modelDialectConservative": "Conservative (common subset)",
+  "modelContext": "Context",
+  "modelMaxOutput": "Max output",
+  "modelTemperature": "Temperature",
+  "modelCancel": "Cancel",
+  "modelSave": "Save model",
+  "modelRolesTitle": "Model roles",
+  "modelRolesDescription": "Different jobs can point at different profiles; unset roles follow the default model.",
+  "modelFollowDefault": "Follow default",
+  "modelRoleMain": "Default model",
+  "modelRoleMainDescription": "The model new conversations use",
+  "modelRoleFast": "Fast tasks",
+  "modelRoleFastDescription": "Short answers, titles and light rewrites",
+  "modelRoleCompact": "Compaction",
+  "modelRoleCompactDescription": "Context summaries",
+  "modelRoleSubagent": "Subagents",
+  "modelRoleSubagentDescription": "The model subagents use",
+  "modelRolesFootnote": "Roles store only profile IDs; keys still belong to the profile.",
+  "modelSaved": "Saved",
+  "modelCannotContinue": "Cannot continue",
+  "modelKeyMissing": "No key saved",
+  "modelKeySaved": "Key saved",
+  "modelPickerChoose": "Choose a model",
+  "modelPickerEmpty": "No models configured"
+}

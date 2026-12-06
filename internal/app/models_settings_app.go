@@ -59,6 +59,7 @@ func (a *App) editModelForm(profileID string) {
 			ID: profile.ID, Name: profile.Name, Family: profile.Family, BaseURL: profile.BaseURL,
 			Model: profile.Model, ContextWindow: itoa(profile.ContextWindow),
 			MaxOutput: itoa(profile.MaxOutput), Temperature: ftoa(profile.Temperature),
+			SchemaDialect: profile.Caps.SchemaDialect,
 		}
 		m.Error, m.Message = "", ""
 		return
@@ -82,6 +83,7 @@ func (a *App) saveModelForm(form modelsettings.Form) {
 		for _, existing := range a.modelProfiles {
 			if existing.ID == profile.ID {
 				profile.Caps = existing.Caps
+				profile.Caps.SchemaDialect = form.SchemaDialect
 				profile.Pricing = existing.Pricing
 				profile.ReasoningLevels = existing.ReasoningLevels
 				profile.DefaultReasoning = existing.DefaultReasoning

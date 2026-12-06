@@ -205,6 +205,24 @@ type SubagentData struct {
 	Status  string    `json:"status,omitempty"`
 }
 
+// SubagentSpawnedData records a child session the task tool started. The
+// parent log keeps it so startup recovery can find interrupted children.
+type SubagentSpawnedData struct {
+	Child      SessionID `json:"child"`
+	Call       CallID    `json:"call,omitempty"`
+	Agent      string    `json:"agent,omitempty"`
+	Workspace  string    `json:"workspace,omitempty"`
+	Mode       string    `json:"mode,omitempty"`
+	MaxSteps   int       `json:"max_steps,omitempty"`
+	Background bool      `json:"background,omitempty"`
+}
+
+// SubagentFinishedData records how a child session ended.
+type SubagentFinishedData struct {
+	Child  SessionID `json:"child"`
+	Status string    `json:"status"`
+}
+
 // RecoveryAppliedData lists the repairs a recovery pass performed.
 type RecoveryAppliedData struct {
 	Repairs []string `json:"repairs"`

@@ -102,6 +102,12 @@ func Resolve(r *Registry, allow, deny []ID) *ToolSet {
 		})
 	}
 	assignNames(entries)
+	return NewToolSet(entries)
+}
+
+// NewToolSet freezes an already named entry list. The runtime uses it after
+// filtering out tools whose schema the model cannot express.
+func NewToolSet(entries []Entry) *ToolSet {
 	set := &ToolSet{Entries: entries, byModel: map[string]Entry{}}
 	for _, e := range entries {
 		set.byModel[e.Model] = e

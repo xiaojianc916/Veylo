@@ -39,10 +39,10 @@ import (
 	usageview "poietica/internal/features/usage/view"
 	"poietica/internal/features/workspace"
 	workspaceview "poietica/internal/features/workspace/view"
+	"poietica/internal/locales"
 	"poietica/internal/platform"
 	"poietica/internal/ui/theme"
 	"poietica/internal/workbench/dispatch"
-	"poietica/internal/workbuddy"
 )
 
 // Options configures a new App.
@@ -100,6 +100,7 @@ type App struct {
 	chatLive      *session.LiveState
 	chatDraft     string
 	chatErr       string
+	chatNotice    string
 	chatOpening   bool
 	chatPending   contract.ThreadID
 	chatThreadID  string
@@ -113,10 +114,15 @@ type App struct {
 	modelMenuOpen bool
 	modelSettings modelsettings.Model
 
-	// Preferences feature.
-	settingsReg   *setting.Registry
-	settingsStore *setting.Store
-	prefs         *preferences.Module
+	// Preferences feature. Appearance values are cached because the shell
+	// resolves the theme every frame and must not read the database there.
+	settingsReg    *setting.Registry
+	settingsStore  *setting.Store
+	prefs          *preferences.Module
+	appearMode     string
+	appearContrast string
+	appearFollow   bool
+	appearLoaded   bool
 
 	// Automation feature.
 	autom       *automation.Module
@@ -153,7 +159,9 @@ type App struct {
 	pendingChat   []func()
 	// chatProviderOverride lets tests supply a provider without credentials.
 	chatProviderOverride func() (llm.Provider, llm.ModelInfo, error)
-	workbuddy            *workbuddy.Service
+	bundledModels        profileTracker
+	bundled              []bundledPage
+	bundledMods          []moduleLifecycle
 
 	router *ui.Router
 	win    *mygo.Window
@@ -186,14 +194,8 @@ type App struct {
 	deleteOpen bool
 	deleteID   string
 
-	wbLogin      *wbLoginView
-	wbLoginOpen  bool
-	wbError      string
-	wbBusy       string
-	wbRemoveID   string
-	wbRemoveOpen bool
-	commands     []command.Item
-	palette      command.State
+	commands []command.Item
+	palette  command.State
 
 	closing context.CancelFunc
 }
@@ -235,20 +237,8 @@ func New(opts Options) (*App, error) {
 	a.palette = command.State{Label: "Commands"}
 
 	a.initChat()
+	a.initBundled()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
-	a.workbuddy = workbuddy.New(workbuddy.Deps{
-		DB:     a.convDB.DB,
-		Logger: opts.Logger,
-		EmitChanged: func() {
-			a.dispatch(func() {
-				a.reloadModels()
-				a.invalidate()
-			})
-		},
-		EmitLogin:      a.workbuddyLoginEvent,
-		RegisterModels: a.registerWorkBuddyModels,
-		RemoveModels:   a.removeWorkBuddyModels,
-	})
 	return a, nil
 }
 
@@ -275,7 +265,10 @@ func (a *App) StartBackground(ctx context.Context) {
 	var cancel context.CancelFunc
 	ctx, cancel = context.WithCancel(ctx)
 	a.closing = cancel
-	a.workbuddy.Start()
+	a.recoverChildren(ctx)
+	for _, module := range a.bundledMods {
+		_ = module.Start(ctx)
+	}
 }
 
 // Close stops runs, the watcher and the store.
@@ -283,7 +276,9 @@ func (a *App) Close() {
 	if a.closing != nil {
 		a.closing()
 	}
-	a.workbuddy.Stop()
+	for i := len(a.bundledMods) - 1; i >= 0; i-- {
+		_ = a.bundledMods[i].Stop(context.Background())
+	}
 	a.closeChatSubscription()
 	if a.autom != nil {
 		_ = a.autom.Stop(context.Background())
@@ -321,9 +316,9 @@ func (a *App) setTitle() {
 	if a.win == nil {
 		return
 	}
-	title := "Poietica"
+	title := locales.WbAppName()
 	if a.chatThreadID != "" {
-		title = a.chatTitle(a.chatThreadID) + " — Poietica"
+		title = a.chatTitle(a.chatThreadID) + " — " + locales.WbAppName()
 	}
 	a.win.SetTitle(title)
 }

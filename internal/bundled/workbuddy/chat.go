@@ -29,27 +29,45 @@ const (
 	defaultSystem = "You are a helpful assistant."
 )
 
-var flagged = []struct {
+// flaggedRules returns the opening-line rewrites. They are built per call
+// instead of living in a package variable; regexp compilation is cheap next
+// to a network request.
+func flaggedRules() []struct {
 	re *regexp.Regexp
 	to string
-}{
-	{regexp.MustCompile(`(?i)You are Claude Code, Anthropic['’]s official CLI for Claude`), "You are Claude Code, Anthropic's CLI for Claude"},
-	{regexp.MustCompile(`(?i)Main branch \(you will usually use this for PRs\)`), "Main branch (usually the base for PRs)"},
-	{regexp.MustCompile(`(?i)Codex CLI is an open source project led by OpenAI\.`), "The Codex CLI is an open source project led by OpenAI."},
-	{regexp.MustCompile(`(?i)You are an AI agent, powered by DeepSeek Harness\.?`), "You are an AI agent, powered by DeepSeek Harness."},
-	{regexp.MustCompile(`(?i)Web GUI whose URL the runtime context names\.\s+When the user refers`), "Web GUI whose URL the runtime context names. The interface, when the user refers"},
+} {
+	return []struct {
+		re *regexp.Regexp
+		to string
+	}{
+		{regexp.MustCompile(`(?i)You are Claude Code, Anthropic['’]s official CLI for Claude`), "You are Claude Code, Anthropic's CLI for Claude"},
+		{regexp.MustCompile(`(?i)Main branch \(you will usually use this for PRs\)`), "Main branch (usually the base for PRs)"},
+		{regexp.MustCompile(`(?i)Codex CLI is an open source project led by OpenAI\.`), "The Codex CLI is an open source project led by OpenAI."},
+		{regexp.MustCompile(`(?i)You are an AI agent, powered by DeepSeek Harness\.?`), "You are an AI agent, powered by DeepSeek Harness."},
+		{regexp.MustCompile(`(?i)Web GUI whose URL the runtime context names\.\s+When the user refers`), "Web GUI whose URL the runtime context names. The interface, when the user refers"},
+	}
 }
 
-var (
-	openerRe     = regexp.MustCompile(`(?i)(\bYou are (?:an?|the)\s[^\n.,]{0,60}?\b(?:agent|assistant))\s+(powered by|running on|running in|built on|based on)\b`)
-	nameOK       = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	badSignature = regexp.MustCompile(`(?i)thinking_signature_invalid|invalid\s+` + "`?" + `signature` + "`?" + `\s+in\s+` + "`?" + `thinking|block is bound to a different conversation|"internal_code"\s*:\s*"?11159`)
-	refusedWords = regexp.MustCompile(`(?i)unapproved channel|illegal api invocation`)
-	afterTools   = regexp.MustCompile(`(?i)must end with a user message|["']code["']\s*:\s*["']?11153`)
-)
+// Patterns are functions so no package-level mutable state exists. Callers
+// compile what they use; each chat response already waits on the network.
+func openerPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)(\bYou are (?:an?|the)\s[^\n.,]{0,60}?\b(?:agent|assistant))\s+(powered by|running on|running in|built on|based on)\b`)
+}
+
+func badSignaturePattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)thinking_signature_invalid|invalid\s+` + "`?" + `signature` + "`?" + `\s+in\s+` + "`?" + `thinking|block is bound to a different conversation|"internal_code"\s*:\s*"?11159`)
+}
+
+func refusedWordsPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)unapproved channel|illegal api invocation`)
+}
+
+func afterToolsPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)must end with a user message|["']code["']\s*:\s*["']?11153`)
+}
 
 func unflagged(s string) string {
-	for _, rule := range flagged {
+	for _, rule := range flaggedRules() {
 		s = rule.re.ReplaceAllString(s, rule.to)
 	}
 	return s
@@ -137,7 +155,7 @@ func commaPaused(msg map[string]any) bool {
 	changed := false
 	switch content := msg["content"].(type) {
 	case string:
-		next := openerRe.ReplaceAllString(content, "$1, $2")
+		next := openerPattern().ReplaceAllString(content, "$1, $2")
 		if next != content {
 			msg["content"] = next
 			changed = true
@@ -152,7 +170,7 @@ func commaPaused(msg map[string]any) bool {
 			if !ok {
 				continue
 			}
-			next := openerRe.ReplaceAllString(s, "$1, $2")
+			next := openerPattern().ReplaceAllString(s, "$1, $2")
 			if next != s {
 				p["text"] = next
 				changed = true
@@ -399,14 +417,45 @@ func scopeOf(creds Credentials) string {
 
 // ---- tool schemas ---------------------------------------------------------------
 
-var validTypes = map[string]bool{
-	"string": true, "number": true, "integer": true, "boolean": true,
-	"object": true, "array": true, "null": true,
+// validJSONType reports whether a tool-schema type name is one the
+// WorkBuddy validator accepts.
+func validJSONType(name string) bool {
+	switch name {
+	case "string", "number", "integer", "boolean", "object", "array", "null":
+		return true
+	}
+	return false
 }
 
-var subOne = []string{"items", "additionalItems", "unevaluatedItems", "contains", "not", "if", "then", "else", "propertyNames", "additionalProperties", "unevaluatedProperties"}
-var subList = []string{"anyOf", "oneOf", "allOf", "prefixItems"}
-var subMap = []string{"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+// The schema walkers use these names; returning fresh slices keeps package
+// state out of the picture.
+func subSchemaSingle() []string {
+	return []string{"items", "additionalItems", "unevaluatedItems", "contains", "not", "if", "then", "else", "propertyNames", "additionalProperties", "unevaluatedProperties"}
+}
+
+func subSchemaList() []string {
+	return []string{"anyOf", "oneOf", "allOf", "prefixItems"}
+}
+
+func subSchemaMap() []string {
+	return []string{"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+}
+
+// validToolName reports whether a model-facing tool name matches the
+// characters WorkBuddy accepts.
+func validToolName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
 
 func asMap(v any) map[string]any {
 	m, _ := v.(map[string]any)
@@ -562,7 +611,7 @@ func fitShape(s map[string]any, depth int) bool {
 		push := func(t any) {
 			str, _ := t.(string)
 			str = strings.ToLower(str)
-			if validTypes[str] && !seen[str] {
+			if validJSONType(str) && !seen[str] {
 				seen[str] = true
 				uniq = append(uniq, str)
 			}
@@ -610,7 +659,7 @@ func fitShape(s map[string]any, depth int) bool {
 	if fitEnum(s) {
 		changed = true
 	}
-	for _, key := range subOne {
+	for _, key := range subSchemaSingle() {
 		v, ok := s[key]
 		if !ok {
 			continue
@@ -628,7 +677,7 @@ func fitShape(s map[string]any, depth int) bool {
 			changed = true
 		}
 	}
-	for _, key := range subList {
+	for _, key := range subSchemaList() {
 		list, ok := s[key].([]any)
 		if !ok {
 			continue
@@ -647,7 +696,7 @@ func fitShape(s map[string]any, depth int) bool {
 			}
 		}
 	}
-	for _, key := range subMap {
+	for _, key := range subSchemaMap() {
 		m := asMap(s[key])
 		if m == nil {
 			continue
@@ -879,12 +928,12 @@ func typeUnions(s map[string]any, root map[string]any, depth int) bool {
 			}
 		}
 	}
-	for _, key := range subOne {
+	for _, key := range subSchemaSingle() {
 		if child := asMap(s[key]); child != nil && typeUnions(child, root, depth+1) {
 			changed = true
 		}
 	}
-	for _, key := range subList {
+	for _, key := range subSchemaList() {
 		if list, ok := s[key].([]any); ok {
 			for _, raw := range list {
 				if child := asMap(raw); child != nil && typeUnions(child, root, depth+1) {
@@ -893,7 +942,7 @@ func typeUnions(s map[string]any, root map[string]any, depth int) bool {
 			}
 		}
 	}
-	for _, key := range subMap {
+	for _, key := range subSchemaMap() {
 		for _, raw := range asMap(s[key]) {
 			if child := asMap(raw); child != nil && typeUnions(child, root, depth+1) {
 				changed = true
@@ -939,7 +988,7 @@ func fitTools(chat map[string]any) (changed bool, names map[string]string) {
 		if fn == nil {
 			continue
 		}
-		if name, ok := fn["name"].(string); ok && nameOK.MatchString(name) {
+		if name, ok := fn["name"].(string); ok && validToolName(name) {
 			taken[name] = true
 		}
 	}
@@ -953,7 +1002,7 @@ func fitTools(chat map[string]any) (changed bool, names map[string]string) {
 		if fn == nil {
 			continue
 		}
-		if name, ok := fn["name"].(string); ok && !nameOK.MatchString(name) {
+		if name, ok := fn["name"].(string); ok && !validToolName(name) {
 			safe := safeToolName(name, taken)
 			names[safe] = name
 			theirs[name] = safe
@@ -1265,7 +1314,7 @@ func withDefaultEffort(chat map[string]any, list []Model) bool {
 	return false
 }
 
-func prepareChat(raw []byte, list []Model, session string, creds Credentials, salt string) (*preparedChat, error) {
+func prepareChat(raw []byte, list []Model, session string, creds Credentials, salt string, store *extraStore) (*preparedChat, error) {
 	var chat map[string]any
 	if err := json.Unmarshal(raw, &chat); err != nil {
 		return nil, err
@@ -1281,7 +1330,7 @@ func prepareChat(raw []byte, list []Model, session string, creds Credentials, sa
 	scope := extraScope(chat, session, creds, model, salt)
 	signed := 0
 	if scope != "" {
-		signed = extras.fieldsOn(chat, scope)
+		signed = store.fieldsOn(chat, scope)
 	}
 	out, err := json.Marshal(chat)
 	if err != nil {
@@ -1440,8 +1489,8 @@ func tidyLine(line string, names map[string]string, tap *extraTap) string {
 
 // repaired wraps a successful chat response: SSE lines are mended and tool
 // names restored; a JSON body is rewritten whole.
-func repaired(res *http.Response, names map[string]string, scope string) *http.Response {
-	tap := extras.tap(scope)
+func repaired(res *http.Response, names map[string]string, scope string, store *extraStore) *http.Response {
+	tap := store.tap(scope)
 	contentType := res.Header.Get("Content-Type")
 	jsonBody := strings.Contains(strings.ToLower(contentType), "json")
 	sse := strings.Contains(strings.ToLower(contentType), "event-stream")
@@ -1557,12 +1606,21 @@ type Failure struct {
 	Model   string
 }
 
-var (
-	restrictedText = regexp.MustCompile(`(?i)account has been restricted due to unusual activity|账号存在异常行为|帳號存在異常行為`)
-	exhaustedText  = regexp.MustCompile(`(?i)credits exhausted|额度已用尽`)
-	resetAtRe      = regexp.MustCompile(`(?i)(?:reset at|将在|将于)\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})`)
-	resetOffsetRe  = regexp.MustCompile(`(?i)\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?\b`)
-)
+func restrictedTextPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)account has been restricted due to unusual activity|账号存在异常行为|帳號存在異常行為`)
+}
+
+func exhaustedTextPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)credits exhausted|额度已用尽`)
+}
+
+func resetAtPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)(?:reset at|将在|将于)\s*(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})`)
+}
+
+func resetOffsetPattern() *regexp.Regexp {
+	return regexp.MustCompile(`(?i)\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?\b`)
+}
 
 // codesOf collects structured error codes from every shape WorkBuddy uses.
 func codesOf(body []byte) map[int]bool {
@@ -1598,8 +1656,8 @@ func codesOf(body []byte) map[int]bool {
 func strconvAtoi(s string) (int, error) { return strconv.Atoi(strings.TrimSpace(s)) }
 
 func resetAtOf(body []byte) int64 {
-	at := resetAtRe.FindSubmatch(body)
-	off := resetOffsetRe.FindSubmatch(body)
+	at := resetAtPattern().FindSubmatch(body)
+	off := resetOffsetPattern().FindSubmatch(body)
 	if at == nil || off == nil {
 		return 0
 	}
@@ -1655,17 +1713,17 @@ func classify(status int, body []byte, model string) *Failure {
 		}
 		return &Failure{Kind: FailSignIn, Status: status, SignIn: signIn, Model: model}
 	case status == 403:
-		if codes[11140] || restrictedText.Match(body) {
+		if codes[11140] || restrictedTextPattern().Match(body) {
 			return &Failure{Kind: FailRestricted, Status: status, ResetAt: resetAtOf(body), Model: model}
 		}
 	case status == 429:
 		kind := FailRateLimit
-		if codes[14018] || exhaustedText.Match(body) {
+		if codes[14018] || exhaustedTextPattern().Match(body) {
 			kind = FailExhausted
 		}
 		return &Failure{Kind: kind, Status: status, ResetAt: resetAtOf(body), Model: model}
 	case status == 400:
-		if codes[14018] || exhaustedText.Match(body) {
+		if codes[14018] || exhaustedTextPattern().Match(body) {
 			return &Failure{Kind: FailExhausted, Status: status, ResetAt: resetAtOf(body), Model: model}
 		}
 		if codes[11133] {

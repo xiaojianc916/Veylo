@@ -12,7 +12,9 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
 	icommand "github.com/egoist/mygo/ui/command"
+	"poietica/internal/locales"
 
 	"poietica/internal/contract"
 	"poietica/internal/ui/comp"
@@ -147,7 +149,7 @@ func (s *Shell) sidebar(c *ui.Context) {
 				}
 			}
 			if len(overflow) > 0 {
-				btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.More, Variant: comp.Ghost, A11yName: "More"})
+				btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.More, Variant: comp.Ghost, A11yName: locales.WbMore()})
 				if btn.Clicked() {
 					s.footerMore = !s.footerMore
 				}
@@ -230,7 +232,7 @@ func (s *Shell) page(c *ui.Context) {
 	}
 	pattern.EmptyState(c, pattern.EmptyStateProps{
 		Icon:        icon.File,
-		Title:       "No page for this route",
+		Title:       locales.WbNoPageForRoute(),
 		Description: path,
 	})
 }
@@ -269,11 +271,11 @@ func (s *Shell) dock(c *ui.Context) {
 				}
 			}
 			ui.Row(c).Grow(1)
-			full := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Maximize2, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: "Toggle dock size"})
+			full := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Maximize2, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbToggleDockSize()})
 			if full.Clicked() {
 				s.State.DockFullscreen = !s.State.DockFullscreen
 			}
-			closeBtn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: "Close dock"})
+			closeBtn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbCloseDock()})
 			if closeBtn.Clicked() {
 				s.State.DockOpen = false
 			}
@@ -282,7 +284,7 @@ func (s *Shell) dock(c *ui.Context) {
 			s.State.ActiveDockTab = 0
 		}
 		if len(panels) == 0 {
-			pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.Component, Title: "No panels"})
+			pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.Component, Title: locales.WbNoPanels()})
 			return
 		}
 		ui.Box(c).Grow(1).Clip().Children(func() {

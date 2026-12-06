@@ -18,8 +18,6 @@ const (
 	extraCharsMax = 64 << 20
 )
 
-var extraSalt = randomHex(16)
-
 type extraTurn struct {
 	extra     map[string]any
 	reasoning string
@@ -27,7 +25,10 @@ type extraTurn struct {
 	size      int
 }
 
+// extraStore keeps reasoning signatures for one service instance. The salt
+// separates this process's opaque ids from any other.
 type extraStore struct {
+	salt   string
 	mu     sync.Mutex
 	turns  map[int]*extraTurn
 	index  map[string]int
@@ -35,7 +36,10 @@ type extraStore struct {
 	nextID int
 }
 
-var extras = &extraStore{turns: map[int]*extraTurn{}, index: map[string]int{}}
+// newExtraStore returns an empty signature store for one service.
+func newExtraStore(salt string) *extraStore {
+	return &extraStore{salt: salt, turns: map[int]*extraTurn{}, index: map[string]int{}}
+}
 
 func mergeExtraFields(previous, incoming map[string]any) map[string]any {
 	if incoming == nil {
@@ -67,7 +71,7 @@ func mergeExtraFields(previous, incoming map[string]any) map[string]any {
 	return out
 }
 
-func extraAnchors(ids []string, text, reasoning string) []string {
+func (s *extraStore) extraAnchors(ids []string, text, reasoning string) []string {
 	var out []string
 	for _, id := range ids {
 		if id != "" {
@@ -75,10 +79,10 @@ func extraAnchors(ids []string, text, reasoning string) []string {
 		}
 	}
 	if len(out) == 0 && strings.TrimSpace(text) != "" {
-		out = append(out, "t:"+hashID(extraSalt, "extra-text", []string{strings.TrimSpace(text)}))
+		out = append(out, "t:"+hashID(s.salt, "extra-text", []string{strings.TrimSpace(text)}))
 	}
 	if len(out) == 0 && strings.TrimSpace(reasoning) != "" {
-		out = append(out, "r:"+hashID(extraSalt, "extra-reasoning", []string{strings.TrimSpace(reasoning)}))
+		out = append(out, "r:"+hashID(s.salt, "extra-reasoning", []string{strings.TrimSpace(reasoning)}))
 	}
 	return out
 }
@@ -101,7 +105,7 @@ func (s *extraStore) keep(scope string, extra map[string]any, ids []string, text
 	if scope == "" || extra == nil {
 		return
 	}
-	anchors := extraAnchors(ids, text, reasoning)
+	anchors := s.extraAnchors(ids, text, reasoning)
 	if len(anchors) == 0 {
 		return
 	}
@@ -181,7 +185,7 @@ func (s *extraStore) fieldsOn(chat map[string]any, scope string) int {
 			said = s
 		}
 		var chosen *extraTurn
-		for _, anchor := range extraAnchors(ids, textOf(m["content"]), said) {
+		for _, anchor := range s.extraAnchors(ids, textOf(m["content"]), said) {
 			if id, ok := s.index[scope+"\n"+anchor]; ok {
 				if turn, ok := s.turns[id]; ok {
 					chosen = turn
@@ -234,6 +238,7 @@ func extraScope(chat map[string]any, session string, creds Credentials, model, s
 
 // extraTap collects one reply's extra_fields as its chunks pass.
 type extraTap struct {
+	store     *extraStore
 	scope     string
 	extra     map[string]any
 	reasoning string
@@ -246,7 +251,7 @@ func (s *extraStore) tap(scope string) *extraTap {
 	if scope == "" {
 		return nil
 	}
-	return &extraTap{scope: scope}
+	return &extraTap{store: s, scope: scope}
 }
 
 func (t *extraTap) read(delta map[string]any) {
@@ -309,8 +314,8 @@ func (t *extraTap) end() {
 		return
 	}
 	t.ended = true
-	if t.extra != nil {
-		extras.keep(t.scope, t.extra, t.ids, t.text, t.reasoning)
+	if t.extra != nil && t.store != nil {
+		t.store.keep(t.scope, t.extra, t.ids, t.text, t.reasoning)
 	}
 }
 

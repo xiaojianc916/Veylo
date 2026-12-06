@@ -52,6 +52,7 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 
 	// 2. Settle calls that never finished.
 	calls, started, finished := turnCalls(events, turn)
+	children := spawnedChildren(events)
 	for _, call := range calls {
 		if finished[call.id] {
 			continue
@@ -61,6 +62,14 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 		if started[call.id] {
 			executed = core.ExecutedUnknown
 			text = fmt.Sprintf("Execution was interrupted; the result is unknown and may have had side effects (effects: %s). Check the current state before retrying.", call.effects)
+		}
+		if child, ok := children[call.callID]; ok && call.name == "task" {
+			executed = core.ExecutedUnknown
+			if report := childReport(ctx, a.deps.Log, child); report != "" {
+				text = "The subagent was interrupted. Partial report:\n" + report
+			} else {
+				text = "The subagent was interrupted before it produced a report."
+			}
 		}
 		result := core.Message{Role: core.RoleTool, Parts: []core.Part{{Kind: core.PartText, Text: text}}}
 		if err := a.Append(ctx, core.SessionEvent{
@@ -109,6 +118,51 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 		}
 	}
 	return nil
+}
+
+// spawnedChildren maps a task tool call to the child session it started.
+func spawnedChildren(events []core.SessionEvent) map[core.CallID]core.SessionID {
+	out := map[core.CallID]core.SessionID{}
+	for _, e := range events {
+		if e.Type != core.TypeSubagentSpawned {
+			continue
+		}
+		var data core.SubagentSpawnedData
+		if json.Unmarshal(e.Payload, &data) == nil && data.Call != "" && data.Child != "" {
+			out[data.Call] = data.Child
+		}
+	}
+	return out
+}
+
+// childReport returns the newest assistant text in a child session, so a
+// parent repair can attach what the subagent managed to say.
+func childReport(ctx context.Context, log interface {
+	Read(context.Context, core.SessionID, uint64, int) ([]core.SessionEvent, error)
+}, child core.SessionID) string {
+	events, err := log.Read(ctx, child, 0, 0)
+	if err != nil {
+		return ""
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		if events[i].Type != core.TypeMessageAssistant {
+			continue
+		}
+		var data core.MessageData
+		if json.Unmarshal(events[i].Payload, &data) != nil {
+			continue
+		}
+		var b []byte
+		for _, p := range data.Message.Parts {
+			if p.Kind == core.PartText {
+				b = append(b, p.Text...)
+			}
+		}
+		if len(b) > 0 {
+			return string(b)
+		}
+	}
+	return ""
 }
 
 // openTurn finds the last turn.started with no turn.ended after it.

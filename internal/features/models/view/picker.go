@@ -5,6 +5,7 @@ package view
 import (
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/theme"
@@ -39,7 +40,7 @@ func (p *Picker) View(c *ui.Context) ui.Element {
 	trigger.Height(t.Size.ControlSM).Padding(0, t.Space.Px8).Radius(t.Radius.Control).
 		Gap(t.Space.Px4).AlignItems(ui.Center)
 	trigger.Children(func() {
-		name := "选择模型"
+		name := locales.ModelPickerChoose()
 		for _, option := range p.Options {
 			if option.ID == p.ActiveID {
 				name = option.Name
@@ -53,7 +54,7 @@ func (p *Picker) View(c *ui.Context) ui.Element {
 			Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
 		panel.Children(func() {
 			if len(p.Options) == 0 {
-				comp.Text(c, comp.TextProps{Text: "还没有配置模型", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				comp.Text(c, comp.TextProps{Text: locales.ModelPickerEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				return
 			}
 			for _, option := range p.Options {

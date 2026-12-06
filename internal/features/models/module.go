@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/agent/llm"
 	"poietica/internal/base/bus"
 	"poietica/internal/base/db"
 	"poietica/internal/base/secret"
@@ -53,10 +54,16 @@ type Module struct {
 	profiles   []Profile
 	active     string
 	pickerOpen bool
+
+	// limiters are the per-profile request budgets shared by every session.
+	limMu    sync.Mutex
+	limiters map[string]*llm.Limiter
 }
 
 // New returns the module.
-func New(deps Deps) *Module { return &Module{deps: deps} }
+func New(deps Deps) *Module {
+	return &Module{deps: deps, limiters: map[string]*llm.Limiter{}}
+}
 
 // Name implements the module contract.
 func (m *Module) Name() string { return "models" }

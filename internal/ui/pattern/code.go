@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
 	"github.com/egoist/mygo/ui/markdown"
+	"poietica/internal/locales"
 
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/theme"
@@ -129,7 +131,7 @@ func CodeBlock(c *ui.Context, p CodeBlockProps) ui.Element {
 			_ = row
 		}
 		if collapsed {
-			btn := comp.Button(c, comp.ButtonProps{Label: "Show all " + itoa(len(lines)) + " lines", Variant: comp.Ghost, Size: comp.SizeSM})
+			btn := comp.Button(c, comp.ButtonProps{Label: locales.DsShowAllLines(len(lines)), Variant: comp.Ghost, Size: comp.SizeSM})
 			if btn.Clicked() && p.Expanded != nil {
 				*p.Expanded = true
 			}

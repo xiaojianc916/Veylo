@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -31,7 +32,6 @@ import (
 	"poietica/internal/features/usage"
 	"poietica/internal/features/workspace"
 	"poietica/internal/ui/theme"
-	"poietica/internal/workbuddy"
 )
 
 // chatBroker bridges agent interactions to the UI. exec blocks in Request
@@ -106,7 +106,7 @@ func (a *App) initChat() {
 	migrations = append(migrations, workspace.Migrations()...)
 	migrations = append(migrations, automation.Migrations()...)
 	migrations = append(migrations, integrations.Migrations()...)
-	migrations = append(migrations, workbuddy.Migrations()...)
+	migrations = append(migrations, bundledMigrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
@@ -136,6 +136,7 @@ func (a *App) initChat() {
 	if err := a.prefs.Start(context.Background()); err != nil {
 		a.logger.Warn("start preferences module", "err", err)
 	}
+	a.reloadAppearance()
 	a.models = models.New(models.Deps{
 		DB: convDB.DB, Secrets: a.secrets, Bus: a.convBus,
 	})
@@ -218,24 +219,129 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		Provider: provider,
 		Model:    modelInfo,
 		System:   a.agentSystemPrompt(),
-		Bounds:   policy.Boundaries{WorkspaceRoot: a.defaultWorkspace()},
+		Bounds: policy.Boundaries{
+			WorkspaceRoot: a.defaultWorkspace(),
+			// User memory is app data the agent owns; treat it as an
+			// authorized root so writing a note is not an outside-workspace
+			// boundary prompt.
+			Authorized: []string{filepath.Join(a.paths.Dir, "memory")},
+		},
 		MaxSteps: a.agentMaxSteps(),
+	}
+	deps := agent.Deps{
+		Log:        conversation.NewEventLog(a.convDB.DB),
+		Snapshots:  conversation.NewSnapshots(a.convDB.DB),
+		Drafts:     conversation.NewDrafts(a.convDB.DB),
+		Tools:      a.chatTools,
+		Interact:   interactor,
+		Summarize:  a.summarizeHistory,
+		Diagnostic: a.agentDiagnostic,
+		Spawner:    childSpawner{a: a, interact: interactor},
+		// The integrations module owns skill bodies, project instructions and
+		// the memory index; user memory lives under the data directory.
+		MemoryDir: filepath.Join(a.paths.Dir, "memory"),
 	}
 	if a.integrations != nil {
 		cfg.Skills = a.integrations
+		cfg.Source = a.integrations
+		deps.Skills = a.integrations
 	}
-	rt := agent.NewRuntime(cfg, agent.Deps{
-		Log:       conversation.NewEventLog(a.convDB.DB),
-		Snapshots: conversation.NewSnapshots(a.convDB.DB),
-		Drafts:    conversation.NewDrafts(a.convDB.DB),
-		Tools:     a.chatTools,
-		Interact:  interactor,
-	})
+	rt := agent.NewRuntime(cfg, deps)
 	actor, err := rt.Open(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	return actor, nil
+}
+
+// summarizeHistory implements prompt compaction's summarizer through the
+// compact role model, falling back to the main role when no compact profile is
+// configured. It runs on the turn's goroutine, never on the UI thread.
+func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string, error) {
+	if a.models == nil {
+		return "", fmt.Errorf("models are not available")
+	}
+	profile, err := a.models.Resolve(ctx, models.RoleCompact)
+	if err != nil {
+		profile, err = a.models.Resolve(ctx, models.RoleMain)
+	}
+	if err != nil {
+		return "", err
+	}
+	provider, info, err := a.models.Provider(ctx, profile.ID)
+	if err != nil {
+		return "", err
+	}
+	var transcript strings.Builder
+	for _, m := range old {
+		fmt.Fprintf(&transcript, "%s: %s\n", string(m.Role), flattenedText(m))
+	}
+	maxTokens := info.MaxOutput
+	if maxTokens <= 0 || maxTokens > 2048 {
+		maxTokens = 2048
+	}
+	stream, err := provider.Stream(ctx, llm.Request{
+		Model: info.ID,
+		System: "Summarize the conversation below for the model that continues it. " +
+			"Keep decisions, file paths, tool results that still matter, open questions and user constraints. " +
+			"Drop small talk. Reply with the summary only.",
+		Messages:    []core.Message{{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: transcript.String()}}}},
+		MaxTokens:   maxTokens,
+		Temperature: 0.2,
+	})
+	if err != nil {
+		return "", err
+	}
+	defer stream.Close()
+	var summary strings.Builder
+	for {
+		chunk, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if chunk.Kind == llm.StreamText {
+			summary.WriteString(chunk.Text)
+		}
+	}
+	return strings.TrimSpace(summary.String()), nil
+}
+
+// flattenedText renders one message as plain text for summarization. Tool
+// calls and results are included because the summary has to preserve them.
+func flattenedText(m core.Message) string {
+	var b strings.Builder
+	for _, p := range m.Parts {
+		switch p.Kind {
+		case core.PartText:
+			b.WriteString(p.Text)
+		case core.PartToolCall:
+			if p.Call != nil {
+				fmt.Fprintf(&b, "[called %s %.200s]", p.Call.Name, p.Call.Args)
+			}
+		case core.PartToolResult:
+			if p.Result != nil {
+				for _, rp := range p.Result.Content {
+					if rp.Kind == core.PartText {
+						b.WriteString(rp.Text)
+					}
+				}
+			}
+		}
+	}
+	return b.String()
+}
+
+// agentDiagnostic reports a non-fatal model/tool compatibility issue in the
+// chat banner and the log.
+func (a *App) agentDiagnostic(message string) {
+	a.logger.Warn("agent compatibility", "detail", message)
+	a.dispatch(func() {
+		a.chatNotice = message
+		a.invalidate()
+	})
 }
 
 // chatProvider builds the provider for the active model profile from the
@@ -284,16 +390,13 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 	return in
 }
 
-// appearancePrefs reads the migrated appearance settings, falling back to the
-// current appearance settings.
+// appearancePrefs returns the cached appearance settings. The shell calls this
+// every frame, so it must not touch the database.
 func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
-	mode, contrast, follow = "system", "system", true
-	if a.prefs != nil {
-		if m, c, f, err := a.prefs.Appearance(context.Background()); err == nil {
-			return m, c, f
-		}
+	if !a.appearLoaded {
+		a.reloadAppearance()
 	}
-	return mode, contrast, follow
+	return a.appearMode, a.appearContrast, a.appearFollow
 }
 
 // chatHome renders the new-chat page.
@@ -331,6 +434,7 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	model.Thread = contract.ThreadID(id)
 	model.Busy = model.Projection.Running
 	model.Error = a.chatErr
+	model.Notice = a.chatNotice
 	if model.Busy {
 		model.Live = a.chatLive
 	}
@@ -347,16 +451,9 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	a.renderChat(c, model.Conversation)
 }
 
-// renderChat enters the design-system scope for the new surface, which the
-// current shell does not do.
+// renderChat builds the conversation surface. The root view already opened
+// the design-system scope for the frame.
 func (a *App) renderChat(c *ui.Context, build func(c *ui.Context)) {
-	if a.uiTheme == nil {
-		build(c)
-		return
-	}
-	res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-	theme.Enter(res)
-	defer theme.Exit()
 	build(c)
 }
 

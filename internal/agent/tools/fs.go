@@ -29,6 +29,7 @@ func Register(reg *tool.Registry) error {
 func Builtins() []tool.Tool {
 	return []tool.Tool{
 		readTool{}, writeTool{}, editTool{}, shellTool{}, globTool{}, grepTool{},
+		fetchTool{}, skillTool{}, memoryTool{}, taskTool{}, askTool{}, planTool{}, todoTool{},
 	}
 }
 

@@ -10,6 +10,9 @@ import (
 	"poietica/internal/contract"
 	"poietica/internal/features/conversation"
 	"poietica/internal/features/preferences"
+	"poietica/internal/locales"
+	"poietica/internal/ui/theme"
+	"poietica/internal/workbench/shell"
 )
 
 const contentWidth = 768
@@ -20,31 +23,35 @@ const contentWidth = 768
 // gap on the right and bottom.
 func (a *App) view(c *ui.Context) {
 	a.drainPendingChat()
-	p := paletteFor(c.Theme().Dark)
-	ui.Themed(c, poeticaTheme(p)).Fill().Children(func() {
-		a.syncRoute()
-		ui.Column(c).Fill().Background(p.Chrome).Children(func() {
-			a.titleBar(c, p)
-			ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
-				if a.sidebarOpen {
-					a.sidebar(c, p)
-				}
-				leftGap := float32(0)
-				if !a.sidebarOpen {
-					leftGap = 8
-				}
-				a.mainArea(c, p, leftGap)
-			})
+	if a.uiTheme != nil {
+		a.uiTheme.BeginResolved(c, a.chatThemeInputs(c))
+		defer theme.Exit()
+	}
+	t := theme.T(c)
+	a.syncRoute()
+	ui.Column(c).Fill().Background(t.Color.Bg.Sunken).Children(func() {
+		a.titleBar(c)
+		ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
+			if a.sidebarOpen {
+				a.sidebar(c)
+			}
+			leftGap := float32(0)
+			if !a.sidebarOpen {
+				leftGap = shell.OuterGap
+			}
+			a.mainArea(c, leftGap)
 		})
-		a.commandPalette(c)
-		a.dialogs(c)
-		a.applyPending()
 	})
+	a.commandPalette(c)
+	a.dialogs(c)
+	a.applyPending()
 }
 
-func (a *App) mainArea(c *ui.Context, p *palette, leftGap float32) {
-	ui.Box(c).Grow(1).Padding(0, 8, 8, leftGap).Background(p.Chrome).Children(func() {
-		ui.Box(c).Fill().Radius(16).Clip().Background(p.Ground).Children(func() {
+func (a *App) mainArea(c *ui.Context, leftGap float32) {
+	t := theme.T(c)
+	ui.Box(c).Grow(1).Padding(0, shell.OuterGap, shell.OuterGap, leftGap).
+		Background(t.Color.Bg.Sunken).Children(func() {
+		ui.Box(c).Fill().Radius(shell.MainRadius).Clip().Background(t.Color.Bg.Canvas).Children(func() {
 			a.main(c)
 		})
 	})
@@ -110,25 +117,26 @@ func (a *App) main(c *ui.Context) {
 
 // --- chrome -----------------------------------------------------------------
 
-func (a *App) titleBar(c *ui.Context, p *palette) {
-	bar := ui.Row(c).Height(36).FillWidth().Background(p.Chrome).
-		Padding(0, 0, 0, 8).AlignItems(ui.Center).DragWindow()
+func (a *App) titleBar(c *ui.Context) {
+	t := theme.T(c)
+	bar := ui.Row(c).Height(shell.ChromeHeight).FillWidth().Background(t.Color.Bg.Sunken).
+		Padding(0, 0, 0, shell.OuterGap).AlignItems(ui.Center).DragWindow()
 	bar.Children(func() {
-		a.pIconButton(c, "sidebar", "Toggle sidebar", 28, !a.sidebarOpen, func() {
+		shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.sidebarOpen, func() {
 			a.sidebarOpen = !a.sidebarOpen
 		})
 		ui.Spacer(c)
-		a.windowButton(c, "minimize", "Minimize", false, func() {
+		a.windowButton(c, "minimize", locales.WbMinimize(), false, func() {
 			if a.win != nil {
 				a.win.Minimize()
 			}
 		})
-		a.windowButton(c, "maximize", "Maximize", false, func() {
+		a.windowButton(c, "maximize", locales.WbMaximize(), false, func() {
 			if a.win != nil {
 				a.win.ToggleMaximize()
 			}
 		})
-		a.windowButton(c, "close", "Close", true, func() {
+		a.windowButton(c, "close", locales.WbClose(), true, func() {
 			if a.win != nil {
 				a.win.Close()
 			}
@@ -137,15 +145,15 @@ func (a *App) titleBar(c *ui.Context, p *palette) {
 }
 
 func (a *App) windowButton(c *ui.Context, iconName, label string, closeButton bool, onClick func()) {
-	p := paletteFor(c.Theme().Dark)
-	b := ui.ButtonBase(c).Size(46, 36).Radius(0).Center().Label(label)
-	color := p.Text
+	t := theme.T(c)
+	b := ui.ButtonBase(c).Size(shell.ChromeButtonWidth, shell.ChromeHeight).Radius(0).Center().Label(label)
+	color := t.Color.Fg.Default
 	switch {
 	case b.Hovered() && closeButton:
-		b.Background(p.CloseHover)
-		color = ui.Hex("#ffffff")
+		b.Background(t.Color.Danger.Solid)
+		color = t.Color.Danger.OnSolid
 	case b.Hovered():
-		b.Background(p.ControlHover)
+		b.Background(t.Color.State.Hover)
 	}
 	b.Children(func() {
 		ui.Icon(c, icon(iconName)).FontSize(12).TextColor(color)
@@ -155,45 +163,46 @@ func (a *App) windowButton(c *ui.Context, iconName, label string, closeButton bo
 
 // --- sidebar ----------------------------------------------------------------
 
-func (a *App) sidebar(c *ui.Context, p *palette) {
+func (a *App) sidebar(c *ui.Context) {
+	t := theme.T(c)
 	path := a.router.Path()
 	if strings.HasPrefix(path, "/settings") {
-		a.settingsSidebar(c, p)
+		a.settingsSidebar(c)
 		return
 	}
-	ui.Column(c).Width(280).FillHeight().Background(p.Chrome).Children(func() {
-		ui.Column(c).Padding(8).Gap(2).Children(func() {
-			a.pNavRow(c, "新建对话", "compose", path == "/chat" || path == "/", func() { a.router.Push("/chat") })
-			a.pNavRow(c, "工作区", "folder", strings.HasPrefix(path, "/workspace"), func() {
+	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Sunken).Children(func() {
+		ui.Column(c).Padding(t.Space.Px8).Gap(t.Space.Px2).Children(func() {
+			shellNavRow(c, locales.WbNewChat(), "compose", path == "/chat" || path == "/", func() { a.router.Push("/chat") })
+			shellNavRow(c, locales.WbWorkspace(), "folder", strings.HasPrefix(path, "/workspace"), func() {
 				a.router.Push("/workspace")
 			})
-			a.pNavRow(c, "代码审查", "git", strings.HasPrefix(path, "/review"), func() {
+			shellNavRow(c, locales.WbReview(), "git", strings.HasPrefix(path, "/review"), func() {
 				a.router.Push("/review")
 			})
-			a.pNavRow(c, "自动化", "clock", strings.HasPrefix(path, "/automations"), func() {
+			shellNavRow(c, locales.WbAutomations(), "clock", strings.HasPrefix(path, "/automations"), func() {
 				a.router.Push("/automations")
 			})
 		})
 
 		ui.Row(c).Padding(12, 8, 4, 8).Gap(2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "项目").FontSize(12).TextColor(p.TextMuted).Grow(1)
-			a.pIconButton(c, "search", "搜索会话", 24, a.searchOpen, func() {
+			ui.Text(c, locales.WbProjects()).FontSize(t.Text.Label.Size).TextColor(t.Color.Fg.Muted).Grow(1)
+			shellIconButton(c, "search", locales.WbSearchThreads(), shell.IconButtonSmall, a.searchOpen, func() {
 				a.searchOpen = !a.searchOpen
 				if !a.searchOpen {
 					a.search = ""
 				}
 			})
-			a.pIconButton(c, "filter", "显示选项", 24, a.showArchived, func() {
+			shellIconButton(c, "filter", locales.WbShowOptions(), shell.IconButtonSmall, a.showArchived, func() {
 				a.showArchived = !a.showArchived
 			})
-			a.pIconButton(c, "plus", "新建对话", 24, false, func() {
+			shellIconButton(c, "plus", locales.WbNewChat(), shell.IconButtonSmall, false, func() {
 				a.router.Push("/chat")
 			})
 		})
 		if a.searchOpen {
 			ui.Row(c).Padding(0, 8, 6, 8).Children(func() {
-				search := a.pInput(c, &a.search, "Search threads", "Search threads")
-				search.Height(28).FontSize(12).Padding(0, 8)
+				search := shellInput(c, &a.search, "Search threads", "Search threads")
+				search.Height(t.Size.ControlSM).FontSize(t.Text.Label.Size).Padding(0, t.Space.Px8)
 			})
 		}
 
@@ -201,8 +210,8 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 		a.sidebarList.Key = func(i int) any { return a.sidebarItems[i].id }
 		a.sidebarList.Label = func(i int) string { return a.sidebarItems[i].title }
 		a.sidebarList.Header = func(i int) bool { return a.sidebarItems[i].kind == "header" }
-		a.sidebarList.SelectionColor = p.SidebarAccent
-		a.sidebarList.SelectionTextColor = p.Text
+		a.sidebarList.SelectionColor = t.Color.State.SelectedInactive
+		a.sidebarList.SelectionTextColor = t.Color.Fg.Default
 		if a.sidebarRoute != path {
 			// Follow navigation that came from somewhere else (menu,
 			// command palette, a new thread, a nav row). A click on the list
@@ -216,11 +225,11 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 			Rows(func(row ui.ListRow) {
 				it := items[row.Index]
 				ct := row.Context
-				pp := paletteFor(ct.Theme().Dark)
+				ctT := theme.T(ct)
 				if it.kind == "header" {
 					ui.Row(ct).Height(32).Padding(0, 8).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Icon(ct, icon("folder")).FontSize(15).TextColor(pp.TextMuted)
-						ui.Text(ct, it.title).FontSize(13).TextColor(pp.Text).SingleLine().Grow(1)
+						ui.Icon(ct, icon("folder")).FontSize(15).TextColor(ctT.Color.Fg.Muted)
+						ui.Text(ct, it.title).FontSize(13).TextColor(ctT.Color.Fg.Default).SingleLine().Grow(1)
 					})
 					return
 				}
@@ -228,33 +237,33 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 					rowEl := ui.Row(ct).Height(28).Padding(0, 8, 0, 32).AlignItems(ui.Center).
 						Cursor(ui.CursorPointer)
 					if rowEl.Hovered() {
-						rowEl.Background(pp.SidebarAccent)
+						rowEl.Background(ctT.Color.State.SelectedInactive)
 					}
 					rowEl.OnClick(func() {
 						a.expandedGroups[it.id] = true
 					})
 					rowEl.Children(func() {
-						ui.Text(ct, it.title).FontSize(12).TextColor(pp.TextMuted).SingleLine()
+						ui.Text(ct, it.title).FontSize(12).TextColor(ctT.Color.Fg.Muted).SingleLine()
 					})
 					return
 				}
-				color := pp.Text
+				color := ctT.Color.Fg.Default
 				r := ui.Row(ct).Height(32).Radius(10).Padding(0, 8, 0, 32).Gap(8).
 					AlignItems(ui.Center)
 				if row.Hovered() && !row.Emphasized() {
-					r.Background(pp.SidebarAccent)
+					r.Background(ctT.Color.State.SelectedInactive)
 				}
 				r.Children(func() {
 					ui.Text(ct, it.title).FontSize(13).SingleLine().TextColor(color).Grow(1)
 					if it.kind == "chat" && a.chatView.Busy && a.chatView.Thread == contract.ThreadID(strings.TrimPrefix(it.id, "/chat/")) {
 						ui.Spinner(ct).FontSize(12)
 					} else if it.kind == "chat" && it.thread.Pinned {
-						ui.Icon(ct, icon("pin")).FontSize(12).TextColor(pp.TextSubtle)
+						ui.Icon(ct, icon("pin")).FontSize(12).TextColor(ctT.Color.Fg.Subtle)
 					}
 					if it.kind == "chat" {
-						tc := pp.TextSubtle
+						tc := ctT.Color.Fg.Subtle
 						if row.Emphasized() {
-							tc = pp.Text
+							tc = ctT.Color.Fg.Default
 						}
 						ui.Text(ct, relativeTime(it.thread.UpdatedAt)).FontSize(10).
 							TextColor(tc).SingleLine()
@@ -314,11 +323,11 @@ func (a *App) sidebar(c *ui.Context, p *palette) {
 		ui.Row(c).FillWidth().Padding(8).Gap(4).AlignItems(ui.Center).Children(func() {
 			a.usageBadge(c)
 			ui.Spacer(c)
-			a.pIconButton(c, "help", "帮助与关于", 28,
+			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {
 					a.router.Push("/settings/about")
 				})
-			a.pIconButton(c, "settings", "设置", 28,
+			shellIconButton(c, "settings", locales.WbSettings(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings"), func() {
 					a.router.Push("/settings/general")
 				})

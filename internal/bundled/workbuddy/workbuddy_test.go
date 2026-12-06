@@ -83,7 +83,7 @@ func TestPrepareChat(t *testing.T) {
 		"max_completion_tokens":2048,
 		"tools":[{"type":"function","function":{"name":"a.b","parameters":{"properties":{"x":{"type":"String"}}}}}]
 	}`)
-	prep, err := prepareChat(raw, nil, "", Credentials{}, "salt")
+	prep, err := prepareChat(raw, nil, "", Credentials{}, "salt", newExtraStore("salt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,6 +180,7 @@ func TestTidyRenamesToolsBack(t *testing.T) {
 }
 
 func TestExtraFieldsRoundTrip(t *testing.T) {
+	extras := newExtraStore("test-salt")
 	scope := hashID("test-salt", "extra-test", []string{randomHex(8)})
 	tap := extras.tap(scope)
 	if tap == nil {
@@ -219,14 +220,14 @@ func TestExtraFieldsRoundTrip(t *testing.T) {
 }
 
 func TestCheckinNextTryAt(t *testing.T) {
-	at := time.Date(2026, 12, 5, 2, 0, 0, 0, beijing).UnixMilli()
+	at := time.Date(2026, 12, 5, 2, 0, 0, 0, beijingZone()).UnixMilli()
 	if got := checkinNextTryAt(CheckinFailed, at); got != at+int64(checkinRetry/time.Millisecond) {
 		t.Fatalf("failed next = %d", got)
 	}
 	if got := checkinNextTryAt(CheckinIneligible, at); got == 0 {
 		t.Fatal("ineligible before noon should retry")
 	}
-	after := time.Date(2026, 12, 5, 13, 0, 0, 0, beijing).UnixMilli()
+	after := time.Date(2026, 12, 5, 13, 0, 0, 0, beijingZone()).UnixMilli()
 	if got := checkinNextTryAt(CheckinIneligible, after); got != 0 {
 		t.Fatalf("ineligible after noon next = %d", got)
 	}

@@ -40,6 +40,16 @@ type Deps struct {
 	Static []string
 	// Skills adds the workspace's skill directory to Static for each turn.
 	Skills prompt.SkillSource
+	// Source adds project instructions and the memory index to Static.
+	Source prompt.StaticSource
+	// SkillLoader loads skill bodies for the skill tool at call time.
+	SkillLoader tool.SkillLoader
+	// MemoryDir is the user-level memory root the memory tool reads and writes.
+	MemoryDir string
+	// Spawner creates child sessions for the task tool.
+	Spawner tool.Spawner
+	// Interact answers ask_user and submit_plan; nil disables them.
+	Interact core.Interactor
 	// Summarize compacts history when the budget runs out. Nil disables
 	// summary compaction.
 	Summarize func(ctx context.Context, old []core.Message) (string, error)
@@ -98,6 +108,9 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 
 		history = e.compactIfNeeded(ctx, s, history, in.Turn, step)
 		static := e.deps.Static
+		if e.deps.Source != nil {
+			static = append(append([]string(nil), static...), e.deps.Source.Static(in.Workspace)...)
+		}
 		if e.deps.Skills != nil && in.Workspace != "" {
 			if listing := strings.TrimSpace(e.deps.Skills.Listing(in.Workspace)); listing != "" {
 				static = append(append([]string(nil), static...), listing)
@@ -137,7 +150,14 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			Session: s.ID(), Turn: in.Turn, Step: step,
 			Mode: mode, ToolSet: e.deps.ToolSet, Bounds: e.deps.Bounds,
 			Rules: rules, Headless: false,
-			Env: tool.Env{WorkspaceRoot: e.deps.Bounds.WorkspaceRoot},
+			Env: tool.Env{
+				Session:       s.ID(),
+				WorkspaceRoot: e.deps.Bounds.WorkspaceRoot,
+				MemoryDir:     e.deps.MemoryDir,
+				Skills:        e.deps.SkillLoader,
+				Spawner:       e.deps.Spawner,
+				Interact:      e.toolInteractor(s, in.Turn, step),
+			},
 		}, calls)
 		history = s.Snapshot().History
 	}
@@ -230,7 +250,50 @@ func appendText(m *core.Message, kind core.PartKind, text string) {
 	m.Parts = append(m.Parts, core.Part{Kind: kind, Text: text})
 }
 
-// compactIfNeeded applies microcompaction or summary compaction.
+// toolInteractor records ask_user and submit_plan interactions as persistent
+// events before handing them to the real interactor. Approvals are recorded by
+// the executor, so this wrapper is only for tools.
+func (e *Engine) toolInteractor(s *session.Actor, turn core.TurnID, step int) core.Interactor {
+	if e.deps.Interact == nil {
+		return nil
+	}
+	return &recordedInteractor{inner: e.deps.Interact, actor: s, turn: turn, step: step}
+}
+
+// recordedInteractor persists the request and the resolution around the real
+// interaction, which is what crash recovery and the timeline read.
+type recordedInteractor struct {
+	inner core.Interactor
+	actor *session.Actor
+	turn  core.TurnID
+	step  int
+}
+
+// Request implements core.Interactor.
+func (r *recordedInteractor) Request(ctx context.Context, in core.Interaction) (core.Response, error) {
+	if in.ID == "" {
+		in.ID = core.NewInteractionID()
+	}
+	in.Session = r.actor.ID()
+	in.Turn = r.turn
+	if err := r.actor.Append(ctx, core.SessionEvent{
+		Type: core.TypeInteractionRequested, Turn: r.turn, Step: r.step,
+		Payload: must(core.InteractionRequestedData{Interaction: in}),
+	}); err != nil {
+		return core.Response{}, err
+	}
+	resp, err := r.inner.Request(ctx, in)
+	by := "user"
+	if !resp.Answered {
+		by = "expired"
+	}
+	_ = r.actor.Append(ctx, core.SessionEvent{
+		Type: core.TypeInteractionResolved, Turn: r.turn, Step: r.step,
+		Payload: must(core.InteractionResolvedData{ID: in.ID, By: by, Answer: resp.Data}),
+	})
+	return resp, err
+}
+
 func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int) []core.Message {
 	window := e.deps.Model.ContextWindow
 	if window <= 0 {
@@ -287,10 +350,33 @@ func (e *Engine) rules(ctx context.Context, s *session.Actor) ([]policy.Rule, er
 
 func (e *Engine) dynamicReminders(s *session.Actor) []string {
 	snap := s.Snapshot()
+	var out []string
 	if snap.Running && len(snap.Pending) > 0 {
-		return []string{fmt.Sprintf("%d interaction(s) are waiting for an answer.", len(snap.Pending))}
+		out = append(out, fmt.Sprintf("%d interaction(s) are waiting for an answer.", len(snap.Pending)))
 	}
-	return nil
+	if reminder := todoReminder(snap.Todos); reminder != "" {
+		out = append(out, reminder)
+	}
+	return out
+}
+
+// todoReminder restates the open items so a long turn does not lose the plan.
+func todoReminder(todos []core.TodoItem) string {
+	var open []string
+	for _, item := range todos {
+		if item.Status == core.TodoCompleted {
+			continue
+		}
+		mark := "[ ]"
+		if item.Status == core.TodoInProgress {
+			mark = "[~]"
+		}
+		open = append(open, mark+" "+item.Content)
+	}
+	if len(open) == 0 {
+		return ""
+	}
+	return "Current todo list:\n" + strings.Join(open, "\n")
 }
 
 func callsOf(m core.Message) []tool.Call {

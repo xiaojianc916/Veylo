@@ -54,11 +54,7 @@ func TestSessionChatTransformsAndTidies(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	old := siteAPI
-	siteAPI = server.URL
-	defer func() { siteAPI = old }()
-
-	sess := NewSession(newClient(), "salt", "acct", Credentials{
+	sess := NewSession(newClient(server.URL), "salt", "acct", newExtraStore("salt"), Credentials{
 		Type: AuthOAuth, Access: "token", UID: "u1", Expires: nowMillis() + 3600_000,
 	}, nil)
 	body := []byte(`{"model":"glm-5.3","stream":true,"messages":[{"role":"user","content":"hi"}],"tools":[{"type":"function","function":{"name":"a.b","parameters":{"properties":{}}}}]}`)
@@ -66,7 +62,7 @@ func TestSessionChatTransformsAndTidies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp := repaired(result.Response, result.Names, result.Scope)
+	resp := repaired(result.Response, result.Names, result.Scope, newExtraStore("salt"))
 	out, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	text := string(out)
@@ -115,11 +111,7 @@ func TestSessionRenewsOn401(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	old := siteAPI
-	siteAPI = server.URL
-	defer func() { siteAPI = old }()
-
-	sess := NewSession(newClient(), "salt", "acct", Credentials{
+	sess := NewSession(newClient(server.URL), "salt", "acct", newExtraStore("salt"), Credentials{
 		Type: AuthOAuth, Access: "old", Refresh: "r1", UID: "u1", Expires: nowMillis() + 3600_000,
 	}, func(c Credentials) { saved = c })
 	result, err := sess.Fetch(context.Background(), []byte(`{"model":"glm-5.3","messages":[{"role":"user","content":"hi"}]}`), "c")
@@ -154,11 +146,7 @@ func TestProxyEndToEnd(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	old := siteAPI
-	siteAPI = server.URL
-	defer func() { siteAPI = old }()
-
-	sess := NewSession(newClient(), "salt", "acct", Credentials{
+	sess := NewSession(newClient(server.URL), "salt", "acct", newExtraStore("salt"), Credentials{
 		Type: AuthOAuth, Access: "token", UID: "u1", Expires: nowMillis() + 3600_000,
 	}, nil)
 	p, err := StartProxy(ProxyOptions{
@@ -204,11 +192,7 @@ func TestSessionExpiredWhenRefreshRefused(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	old := siteAPI
-	siteAPI = server.URL
-	defer func() { siteAPI = old }()
-
-	sess := NewSession(newClient(), "salt", "acct", Credentials{
+	sess := NewSession(newClient(server.URL), "salt", "acct", newExtraStore("salt"), Credentials{
 		Type: AuthOAuth, Access: "old", Refresh: "r1", UID: "u1", Expires: nowMillis() + 3600_000,
 	}, nil)
 	result, err := sess.Fetch(context.Background(), []byte(`{"model":"glm-5.3","messages":[{"role":"user","content":"hi"}]}`), "c")

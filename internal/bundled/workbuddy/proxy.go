@@ -44,6 +44,10 @@ type ProxyOptions struct {
 	OnAccountRenewed  func(accountID string)
 	OnAccountAnswered func(accountID, session string)
 	Log               func(message string, data map[string]any)
+	// Upstream is the WorkBuddy base URL. Empty means the production site.
+	Upstream string
+	// Extras is the reasoning-signature store shared with the service.
+	Extras *extraStore
 }
 
 // Proxy is a running local endpoint.
@@ -61,10 +65,13 @@ const (
 	maxProxyBody = 64 << 20
 )
 
-var privateHeaders = []string{
-	"Set-Cookie", "WWW-Authenticate", "Proxy-Authenticate", "Cache-Control",
-	"Expires", "Pragma", "Location", "Content-Encoding", "Content-Length",
-	"Transfer-Encoding", "X-Magpie-Sign-In",
+// privateHeaderNames are response headers that must not cross the proxy.
+func privateHeaderNames() []string {
+	return []string{
+		"Set-Cookie", "WWW-Authenticate", "Proxy-Authenticate", "Cache-Control",
+		"Expires", "Pragma", "Location", "Content-Encoding", "Content-Length",
+		"Transfer-Encoding", "X-Magpie-Sign-In",
+	}
 }
 
 // StartProxy listens on 127.0.0.1 with a random port.
@@ -81,7 +88,15 @@ func StartProxy(opts ProxyOptions) (*Proxy, error) {
 		Secret:  opts.Secret,
 		BaseURL: fmt.Sprintf("http://127.0.0.1:%d/p/%s/v1", ln.Addr().(*net.TCPAddr).Port, opts.Secret),
 	}
-	handler := &proxyHandler{opts: opts, prefix: "/p/" + opts.Secret + "/v1", upstream: siteAPI + "/v2/chat/completions"}
+	upstream := opts.Upstream
+	if upstream == "" {
+		upstream = defaultSiteAPI
+	}
+	extras := opts.Extras
+	if extras == nil {
+		extras = newExtraStore(opts.Secret)
+	}
+	handler := &proxyHandler{opts: opts, prefix: "/p/" + opts.Secret + "/v1", upstream: upstream + "/v2/chat/completions", extras: extras}
 	p.server = &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 15 * time.Second,
@@ -111,6 +126,7 @@ type proxyHandler struct {
 	opts     ProxyOptions
 	prefix   string
 	upstream string
+	extras   *extraStore
 }
 
 func (h *proxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +271,7 @@ func (h *proxyHandler) ask(ctx context.Context, account ProxyAccount, body []byt
 	said := result.Response.Header.Get(signInHeader)
 	res := passThrough(result.Response)
 	if res.StatusCode < 400 {
-		return attempt{done: repaired(res, result.Names, result.Scope), renewed: result.Renewed}, nil
+		return attempt{done: repaired(res, result.Names, result.Scope, h.extras), renewed: result.Renewed}, nil
 	}
 	judged, failure := judgeFailure(res, modelOfBody(body), said)
 	if failure == nil {
@@ -270,7 +286,7 @@ func (h *proxyHandler) ask(ctx context.Context, account ProxyAccount, body []byt
 // plugin's private sign-in marker.
 func passThrough(res *http.Response) *http.Response {
 	clean := res.Header.Clone()
-	for _, name := range privateHeaders {
+	for _, name := range privateHeaderNames() {
 		clean.Del(name)
 	}
 	return &http.Response{

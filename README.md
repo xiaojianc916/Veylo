@@ -84,17 +84,16 @@ go build -o build/poietica.exe ./cmd/poietica  # 快速单文件构建
 
 ```
 cmd/poietica/main.go        参数解析 → app.Run；单实例锁、数据目录、日志
-internal/app                组合根（仍装配旧引擎，P4 迁移）
+internal/app                组合根与外壳（主题解析、路由、窗口）
 internal/kit                无业务小工具（id、errs、clock、syncx、fsx、jsonx）
 internal/base               基础设施（db、blob、bus、setting、secret、proc、paths、logx）
 internal/contract           跨功能契约：线程/工作区/模型/用量 + 插槽表
+internal/locales            生成的文案目录（en 源语言、zh-Hans）
 internal/ui/{token,theme,icon,comp,pattern,gallery}   设计系统
 internal/workbench/{dispatch,slot,command,shell,route,settingsui}  外壳
 internal/agent              纯库：core、llm、tool、policy、hook、store、prompt、
-                            change、exec、loop、session、tools（新运行时）
-internal/agent/{engine,execution,permission,runtime,…}  旧引擎（P4 删除）
-internal/plugins            goja 插件（P5 替换为 WASM + MCP）
-internal/workbuddy          WorkBuddy 官方扩展（P5 迁到 bundled）
+                            change、exec、loop、session、tools
+internal/bundled/workbuddy  WorkBuddy 官方内置扩展（模块 + 页面 + 模型注册）
 scripts/archcheck           依赖规则守护（go/packages）
 assets/themes               内置主题 JSON
 ```
@@ -104,14 +103,13 @@ assets/themes               内置主题 JSON
 | 阶段 | 状态 |
 | --- | --- |
 | P0 地基 | 完成：kit、base、单实例、archcheck、API Key 进钥匙串 |
-| P1 设计系统 | 核心完成；旧界面仍用自身 `p*` 辅助函数，切换在 P4 |
-| P2 外壳 | 库完成并测试；尚未接入 app |
-| P3 Agent | 新运行时核心完成并测试；提示词来源、部分工具、子代理、限流待补 |
-| P4 功能切片 | 未开始 |
-| P5 扩展 | 未开始（仍为 goja） |
+| P1 设计系统 | 完成：外壳每帧解析主题并用令牌绘制，`design.go` 已删除；画廊 dev 路由待做 |
+| P2 外壳 | 库完成并测试；app 仍自建外壳（已令牌化），`workbench/shell` 与插槽接入待做 |
+| P3 Agent | 完成：工具、提示源、子代理（前台/后台）、限流、schema 方言、黄金轨迹、崩溃注入、子会话恢复 |
+| P4 功能切片 | 完成：七个功能切片、App 上帝对象消失、WorkBuddy 迁到 `bundled` |
+| P5 扩展 | 未开始：WASM/MCP 宿主、sdk、示例插件 |
 
-`go run ./scripts/archcheck` 是门禁：新代码必须遵守依赖表。`baseline.json` 只记录
-旧代码尚未清理的违规，随阶段推进逐条删除。
+`go run ./scripts/archcheck -strict` 是门禁：没有 baseline，任何依赖违规都会失败。
 
 ## 测试
 
@@ -120,10 +118,9 @@ go vet ./...
 go test ./... -count=1
 ```
 
-测试覆盖：SQLite 仓储、搜索/分支/回滚、权限决策表、审批允许/拒绝、Plan 模式拒绝写入、
-steer/follow-up、上下文压缩、子代理、插件生命周期/权限/热重载/面板 schema、Native UI
-真实视图渲染与离线 Demo 对话、侧栏导航、右侧面板（文件树/预览/终端键盘输入/辅助对话/子代理/
-按对话保存）、计划与提问面板、技能文档面板，以及全部设置页。
+测试覆盖：Agent 事件轨迹与崩溃注入、工具 Plan/Run、权限决策、四阶段执行、上下文压缩、
+会话恢复/分叉、SQLite 仓储与事件日志、各功能模块与设置页、WorkBuddy 页面与模型注册、
+Native UI 无窗口渲染（含浅色/深色截图检查）。
 
 ## 运行时插件
 

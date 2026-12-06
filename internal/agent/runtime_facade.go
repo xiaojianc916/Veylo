@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 
 	"poietica/internal/agent/core"
 	"poietica/internal/agent/exec"
@@ -24,8 +25,13 @@ type Config struct {
 	System   string
 	Static   []string
 	Skills   prompt.SkillSource
+	Source   prompt.StaticSource
 	Bounds   policy.Boundaries
 	MaxSteps int
+	// AllowTools and DenyTools filter the registry for this session. Child
+	// sessions use them to apply a subagent definition's tool list.
+	AllowTools []tool.ID
+	DenyTools  []tool.ID
 }
 
 // Deps are the ports the runtime needs. features/conversation provides the
@@ -39,6 +45,16 @@ type Deps struct {
 	Interact  core.Interactor
 	Hooks     *hook.Set
 	Rules     policy.RuleStore
+	// Skills loads skill bodies for the skill tool; MemoryDir is the user
+	// memory root for the memory tool.
+	Skills    tool.SkillLoader
+	MemoryDir string
+	// Spawner creates child sessions for the task tool; nil disables
+	// subagents.
+	Spawner tool.Spawner
+	// Diagnostic receives model/tool compatibility notices, such as a tool
+	// whose schema the model's dialect cannot express.
+	Diagnostic func(message string)
 	// Summarize compacts history when the context budget runs out.
 	Summarize func(ctx context.Context, old []core.Message) (string, error)
 }
@@ -72,7 +88,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 	if registry == nil {
 		registry = tool.NewRegistry()
 	}
-	set := tool.Resolve(registry, nil, nil)
+	set := r.filterTools(tool.Resolve(registry, r.cfg.AllowTools, r.cfg.DenyTools))
 	wiring := exec.Deps{
 		Hooks: r.deps.Hooks, Interactor: r.deps.Interact, Rules: r.deps.Rules,
 		Blobs: r.deps.Blobs,
@@ -87,17 +103,46 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Provider: r.cfg.Provider, Model: r.cfg.Model, ToolSet: set,
 		Exec: exec.New(wiring), Hooks: r.deps.Hooks, Rules: r.deps.Rules,
 		Bounds: r.cfg.Bounds, System: r.cfg.System, Static: r.cfg.Static,
-		Skills:    r.cfg.Skills,
-		Summarize: r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
+		Skills:      r.cfg.Skills,
+		Source:      r.cfg.Source,
+		SkillLoader: r.deps.Skills,
+		MemoryDir:   r.deps.MemoryDir,
+		Spawner:     r.deps.Spawner,
+		Interact:    r.deps.Interact,
+		Summarize:   r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
 	})
 	actor, err := session.NewActor(ctx, session.ActorDeps{
 		Log: r.deps.Log, Snapshots: r.deps.Snapshots, Drafts: r.deps.Drafts, Runner: runner,
+		Model: r.cfg.Model.ID, Toolset: set.Digest(),
 	}, id)
 	if err != nil {
 		return nil, err
 	}
 	holder.actor = actor
 	return actor, nil
+}
+
+// filterTools drops tools whose schema the model's dialect cannot express and
+// stores the converted schema for the rest. The model never sees a tool it
+// would reject, and the omission is reported instead of being silent.
+func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
+	dialect := r.cfg.Model.Caps.SchemaDialect
+	if dialect == "" {
+		return set
+	}
+	kept := make([]tool.Entry, 0, len(set.Entries))
+	for _, entry := range set.Entries {
+		converted, err := llm.ConvertSchema(dialect, entry.Spec.Schema)
+		if err != nil {
+			if r.deps.Diagnostic != nil {
+				r.deps.Diagnostic(fmt.Sprintf("tool %s is unavailable for %s: %v", entry.Canonical, r.cfg.Model.ID, err))
+			}
+			continue
+		}
+		entry.Spec.Schema = converted
+		kept = append(kept, entry)
+	}
+	return tool.NewToolSet(kept)
 }
 
 // actorHolder lets the event callback reach the actor that is created after

@@ -25,4 +25,12 @@ const (
 	SidebarFooterOverflow = 3
 	// StatusBarOverflow is the same for each status group.
 	StatusBarOverflow = 4
+	// IconButton is the square size of a shell icon button.
+	IconButton float32 = 28
+	// IconButtonSmall is the compact variant used in dense rows.
+	IconButtonSmall float32 = 24
+	// NavRowHeight is a sidebar or settings navigation row.
+	NavRowHeight float32 = 32
+	// ChromeButtonWidth is a window-control cell in the title bar.
+	ChromeButtonWidth float32 = 46
 )

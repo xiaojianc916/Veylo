@@ -27,6 +27,13 @@ type SkillSource interface {
 	Listing(workspace string) string
 }
 
+// StaticSource supplies the stable prompt blocks that change with the
+// workspace but not with the turn: project instructions and the memory index.
+// features/integrations implements it; nil disables the blocks.
+type StaticSource interface {
+	Static(workspace string) []string
+}
+
 // ToolDef is one tool schema as the context sees it.
 type ToolDef struct {
 	Name        string

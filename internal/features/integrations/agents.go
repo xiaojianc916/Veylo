@@ -135,7 +135,7 @@ func builtinAgents() []AgentDefinition {
 				"Do not ask questions and do not modify files. If something is not found, say so plainly.",
 			Source:   "built-in",
 			Model:    "subagent",
-			Tools:    []string{"read_file", "list_directory", "search_files", "git_status", "git_diff", "run_command"},
+			Tools:    []string{"read", "grep", "glob"},
 			MaxSteps: 10,
 			ReadOnly: true,
 		},
@@ -147,7 +147,7 @@ func builtinAgents() []AgentDefinition {
 			Source:     "built-in",
 			Model:      "subagent",
 			Tools:      []string{"*"},
-			Disallowed: []string{"agent_task", "ask_user", "submit_plan"},
+			Disallowed: []string{"task", "ask_user", "submit_plan"},
 			MaxSteps:   30,
 		},
 	}

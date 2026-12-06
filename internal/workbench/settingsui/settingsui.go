@@ -14,6 +14,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
+
 	"poietica/internal/base/setting"
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/pattern"
@@ -99,7 +101,7 @@ func (b *Builder) rows(c *ui.Context, pageID string) {
 
 func sectionTitle(group string) string {
 	if group == "" {
-		return "General"
+		return locales.WbGeneral()
 	}
 	return group
 }
@@ -175,7 +177,7 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 			if def.Kind == setting.KindInt {
 				n, err := strconv.Atoi(text)
 				if err != nil {
-					b.fail(def, "Enter a whole number.")
+					b.fail(def, locales.WbEnterWholeNumber())
 					return
 				}
 				b.commit(def, n)
@@ -183,7 +185,7 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 			}
 			f, err := strconv.ParseFloat(text, 64)
 			if err != nil {
-				b.fail(def, "Enter a number.")
+				b.fail(def, locales.WbEnterNumber())
 				return
 			}
 			b.commit(def, f)
@@ -207,7 +209,7 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 		if e.Changed() {
 			var v any
 			if err := json.Unmarshal([]byte(*text), &v); err != nil {
-				b.fail(def, "Not valid JSON.")
+				b.fail(def, locales.WbNotValidJSON())
 				return
 			}
 			b.commit(def, v)
@@ -245,7 +247,7 @@ func (b *Builder) fail(def setting.Definition, msg string) {
 
 func optionLabel(v string) string {
 	if v == "" {
-		return "None"
+		return locales.WbNone()
 	}
 	return v
 }

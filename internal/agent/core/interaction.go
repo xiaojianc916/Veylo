@@ -49,6 +49,31 @@ type ApprovalRequest struct {
 	Items []ApprovalItem
 }
 
+// QuestionRequest is the payload of InteractionQuestion: the ask_user tool.
+type QuestionRequest struct {
+	Question string
+	// Options are the suggested answers. An empty list leaves free text to the
+	// UI; the agent itself never assumes an answer.
+	Options []string
+}
+
+// QuestionResponse is the payload of an answer to a question.
+type QuestionResponse struct {
+	Answer string
+}
+
+// PlanReviewRequest is the payload of InteractionPlanReview: the submit_plan
+// tool hands its plan to the user before writing anything.
+type PlanReviewRequest struct {
+	Plan string
+}
+
+// PlanReviewResponse is the payload of a plan review answer.
+type PlanReviewResponse struct {
+	Approved bool
+	Feedback string
+}
+
 // ApprovalDecision is one item's answer.
 type ApprovalDecision struct {
 	Call CallID

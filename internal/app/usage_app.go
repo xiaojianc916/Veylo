@@ -103,13 +103,14 @@ func (a *App) usageBadge(c *ui.Context) {
 		}
 	}
 	label := "今日 " + shortTokenCount(today.InputTokens+today.OutputTokens) + " tokens"
-	p := a.style(c)
-	btn := ui.ButtonBase(c).Height(24).Padding(0, 6).Radius(6).Label(label)
+	t := theme.T(c)
+	btn := ui.ButtonBase(c).Height(t.Size.HitTarget).Padding(0, t.Space.Px6).
+		Radius(t.Radius.Control).Label(label)
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(p.TextMuted)
+		ui.Text(c, label).FontSize(t.Text.Caption.Size).TextColor(t.Color.Fg.Muted)
 	})
 	if btn.Hovered() {
-		btn.Background(p.ControlHover)
+		btn.Background(t.Color.State.Hover)
 	}
 	if btn.Clicked() {
 		a.router.Push("/usage")

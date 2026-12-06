@@ -7,6 +7,8 @@ package pattern
 import (
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
+
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/theme"
@@ -129,7 +131,7 @@ func SearchBar(c *ui.Context, p SearchBarProps) ui.Element {
 		input := comp.Input(c, comp.InputProps{Value: p.Value, Placeholder: p.Placeholder, A11yName: p.Placeholder})
 		_ = input
 		if p.OnClear != nil && p.Value != nil && *p.Value != "" {
-			btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: "Clear", Variant: comp.Ghost})
+			btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: locales.DsClear(), Variant: comp.Ghost})
 			if btn.Clicked() {
 				p.OnClear()
 			}

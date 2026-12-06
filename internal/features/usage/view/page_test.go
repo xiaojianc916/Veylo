@@ -1,13 +1,20 @@
 package view_test
 
 import (
+	"os"
 	"testing"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/contract"
 	"poietica/internal/features/usage/view"
 )
+
+func TestMain(m *testing.M) {
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
+}
 
 func TestPageRendersTotalsAndTables(t *testing.T) {
 	p := &view.Page{Data: view.PageData{

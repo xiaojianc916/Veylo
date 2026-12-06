@@ -8,7 +8,7 @@ import (
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
-const ProjectionVersion = 1
+const ProjectionVersion = 2
 
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.
@@ -27,6 +27,8 @@ type Projection struct {
 	// CompactedUpto and Summary describe the latest summary boundary.
 	CompactedUpto uint64
 	Summary       string
+	// Todos is the task list the model last wrote with the todo tool.
+	Todos []core.TodoItem
 }
 
 // projState is the reducer's mutable accumulator.
@@ -43,6 +45,7 @@ type projState struct {
 	running  bool
 	boundary uint64
 	summary  string
+	todos    []core.TodoItem
 }
 
 func newProjState() *projState {
@@ -82,6 +85,9 @@ func (p *projState) reduce(e core.SessionEvent) {
 		if json.Unmarshal(e.Payload, &data) == nil && len(data.Message.Parts) > 0 {
 			p.base = append(p.base, data.Message)
 			p.seqs = append(p.seqs, e.Seq)
+			if e.Type == core.TypeMessageAssistant {
+				p.readTodos(data.Message)
+			}
 		}
 	case core.TypeToolFinished:
 		var data core.ToolFinishedData
@@ -120,6 +126,22 @@ func (p *projState) reduce(e core.SessionEvent) {
 		if json.Unmarshal(e.Payload, &data) == nil {
 			p.boundary = data.UptoSeq
 			p.summary = data.Summary
+		}
+	}
+}
+
+// readTodos replaces the task list from the newest todo tool call. The todo
+// tool writes the complete list every time, so the projection needs no merge.
+func (p *projState) readTodos(m core.Message) {
+	for _, part := range m.Parts {
+		if part.Kind != core.PartToolCall || part.Call == nil || part.Call.Name != "todo" {
+			continue
+		}
+		var args struct {
+			Todos []core.TodoItem `json:"todos"`
+		}
+		if json.Unmarshal(part.Call.Args, &args) == nil {
+			p.todos = args.Todos
 		}
 	}
 }
@@ -165,5 +187,6 @@ func (p *projState) snapshot() Projection {
 		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
 		Model: p.model, Mode: p.mode, Running: p.running,
 		CompactedUpto: p.boundary, Summary: p.summary,
+		Todos: append([]core.TodoItem(nil), p.todos...),
 	}
 }

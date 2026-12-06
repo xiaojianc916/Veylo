@@ -5,6 +5,11 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"poietica/internal/locales"
+	"poietica/internal/ui/comp"
+	"poietica/internal/ui/theme"
+	"poietica/internal/workbench/shell"
 )
 
 // settingsSection is one settings navigation row.
@@ -42,28 +47,29 @@ func settingsGroups() [][]settingsSection {
 
 // settingsSidebar is the settings-mode navigation, matching Poietica's
 // settings-navigation geometry: 32 DIP rows, 8 DIP inset, grouped sections.
-func (a *App) settingsSidebar(c *ui.Context, p *palette) {
+func (a *App) settingsSidebar(c *ui.Context) {
+	t := theme.T(c)
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
-	ui.Column(c).Width(280).FillHeight().Background(p.Chrome).Children(func() {
-		ui.Row(c).Padding(8).Children(func() {
-			back := ui.ButtonBase(c).Height(32).FillWidth().Radius(10).Padding(0, 8).Gap(8).
-				AlignItems(ui.Center).Label("返回")
+	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Background(t.Color.Bg.Sunken).Children(func() {
+		ui.Row(c).Padding(t.Space.Px8).Children(func() {
+			back := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
+				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(locales.WbBack())
 			if back.Hovered() {
-				back.Background(p.SidebarAccent)
+				back.Background(t.Color.State.SelectedInactive)
 			}
 			back.Children(func() {
-				ui.Icon(c, icon("arrow")).FontSize(16).TextColor(p.TextMuted)
-				ui.Text(c, "返回").FontSize(12).TextColor(p.TextMuted).Grow(1)
+				ui.Icon(c, icon("arrow")).FontSize(t.Size.IconMD).TextColor(t.Color.Fg.Muted)
+				ui.Text(c, locales.WbBack()).FontSize(t.Text.Label.Size).TextColor(t.Color.Fg.Muted).Grow(1)
 			})
 			back.OnClick(func() { a.router.Push("/") })
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Padding(8, 8, 16, 8).Gap(14).Children(func() {
+			ui.Column(c).Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16, t.Space.Px8).Gap(t.Space.Px16).Children(func() {
 				for _, group := range settingsGroups() {
-					ui.Column(c).Gap(1).Children(func() {
+					ui.Column(c).Gap(t.Space.Px2).Children(func() {
 						for _, item := range group {
 							item := item
-							a.pNavRow(c, item.title, item.icon, section == item.id, func() {
+							shellNavRow(c, item.title, item.icon, section == item.id, func() {
 								a.router.Push("/settings/" + item.id)
 							})
 						}
@@ -71,11 +77,12 @@ func (a *App) settingsSidebar(c *ui.Context, p *palette) {
 				}
 			})
 		})
-		ui.Row(c).Padding(8, 8, 12, 8).Gap(4).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8).
+			Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
 			ui.Spacer(c)
-			a.pIconButton(c, "help", "帮助与关于", 28,
+			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
 				section == "about", func() { a.router.Push("/settings/about") })
-			a.pIconButton(c, "settings", "设置", 28, true, func() {
+			shellIconButton(c, "settings", locales.WbSettings(), shell.IconButton, true, func() {
 				a.router.Push("/settings/general")
 			})
 		})
@@ -84,11 +91,12 @@ func (a *App) settingsSidebar(c *ui.Context, p *palette) {
 
 // settingsPage is the 720 DIP centered settings column.
 func (a *App) settingsPage(c *ui.Context, title string, body func()) {
-	p := a.style(c)
+	t := theme.T(c)
 	ui.Scroll(c).Fill().Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).Gap(24).Children(func() {
-			ui.Text(c, title).FontSize(19).FontWeight(640).TextColor(p.Text)
+			Padding(t.Space.Px24, t.Space.Px32, t.Space.Px48, t.Space.Px32).
+			Gap(t.Space.Px24).Children(func() {
+			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Heading, Color: t.Color.Fg.Default})
 			body()
 		})
 	})
@@ -102,25 +110,27 @@ type settingsRowSpec struct {
 
 // settingsGroup is one titled surface of rows, as Poietica's SettingsGroup.
 func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec) {
-	p := a.style(c)
-	ui.Column(c).Gap(8).Children(func() {
+	t := theme.T(c)
+	ui.Column(c).Gap(t.Space.Px8).Children(func() {
 		if title != "" {
-			ui.Text(c, title).FontSize(11).FontWeight(600).TextColor(p.TextMuted).
-				Padding(0, 2)
+			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Padding(0, t.Space.Px2)
 		}
-		surface := ui.Column(c).Background(p.Card).Radius(10).
-			Border(1, p.CardBorder).Clip()
+		surface := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
+			Border(t.Border.Default, t.Color.Border.Subtle).Clip()
 		surface.Children(func() {
 			for i, row := range rows {
 				if i > 0 {
-					ui.Box(c).Height(1).FillWidth().Background(settingsDivider(p)).Margin(0, 14)
+					ui.Box(c).Height(t.Border.Default).FillWidth().
+						Background(shellDivider(c)).Margin(0, t.Space.Px16)
 				}
 				row := row
-				ui.Row(c).Padding(11, 14).Gap(16).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Grow(1).Gap(2).Children(func() {
-						ui.Text(c, row.label).FontSize(13).FontWeight(500).TextColor(p.Text)
+				ui.Row(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px16).
+					AlignItems(ui.Center).Children(func() {
+					ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
+						ui.Text(c, row.label).FontSize(t.Text.Body.Size).FontWeight(t.Text.Label.Weight).
+							TextColor(t.Color.Fg.Default)
 						if row.desc != "" {
-							ui.Text(c, row.desc).FontSize(11).TextColor(p.TextMuted)
+							ui.Text(c, row.desc).FontSize(t.Text.Caption.Size).TextColor(t.Color.Fg.Muted)
 						}
 					})
 					if row.control != nil {
@@ -132,23 +142,13 @@ func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec
 	})
 }
 
-func settingsDivider(p *palette) ui.Color {
-	if p.Dark {
-		return ui.Hex("#353535")
-	}
-	return p.CardBorder
-}
-
-// settings renders the two pages that still use the app palette helpers.
-// The other sections are owned by features/models, features/preferences and
-// features/integrations and never reach this switch.
+// settings renders the shell-owned pages. Every
+// other section is owned by a feature or a bundled extension.
 func (a *App) settings(c *ui.Context, section string) {
 	section = strings.Split(section, "/")[0]
 	switch section {
 	case "archived":
 		a.archivedPage(c)
-	case "proxy":
-		a.workbuddyPage(c)
 	}
 }
 

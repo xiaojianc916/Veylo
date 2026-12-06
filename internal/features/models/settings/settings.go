@@ -3,12 +3,12 @@
 package settings
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/features/models"
+	"poietica/internal/locales"
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/pattern"
@@ -26,6 +26,9 @@ type Form struct {
 	ContextWindow string
 	MaxOutput     string
 	Temperature   string
+	// SchemaDialect is empty for the provider's default or "conservative" for
+	// models that accept only the common function-calling subset.
+	SchemaDialect string
 }
 
 // Model is the settings view state.
@@ -63,8 +66,8 @@ func (m *Model) Page(c *ui.Context, section string) {
 }
 
 func (m *Model) providersPage(c *ui.Context) {
-	m.page(c, "模型", "配置模型端点与 API Key；密钥只进本机钥匙串，数据库只存引用。", func() {
-		if btn := comp.Button(c, comp.ButtonProps{Label: "添加模型", Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() && m.OnNew != nil {
+	m.page(c, locales.ModelTitle(), locales.ModelDescription(), func() {
+		if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelAdd(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() && m.OnNew != nil {
 			m.OnNew()
 		}
 	}, func() {
@@ -74,12 +77,12 @@ func (m *Model) providersPage(c *ui.Context) {
 		t := theme.T(c)
 		if len(m.Profiles) == 0 {
 			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Sparkles, Title: "还没有模型",
-				Description: "添加一个 OpenAI-compatible 或 Anthropic 端点，填入 API Key 后即可对话。",
+				Icon: icon.Sparkles, Title: locales.ModelEmptyTitle(),
+				Description: locales.ModelEmptyDescription(),
 			})
 			return
 		}
-		comp.Text(c, comp.TextProps{Text: "已配置的模型", Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: locales.ModelConfigured(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
 		for _, profile := range m.Profiles {
 			m.profileCard(c, profile)
 		}
@@ -95,7 +98,7 @@ func (m *Model) profileCard(c *ui.Context, profile models.Profile) {
 				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
 					comp.Text(c, comp.TextProps{Text: profile.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
 					if profile.ID == m.ActiveID {
-						comp.Badge(c, comp.BadgeProps{Label: "默认", Tone: comp.RoleSuccess})
+						comp.Badge(c, comp.BadgeProps{Label: locales.ModelDefault(), Tone: comp.RoleSuccess})
 					}
 					comp.Badge(c, comp.BadgeProps{Label: profile.Family, Tone: comp.RoleNeutral})
 				})
@@ -103,20 +106,19 @@ func (m *Model) profileCard(c *ui.Context, profile models.Profile) {
 					Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 1})
 			})
 			if profile.ID != m.ActiveID {
-				if btn := comp.Button(c, comp.ButtonProps{Label: "设为默认", Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnSetMain != nil {
+				if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelSetDefault(), Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnSetMain != nil {
 					m.OnSetMain(profile.ID)
 				}
 			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: "编辑", Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnEdit != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelEdit(), Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnEdit != nil {
 				m.OnEdit(profile.ID)
 			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: "删除", Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnDelete != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnDelete != nil {
 				m.OnDelete(profile.ID)
 			}
 		})
 		comp.Text(c, comp.TextProps{
-			Text: fmt.Sprintf("上下文 %d · 最大输出 %d · 温度 %.1f · %s",
-				profile.ContextWindow, profile.MaxOutput, profile.Temperature, keyState(profile.SecretRef)),
+			Text:  locales.ModelMeta(profile.ContextWindow, profile.MaxOutput, profile.Temperature, keyState(profile.SecretRef)),
 			Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 		})
 	}})
@@ -125,15 +127,15 @@ func (m *Model) profileCard(c *ui.Context, profile models.Profile) {
 func (m *Model) form(c *ui.Context) {
 	t := theme.T(c)
 	comp.Card(c, comp.CardProps{Padding: t.Space.Px16, Build: func() {
-		title := "添加模型"
+		title := locales.ModelAddTitle()
 		if m.Form.ID != "" {
-			title = "编辑模型"
+			title = locales.ModelEditTitle()
 		}
 		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Title, Color: t.Color.Fg.Default})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "名称", Required: true, Build: func() {
-			comp.Input(c, comp.InputProps{Value: &m.Form.Name, Placeholder: "我的模型", A11yName: "名称"})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelName(), Required: true, Build: func() {
+			comp.Input(c, comp.InputProps{Value: &m.Form.Name, Placeholder: locales.ModelNamePlaceholder(), A11yName: locales.ModelName()})
 		}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "类型", Build: func() {
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelType(), Build: func() {
 			selected := m.Form.Family
 			comp.Select(c, comp.SelectProps[string]{
 				Selected: &selected,
@@ -141,7 +143,7 @@ func (m *Model) form(c *ui.Context) {
 					{Value: "openai-chat", Label: "OpenAI-compatible"},
 					{Value: "anthropic", Label: "Anthropic"},
 				},
-				A11yName: "类型",
+				A11yName: locales.ModelType(),
 			})
 			if selected != m.Form.Family {
 				m.Form.Family = selected
@@ -150,31 +152,49 @@ func (m *Model) form(c *ui.Context) {
 		pattern.FormField(c, pattern.FormFieldProps{Label: "Base URL", Build: func() {
 			comp.Input(c, comp.InputProps{Value: &m.Form.BaseURL, Placeholder: "https://api.openai.com/v1", A11yName: "Base URL"})
 		}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "模型", Required: true, Build: func() {
-			comp.Input(c, comp.InputProps{Value: &m.Form.Model, Placeholder: "gpt-4.1-mini", A11yName: "模型"})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelModel(), Required: true, Build: func() {
+			comp.Input(c, comp.InputProps{Value: &m.Form.Model, Placeholder: "gpt-4.1-mini", A11yName: locales.ModelModel()})
 		}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: "API Key", Help: "留空表示不修改已保存的密钥。", Build: func() {
-			comp.Input(c, comp.InputProps{Value: &m.Form.APIKey, Placeholder: "sk-…", A11yName: "API Key"})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelAPIKey(), Help: locales.ModelAPIKeyHelp(), Build: func() {
+			comp.Input(c, comp.InputProps{Value: &m.Form.APIKey, Placeholder: "sk-…", A11yName: locales.ModelAPIKey()})
 		}})
+		pattern.FormField(c, pattern.FormFieldProps{
+			Label: locales.ModelDialect(),
+			Help:  locales.ModelDialectHelp(),
+			Build: func() {
+				selected := m.Form.SchemaDialect
+				comp.Select(c, comp.SelectProps[string]{
+					Selected: &selected,
+					Options: []comp.Option[string]{
+						{Value: "", Label: locales.ModelDialectDefault()},
+						{Value: "conservative", Label: locales.ModelDialectConservative()},
+					},
+					A11yName: locales.ModelDialect(),
+				})
+				if selected != m.Form.SchemaDialect {
+					m.Form.SchemaDialect = selected
+				}
+			},
+		})
 		ui.Row(c).Gap(t.Space.Px8).Children(func() {
-			pattern.FormField(c, pattern.FormFieldProps{Label: "上下文", Build: func() {
-				comp.Input(c, comp.InputProps{Value: &m.Form.ContextWindow, Placeholder: "128000", A11yName: "上下文"})
+			pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelContext(), Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.Form.ContextWindow, Placeholder: "128000", A11yName: locales.ModelContext()})
 			}})
-			pattern.FormField(c, pattern.FormFieldProps{Label: "最大输出", Build: func() {
-				comp.Input(c, comp.InputProps{Value: &m.Form.MaxOutput, Placeholder: "4096", A11yName: "最大输出"})
+			pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelMaxOutput(), Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.Form.MaxOutput, Placeholder: "4096", A11yName: locales.ModelMaxOutput()})
 			}})
-			pattern.FormField(c, pattern.FormFieldProps{Label: "温度", Build: func() {
-				comp.Input(c, comp.InputProps{Value: &m.Form.Temperature, Placeholder: "0.7", A11yName: "温度"})
+			pattern.FormField(c, pattern.FormFieldProps{Label: locales.ModelTemperature(), Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.Form.Temperature, Placeholder: "0.7", A11yName: locales.ModelTemperature()})
 			}})
 		})
 		if m.Error != "" {
 			comp.Text(c, comp.TextProps{Text: m.Error, Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 		}
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
-			if btn := comp.Button(c, comp.ButtonProps{Label: "取消", Variant: comp.Ghost}); btn.Clicked() && m.OnCancel != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelCancel(), Variant: comp.Ghost}); btn.Clicked() && m.OnCancel != nil {
 				m.OnCancel()
 			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: "保存模型", Variant: comp.Primary}); btn.Clicked() && m.OnSave != nil {
+			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelSave(), Variant: comp.Primary}); btn.Clicked() && m.OnSave != nil {
 				m.OnSave(m.Form)
 			}
 		})
@@ -182,10 +202,10 @@ func (m *Model) form(c *ui.Context) {
 }
 
 func (m *Model) rolesPage(c *ui.Context) {
-	m.page(c, "模型角色", "不同任务可以指向不同的配置档；没有指定时跟随默认模型。", nil, func() {
+	m.page(c, locales.ModelRolesTitle(), locales.ModelRolesDescription(), nil, func() {
 		t := theme.T(c)
 		options := make([]comp.Option[string], 0, len(m.Profiles)+1)
-		options = append(options, comp.Option[string]{Value: "", Label: "跟随默认"})
+		options = append(options, comp.Option[string]{Value: "", Label: locales.ModelFollowDefault()})
 		for _, profile := range m.Profiles {
 			options = append(options, comp.Option[string]{Value: profile.ID, Label: profile.Name})
 		}
@@ -194,10 +214,10 @@ func (m *Model) rolesPage(c *ui.Context) {
 			title string
 			desc  string
 		}{
-			{models.RoleMain, "默认模型", "新对话使用的模型"},
-			{models.RoleFast, "快速任务", "短问答、标题与轻量改写"},
-			{models.RoleCompact, "压缩", "上下文摘要"},
-			{models.RoleSubagent, "子任务", "子代理使用的模型"},
+			{models.RoleMain, locales.ModelRoleMain(), locales.ModelRoleMainDescription()},
+			{models.RoleFast, locales.ModelRoleFast(), locales.ModelRoleFastDescription()},
+			{models.RoleCompact, locales.ModelRoleCompact(), locales.ModelRoleCompactDescription()},
+			{models.RoleSubagent, locales.ModelRoleSubagent(), locales.ModelRoleSubagentDescription()},
 		}
 		for _, row := range rows {
 			row := row
@@ -211,7 +231,7 @@ func (m *Model) rolesPage(c *ui.Context) {
 				}
 			}})
 		}
-		comp.Text(c, comp.TextProps{Text: "角色只保存配置档 ID；密钥仍然只属于配置档。",
+		comp.Text(c, comp.TextProps{Text: locales.ModelRolesFootnote(),
 			Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 	})
 }
@@ -232,10 +252,10 @@ func (m *Model) page(c *ui.Context, title, description string, action func(), bo
 			ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
 				Padding(0, t.Space.Px24, t.Space.Px32, t.Space.Px24).Gap(t.Space.Px12).Children(func() {
 				if m.Message != "" {
-					pattern.Banner(c, pattern.BannerProps{Title: "已保存", Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
+					pattern.Banner(c, pattern.BannerProps{Title: locales.ModelSaved(), Text: m.Message, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
 				}
 				if m.Error != "" && !m.FormOpen {
-					pattern.Banner(c, pattern.BannerProps{Title: "无法继续", Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
+					pattern.Banner(c, pattern.BannerProps{Title: locales.ModelCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
 				}
 				body()
 			})
@@ -245,9 +265,9 @@ func (m *Model) page(c *ui.Context, title, description string, action func(), bo
 
 func keyState(ref string) string {
 	if ref == "" {
-		return "未保存密钥"
+		return locales.ModelKeyMissing()
 	}
-	return "密钥已保存"
+	return locales.ModelKeySaved()
 }
 
 // ParseForm converts text fields, returning a profile and any validation error.
@@ -271,5 +291,6 @@ func ParseForm(form Form) (models.Profile, error) {
 	return models.Profile{
 		ID: form.ID, Name: form.Name, Family: family, BaseURL: form.BaseURL, Model: form.Model,
 		ContextWindow: contextWindow, MaxOutput: maxOutput, Temperature: temperature,
+		Caps: models.Caps{SchemaDialect: form.SchemaDialect},
 	}, nil
 }

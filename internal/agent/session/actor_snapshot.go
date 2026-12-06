@@ -21,6 +21,7 @@ type projSnapshot struct {
 	Running  bool                       `json:"running"`
 	Boundary uint64                     `json:"boundary"`
 	Summary  string                     `json:"summary"`
+	Todos    []core.TodoItem            `json:"todos,omitempty"`
 }
 
 type toolResult struct {
@@ -35,6 +36,7 @@ func exportProjection(p *projState) json.RawMessage {
 		Base: p.base, Seqs: p.seqs, Status: p.status, Usage: p.usage,
 		Model: p.model, Mode: p.mode, Running: p.running,
 		Boundary: p.boundary, Summary: p.summary,
+		Todos:   p.todos,
 		Results: map[core.CallID]toolResult{},
 	}
 	for k, v := range p.results {
@@ -71,6 +73,7 @@ func importProjection(data json.RawMessage) (*projState, bool) {
 	p.running = s.Running
 	p.boundary = s.Boundary
 	p.summary = s.Summary
+	p.todos = s.Todos
 	for k, v := range s.Status {
 		p.status[k] = v
 	}

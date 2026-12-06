@@ -120,15 +120,15 @@ key    workbuddy（反代忽略）
 
 | 文件 | 职责 |
 | --- | --- |
-| `internal/workbuddy/client.go` | 站点常量、登录、令牌刷新、模型目录、积分、签到 |
-| `internal/workbuddy/chat.go` | 请求改写、400 恢复、SSE 修补、失败分类 |
-| `internal/workbuddy/session.go` | 单账号通道：刷新、401 重试、发送 |
-| `internal/workbuddy/proxy.go` | 本地 HTTP 端点与轮换 |
-| `internal/workbuddy/service.go` | 账号、休息、黏号、签到循环、模型注册 |
-| `internal/workbuddy/repo.go` | `plugin_state` 读写 |
-| `internal/app/workbuddy_page.go` | 设置页、模型注册到 profiles、登录动作 |
-| `internal/app/dialogs.go` | 登录与移除对话框 |
-| `internal/plugins/official.go` | 「插件」页的官方内置条目 |
+| `internal/bundled/workbuddy/client.go` | 站点常量、登录、令牌刷新、模型目录、积分、签到 |
+| `internal/bundled/workbuddy/chat.go` | 请求改写、400 恢复、SSE 修补、失败分类 |
+| `internal/bundled/workbuddy/session.go` | 单账号通道：刷新、401 重试、发送 |
+| `internal/bundled/workbuddy/proxy.go` | 本地 HTTP 端点与轮换 |
+| `internal/bundled/workbuddy/service.go` | 账号、休息、黏号、签到循环、模型注册 |
+| `internal/bundled/workbuddy/repo.go` | `workbuddy_state` 读写 |
+| `internal/bundled/workbuddy/module.go` | 模块契约：Name/Migrations/Start/Stop |
+| `internal/bundled/workbuddy/view.go` | 设置页、登录与移除对话框（只用设计令牌） |
+| `internal/app/bundled.go` | 组合根里唯一的装配点：服务、页面、模型注册 |
 
-测试：`go test ./internal/workbuddy/ ./internal/app/`。协议单测用 `httptest` 指向
-`siteAPI`，不访问真实 WorkBuddy。
+测试：`go test ./internal/bundled/workbuddy/ ./internal/app/`。协议单测用 `httptest`
+指向 `newClient(server.URL)`，不访问真实 WorkBuddy。

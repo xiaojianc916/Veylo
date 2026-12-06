@@ -201,8 +201,16 @@ type Result struct {
 
 // ChildSpec describes a sub-session a tool asks for.
 type ChildSpec struct {
-	Agent      string
-	Prompt     string
+	Agent string
+	// Parent is the session that asked for the child, for spawned/finished
+	// events and background reminders. Call is the task tool call, so parent
+	// recovery can attach the child's partial report.
+	Parent core.SessionID
+	Call   core.CallID
+	Prompt string
+	// Workspace is the parent's workspace root, which scopes the child's
+	// prompt sources and file boundaries.
+	Workspace  string
 	Tools      []ID
 	Mode       string
 	MaxSteps   int
@@ -222,10 +230,24 @@ type Spawner interface {
 	Spawn(ctx context.Context, spec ChildSpec) (Child, error)
 }
 
+// SkillLoader returns a skill's instructions by name for a workspace. The
+// catalog itself is a prompt source; this port loads the body on demand, which
+// is the progressive-disclosure half of the skill design.
+type SkillLoader interface {
+	LoadSkill(workspace, name string) (string, bool)
+}
+
 // Env is the per-call environment the pipeline passes to Plan and Run.
 type Env struct {
+	// Session is the session the call runs in.
+	Session       core.SessionID
 	Workspace     contract.WorkspaceID
 	WorkspaceRoot string
+	// MemoryDir is the user-level memory root (<data>/memory). Project memory
+	// lives under the workspace's .poietica/memory.
+	MemoryDir string
+	// Skills loads skill bodies for the skill tool; nil disables it.
+	Skills SkillLoader
 	// Interact asks the user questions from ask_user.
 	Interact core.Interactor
 	// ReadStates tracks read-before-edit and external modifications.

@@ -3,6 +3,8 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
+
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/theme"
 )
@@ -141,10 +143,10 @@ type AlertDialogProps struct {
 func AlertDialog(c *ui.Context, p AlertDialogProps) ui.Element {
 	confirm, cancel := p.Confirm, p.Cancel
 	if confirm == "" {
-		confirm = "OK"
+		confirm = locales.DsOk()
 	}
 	if cancel == "" {
-		cancel = "Cancel"
+		cancel = locales.DsCancel()
 	}
 	variant := Primary
 	if p.Danger {

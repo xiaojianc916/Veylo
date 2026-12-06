@@ -9,5 +9,9 @@
   "linux": {
     "webview": false
   },
-  "main": "./cmd/poietica"
+  "main": "./cmd/poietica",
+  "i18n": {
+    "dir": "internal/locales",
+    "source": "en"
+  }
 }

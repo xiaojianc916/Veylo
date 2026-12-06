@@ -1,0 +1,352 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"poietica/internal/agent"
+	"poietica/internal/agent/core"
+	"poietica/internal/agent/llm"
+	"poietica/internal/agent/policy"
+	"poietica/internal/agent/session"
+	"poietica/internal/agent/tool"
+	"poietica/internal/contract"
+	"poietica/internal/features/conversation"
+	"poietica/internal/features/integrations"
+	"poietica/internal/features/models"
+)
+
+// childSpawner implements tool.Spawner for one thread. The interactor is the
+// thread's own, so a child's approvals bubble to the same cards and a headless
+// parent stays headless.
+type childSpawner struct {
+	a        *App
+	interact core.Interactor
+}
+
+// Spawn opens a child session with its own model, tool set and prompt, runs
+// the first turn, and waits for it. Children cannot spawn children: the task
+// tool is removed from the child's frozen tool set.
+func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Child, error) {
+	if s.a.chatTools == nil || s.a.convDB == nil {
+		return nil, fmt.Errorf("the agent runtime is not available")
+	}
+	agentName := strings.TrimSpace(spec.Agent)
+	if agentName == "" {
+		agentName = "general-purpose"
+	}
+	def, ok := integrations.AgentDefinition{}, false
+	if s.a.integrations != nil {
+		def, ok = s.a.integrations.Agent(spec.Workspace, agentName)
+	}
+	if !ok {
+		return nil, fmt.Errorf("no subagent named %q", agentName)
+	}
+
+	provider, info, err := s.a.subagentProvider(ctx, def.Model)
+	if err != nil {
+		return nil, err
+	}
+	mode := strings.TrimSpace(spec.Mode)
+	if mode == "" {
+		mode = strings.TrimSpace(def.Mode)
+	}
+	if mode == "" && def.ReadOnly {
+		mode = "plan"
+	}
+	maxSteps := spec.MaxSteps
+	if maxSteps <= 0 {
+		maxSteps = def.MaxSteps
+	}
+	if maxSteps <= 0 {
+		maxSteps = 20
+	}
+
+	cfg := agent.Config{
+		Provider:   provider,
+		Model:      info,
+		System:     subagentSystem(def),
+		Bounds:     policy.Boundaries{WorkspaceRoot: spec.Workspace, Authorized: []string{filepath.Join(s.a.paths.Dir, "memory")}},
+		MaxSteps:   maxSteps,
+		AllowTools: toolIDs(s.a.chatTools, def.Tools),
+		DenyTools:  append(toolIDs(s.a.chatTools, def.Disallowed), "builtin/agent/task"),
+	}
+	deps := agent.Deps{
+		Log:       conversation.NewEventLog(s.a.convDB.DB),
+		Snapshots: conversation.NewSnapshots(s.a.convDB.DB),
+		Drafts:    conversation.NewDrafts(s.a.convDB.DB),
+		Tools:     s.a.chatTools,
+		Interact:  s.interact,
+		Summarize: s.a.summarizeHistory,
+		MemoryDir: filepath.Join(s.a.paths.Dir, "memory"),
+	}
+	if s.a.integrations != nil {
+		cfg.Skills = s.a.integrations
+		cfg.Source = s.a.integrations
+		deps.Skills = s.a.integrations
+	}
+	rt := agent.NewRuntime(cfg, deps)
+	actor, err := rt.Open(ctx, core.NewSessionID())
+	if err != nil {
+		return nil, err
+	}
+	if err := actor.Submit(ctx, session.TurnInput{
+		Text: spec.Prompt, Mode: mode, Workspace: spec.Workspace,
+	}); err != nil {
+		actor.Close()
+		return nil, err
+	}
+	child := &childRun{sess: actor}
+	s.recordSpawned(ctx, spec, child.Session())
+	if spec.Background {
+		// The tool call returns immediately; the wait must not inherit the
+		// turn's context, which ends as soon as the step settles.
+		go s.background(spec, child, agentName)
+		return child, nil
+	}
+	return &trackedChild{child: child, a: s.a, parent: spec.Parent}, nil
+}
+
+// trackedChild emits subagent.finished after a foreground child settles.
+type trackedChild struct {
+	child  *childRun
+	a      *App
+	parent core.SessionID
+}
+
+func (t *trackedChild) Session() core.SessionID { return t.child.Session() }
+
+func (t *trackedChild) Wait(ctx context.Context) (tool.Result, error) {
+	res, err := t.child.Wait(ctx)
+	status := "completed"
+	if err != nil {
+		status = "failed"
+	} else if res.IsError {
+		status = "failed"
+	}
+	t.a.recordSubagentFinished(context.Background(), t.parent, t.child.Session(), status)
+	return res, err
+}
+
+// background waits for a child outside the parent turn, records the finish and
+// injects the report as a reminder so the next turn sees it.
+func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName string) {
+	res, err := child.Wait(context.Background())
+	status := "completed"
+	text := resultText(res.Content)
+	if err != nil {
+		status = "failed"
+		text = err.Error()
+	} else if res.IsError {
+		status = "failed"
+	}
+	s.a.recordSubagentFinished(context.Background(), spec.Parent, child.Session(), status)
+	body := fmt.Sprintf("Background subagent %q finished (%s):\n%s", agentName, status, text)
+	if err != nil {
+		body = fmt.Sprintf("Background subagent %q failed: %v", agentName, err)
+	}
+	s.a.appendParentReminder(context.Background(), spec.Parent, body)
+}
+
+// recordSpawned writes subagent.spawned to the parent log.
+func (s childSpawner) recordSpawned(ctx context.Context, spec tool.ChildSpec, child core.SessionID) {
+	if spec.Parent == "" || s.a.conv == nil {
+		return
+	}
+	sess, err := s.a.conv.Session(ctx, contract.ThreadID(spec.Parent))
+	if err != nil {
+		s.a.logger.Warn("record subagent", "err", err)
+		return
+	}
+	payload := mustJSON(core.SubagentSpawnedData{
+		Child: child, Call: spec.Call, Agent: spec.Agent, Workspace: spec.Workspace,
+		Mode: spec.Mode, MaxSteps: spec.MaxSteps, Background: spec.Background,
+	})
+	if err := sess.Append(ctx, core.SessionEvent{Type: core.TypeSubagentSpawned, Payload: payload}); err != nil {
+		s.a.logger.Warn("record subagent", "err", err)
+	}
+}
+
+// recordSubagentFinished writes subagent.finished to the parent log.
+func (a *App) recordSubagentFinished(ctx context.Context, parent, child core.SessionID, status string) {
+	if parent == "" || a.conv == nil {
+		return
+	}
+	sess, err := a.conv.Session(ctx, contract.ThreadID(parent))
+	if err != nil {
+		a.logger.Warn("record subagent finish", "err", err)
+		return
+	}
+	payload := mustJSON(core.SubagentFinishedData{Child: child, Status: status})
+	if err := sess.Append(ctx, core.SessionEvent{Type: core.TypeSubagentFinished, Payload: payload}); err != nil {
+		a.logger.Warn("record subagent finish", "err", err)
+	}
+}
+
+// appendParentReminder injects a message.reminder into the parent session.
+func (a *App) appendParentReminder(ctx context.Context, parent core.SessionID, text string) {
+	if parent == "" || a.conv == nil {
+		return
+	}
+	sess, err := a.conv.Session(ctx, contract.ThreadID(parent))
+	if err != nil {
+		a.logger.Warn("deliver subagent report", "err", err)
+		return
+	}
+	msg := core.Message{
+		ID: string(core.NewCallID()), Role: core.RoleUser,
+		Parts: []core.Part{{Kind: core.PartText, Text: text}},
+	}
+	if err := sess.Append(ctx, core.SessionEvent{
+		Type: core.TypeMessageReminder, Payload: mustJSON(core.MessageData{Message: msg}),
+	}); err != nil {
+		a.logger.Warn("deliver subagent report", "err", err)
+	}
+}
+
+// resultText joins the text parts of a child result.
+func resultText(parts []core.Part) string {
+	var b strings.Builder
+	for _, p := range parts {
+		if p.Kind == core.PartText {
+			if b.Len() > 0 {
+				b.WriteString("\n\n")
+			}
+			b.WriteString(p.Text)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// mustJSON marshals an event payload.
+func mustJSON(v any) []byte {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return raw
+}
+
+// subagentProvider resolves the subagent role, then the model the definition
+// names, then the main role.
+func (a *App) subagentProvider(ctx context.Context, defModel string) (llm.Provider, llm.ModelInfo, error) {
+	if a.models == nil {
+		return nil, llm.ModelInfo{}, fmt.Errorf("models are not available")
+	}
+	roles := []models.Role{models.RoleSubagent}
+	if defModel != "" && models.Role(defModel).Valid() {
+		roles = append([]models.Role{models.Role(defModel)}, roles...)
+	}
+	roles = append(roles, models.RoleMain)
+	var lastErr error
+	for _, role := range roles {
+		profile, err := a.models.Resolve(ctx, role)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return a.models.Provider(ctx, profile.ID)
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no model for the subagent role")
+	}
+	return nil, llm.ModelInfo{}, lastErr
+}
+
+// subagentSystem builds the child's system prompt from its definition.
+func subagentSystem(def integrations.AgentDefinition) string {
+	system := strings.TrimSpace(def.SystemPrompt)
+	if system == "" {
+		system = "You are a delegated subagent. Complete the task and report the result."
+	}
+	if def.Description != "" {
+		system += "\n\nYour role: " + def.Description
+	}
+	return system + "\n\nYou cannot spawn another subagent and you cannot ask the user questions."
+}
+
+// toolIDs maps definition tool names to canonical IDs. A name may be the
+// model-facing name (read) or the canonical ID (builtin/fs/read); unknown
+// names are ignored, because a stale definition must not break the session.
+func toolIDs(reg *tool.Registry, names []string) []tool.ID {
+	if reg == nil || len(names) == 0 {
+		return nil
+	}
+	var out []tool.ID
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		for _, t := range reg.All() {
+			id := t.Spec().ID
+			if strings.EqualFold(string(id), name) || strings.EqualFold(tool.ModelName(id), name) {
+				out = append(out, id)
+				break
+			}
+		}
+	}
+	if len(out) == 0 && len(names) > 0 {
+		// The definition named tools but none resolved. Deny everything
+		// rather than silently granting the full registry.
+		return []tool.ID{"builtin/none/none"}
+	}
+	return out
+}
+
+// childRun waits for one child turn and turns its last assistant message into
+// the tool result the parent model sees.
+type childRun struct {
+	sess *session.Actor
+}
+
+// Session implements tool.Child.
+func (c *childRun) Session() core.SessionID { return c.sess.ID() }
+
+// Wait blocks until the child turn ends. Cancelling the parent's context
+// cancels the child and reports why.
+func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		snap := c.sess.Snapshot()
+		if !snap.Running {
+			text := lastAssistantText(snap.Messages)
+			c.sess.Close()
+			if strings.TrimSpace(text) == "" {
+				return tool.Result{}, fmt.Errorf("the subagent finished without a report")
+			}
+			return tool.TextResult(text), nil
+		}
+		select {
+		case <-ctx.Done():
+			c.sess.Cancel("subagent cancelled")
+			c.sess.Close()
+			return tool.Result{}, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+// lastAssistantText returns the text of the newest assistant message.
+func lastAssistantText(messages []core.Message) string {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != core.RoleAssistant {
+			continue
+		}
+		var b strings.Builder
+		for _, p := range messages[i].Parts {
+			if p.Kind == core.PartText {
+				b.WriteString(p.Text)
+			}
+		}
+		if strings.TrimSpace(b.String()) != "" {
+			return b.String()
+		}
+	}
+	return ""
+}

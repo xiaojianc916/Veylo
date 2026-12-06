@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 )
 
 // ChatResult is one successful or failed attempt at WorkBuddy.
@@ -29,14 +28,15 @@ type ChatResult struct {
 
 // NewSession creates a channel for an account. onUpdate persists renewed
 // tokens; it may be nil.
-func NewSession(c *client, salt, accountID string, creds Credentials, onUpdate func(Credentials)) *Session {
-	return &Session{client: c, salt: salt, accountID: accountID, creds: creds, update: onUpdate}
+func NewSession(c *client, salt, accountID string, store *extraStore, creds Credentials, onUpdate func(Credentials)) *Session {
+	return &Session{client: c, salt: salt, accountID: accountID, extras: store, creds: creds, update: onUpdate}
 }
 
 type Session struct {
 	client    *client
 	salt      string
 	accountID string
+	extras    *extraStore
 
 	mu     sync.Mutex
 	creds  Credentials
@@ -110,7 +110,7 @@ func (s *Session) Fetch(ctx context.Context, raw []byte, session string) (*ChatR
 		return nil, &Error{Message: "这个 WorkBuddy 账号没有 API Key"}
 	}
 	list := s.effortList(ctx, creds)
-	prep, err := prepareChat(raw, list, session, creds, s.salt)
+	prep, err := prepareChat(raw, list, session, creds, s.salt, s.extras)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (s *Session) sendChat(ctx context.Context, creds Credentials, prep *prepare
 		gz := gzipBody(body)
 		h.Set("Content-Encoding", "gzip")
 		h.Set("Content-Length", fmt.Sprint(len(gz)))
-		return s.client.send(ctx, http.MethodPost, siteAPI+"/v2/chat/completions", h, gz)
+		return s.client.send(ctx, http.MethodPost, s.client.baseURL+"/v2/chat/completions", h, gz)
 	}
 	res, err := post(creds, prep.raw)
 	if err != nil {
@@ -186,16 +186,16 @@ func (s *Session) recover400(ctx context.Context, creds Credentials, res *http.R
 		}
 		changed := false
 		switch {
-		case !triedSystem && refusedWords.Match(body):
+		case !triedSystem && refusedWordsPattern().Match(body):
 			triedSystem = true
 			changed = systemAsUser(prep.body)
-		case !triedTools && afterTools.Match(body):
+		case !triedTools && afterToolsPattern().Match(body):
 			triedTools = true
 			changed = replyAfterTools(prep.body)
-		case !triedExtra && badSignature.Match(body) && prep.signed > 0:
+		case !triedExtra && badSignaturePattern().Match(body) && prep.signed > 0:
 			triedExtra = true
 			changed = withoutExtraFields(prep.body)
-		case !triedSignature && badSignature.Match(body):
+		case !triedSignature && badSignaturePattern().Match(body):
 			triedSignature = true
 			changed = withoutThinking(prep.body)
 		}
@@ -209,7 +209,7 @@ func (s *Session) recover400(ctx context.Context, creds Credentials, res *http.R
 		gz := gzipBody(raw)
 		h.Set("Content-Encoding", "gzip")
 		h.Set("Content-Length", fmt.Sprint(len(gz)))
-		next, err := s.client.send(ctx, http.MethodPost, siteAPI+"/v2/chat/completions", h, gz)
+		next, err := s.client.send(ctx, http.MethodPost, s.client.baseURL+"/v2/chat/completions", h, gz)
 		if err != nil {
 			return rebuildResponse(res, body), renewed, err
 		}
@@ -262,5 +262,3 @@ func (s *Session) Checkin(ctx context.Context) (Checkin, error) {
 	}
 	return s.client.Checkin(ctx, creds, s.save)
 }
-
-func fixedClock(t time.Time) { nowMillis = func() int64 { return t.UnixMilli() } }

@@ -11,10 +11,22 @@ import (
 	"poietica/internal/ui/theme"
 )
 
+// reloadAppearance refreshes the cached appearance values.
+func (a *App) reloadAppearance() {
+	a.appearMode, a.appearContrast, a.appearFollow = "system", "system", true
+	if a.prefs != nil {
+		if m, c, f, err := a.prefs.Appearance(context.Background()); err == nil {
+			a.appearMode, a.appearContrast, a.appearFollow = m, c, f
+		}
+	}
+	a.appearLoaded = true
+}
+
 // preferencesChanged applies a setting the moment it is saved.
 func (a *App) preferencesChanged(key string) {
 	switch {
 	case strings.HasPrefix(key, "appearance."):
+		a.reloadAppearance()
 		if a.win != nil {
 			a.applyTheme()
 		}
@@ -54,6 +66,11 @@ func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
 		return true
 	}
 	if a.prefs == nil || !preferences.Handles(section) {
+		for _, page := range a.bundled {
+			if page.Page(c, section) {
+				return true
+			}
+		}
 		return false
 	}
 	if a.uiTheme != nil {

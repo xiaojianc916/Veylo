@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"poietica/internal/contract"
+	"poietica/internal/locales"
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/pattern"
@@ -64,21 +65,21 @@ func (p *Page) View(c *ui.Context) {
 		header := ui.Row(c).Padding(t.Space.Px16, t.Space.Px24).Gap(t.Space.Px8).AlignItems(ui.Center)
 		header.Children(func() {
 			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: "用量", Style: t.Text.Heading, Color: t.Color.Fg.Default})
+				comp.Text(c, comp.TextProps{Text: locales.UsageTitle(), Style: t.Text.Heading, Color: t.Color.Fg.Default})
 				comp.Text(c, comp.TextProps{
-					Text:  fmt.Sprintf("最近 %d 天的 token 用量，按结束的 Turn 记录", p.Data.Days),
+					Text:  locales.UsageSubtitle(p.Data.Days),
 					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 				})
 			})
-			refresh := comp.Button(c, comp.ButtonProps{Label: "刷新", Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
+			refresh := comp.Button(c, comp.ButtonProps{Label: locales.UsageRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
 			if refresh.Clicked() && p.OnRefresh != nil {
 				p.OnRefresh()
 			}
 		})
 		if p.Data.Calls == 0 {
 			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Chart, Title: "暂无用量",
-				Description: "在新对话里发送一条消息，Turn 结束后就会在这里与状态栏显示。",
+				Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
+				Description: locales.UsageEmptyDescription(),
 			})
 			return
 		}
@@ -86,15 +87,15 @@ func (p *Page) View(c *ui.Context) {
 			ui.Column(c).WidthPercent(100).MaxWidth(900).Margin(0, ui.Auto).
 				Padding(0, t.Space.Px24, t.Space.Px24, t.Space.Px24).Gap(t.Space.Px16).Children(func() {
 				ui.Row(c).Gap(t.Space.Px12).Wrap().Children(func() {
-					statCard(c, "输入 tokens", formatTokens(p.Data.Input))
-					statCard(c, "输出 tokens", formatTokens(p.Data.Output))
-					statCard(c, "模型调用", formatTokens(p.Data.Calls))
+					statCard(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
+					statCard(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
+					statCard(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
 					if p.Data.Cost > 0 {
-						statCard(c, "费用", fmt.Sprintf("%.2f", p.Data.Cost))
+						statCard(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
 					}
 				})
-				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "按日期"})
-				tableHeader(c, "日期", "输入", "输出", "缓存读", "次数", "费用")
+				pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByDate()})
+				tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
 				for _, day := range p.Data.Daily {
 					row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8)
 					row.Children(func() {
@@ -107,7 +108,7 @@ func (p *Page) View(c *ui.Context) {
 					})
 				}
 				if len(p.Data.Models) > 0 {
-					pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "按模型"})
+					pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.UsageByModel()})
 					for _, model := range p.Data.Models {
 						row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px4, t.Space.Px8).AlignItems(ui.Center)
 						row.Children(func() {
@@ -172,7 +173,7 @@ type StatusBadge struct {
 // View builds the badge.
 func (b *StatusBadge) View(c *ui.Context) ui.Element {
 	t := theme.T(c)
-	label := "今日 " + formatTokens(b.Tokens.InputTokens+b.Tokens.OutputTokens) + " tokens"
+	label := locales.UsageTodayBadge(formatTokens(b.Tokens.InputTokens + b.Tokens.OutputTokens))
 	btn := ui.ButtonBase(c).Height(t.Size.HitTarget).Padding(0, t.Space.Px6).
 		Radius(t.Space.Px4).Label(label)
 	btn.Children(func() {

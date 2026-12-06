@@ -3,6 +3,8 @@ package pattern
 import (
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
+
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/theme"
@@ -83,7 +85,7 @@ func Banner(c *ui.Context, p BannerProps) ui.Element {
 			p.Action()
 		}
 		if p.OnDismiss != nil {
-			btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: "Dismiss", Variant: comp.Ghost})
+			btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: locales.DsDismiss(), Variant: comp.Ghost})
 			if btn.Clicked() {
 				p.OnDismiss()
 			}

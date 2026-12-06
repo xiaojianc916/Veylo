@@ -3,6 +3,9 @@ package view_test
 import (
 	"context"
 	"encoding/json"
+	"os"
+
+	"github.com/egoist/mygo/i18n"
 	"testing"
 	"time"
 
@@ -12,6 +15,12 @@ import (
 	"poietica/internal/agent/session"
 	"poietica/internal/features/conversation/view"
 )
+
+func TestMain(m *testing.M) {
+	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
+}
 
 func approvalInteraction(t *testing.T) core.Interaction {
 	t.Helper()
@@ -25,7 +34,7 @@ func approvalInteraction(t *testing.T) core.Interaction {
 func TestHomeRendersComposer(t *testing.T) {
 	m := &view.Model{Draft: new(string), Mode: "ask"}
 	tt := ui.NewTester(m.Home, 900, 700)
-	for _, want := range []string{"开始新的对话", "Message", "Send"} {
+	for _, want := range []string{"开始新的对话", "消息", "发送"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
@@ -132,5 +141,58 @@ func TestComposerModelPicker(t *testing.T) {
 	tt.Frame()
 	if selected != "b" {
 		t.Fatalf("selected = %q", selected)
+	}
+}
+
+func TestQuestionCardAnswersWithOption(t *testing.T) {
+	draft := ""
+	payload, _ := json.Marshal(core.QuestionRequest{Question: "Ship it?", Options: []string{"yes", "no"}})
+	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionQuestion, Payload: payload}
+	m := &view.Model{Title: "T", Draft: &draft, Projection: session.Projection{Pending: []core.Interaction{in}}}
+	var got core.Response
+	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	if !tt.HasText("需要你的回答") || !tt.HasText("Ship it?") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	if err := tt.Click("yes"); err != nil {
+		t.Fatalf("Click: %v", err)
+	}
+	tt.Advance(2 * time.Second)
+	tt.Frame()
+	var answer core.QuestionResponse
+	if err := json.Unmarshal(got.Data, &answer); err != nil || answer.Answer != "yes" {
+		t.Fatalf("answer = %+v, %v", answer, err)
+	}
+}
+
+func TestPlanReviewCardApproves(t *testing.T) {
+	draft := ""
+	payload, _ := json.Marshal(core.PlanReviewRequest{Plan: "1. read\n2. write"})
+	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionPlanReview, Payload: payload}
+	m := &view.Model{Title: "T", Draft: &draft, Projection: session.Projection{Pending: []core.Interaction{in}}}
+	var got core.Response
+	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	if !tt.HasText("批准计划") || !tt.HasText("1. read") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	if err := tt.Click("批准计划"); err != nil {
+		t.Fatalf("Click: %v", err)
+	}
+	tt.Advance(2 * time.Second)
+	tt.Frame()
+	var answer core.PlanReviewResponse
+	if err := json.Unmarshal(got.Data, &answer); err != nil || !answer.Approved {
+		t.Fatalf("answer = %+v, %v", answer, err)
+	}
+}
+
+func TestNoticeBannerIsNonFatal(t *testing.T) {
+	draft := ""
+	m := &view.Model{Title: "T", Draft: &draft, Notice: "tool shell is unavailable for model x"}
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	if !tt.HasText("部分工具不可用") || !tt.HasText("tool shell is unavailable for model x") {
+		t.Fatalf("texts = %q", tt.Texts())
 	}
 }

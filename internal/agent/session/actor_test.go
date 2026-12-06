@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -343,5 +344,59 @@ func TestEverySubscriberGetsAWakeup(t *testing.T) {
 		if len(batch.Events) != 1 || batch.Events[0].Type != core.TypeMessageUser {
 			t.Fatalf("%s batch = %+v", name, batch)
 		}
+	}
+}
+
+func TestRecoveryAttachesSubagentPartialReport(t *testing.T) {
+	mem := agentstore.NewMemory()
+	ctx := context.Background()
+	parent := core.NewSessionID()
+	child := core.NewSessionID()
+	turn := core.NewTurnID()
+	call := core.ToolCall{ID: core.NewCallID(), Name: "task", Args: json.RawMessage(`{"agent":"Explore","prompt":"x"}`)}
+	seed := []core.SessionEvent{
+		{Type: core.TypeTurnStarted, Turn: turn},
+		{Type: core.TypeMessageAssistant, Turn: turn, Payload: must(core.MessageData{Message: core.Message{Role: core.RoleAssistant, Parts: []core.Part{
+			{Kind: core.PartToolCall, Call: &call},
+		}}})},
+		{Type: core.TypeToolDecided, Turn: turn, Payload: must(core.ToolDecidedData{Call: call.ID, Name: "task", Decision: "allow"})},
+		{Type: core.TypeToolStarted, Turn: turn, Payload: must(core.ToolStartedData{Call: call.ID, Name: "task"})},
+		{Type: core.TypeSubagentSpawned, Payload: must(core.SubagentSpawnedData{Child: child, Call: call.ID, Agent: "Explore"})},
+	}
+	if err := mem.Append(ctx, parent, seed); err != nil {
+		t.Fatal(err)
+	}
+	// The child got as far as one assistant message before the crash.
+	if err := mem.Append(ctx, child, []core.SessionEvent{
+		{Type: core.TypeTurnStarted, Turn: "child-turn"},
+		{Type: core.TypeMessageAssistant, Turn: "child-turn", Payload: must(core.MessageData{Message: core.Message{
+			Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartText, Text: "found it in a.go:10"}},
+		}})},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := NewActor(ctx, ActorDeps{Log: mem}, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer actor.Close()
+	events, _ := mem.Read(ctx, parent, 0, 0)
+	found := false
+	for _, e := range events {
+		if e.Type != core.TypeToolFinished {
+			continue
+		}
+		var data core.ToolFinishedData
+		_ = json.Unmarshal(e.Payload, &data)
+		if data.Call != call.ID || data.Result == nil {
+			continue
+		}
+		text := data.Result.Message.Parts[0].Text
+		if strings.Contains(text, "Partial report") && strings.Contains(text, "a.go:10") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("events = %+v", events)
 	}
 }

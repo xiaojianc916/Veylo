@@ -307,7 +307,10 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return hasPrefix(imp, m+"/internal/kit"), "contract-purity"
 
 	case "locales":
-		return imp == "github.com/egoist/mygo/i18n", "locales-purity"
+		// The generated catalog imports mygo's own translated control
+		// strings, which is the one dependency the plan allows besides i18n.
+		return imp == "github.com/egoist/mygo/i18n" ||
+			strings.HasPrefix(imp, "github.com/egoist/mygo/locales/"), "locales-purity"
 
 	case "agent":
 		if imp == m+"/internal/agent" {

@@ -3,6 +3,8 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
+	"poietica/internal/locales"
+
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/theme"
 	"poietica/internal/ui/token"
@@ -184,7 +186,7 @@ func Chip(c *ui.Context, p ChipProps) ui.Element {
 		}
 		styleText(ui.Text(c, p.Label), t.Text.Caption)
 		if p.OnRemove != nil {
-			btn := IconButton(c, IconButtonProps{Icon: icon.Close, Size: SizeSM, A11yName: "Remove"})
+			btn := IconButton(c, IconButtonProps{Icon: icon.Close, Size: SizeSM, A11yName: locales.DsRemove()})
 			if btn.Clicked() {
 				p.OnRemove()
 			}

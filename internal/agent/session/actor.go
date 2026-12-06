@@ -46,6 +46,10 @@ type ActorDeps struct {
 	Drafts    agentstore.DraftStore
 	Clock     clock.Clock
 	Runner    Runner
+	// Model is the default model name; Toolset is the frozen tool-set digest.
+	// Both are recorded in turn.started.
+	Model   string
+	Toolset string
 }
 
 // Actor owns one session: its log, projections, subscribers and live state.
@@ -277,6 +281,9 @@ func (a *Actor) Submit(ctx context.Context, in TurnInput) error {
 // startTurn appends the user message and turn.started, then runs the turn.
 func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	model, mode := a.modelAndMode()
+	if model == "" {
+		model = a.deps.Model
+	}
 	if in.Model != "" {
 		model = in.Model
 	}
@@ -291,7 +298,9 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	}
 	if err := a.Append(ctx,
 		core.SessionEvent{Type: core.TypeMessageUser, Turn: turn, Payload: must(core.MessageData{Message: msg})},
-		core.SessionEvent{Type: core.TypeTurnStarted, Turn: turn, Payload: must(core.TurnStartedData{Model: model, Mode: mode})},
+		core.SessionEvent{Type: core.TypeTurnStarted, Turn: turn, Payload: must(core.TurnStartedData{
+			Model: model, Mode: mode, Toolset: a.deps.Toolset,
+		})},
 	); err != nil {
 		return err
 	}

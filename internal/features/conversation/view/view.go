@@ -15,6 +15,7 @@ import (
 	"poietica/internal/agent/core"
 	"poietica/internal/agent/session"
 	"poietica/internal/contract"
+	"poietica/internal/locales"
 	"poietica/internal/ui/comp"
 	"poietica/internal/ui/icon"
 	"poietica/internal/ui/pattern"
@@ -51,6 +52,9 @@ type Model struct {
 	OnModelSelect func(id string)
 	// Error is shown above the composer.
 	Error string
+	// Notice reports a non-fatal compatibility issue, such as a tool the
+	// current model cannot express.
+	Notice string
 	// Empty is shown when the thread has no messages.
 	Empty string
 
@@ -65,13 +69,16 @@ func (m *Model) Home(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 		ui.Column(c).Width(720).Gap(t.Space.Px16).Children(func() {
-			comp.Text(c, comp.TextProps{Text: "开始新的对话", Style: t.Text.Heading, Color: t.Color.Fg.Default})
+			comp.Text(c, comp.TextProps{Text: locales.ConvHomeTitle(), Style: t.Text.Heading, Color: t.Color.Fg.Default})
 			comp.Text(c, comp.TextProps{
-				Text:  "这个对话由新的 Agent 运行时处理：Plan 先于执行、结构化权限、可回滚的文件修改。",
+				Text:  locales.ConvHomeSubtitle(),
 				Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 			})
 			if m.Error != "" {
-				pattern.Banner(c, pattern.BannerProps{Title: "无法开始", Text: m.Error, Tone: comp.RoleDanger})
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotStart(), Text: m.Error, Tone: comp.RoleDanger})
+			}
+			if m.Notice != "" {
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
 			}
 			m.composer(c, true)
 		})
@@ -83,18 +90,23 @@ func (m *Model) Conversation(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Children(func() {
 		m.header(c)
+		if m.Notice != "" {
+			ui.Row(c).Padding(t.Space.Px8, t.Space.Px16).Children(func() {
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
+			})
+		}
 		m.pendingInteractions(c)
 		if m.Empty != "" && len(m.Projection.Messages) == 0 && !m.Busy {
 			pattern.EmptyState(c, pattern.EmptyStateProps{
 				Icon: icon.Message, Title: m.Empty,
-				Description: "在下面输入消息开始。",
+				Description: locales.ConvTypeToStart(),
 			})
 		} else {
 			m.timeline(c)
 		}
 		if m.Error != "" {
 			ui.Row(c).Padding(t.Space.Px8, t.Space.Px16).Children(func() {
-				pattern.Banner(c, pattern.BannerProps{Title: "无法继续", Text: m.Error, Tone: comp.RoleDanger})
+				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: m.Error, Tone: comp.RoleDanger})
 			})
 		}
 		m.composer(c, false)
@@ -115,7 +127,7 @@ func (m *Model) header(c *ui.Context) {
 			comp.Badge(c, comp.BadgeProps{Label: m.Mode, Tone: comp.RoleAccent})
 		}
 		if m.Busy {
-			stop := comp.Button(c, comp.ButtonProps{Label: "停止", Icon: icon.Stop, Variant: comp.Secondary, Size: comp.SizeSM})
+			stop := comp.Button(c, comp.ButtonProps{Label: locales.ConvStop(), Icon: icon.Stop, Variant: comp.Secondary, Size: comp.SizeSM})
 			if stop.Clicked() && m.OnStop != nil {
 				m.OnStop()
 			}
@@ -138,8 +150,8 @@ func (m *Model) composer(c *ui.Context, large bool) {
 		Border(t.Border.Default, t.Color.Border.Default)
 	card.Children(func() {
 		area := comp.TextArea(c, comp.TextAreaProps{
-			Value: m.Draft, Placeholder: "给 Agent 发消息…", MinHeight: minHeight,
-			A11yName: "Message",
+			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(), MinHeight: minHeight,
+			A11yName: locales.ConvComposerLabel(),
 		})
 		_ = area
 		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
@@ -147,7 +159,7 @@ func (m *Model) composer(c *ui.Context, large bool) {
 			ui.Spacer(c)
 			m.modelPicker(c)
 			send := comp.IconButton(c, comp.IconButtonProps{
-				Icon: icon.Send, Variant: comp.Primary, A11yName: "Send", Disabled: m.Busy,
+				Icon: icon.Send, Variant: comp.Primary, A11yName: locales.ConvSend(), Disabled: m.Busy,
 			})
 			if send.Clicked() {
 				m.send(c)
@@ -160,13 +172,13 @@ func (m *Model) composer(c *ui.Context, large bool) {
 func (m *Model) modelPicker(c *ui.Context) {
 	t := theme.T(c)
 	if len(m.Models) == 0 {
-		comp.Text(c, comp.TextProps{Text: "未配置模型", Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+		comp.Text(c, comp.TextProps{Text: locales.ConvModelMissing(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 		return
 	}
 	if m.ModelMenuOpen == nil {
 		return
 	}
-	activeName := "选择模型"
+	activeName := locales.ConvChooseModel()
 	for _, option := range m.Models {
 		if option.Active {
 			activeName = option.Name
@@ -217,7 +229,7 @@ func (m *Model) timeline(c *ui.Context) {
 			m.blockRow(row.Context, blocks[row.Index])
 		})
 	if !m.List.AtEnd() {
-		comp.Button(c, comp.ButtonProps{Label: "跳到最新", Variant: comp.Ghost, Size: comp.SizeSM}).OnClick(func() {
+		comp.Button(c, comp.ButtonProps{Label: locales.ConvJumpToLatest(), Variant: comp.Ghost, Size: comp.SizeSM}).OnClick(func() {
 			m.List.ScrollToEnd()
 		})
 	}
@@ -325,7 +337,7 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 			})
 		})
 	case "reasoning":
-		comp.Text(c, comp.TextProps{Text: "思考过程", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		comp.Text(c, comp.TextProps{
 			Text: b.text, Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 6,
 		})
@@ -349,9 +361,9 @@ func (m *Model) toolCard(c *ui.Context, b block) {
 			case b.toolResult == nil:
 				comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconSM})
 			case b.toolResult.IsError:
-				comp.Badge(c, comp.BadgeProps{Label: "失败", Tone: comp.RoleDanger})
+				comp.Badge(c, comp.BadgeProps{Label: locales.ConvFailed(), Tone: comp.RoleDanger})
 			default:
-				comp.Badge(c, comp.BadgeProps{Label: "完成", Tone: comp.RoleSuccess})
+				comp.Badge(c, comp.BadgeProps{Label: locales.ConvDone(), Tone: comp.RoleSuccess})
 			}
 			comp.Icon(c, comp.IconProps{Name: icon.Chevron, Size: t.Size.IconSM})
 		})
@@ -396,19 +408,59 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 		head := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
 		head.Children(func() {
 			comp.Icon(c, comp.IconProps{Name: icon.ShieldAlert, Size: t.Size.IconSM, Color: t.Color.Warning.Solid})
-			title := "需要你的确认"
+			title := locales.ConvNeedsConfirmation()
 			if in.Kind != core.InteractionApproval {
-				title = "需要你的回答"
+				title = locales.ConvNeedsAnswer()
 			}
 			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
 		})
+		switch in.Kind {
+		case core.InteractionQuestion:
+			var req core.QuestionRequest
+			if err := json.Unmarshal(in.Payload, &req); err != nil {
+				comp.Text(c, comp.TextProps{Text: locales.ConvBadQuestion(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+				return
+			}
+			comp.Text(c, comp.TextProps{Text: req.Question, Style: t.Text.Body, Color: t.Color.Fg.Default})
+			ui.Row(c).Gap(t.Space.Px6).Children(func() {
+				for _, option := range req.Options {
+					answer := option
+					b := comp.Button(c, comp.ButtonProps{Label: answer, Variant: comp.Secondary, Size: comp.SizeSM})
+					if b.Clicked() && onRespond != nil {
+						raw, _ := json.Marshal(core.QuestionResponse{Answer: answer})
+						onRespond(in.ID, core.Response{Answered: true, Data: raw})
+					}
+				}
+			})
+			return
+		case core.InteractionPlanReview:
+			var req core.PlanReviewRequest
+			if err := json.Unmarshal(in.Payload, &req); err != nil {
+				comp.Text(c, comp.TextProps{Text: locales.ConvBadPlan(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+				return
+			}
+			comp.Text(c, comp.TextProps{Text: req.Plan, Style: t.Text.Body, Color: t.Color.Fg.Default})
+			ui.Row(c).Gap(t.Space.Px6).Children(func() {
+				deny := comp.Button(c, comp.ButtonProps{Label: locales.ConvReject(), Variant: comp.Secondary, Size: comp.SizeSM})
+				if deny.Clicked() && onRespond != nil {
+					raw, _ := json.Marshal(core.PlanReviewResponse{Approved: false})
+					onRespond(in.ID, core.Response{Answered: true, Data: raw})
+				}
+				allow := comp.Button(c, comp.ButtonProps{Label: locales.ConvApprovePlan(), Variant: comp.Primary, Size: comp.SizeSM})
+				if allow.Clicked() && onRespond != nil {
+					raw, _ := json.Marshal(core.PlanReviewResponse{Approved: true})
+					onRespond(in.ID, core.Response{Answered: true, Data: raw})
+				}
+			})
+			return
+		}
 		if in.Kind != core.InteractionApproval {
 			comp.Text(c, comp.TextProps{Text: string(in.Payload), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 			return
 		}
 		var req core.ApprovalRequest
 		if err := json.Unmarshal(in.Payload, &req); err != nil {
-			comp.Text(c, comp.TextProps{Text: "审批内容无法解析。", Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+			comp.Text(c, comp.TextProps{Text: locales.ConvBadApproval(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 			return
 		}
 		for _, item := range req.Items {
@@ -421,11 +473,11 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 			})
 		}
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
-			deny := comp.Button(c, comp.ButtonProps{Label: "全部拒绝", Variant: comp.Secondary, Size: comp.SizeSM})
+			deny := comp.Button(c, comp.ButtonProps{Label: locales.ConvRejectAll(), Variant: comp.Secondary, Size: comp.SizeSM})
 			if deny.Clicked() && onRespond != nil {
 				onRespond(in.ID, approvalResponse(req, false))
 			}
-			allow := comp.Button(c, comp.ButtonProps{Label: "全部允许", Variant: comp.Primary, Size: comp.SizeSM})
+			allow := comp.Button(c, comp.ButtonProps{Label: locales.ConvAllowAll(), Variant: comp.Primary, Size: comp.SizeSM})
 			if allow.Clicked() && onRespond != nil {
 				onRespond(in.ID, approvalResponse(req, true))
 			}

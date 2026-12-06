@@ -236,6 +236,7 @@ func TestAppearancePreferenceDrivesTheTheme(t *testing.T) {
 	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyTheme, "dark"); err != nil {
 		t.Fatalf("SetUser: %v", err)
 	}
+	a.reloadAppearance()
 	mode, _, follow := a.appearancePrefs()
 	if mode != "dark" || !follow {
 		t.Fatalf("appearance = %q, %v", mode, follow)

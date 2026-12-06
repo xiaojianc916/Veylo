@@ -26,10 +26,9 @@ import (
 
 // The China build. WorkBuddy AI (www.workbuddy.ai) is not proxied: the
 // product only signs in to copilot.tencent.com.
-// siteAPI is a var so tests can point the client at a local server.
-var siteAPI = "https://copilot.tencent.com"
-
 const (
+	defaultSiteAPI = "https://copilot.tencent.com"
+
 	siteName    = "WorkBuddy"
 	siteAuthID  = "workbuddy-desktop"
 	siteApp     = "5.9.3"
@@ -55,27 +54,31 @@ type modelSpec struct {
 	efforts  []string
 }
 
-var staticSpecs = []modelSpec{
-	{"auto", "Auto", 168000, nil},
-	{"hy4-preview-f", "Hy4 preview", 1000000, []string{"high"}},
-	{"hy3", "Hy3", 192000, []string{"low", "high"}},
-	{"hy3-x", "Hy3-X", 192000, []string{"low", "high"}},
-	{"deepseek-v4.1-flash", "Deepseek-V4.1-Flash", 1000000, []string{"none", "low", "high", "max"}},
-	{"glm-5.3", "GLM-5.3", 1000000, []string{"low", "high", "max"}},
-	{"glm-5.3-flash", "GLM-5.3-Flash", 1000000, []string{"low", "high", "max"}},
-	{"glm-5.2", "GLM-5.2", 1000000, []string{"high", "xhigh"}},
-	{"glm-5.1", "GLM-5.1", 200000, nil},
-	{"glm-5v-turbo", "GLM-5v-Turbo", 200000, nil},
-	{"minimax-m3", "MiniMax-M3", 512000, nil},
-	{"kimi-k3-1", "Kimi-K3", 1000000, []string{"low", "high", "xhigh"}},
-	{"kimi-k2.7", "Kimi-K2.7-Code", 256000, nil},
-	{"kimi-k2.6", "Kimi-K2.6", 256000, nil},
-	{"deepseek-v4-pro", "Deepseek-V4-Pro", 1000000, []string{"none", "high", "xhigh"}},
+// modelSpecs is the China build's own catalogue. It is built per call so the
+// package keeps no mutable state.
+func modelSpecs() []modelSpec {
+	return []modelSpec{
+		{"auto", "Auto", 168000, nil},
+		{"hy4-preview-f", "Hy4 preview", 1000000, []string{"high"}},
+		{"hy3", "Hy3", 192000, []string{"low", "high"}},
+		{"hy3-x", "Hy3-X", 192000, []string{"low", "high"}},
+		{"deepseek-v4.1-flash", "Deepseek-V4.1-Flash", 1000000, []string{"none", "low", "high", "max"}},
+		{"glm-5.3", "GLM-5.3", 1000000, []string{"low", "high", "max"}},
+		{"glm-5.3-flash", "GLM-5.3-Flash", 1000000, []string{"low", "high", "max"}},
+		{"glm-5.2", "GLM-5.2", 1000000, []string{"high", "xhigh"}},
+		{"glm-5.1", "GLM-5.1", 200000, nil},
+		{"glm-5v-turbo", "GLM-5v-Turbo", 200000, nil},
+		{"minimax-m3", "MiniMax-M3", 512000, nil},
+		{"kimi-k3-1", "Kimi-K3", 1000000, []string{"low", "high", "xhigh"}},
+		{"kimi-k2.7", "Kimi-K2.7-Code", 256000, nil},
+		{"kimi-k2.6", "Kimi-K2.6", 256000, nil},
+		{"deepseek-v4-pro", "Deepseek-V4-Pro", 1000000, []string{"none", "high", "xhigh"}},
+	}
 }
 
 func staticModels() []Model {
-	out := make([]Model, 0, len(staticSpecs))
-	for _, spec := range staticSpecs {
+	out := make([]Model, 0, len(modelSpecs()))
+	for _, spec := range modelSpecs() {
 		out = append(out, Model{
 			ID: spec.id, Name: spec.name, ContextWindow: spec.context,
 			Reasoning: len(spec.efforts) > 0, Vision: spec.id != "auto",
@@ -105,18 +108,26 @@ func wbErr(message string, code, status int) *Error {
 // connection never got an answer. Domestic hosts are faster direct and some
 // proxy exits reset connections.
 type client struct {
-	direct *http.Client
-	env    *http.Client
+	baseURL string
+	direct  *http.Client
+	env     *http.Client
 }
 
-func newClient() *client {
+// newClient builds the HTTP seam. A caller may point it at a local server;
+// production always uses defaultSiteAPI.
+func newClient(baseURL ...string) *client {
+	base := defaultSiteAPI
+	if len(baseURL) > 0 && baseURL[0] != "" {
+		base = baseURL[0]
+	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	envTransport := http.DefaultTransport.(*http.Transport).Clone()
 	envTransport.Proxy = http.ProxyFromEnvironment
 	return &client{
-		direct: &http.Client{Transport: transport},
-		env:    &http.Client{Transport: envTransport},
+		baseURL: base,
+		direct:  &http.Client{Transport: transport},
+		env:     &http.Client{Transport: envTransport},
 	}
 }
 
@@ -230,7 +241,7 @@ func (c *client) call(ctx context.Context, method, path string, headers map[stri
 	}
 	timeout, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	res, err := c.send(timeout, method, siteAPI+path, h, raw)
+	res, err := c.send(timeout, method, c.baseURL+path, h, raw)
 	if err != nil {
 		return err
 	}
@@ -671,7 +682,7 @@ func (c *client) liveModels(ctx context.Context, creds Credentials) ([]Model, er
 	h.Set("Accept", "application/json")
 	timeout, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	res, err := c.send(timeout, http.MethodGet, siteAPI+"/v3/config", h, nil)
+	res, err := c.send(timeout, http.MethodGet, c.baseURL+"/v3/config", h, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -827,7 +838,7 @@ func (c *client) meterAsked(ctx context.Context, creds Credentials, path string,
 	}
 	timeout, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	res, err := c.send(timeout, http.MethodPost, siteAPI+path, h, raw)
+	res, err := c.send(timeout, http.MethodPost, c.baseURL+path, h, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -904,34 +915,33 @@ func hasCapacity(v any) bool {
 	return true
 }
 
-var planCodes = map[string]bool{
-	"TCACA_code_002_AkiJS3ZHF5": true,
-	"TCACA_code_005_maRGyrHhw1": true,
-	"TCACA_code_003_FAnt7lcmRT": true,
-	"TCACA_code_023_4xbGhMrE6q": true,
-	"TCACA_code_026_BaESVICNoi": true,
-	"TCACA_code_027_0FCGVA6vSa": true,
-	"TCACA_code_009_0XmEQc2xOf": true,
-	"TCACA_code_038_OhvqZtiPKr": true,
-	"TCACA_code_036_lupO5WgNdG": true,
-	"TCACA_code_008_cfWoLwvjU4": true,
+func isPlanCode(code string) bool {
+	switch code {
+	case "TCACA_code_002_AkiJS3ZHF5", "TCACA_code_005_maRGyrHhw1", "TCACA_code_003_FAnt7lcmRT", "TCACA_code_023_4xbGhMrE6q", "TCACA_code_026_BaESVICNoi", "TCACA_code_027_0FCGVA6vSa", "TCACA_code_009_0XmEQc2xOf", "TCACA_code_038_OhvqZtiPKr", "TCACA_code_036_lupO5WgNdG", "TCACA_code_008_cfWoLwvjU4":
+		return true
+	}
+	return false
 }
 
-var paidCodes = []string{
-	"TCACA_code_002_AkiJS3ZHF5", "TCACA_code_005_maRGyrHhw1",
-	"TCACA_code_003_FAnt7lcmRT", "TCACA_code_023_4xbGhMrE6q",
-	"TCACA_code_026_BaESVICNoi", "TCACA_code_027_0FCGVA6vSa",
-	"TCACA_code_009_0XmEQc2xOf", "TCACA_code_038_OhvqZtiPKr",
-	"TCACA_code_036_lupO5WgNdG",
+func paidPackageCodes() []string {
+	return []string{
+		"TCACA_code_002_AkiJS3ZHF5", "TCACA_code_005_maRGyrHhw1",
+		"TCACA_code_003_FAnt7lcmRT", "TCACA_code_023_4xbGhMrE6q",
+		"TCACA_code_026_BaESVICNoi", "TCACA_code_027_0FCGVA6vSa",
+		"TCACA_code_009_0XmEQc2xOf", "TCACA_code_038_OhvqZtiPKr",
+		"TCACA_code_036_lupO5WgNdG",
+	}
 }
 
-var freeCodes = []string{
-	"TCACA_code_001_PqouKr6QWV", "TCACA_code_008_cfWoLwvjU4",
-	"TCACA_code_035_ArVxJcGDsm", "TCACA_code_006_DbXS0lrypC",
-	"TCACA_code_039_KRcQj7wUat", "TCACA_code_040_mi9rCYg46x",
-	"TCACA_code_007_nzdH5h4Nl0", "TCACA_code_028_NtpWi0jzXs",
-	"TCACA_code_037_WxOD3MpI2o", "TCACA_code_029_6wCGEWquYy",
-	"TCACA_code_030_BjSt89qTvr",
+func freePackageCodes() []string {
+	return []string{
+		"TCACA_code_001_PqouKr6QWV", "TCACA_code_008_cfWoLwvjU4",
+		"TCACA_code_035_ArVxJcGDsm", "TCACA_code_006_DbXS0lrypC",
+		"TCACA_code_039_KRcQj7wUat", "TCACA_code_040_mi9rCYg46x",
+		"TCACA_code_007_nzdH5h4Nl0", "TCACA_code_028_NtpWi0jzXs",
+		"TCACA_code_037_WxOD3MpI2o", "TCACA_code_029_6wCGEWquYy",
+		"TCACA_code_030_BjSt89qTvr",
+	}
 }
 
 const dailyCode = "TCACA_code_001_PqouKr6QWV"
@@ -1004,7 +1014,7 @@ func usageOf(sum map[string]any, plan string) Usage {
 				continue
 			}
 			kind := &extra
-			if code == sub || planCodes[code] {
+			if code == sub || isPlanCode(code) {
 				kind = &mine
 			}
 			kind.total += num(p["CycleTotalCapacity"])
@@ -1093,9 +1103,9 @@ func (c *client) packagesOf(ctx context.Context, creds Credentials, now int64) [
 		body map[string]any
 	}
 	queries := []query{
-		{"/billing/meter/get-user-resource-paid-packages", map[string]any{"PackageCodes": paidCodes, "NeedRenewInfo": true}},
+		{"/billing/meter/get-user-resource-paid-packages", map[string]any{"PackageCodes": paidPackageCodes(), "NeedRenewInfo": true}},
 		{"/billing/meter/get-user-resource-free-packages", map[string]any{
-			"PackageCodes":         freeCodes,
+			"PackageCodes":         freePackageCodes(),
 			"SlicePeriodStartTime": day + " 00:00:00",
 			"SlicePeriodEndTime":   day + " 23:59:59",
 		}},
@@ -1237,7 +1247,7 @@ func (c *client) enrichUsage(ctx context.Context, creds Credentials, out *Usage,
 	}
 	if extra != nil && total != nil {
 		ofPlan := func(code string) bool {
-			return code == rowString(sum["SubscriptionPackageCode"]) || planCodes[code]
+			return code == rowString(sum["SubscriptionPackageCode"]) || isPlanCode(code)
 		}
 		if at, amount, ok := runsOutOf(sum, packages, now, ofPlan); ok {
 			credits.RunsOutAt, credits.RunsOut = stringPtr(isoMillis(at)), floatPtr(amount)

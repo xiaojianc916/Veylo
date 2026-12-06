@@ -208,8 +208,9 @@ type SignIn struct {
 // ModelList is the account's live catalogue, or the static fallback.
 type ModelList []Model
 
-// nowMillis is the clock seam tests override.
-var nowMillis = func() int64 { return time.Now().UnixMilli() }
+// nowMillis is the wall clock in milliseconds. Tests that need a fixed time
+// inject one through Service.Deps.Now instead of replacing this function.
+func nowMillis() int64 { return time.Now().UnixMilli() }
 
 func stringPtr(s string) *string {
 	if s == "" {

@@ -38,7 +38,8 @@ const (
 	usedSpent = 98
 )
 
-var beijing = time.FixedZone("CST", 8*3600)
+// beijingZone is the product's reporting timezone (UTC+8, no DST).
+func beijingZone() *time.Location { return time.FixedZone("CST", 8*3600) }
 
 // Deps wires a service to its host.
 type Deps struct {
@@ -60,6 +61,7 @@ type Service struct {
 	repo   *repo
 	client *client
 	salt   string
+	extras *extraStore
 	log    *slog.Logger
 
 	mu              sync.Mutex
@@ -112,8 +114,9 @@ func New(deps Deps) *Service {
 		deps.Now = nowMillis
 	}
 	r := &repo{db: deps.DB}
+	salt := randomHex(16)
 	s := &Service{
-		deps: deps, repo: r, client: newClient(), salt: randomHex(16), log: deps.Logger,
+		deps: deps, repo: r, client: newClient(), salt: salt, extras: newExtraStore(salt), log: deps.Logger,
 		accounts:       r.accounts(),
 		enabled:        r.setting(keyEnabled) != "0",
 		auto:           r.setting(keyAuto) != "0",
@@ -420,7 +423,7 @@ func (s *Service) sessionFor(rec Account) *Session {
 		return sess
 	}
 	id := rec.ID
-	sess := NewSession(s.client, s.salt, id, rec.Credentials(), func(c Credentials) {
+	sess := NewSession(s.client, s.salt, id, s.extras, rec.Credentials(), func(c Credentials) {
 		s.updateAuth(id, c)
 		s.changed()
 	})
@@ -735,6 +738,8 @@ func (s *Service) startServer() error {
 	s.mu.Unlock()
 	p, err := StartProxy(ProxyOptions{
 		Secret:            randomHex(24),
+		Upstream:          s.client.baseURL,
+		Extras:            s.extras,
 		Accounts:          s.proxyAccounts,
 		Models:            s.chatModels,
 		OnAccountFailure:  s.noteAccountFailure,
@@ -1245,11 +1250,11 @@ func (s *Service) checkinRecord(rec Account, manual bool) (Checkin, error) {
 }
 
 func localDay(at int64) string {
-	return time.UnixMilli(at).In(beijing).Format("2006-01-02")
+	return time.UnixMilli(at).In(beijingZone()).Format("2006-01-02")
 }
 
 func beijingHour(at int64) int {
-	return time.UnixMilli(at).In(beijing).Hour()
+	return time.UnixMilli(at).In(beijingZone()).Hour()
 }
 
 func checkinNextTryAt(outcome CheckinOutcome, at int64) int64 {
