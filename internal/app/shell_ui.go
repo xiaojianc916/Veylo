@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/comp"
+	iconset "veylo/internal/ui/icon"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench/shell"
 )
@@ -43,7 +44,7 @@ func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, on
 	}
 	b.Children(func() {
 		if iconName != "" {
-			ui.Icon(c, icon(iconName)).FontSize(t.Size.IconMD).TextColor(textColor)
+			ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(textColor)
 		}
 		ui.Text(c, label).FontSize(t.Text.Body.Size).TextColor(textColor)
 	})
@@ -66,7 +67,7 @@ func shellIconButton(c *ui.Context, iconName, label string, size float32, active
 		color = t.Color.Fg.Default
 	}
 	b.Children(func() {
-		ui.Icon(c, icon(iconName)).FontSize(t.Size.IconMD).TextColor(color)
+		ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(color)
 	})
 	if onClick != nil {
 		b.OnClick(onClick)
@@ -114,7 +115,7 @@ func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick fun
 		color = t.Color.Fg.Default
 	}
 	b.Children(func() {
-		ui.Icon(c, icon(iconName)).FontSize(t.Size.IconMD).TextColor(color)
+		ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(color)
 		ui.Text(c, label).FontSize(t.Text.Label.Size).FontWeight(t.Text.Label.Weight).
 			TextColor(color).Grow(1).SingleLine()
 	})

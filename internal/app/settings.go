@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
+	iconset "veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench/shell"
@@ -28,7 +29,7 @@ func (a *App) settingsSidebar(c *ui.Context) {
 				back.Background(t.Color.State.SelectedInactive)
 			}
 			back.Children(func() {
-				ui.Icon(c, icon("arrow")).FontSize(t.Size.IconMD).TextColor(t.Color.Fg.Muted)
+				ui.Icon(c, iconset.SVG(iconset.Arrow)).FontSize(t.Size.IconMD).TextColor(t.Color.Fg.Muted)
 				ui.Text(c, locales.WbBack()).FontSize(t.Text.Label.Size).TextColor(t.Color.Fg.Muted).Grow(1)
 			})
 			back.OnClick(func() { a.router.Push("/") })

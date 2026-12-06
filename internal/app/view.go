@@ -77,7 +77,7 @@ func (a *App) windowButton(c *ui.Context, iconName, label string, closeButton bo
 		b.Background(t.Color.State.Hover)
 	}
 	b.Children(func() {
-		ui.Icon(c, icon(iconName)).FontSize(12).TextColor(color)
+		ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(12).TextColor(color)
 	})
 	b.OnClick(onClick)
 }
