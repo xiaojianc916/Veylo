@@ -5,7 +5,7 @@ There is no React tree, no DOM, no CSS cascade: `internal/app` is a set of view
 functions, `internal/app/design.go` holds the design tokens, and MyGo paints the
 result with the platform's text and GPU renderer.
 
-This document is the map from the old Poietica surfaces to the new functions.
+This document is the map from the legacy surfaces to the new functions.
 
 ```
 view()                                   internal/app/view.go
@@ -58,7 +58,7 @@ Fullscreen hides the main card but keeps the sidebar, as the original's
 ```go
 dockState {
   Width, Fullscreen, MenuOpen
-  Sets map[threadID]*dockSet  // per-owner, like Poietica's dock bookkeeping
+  Sets map[threadID]*dockSet  // per-owner, like Veylo's dock bookkeeping
   Files, Preview, Browser
   Side map[threadID]*sideChat
 }
@@ -116,7 +116,7 @@ unless the caller asks for side threads. They are deleted with their parent.
 - Full-height column on the content card.
 - Centered column, maximum 816 DIP (768 px prose + 24 px gutters each side).
 - 128 DIP Emotion-Ball mascot, two white eyes, fixed blue in both themes.
-- Composer card: 18 radius, hairline frame, two Poietica lift shadows, 14 px
+- Composer card: 18 radius, hairline frame, two lift shadows, 14 px
   editor with 1.625 line height, min 2 / max 10 lines, 32 DIP circular send.
 - Toolbar: plus, approval posture, optional goal chip, spacer, model chip,
   send.

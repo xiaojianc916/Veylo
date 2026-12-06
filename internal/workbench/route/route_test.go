@@ -3,7 +3,7 @@ package route_test
 import (
 	"testing"
 
-	"poietica/internal/workbench/route"
+	"veylo/internal/workbench/route"
 )
 
 func TestPushNotifiesOnce(t *testing.T) {

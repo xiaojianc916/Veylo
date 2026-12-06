@@ -8,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/kit/jsonx"
-	"poietica/internal/ui/token"
+	"veylo/internal/kit/jsonx"
+	"veylo/internal/ui/token"
 )
 
 // File is one theme as written on disk. Built-in and third-party themes use

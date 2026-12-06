@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/secret"
+	"veylo/internal/base/secret"
 )
 
 func newTestApp(t *testing.T) *App {

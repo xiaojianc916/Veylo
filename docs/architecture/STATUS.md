@@ -7,7 +7,7 @@ phase is done only when its plan §10 completion criterion is met and verified.
 
 Done:
 
-- Directory skeleton, `cmd/poietica`, single-instance lock, data layout.
+- Directory skeleton, `cmd/veylo`, single-instance lock, data layout.
 - `kit`: id, errs, clock, syncx, fsx, jsonx.
 - `base`: db (WAL/FULL, per-module migrations, backup, downgrade guard), blob
   (CAS, refs, GC), bus (bounded, coalesce, lagged), setting (scopes, restricted
@@ -23,7 +23,7 @@ Verified by unit tests for every package and by `app/secrets_test.go`.
 
 Done: `ui/token`, `ui/theme` (JSON themes, derivation, overrides, contrast
 repair, accessibility transforms, Resolved cache, scope stack), built-in
-`assets/themes/poietica.json`, `ui/icon`, `ui/comp`, `ui/pattern`, `ui/gallery`.
+`assets/themes/veylo.json`, `ui/icon`, `ui/comp`, `ui/pattern`, `ui/gallery`.
 
 The running shell now resolves the theme once per frame
 (`Resolver.BeginResolved`), sets the native theme, opens the token scope, and
@@ -65,7 +65,7 @@ New in this pass:
   the user and project `MEMORY.md` indexes, and the subagent catalog, capped
   per block.
 - The `memory` tool reads and writes user (`<data>/memory`) and project
-  (`.poietica/memory`) notes and rebuilds the `MEMORY.md` index after a write.
+  (`.veylo/memory`) notes and rebuilds the `MEMORY.md` index after a write.
 - The `skill` tool loads an enabled skill body on demand through
   `tool.SkillLoader`; only the catalog was in the prompt before.
 - The `task` tool spawns a child session through `tool.Spawner`; the app
@@ -174,7 +174,7 @@ Done (teardown). The P1 palette switch and the WorkBuddy bundled move are also d
   MCP servers live in `integration_mcp_servers` with validated
   `[a-z0-9-]{1,24}` names, args/env JSON, enable state and live status from the
   runtime. Skills are discovered from `<data>/skills` and the workspace's
-  `.zcode`, `.claude`, `.agents` and `.poietica` roots, support `SKILL.md`
+  `.zcode`, `.claude`, `.agents` and `.veylo` roots, support `SKILL.md`
   folders and flat Markdown, persist per-path enable state in
   `integration_skill_state`, and feed the new runtime's system prompt through
   `prompt.SkillSource`. Subagents are discovered from the built-ins plus user

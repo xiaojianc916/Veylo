@@ -8,11 +8,11 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/setting"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/base/setting"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // loadCustom reads the values that need a text area rather than a generated
@@ -118,7 +118,7 @@ func (m *Module) storagePage(c *ui.Context, info PageInfo) ui.Element {
 			path  string
 		}{
 			{"数据目录", m.deps.DataDir},
-			{"数据库", filepath.Join(m.deps.DataDir, "poietica.db")},
+			{"数据库", filepath.Join(m.deps.DataDir, "veylo.db")},
 			{"插件目录", filepath.Join(m.deps.DataDir, "plugins")},
 			{"工具输出归档", filepath.Join(m.deps.DataDir, "artifacts")},
 		}

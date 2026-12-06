@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // recover repairs a session whose process died in the middle of a turn.

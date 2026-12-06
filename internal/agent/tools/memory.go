@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 const maxMemoryBytes = 64 << 10
@@ -18,7 +18,7 @@ const maxMemoryBytes = 64 << 10
 func memorySpec() tool.Spec {
 	return tool.Spec{
 		ID: "builtin/memory/memory", Title: "Memory",
-		Description: "Read, write or list durable notes. User memory lives in the data directory; project memory lives in the workspace's .poietica/memory.",
+		Description: "Read, write or list durable notes. User memory lives in the data directory; project memory lives in the workspace's .veylo/memory.",
 		MaxEffects:  tool.EffectRead | tool.EffectWrite,
 		Schema:      memorySchema(), MaxOutput: maxMemoryBytes,
 		Timeout: 10 * time.Second,
@@ -174,7 +174,7 @@ func memoryName(raw string) (string, error) {
 
 func memoryRoot(env tool.Env, scope string) string {
 	if scope == "project" {
-		return filepath.Join(env.WorkspaceRoot, ".poietica", "memory")
+		return filepath.Join(env.WorkspaceRoot, ".veylo", "memory")
 	}
 	return env.MemoryDir
 }

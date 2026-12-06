@@ -3,7 +3,7 @@ package workbuddy
 import (
 	"context"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 // Module is the bundled WorkBuddy extension: the service, its settings page

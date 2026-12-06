@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent"
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
-	"poietica/internal/agent/tools"
+	"veylo/internal/agent"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
+	"veylo/internal/agent/tools"
 )
 
 // Crash injection: kill a child process at every append boundary.
@@ -30,9 +30,9 @@ import (
 // turn is left without turn.ended.
 
 const (
-	crashEnv = "POIETICA_CRASH_TEST"
-	crashAt  = "POIETICA_CRASH_AT"
-	crashDir = "POIETICA_CRASH_DIR"
+	crashEnv = "VEYLO_CRASH_TEST"
+	crashAt  = "VEYLO_CRASH_AT"
+	crashDir = "VEYLO_CRASH_DIR"
 )
 
 // fileLog is a crash-safe event log: one JSON line per event, appended and

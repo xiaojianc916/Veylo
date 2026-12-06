@@ -15,7 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/contract"
+	"veylo/internal/contract"
 )
 
 // Source says who contributed. The registry fills it; a contributor cannot

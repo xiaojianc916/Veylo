@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
 )
 
 //go:embed migrations/*.sql

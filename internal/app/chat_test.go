@@ -12,14 +12,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/base/bus"
-	"poietica/internal/contract"
-	"poietica/internal/features/automation"
-	"poietica/internal/features/models"
-	"poietica/internal/features/preferences"
-	"poietica/internal/kit/id"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/base/bus"
+	"veylo/internal/contract"
+	"veylo/internal/features/automation"
+	"veylo/internal/features/models"
+	"veylo/internal/features/preferences"
+	"veylo/internal/kit/id"
 )
 
 // scriptedStream is a fake model response.

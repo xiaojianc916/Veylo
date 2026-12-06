@@ -34,11 +34,11 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
-// WbAppName says "Poietica"
+// WbAppName says "Veylo"
 // in the language the app shows.
 func WbAppName() string { return In(i18n.Locale()).WbAppName() }
 
-// WbAppName says "Poietica"
+// WbAppName says "Veylo"
 // in the language of msgs.
 func (msgs Messages) WbAppName() string {
 	return Catalog.Format(msgs.locale, "wbAppName", nil)
@@ -194,11 +194,11 @@ func (msgs Messages) ConvHomeTitle() string {
 	return Catalog.Format(msgs.locale, "convHomeTitle", nil)
 }
 
-// ConvHomeSubtitle says "This conversation runs on the new Agent runtime: Plan before execution, structured permissions and rollbackable file …"
+// ConvHomeSubtitle says "This conversation runs on the Veylo runtime: Plan before execution, structured permissions and rollbackable file chan…"
 // in the language the app shows.
 func ConvHomeSubtitle() string { return In(i18n.Locale()).ConvHomeSubtitle() }
 
-// ConvHomeSubtitle says "This conversation runs on the new Agent runtime: Plan before execution, structured permissions and rollbackable file …"
+// ConvHomeSubtitle says "This conversation runs on the Veylo runtime: Plan before execution, structured permissions and rollbackable file chan…"
 // in the language of msgs.
 func (msgs Messages) ConvHomeSubtitle() string {
 	return Catalog.Format(msgs.locale, "convHomeSubtitle", nil)
@@ -834,11 +834,11 @@ func (msgs Messages) ConvDockYou() string {
 	return Catalog.Format(msgs.locale, "convDockYou", nil)
 }
 
-// ConvDockAssistant says "Assistant"
+// ConvDockAssistant says "Veylo"
 // in the language the app shows.
 func ConvDockAssistant() string { return In(i18n.Locale()).ConvDockAssistant() }
 
-// ConvDockAssistant says "Assistant"
+// ConvDockAssistant says "Veylo"
 // in the language of msgs.
 func (msgs Messages) ConvDockAssistant() string {
 	return Catalog.Format(msgs.locale, "convDockAssistant", nil)

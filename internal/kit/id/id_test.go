@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/kit/id"
+	"veylo/internal/kit/id"
 )
 
 func TestNewRoundTrips(t *testing.T) {

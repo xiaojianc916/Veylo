@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/tool"
-	"poietica/internal/agent/tools"
-	"poietica/internal/features/integrations"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/tool"
+	"veylo/internal/agent/tools"
+	"veylo/internal/features/integrations"
 )
 
 func builtinRegistry(t *testing.T) *tool.Registry {

@@ -3,7 +3,7 @@ package theme
 import (
 	"testing"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // TestNestedScopeRestoresTheFrame keeps a page's own scope from clearing the

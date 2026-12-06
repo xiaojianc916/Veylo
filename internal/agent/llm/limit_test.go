@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/llm"
+	"veylo/internal/agent/llm"
 )
 
 func TestLimiterBurstAndTokenWait(t *testing.T) {

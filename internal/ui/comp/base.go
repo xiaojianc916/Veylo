@@ -3,11 +3,11 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
+	"veylo/internal/locales"
 
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // TextProps configures Text.

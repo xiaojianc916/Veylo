@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/bus"
+	"veylo/internal/base/bus"
 )
 
 type renameEvent struct {

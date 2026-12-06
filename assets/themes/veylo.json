@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "poietica",
-  "name": "Poietica",
+  "id": "veylo",
+  "name": "Veylo",
   "fonts": { "ui": "Segoe UI", "code": "Consolas" },
   "variants": {
     "light": {

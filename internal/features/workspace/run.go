@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/proc"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/proc"
+	"veylo/internal/kit/errs"
 )
 
 // CommandResult is one non-interactive command's output.

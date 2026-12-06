@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/exec"
-	"poietica/internal/agent/hook"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/exec"
+	"veylo/internal/agent/hook"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
 )
 
 type toolFunc struct {

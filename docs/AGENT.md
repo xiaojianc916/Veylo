@@ -1,6 +1,6 @@
 # Agent 运行时总览
 
-Poietica 不自带 JavaScript agent，也没有 CLI。agent 是 `internal/agent` 下的
+Veylo 不自带 JavaScript agent，也没有 CLI。agent 是 `internal/agent` 下的
 纯 Go 运行时，按 [ZCode](https://github.com/zai-org/ZCode) 的 agent 子系统分层
 复刻：事件溯源会话、Turn 状态机、工具契约与调度、权限协商、上下文分层、压缩、
 子代理、Hook、MCP、Skill、项目记忆和后台任务。
@@ -184,7 +184,7 @@ UI 不直接调用 runtime/execution/permission。
 
 ## ZCode 对应表（摘要）
 
-| ZCode | Poietica |
+| ZCode | Veylo |
 | --- | --- |
 | SessionEventStore + EventReducer | `core/event.go` + `core/projection.go` + `session/store.go` |
 | TurnState / TurnMachine | `core/turn.go` |

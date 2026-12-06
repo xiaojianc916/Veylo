@@ -3,8 +3,8 @@ package slot_test
 import (
 	"testing"
 
-	"poietica/internal/contract"
-	"poietica/internal/workbench/slot"
+	"veylo/internal/contract"
+	"veylo/internal/workbench/slot"
 )
 
 func ctx(values map[string]string) slot.Context {

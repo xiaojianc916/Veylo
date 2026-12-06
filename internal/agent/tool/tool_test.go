@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 func TestModelNames(t *testing.T) {

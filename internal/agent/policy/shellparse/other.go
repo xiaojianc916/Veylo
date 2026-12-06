@@ -3,7 +3,7 @@ package shellparse
 import (
 	"strings"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 // analyzePowerShell is the conservative fallback analyzer. A PowerShell AST

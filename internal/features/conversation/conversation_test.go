@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/store"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/features/conversation"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/features/conversation"
 )
 
 func openDB(t *testing.T) *db.Handle {

@@ -7,9 +7,9 @@
 // desktop app; everything above depends on it, never the other way around.
 package core
 
-import "poietica/internal/kit/id"
+import "veylo/internal/kit/id"
 
-// SessionID identifies one conversation. It is a thread id in Poietica's
+// SessionID identifies one conversation. It is a thread id in Veylo's
 // terms, but the runtime uses the ZCode name so the mapping stays obvious.
 type SessionID string
 

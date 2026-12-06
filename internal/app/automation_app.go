@@ -7,10 +7,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/contract"
-	"poietica/internal/features/automation"
-	automationview "poietica/internal/features/automation/view"
-	"poietica/internal/ui/theme"
+	"veylo/internal/contract"
+	"veylo/internal/features/automation"
+	automationview "veylo/internal/features/automation/view"
+	"veylo/internal/ui/theme"
 )
 
 // ensureAutomations loads the job list once.

@@ -6,10 +6,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/models"
-	modelsettings "poietica/internal/features/models/settings"
-	"poietica/internal/kit/id"
-	"poietica/internal/ui/theme"
+	"veylo/internal/features/models"
+	modelsettings "veylo/internal/features/models/settings"
+	"veylo/internal/kit/id"
+	"veylo/internal/ui/theme"
 )
 
 // renderModelsSettingsPage draws the providers and roles pages from the models

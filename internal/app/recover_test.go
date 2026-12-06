@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/features/conversation"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/features/conversation"
 )
 
 func TestRecoverChildrenRepairsInterruptedSubagents(t *testing.T) {

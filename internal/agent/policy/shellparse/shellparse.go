@@ -11,7 +11,7 @@ package shellparse
 import (
 	"strings"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 // Dialect selects the shell grammar.

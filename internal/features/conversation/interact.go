@@ -3,7 +3,7 @@ package conversation
 import (
 	"context"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // Broker asks the UI for an answer. The shell implements it by posting a card

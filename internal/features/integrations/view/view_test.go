@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/integrations/view"
+	"veylo/internal/features/integrations/view"
 )
 
 func TestPluginsPage(t *testing.T) {
@@ -54,7 +54,7 @@ func TestSkillsPage(t *testing.T) {
 	m := &view.Model{Skills: []view.Skill{
 		{Name: "review", Description: "Review a change", Path: "/u/review/SKILL.md", Source: "user",
 			Enabled: true, Tools: []string{"read_file"}, Content: "Read the diff."},
-		{Name: "deploy", Description: "Ship it", Path: "/w/.poietica/skills/deploy.md", Source: "workspace", Enabled: true},
+		{Name: "deploy", Description: "Ship it", Path: "/w/.veylo/skills/deploy.md", Source: "workspace", Enabled: true},
 	}}
 	tt := ui.NewTester(m.SkillsPage, 1000, 900)
 	for _, want := range []string{"技能", "2 个技能", "review", "deploy", "用户", "工作区"} {
@@ -142,7 +142,7 @@ func TestAgentsPage(t *testing.T) {
 		{Name: "Explore", Description: "Read-only investigation", Source: "built-in", ReadOnly: true,
 			Tools: []string{"read_file"}, MaxSteps: 10, SystemPrompt: "You explore."},
 		{Name: "tester", Description: "Runs tests", Source: "workspace", Model: "fast", Mode: "plan",
-			Path: "/w/.poietica/agents/tester.md", Background: true, SystemPrompt: "You test."},
+			Path: "/w/.veylo/agents/tester.md", Background: true, SystemPrompt: "You test."},
 	}}
 	tt := ui.NewTester(m.AgentsPage, 1000, 900)
 	for _, want := range []string{"子代理", "2 个子代理", "Explore", "tester", "内置", "只读", "后台", "模型 fast", "模式 plan"} {

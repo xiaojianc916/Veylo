@@ -10,13 +10,13 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
-	iconset "poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/dock"
+	"veylo/internal/agent/core"
+	"veylo/internal/locales"
+	"veylo/internal/ui/comp"
+	iconset "veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/dock"
 )
 
 // dockOpen reports whether the auxiliary card shows. It belongs to the

@@ -14,12 +14,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
+	"veylo/internal/locales"
 
-	"poietica/internal/base/setting"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/base/setting"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // State is the settings page state the app owns. Drafts keep half-typed values

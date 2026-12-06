@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // Sections are the settings page IDs this package renders.
@@ -258,7 +258,7 @@ func (m *Model) SkillsPage(c *ui.Context) {
 					if len(skills) == 0 {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
 							Icon: icon.Package, Title: "没有匹配的技能",
-							Description: "把 SKILL.md 文件夹放进用户技能目录或工作区的 .poietica/skills。",
+							Description: "把 SKILL.md 文件夹放进用户技能目录或工作区的 .veylo/skills。",
 						})
 						return
 					}
@@ -544,7 +544,7 @@ func (m *Model) mcpForm(c *ui.Context) {
 
 // AgentsPage renders subagent definitions.
 func (m *Model) AgentsPage(c *ui.Context) {
-	m.page(c, "子代理", "主代理和子代理使用同一种定义：内置、用户目录和工作区的 .poietica/agents。",
+	m.page(c, "子代理", "主代理和子代理使用同一种定义：内置、用户目录和工作区的 .veylo/agents。",
 		func() {
 			if btn := comp.Button(c, comp.ButtonProps{Label: "刷新", Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnRefresh != nil {
 				m.OnRefresh()
@@ -564,7 +564,7 @@ func (m *Model) AgentsPage(c *ui.Context) {
 					if len(m.Agents) == 0 {
 						pattern.EmptyState(c, pattern.EmptyStateProps{
 							Icon: icon.Cpu, Title: "没有子代理",
-							Description: "把 Markdown 定义放进 .poietica/agents 后刷新。",
+							Description: "把 Markdown 定义放进 .veylo/agents 后刷新。",
 						})
 						return
 					}

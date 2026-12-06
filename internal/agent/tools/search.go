@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"poietica/internal/agent/tool"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/tool"
+	"veylo/internal/kit/errs"
 )
 
 // globTool lists files matching a pattern.
@@ -163,7 +163,7 @@ func walkWorkspace(root string, fn func(path string, info os.FileInfo) error) er
 		}
 		if info.IsDir() {
 			switch info.Name() {
-			case ".git", "node_modules", "vendor", ".poietica":
+			case ".git", "node_modules", "vendor", ".veylo":
 				return filepath.SkipDir
 			}
 			return nil

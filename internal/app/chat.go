@@ -11,27 +11,27 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/assets"
-	"poietica/internal/agent"
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/tool"
-	"poietica/internal/agent/tools"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/base/setting"
-	"poietica/internal/contract"
-	"poietica/internal/features/automation"
-	"poietica/internal/features/conversation"
-	chatview "poietica/internal/features/conversation/view"
-	"poietica/internal/features/integrations"
-	"poietica/internal/features/models"
-	"poietica/internal/features/preferences"
-	"poietica/internal/features/usage"
-	"poietica/internal/features/workspace"
-	"poietica/internal/ui/theme"
+	"veylo/assets"
+	"veylo/internal/agent"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/tool"
+	"veylo/internal/agent/tools"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/base/setting"
+	"veylo/internal/contract"
+	"veylo/internal/features/automation"
+	"veylo/internal/features/conversation"
+	chatview "veylo/internal/features/conversation/view"
+	"veylo/internal/features/integrations"
+	"veylo/internal/features/models"
+	"veylo/internal/features/preferences"
+	"veylo/internal/features/usage"
+	"veylo/internal/features/workspace"
+	"veylo/internal/ui/theme"
 )
 
 // chatBroker bridges agent interactions to the UI. exec blocks in Request
@@ -108,7 +108,7 @@ func (a *App) initChat() {
 	migrations = append(migrations, integrations.Migrations()...)
 	migrations = append(migrations, bundledMigrations()...)
 	convDB, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
-		Path:       filepath.Join(a.paths.Dir, "poietica.db"),
+		Path:       filepath.Join(a.paths.Dir, "veylo.db"),
 		BackupDir:  filepath.Join(a.paths.Dir, "backups"),
 		Migrations: migrations,
 		OnBackup: func(path string, pending int) {
@@ -814,7 +814,20 @@ func (a *App) drainPendingChat() {
 	}
 }
 
-const chatSystemPrompt = `You are Poietica, a desktop coding agent. Work inside the workspace, prefer reading before editing, and keep answers short and concrete. Tool calls are planned before they run; commands that need approval are shown to the user.`
+// chatSystemPrompt is the product prefix plus the agent's own identity. The
+// product name and the agent name are the same on purpose: Veylo is the app and
+// Veylo is the agent running inside it, so the model never has to guess which
+// one it is speaking as.
+const chatSystemPrompt = `You are Veylo, the built-in agent of the Veylo desktop app.
+
+Veylo is a local, agent-first workbench for software work: one window, one workspace, one conversation per task. You are not a chat widget bolted onto an editor — you are the part of Veylo that reads the code, runs the commands and edits the files, and the UI shows your tool calls and approvals as you go.
+
+How you work:
+- Read before you edit, and look at the real files instead of assuming their contents.
+- Keep answers short and concrete; say what you did and what is left.
+- Every tool call is planned before it runs, and destructive or out-of-workspace actions are shown to the user for approval. Ask for a decision with the question tool instead of guessing.
+- When you cite code, cite file_path:line_number so the user can jump there.
+- Never claim a command ran or a file changed unless the tool result says so.`
 
 // agentSystemPrompt adds the user's prompt and memory preferences.
 func (a *App) agentSystemPrompt() string {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // Contrast thresholds from the design system spec. They are WCAG 2.x ratios;

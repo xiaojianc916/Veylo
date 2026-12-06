@@ -53,7 +53,7 @@ func (m *Module) agentCatalog(workspace string) string {
 }
 
 // instructionPaths returns the project instruction files that exist, in
-// precedence order: the workspace root first, then .poietica.
+// precedence order: the workspace root first, then .veylo.
 func instructionPaths(workspace string) []string {
 	if strings.TrimSpace(workspace) == "" {
 		return nil
@@ -61,7 +61,7 @@ func instructionPaths(workspace string) []string {
 	var out []string
 	for _, path := range []string{
 		filepath.Join(workspace, "AGENTS.md"),
-		filepath.Join(workspace, ".poietica", "AGENTS.md"),
+		filepath.Join(workspace, ".veylo", "AGENTS.md"),
 	} {
 		if strings.TrimSpace(readFile(path)) != "" {
 			out = append(out, path)
@@ -81,7 +81,7 @@ func (m *Module) memoryIndexes(workspace string) []string {
 		}
 	}
 	if strings.TrimSpace(workspace) != "" {
-		path := filepath.Join(workspace, ".poietica", "memory", "MEMORY.md")
+		path := filepath.Join(workspace, ".veylo", "memory", "MEMORY.md")
 		if text := clampText(readFile(path), maxMemoryIndexBytes); strings.TrimSpace(text) != "" {
 			out = append(out, "Project memory index:\n"+text)
 		}

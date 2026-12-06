@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/exec"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/loop"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/exec"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/loop"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
 )
 
 // scriptedProvider returns one scripted stream per call.

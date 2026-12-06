@@ -24,9 +24,9 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
-	"poietica/internal/kit/jsonx"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
+	"veylo/internal/kit/jsonx"
 )
 
 // Kind is the value type of a setting.
@@ -354,7 +354,7 @@ type Workspace struct {
 
 // WorkspaceFile returns the path of a workspace's settings overrides.
 func WorkspaceFile(root string) string {
-	return filepath.Join(root, ".poietica", "settings.json")
+	return filepath.Join(root, ".veylo", "settings.json")
 }
 
 // workspaceFile is the on-disk shape: a flat map of key to JSON value.

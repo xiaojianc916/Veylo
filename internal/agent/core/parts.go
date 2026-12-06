@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"poietica/internal/kit/id"
+	"veylo/internal/kit/id"
 )
 
 // CallID identifies one tool call. It is internal; provider-native IDs are

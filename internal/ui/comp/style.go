@@ -10,7 +10,7 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // State is the visual state of a control in this frame.

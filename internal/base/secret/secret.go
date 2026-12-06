@@ -27,9 +27,9 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"poietica/internal/base/logx"
-	"poietica/internal/kit/errs"
-	"poietica/internal/kit/fsx"
+	"veylo/internal/base/logx"
+	"veylo/internal/kit/errs"
+	"veylo/internal/kit/fsx"
 )
 
 // Ref names one secret. The owner is a module or provider ("openai",
@@ -88,14 +88,14 @@ func Parse(s string) (Ref, error) {
 }
 
 // EnvName is the read-only environment override for a ref:
-// secret://openai/api_key reads POIETICA_OPENAI_API_KEY.
+// secret://openai/api_key reads VEYLO_OPENAI_API_KEY.
 func (r Ref) EnvName() string {
 	owner := envPart(r.Owner)
 	name := envPart(r.Name)
 	if name == "API_KEY" {
-		return "POIETICA_" + owner + "_API_KEY"
+		return "VEYLO_" + owner + "_API_KEY"
 	}
-	return "POIETICA_" + owner + "_" + name
+	return "VEYLO_" + owner + "_" + name
 }
 
 func envPart(s string) string {
@@ -297,7 +297,7 @@ func (s *Store) Warning() string {
 	return s.warning
 }
 
-const dataKeyAccount = "poietica/data-key"
+const dataKeyAccount = "veylo/data-key"
 
 // Get returns the value of ref. It checks, in order: the environment override,
 // an encrypted large-value file, the keychain, memory, and the consented

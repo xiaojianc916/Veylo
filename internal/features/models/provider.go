@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/llm/anthropic"
-	"poietica/internal/agent/llm/openai"
-	"poietica/internal/base/secret"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/llm/anthropic"
+	"veylo/internal/agent/llm/openai"
+	"veylo/internal/base/secret"
 )
 
 // secretRef is the credential reference for a profile.

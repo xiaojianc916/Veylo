@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
 )
 
 // DayStat is one local day's totals.

@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/workbench/dock"
+	"veylo/internal/agent/llm"
+	"veylo/internal/workbench/dock"
 )
 
 // TestDockTogglesFromTheConversationHeader checks the header's toggle: it is

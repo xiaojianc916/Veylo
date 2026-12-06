@@ -40,7 +40,7 @@ func (a *App) commandItems() []command.Item {
 		{ID: "new", Title: "新建对话", Detail: "开始一段新对话", Keywords: "create chat", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
 		{ID: "settings", Title: "设置", Detail: "通用偏好", Keywords: "preferences"},
 		{ID: "providers", Title: "模型", Detail: "模型与 API Key", Keywords: "model api key openai anthropic"},
-		{ID: "agent", Title: "Agent 设置", Detail: "循环、上下文与工具", Keywords: "permissions tools context"},
+		{ID: "agent", Title: "Veylo 设置", Detail: "循环、上下文与工具", Keywords: "permissions tools context"},
 		{ID: "plugins", Title: "插件", Detail: "运行时扩展", Keywords: "extensions javascript"},
 		{ID: "usage", Title: "用量", Detail: "Token 统计", Keywords: "tokens cost"},
 		{ID: "proxy", Title: "反向代理", Detail: "账号与本地反代", Keywords: "proxy reverse"},

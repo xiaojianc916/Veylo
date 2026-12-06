@@ -3,7 +3,7 @@ package session
 import (
 	"encoding/json"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // projSnapshot is the exported form of the reducer state, for the snapshot

@@ -9,9 +9,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/integrations"
-	integrationsview "poietica/internal/features/integrations/view"
-	"poietica/internal/features/preferences"
+	"veylo/internal/features/integrations"
+	integrationsview "veylo/internal/features/integrations/view"
+	"veylo/internal/features/preferences"
 )
 
 func waitIntegrations(t *testing.T, a *App, section string) {
@@ -40,14 +40,14 @@ func writeFile(t *testing.T, path, content string) {
 func TestIntegrationsPagesUseNewModule(t *testing.T) {
 	a := newTestApp(t)
 	workspace := t.TempDir()
-	writeFile(t, filepath.Join(workspace, ".poietica", "skills", "review", "SKILL.md"), `---
+	writeFile(t, filepath.Join(workspace, ".veylo", "skills", "review", "SKILL.md"), `---
 name: review
 description: Review a workspace change
 tools: read_file
 ---
 Read the diff.
 `)
-	writeFile(t, filepath.Join(workspace, ".poietica", "agents", "tester.md"), `---
+	writeFile(t, filepath.Join(workspace, ".veylo", "agents", "tester.md"), `---
 name: tester
 description: Runs the test suite
 model: fast

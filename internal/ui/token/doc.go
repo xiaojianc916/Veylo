@@ -1,4 +1,4 @@
-// Package token defines Poietica's design tokens. It is pure data: no mygo
+// Package token defines Veylo's design tokens. It is pure data: no mygo
 // window, no theme loading, no file access.
 //
 // Three layers build on each other:

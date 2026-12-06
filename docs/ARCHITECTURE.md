@@ -1,10 +1,9 @@
-# Poietica 1.0 architecture
+# Veylo 1.0 architecture
 
-This repository is a **from-scratch rewrite** of Poietica on
-[MyGo](https://github.com/egoist/mygo). The old Electron/React application
-(`D:\xiaojianc\poietica`) was used only as a product reference: its process
-split, its micro-kernels and its feature-package assembly are deliberately not
-carried over.
+Veylo is a single-process Go application built on
+[MyGo](https://github.com/egoist/mygo). Its agent runtime, **Veylo**, lives in
+`internal/agent`. The application runs as one process: no Electron or renderer
+split, no micro-kernels, no build-time feature-package assembly.
 
 The rewrite keeps the product idea — a local, agent-first desktop workbench —
 and rebuilds it on MyGo's Native UI: one Go binary, one process, interfaces
@@ -15,21 +14,21 @@ assembly.
 
 ## 1. What changed, and why
 
-| Concern | Old Poietica | This rewrite |
+| Concern | Legacy application | This rewrite |
 | --- | --- | --- |
 | Runtime | Electron UI + Node host + Bun core, three processes | One Go process; MyGo owns the window, GPU rendering and desktop integration |
 | UI | React 19 + Tailwind + design-system tokens | `ui` package: Go view functions of app state, MyGo widgets and theme |
 | Transport | JSON-RPC over Electron IPC + stdio framing | In-process Go interfaces and channels; no serialization boundary |
 | Composition | Feature packages assembled at build time by generated manifests | Small explicit `app` composition root plus a **runtime plugin system** for extensions |
-| Agent engine | Bundled Oh My Pi (JS) behind a runtime-protocol port | A Go agent loop over provider-neutral HTTP adapters (OpenAI-compatible, Anthropic, offline demo) and a tool registry |
-| Persistence | SQLite, omp session files | SQLite for all app facts (threads, messages, runs, approvals, usage, plugin state) |
+| Agent engine | Bundled JavaScript agent behind a runtime-protocol port | A Go agent loop over provider-neutral HTTP adapters (OpenAI-compatible, Anthropic, offline demo) and a tool registry |
+| Persistence | SQLite, per-agent session files | SQLite for all app facts (threads, messages, runs, approvals, usage, plugin state) |
 | Extension model | Skills / plugins / MCP wired into build-time feature packages | Drop-in JavaScript plugins loaded at runtime (goja), permissioned, hot-reloadable, with tools, commands, events and declarative panels |
 | Architecture | Layered monorepo with depcruise/assembly gates | Layered Go packages with a one-way dependency graph and `go vet` / tests |
 
 The redesign is intentional: a Native UI app gains nothing from IPC framing or
 renderer/main separation, and a compiled monorepo gains nothing from generated
-assembly manifests. The old project's good ideas survive as product behavior
-(threads, streaming timelines, approvals, queueing, review, usage), not as
+assembly manifests. The product behaviors worth keeping — threads, streaming
+timelines, approvals, queueing, review, usage — survive as plain behaviour, not as
 copied module boundaries.
 
 ---
@@ -37,7 +36,7 @@ copied module boundaries.
 ## 2. Process and data flow
 
 ```
-┌──────────────────────── Poietica (single Go process) ────────────────────────┐
+┌──────────────────────── Veylo (single Go process) ────────────────────────┐
 │                                                                              │
 │  ui (Native UI views)                                                        │
 │    shell · sidebar · timeline · composer · settings · right dock · plugins   │
@@ -123,7 +122,7 @@ There are no build-time generated assembly files. Wiring is visible in
 
 ### 3.1 Persistence and migrations
 
-One SQLite file (`<data>/poietica.db`, WAL, foreign keys on, one connection)
+One SQLite file (`<data>/veylo.db`, WAL, foreign keys on, one connection)
 owns every durable fact. `store.Open` applies numbered migrations in order and
 records the version in `PRAGMA user_version`:
 
@@ -267,29 +266,29 @@ and permission model, reimplemented in Go instead of TypeScript:
 
 ---
 
-## 6. Native UI composition (Poietica visual parity)
+## 6. Native UI composition (Veylo visual parity)
 
 See `docs/UI.md` for the shell, right dock, home, conversation and settings
 composition, and `docs/UI-PARITY.md` for the source-to-rewrite token map.
 
-The rewrite keeps Poietica's appearance rather than adopting MyGo's default
+The rewrite keeps Veylo's appearance rather than adopting MyGo's default
 look:
 
 - **Shell geometry**: 36 DIP chrome, 280 DIP sidebar on `#f3f3f3` (`#202020`
   dark), and the main content as a floating card with a 16 DIP corner and an
   8 DIP gap on the right and bottom. Window controls are drawn by the view in
   46×36 DIP buttons; the native title bar is hidden.
-- **Tokens**: `internal/app/design.go` resolves Poietica's
+- **Tokens**: `internal/app/design.go` resolves Veylo's
   `packages/design-system/src/tokens` (light.css, dark.css, assistant.css) into
   one palette: backgrounds, chrome, sidebar accent, dividers, text, primary,
-  destructive, selection, scrollbars, radii and shadows. `poieticaTheme` maps
+  destructive, selection, scrollbars, radii and shadows. `veyloTheme` maps
   them onto MyGo's `ui.Theme`; components use the palette directly where MyGo
   has no matching semantic slot.
 - **Typography**: Segoe UI/Inter at 14 px for controls, 16 px / 1.625 for chat
   prose, 12 px sidebar rows, 11 px captions. Markdown uses the same 16 px body
-  and Poietica's link/code-block colors.
+  and Veylo's link/code-block colors.
 - **Components**: 32 DIP controls, 28 DIP chips and icon buttons, 8/12/16 DIP
-  radii, 1 px hairline frames, Poietica's sidebar accent selection, 32 DIP
+  radii, 1 px hairline frames, Veylo's sidebar accent selection, 32 DIP
   thread rows, 768 px content column, 512 px user bubbles, and the blue
   Emotion-Ball mascot on the entry page.
 - **Navigation and copy**: 新建对话 / 代码审查 / 自动化 in a 280 DIP sidebar;
@@ -339,7 +338,7 @@ look:
 
 ## 8. Scope of this rewrite
 
-Implemented end-to-end: Poietica-styled shell, threads, streaming chat,
+Implemented end-to-end: Veylo-styled shell, threads, streaming chat,
 Markdown, reasoning display, tool calls and approvals, five ZCode postures,
 steer/follow-up queueing, stop, retry, fork, export, search, pin/archive/delete,
 provider profiles, usage, scheduled automations, workspace review (git),
@@ -352,5 +351,5 @@ Not ported in this pass: Electron-specific surfaces (auto-update UI, PTY-backed
 interactive terminal, bundled Python runtime, remote MCP client, OS credential
 vault). Skills are the runtime plugin roster; the MCP settings page exists, but
 remote servers still enter through the tool registry. These are product
-features, not architectural requirements. The old repository remains untouched
-and can be consulted for those designs.
+features, not architectural requirements; the plugin host and the tool registry are
+where they attach later.

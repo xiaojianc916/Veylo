@@ -9,10 +9,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // Tab selects one workspace pane.

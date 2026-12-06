@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/features/workspace"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/features/workspace"
 )
 
 func setup(t *testing.T) (*workspace.Module, string) {

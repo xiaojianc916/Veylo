@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"poietica/internal/kit/errs"
+	"veylo/internal/kit/errs"
 )
 
 // Entry is one child of a directory in the tree.

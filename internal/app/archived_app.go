@@ -3,10 +3,10 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/conversation"
-	"poietica/internal/ui/comp"
+	"veylo/internal/features/conversation"
+	"veylo/internal/ui/comp"
 
-	"poietica/internal/ui/pattern"
+	"veylo/internal/ui/pattern"
 )
 
 // archivedPage lists archived conversations from the conversation module.

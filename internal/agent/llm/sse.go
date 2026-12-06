@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // SSEReader reads server-sent events.

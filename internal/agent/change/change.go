@@ -27,10 +27,10 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
+	"veylo/internal/kit/errs"
 )
 
 // Options configures a Tracker.
@@ -373,7 +373,7 @@ func (t *Tracker) restoreFile(ctx context.Context, file FileRestore) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return err
 	}
-	tmp := abs + ".poietica-restore"
+	tmp := abs + ".veylo-restore"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, file.Pre.Mode)
 	if err != nil {
 		return err
@@ -418,7 +418,7 @@ func (t *Tracker) snapshotWorkspace(ctx context.Context, turn core.TurnID) (stri
 		return "", err
 	}
 	msg := "snapshot " + t.now().Format(time.RFC3339Nano)
-	if _, err := t.git(ctx, "-c", "user.name=Poietica", "-c", "user.email=poietica@localhost", "commit", "-q", "-m", msg, "--allow-empty"); err != nil {
+	if _, err := t.git(ctx, "-c", "user.name=Veylo", "-c", "user.email=veylo@localhost", "commit", "-q", "-m", msg, "--allow-empty"); err != nil {
 		return "", err
 	}
 	rev, err := t.git(ctx, "rev-parse", "HEAD")
@@ -457,10 +457,10 @@ func (t *Tracker) git(ctx context.Context, args ...string) (string, error) {
 	cmd.Env = append(os.Environ(),
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_CONFIG_NOSYSTEM=1",
-		"GIT_AUTHOR_NAME=Poietica",
-		"GIT_AUTHOR_EMAIL=poietica@localhost",
-		"GIT_COMMITTER_NAME=Poietica",
-		"GIT_COMMITTER_EMAIL=poietica@localhost",
+		"GIT_AUTHOR_NAME=Veylo",
+		"GIT_AUTHOR_EMAIL=veylo@localhost",
+		"GIT_COMMITTER_NAME=Veylo",
+		"GIT_COMMITTER_EMAIL=veylo@localhost",
 	)
 	if ctx != nil {
 		cmd = exec.CommandContext(ctx, "git", append([]string{
@@ -470,10 +470,10 @@ func (t *Tracker) git(ctx context.Context, args ...string) (string, error) {
 		cmd.Env = append(os.Environ(),
 			"GIT_TERMINAL_PROMPT=0",
 			"GIT_CONFIG_NOSYSTEM=1",
-			"GIT_AUTHOR_NAME=Poietica",
-			"GIT_AUTHOR_EMAIL=poietica@localhost",
-			"GIT_COMMITTER_NAME=Poietica",
-			"GIT_COMMITTER_EMAIL=poietica@localhost",
+			"GIT_AUTHOR_NAME=Veylo",
+			"GIT_AUTHOR_EMAIL=veylo@localhost",
+			"GIT_COMMITTER_NAME=Veylo",
+			"GIT_COMMITTER_EMAIL=veylo@localhost",
 		)
 	}
 	out, err := cmd.Output()

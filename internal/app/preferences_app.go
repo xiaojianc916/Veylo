@@ -6,9 +6,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/setting"
-	"poietica/internal/features/preferences"
-	"poietica/internal/ui/theme"
+	"veylo/internal/base/setting"
+	"veylo/internal/features/preferences"
+	"veylo/internal/ui/theme"
 )
 
 // reloadAppearance refreshes the cached appearance values.

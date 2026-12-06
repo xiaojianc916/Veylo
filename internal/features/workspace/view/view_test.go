@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/workspace/view"
+	"veylo/internal/features/workspace/view"
 )
 
 func baseModel() *view.Model {

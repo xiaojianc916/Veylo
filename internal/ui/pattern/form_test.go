@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/pattern"
+	"veylo/internal/ui/pattern"
 )
 
 // TestSettingsPageIsTheOneFrame keeps every settings section on one geometry:

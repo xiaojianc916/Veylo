@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"poietica/internal/workbench/command"
-	"poietica/internal/workbench/slot"
+	"veylo/internal/workbench/command"
+	"veylo/internal/workbench/slot"
 )
 
 func TestAddLookupInvoke(t *testing.T) {

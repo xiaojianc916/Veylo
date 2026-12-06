@@ -7,11 +7,11 @@ package gallery
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // Gallery renders the component gallery.

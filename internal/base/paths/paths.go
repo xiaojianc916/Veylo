@@ -1,7 +1,7 @@
-// Package paths defines Poietica's data-directory layout in one place.
+// Package paths defines Veylo's data-directory layout in one place.
 //
 // Nothing here reads the environment or calls into mygo: the composition root
-// resolves the root directory (mygo.App.Path or POIETICA_DATA_DIR) and passes
+// resolves the root directory (mygo.App.Path or VEYLO_DATA_DIR) and passes
 // it to New. Every other module takes the subdirectory it owns from Layout, so
 // there is exactly one description of what lives where.
 package paths
@@ -10,13 +10,13 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"poietica/internal/kit/fsx"
+	"veylo/internal/kit/fsx"
 )
 
 // Layout is the set of directories and files the app owns under Root.
 //
 //	<root>/
-//	├── poietica.db (+ -wal, -shm)
+//	├── veylo.db (+ -wal, -shm)
 //	├── backups/
 //	├── blobs/ab/cdef…            content-addressed store, two levels
 //	├── shadow/<workspace-hash>/  shadow git repositories for rollback
@@ -43,7 +43,7 @@ type Layout struct {
 func New(root string) Layout {
 	return Layout{
 		Root:       root,
-		DB:         filepath.Join(root, "poietica.db"),
+		DB:         filepath.Join(root, "veylo.db"),
 		Backups:    filepath.Join(root, "backups"),
 		Blobs:      filepath.Join(root, "blobs"),
 		Shadow:     filepath.Join(root, "shadow"),
@@ -71,11 +71,11 @@ func (l Layout) Ensure() error {
 }
 
 // LogFile returns the path of the main log file.
-func (l Layout) LogFile() string { return filepath.Join(l.Logs, "poietica.log") }
+func (l Layout) LogFile() string { return filepath.Join(l.Logs, "veylo.log") }
 
 // WindowKey is the stable key mygo uses to remember the main window's size and
 // position across runs.
-func (l Layout) WindowKey() string { return "poietica-main" }
+func (l Layout) WindowKey() string { return "veylo-main" }
 
 // BlobPath returns the CAS path for a lowercase hex sha256 hash, splitting it
 // into two levels so no directory grows beyond a few thousand entries.

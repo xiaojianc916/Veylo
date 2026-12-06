@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/base/logx"
-	"poietica/internal/base/secret"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/logx"
+	"veylo/internal/base/secret"
+	"veylo/internal/kit/errs"
 )
 
 // fakeKeychain is an in-memory Backend.
@@ -101,7 +101,7 @@ func TestLargeValueIsEncryptedNextToDataKey(t *testing.T) {
 	if _, ok := backend.values[ref.Account()]; ok {
 		t.Fatal("large value was written to the keychain")
 	}
-	if _, ok := backend.values["poietica/data-key"]; !ok {
+	if _, ok := backend.values["veylo/data-key"]; !ok {
 		t.Fatal("no data key was created")
 	}
 	got, err := s.Get(ref)
@@ -183,7 +183,7 @@ func TestEnvOverride(t *testing.T) {
 	backend := newFake()
 	s, _ := store(t, backend, secret.FallbackMemory)
 	ref := secret.Ref{Owner: "openai", Name: "api_key"}
-	t.Setenv("POIETICA_OPENAI_API_KEY", "from-env-0123456789")
+	t.Setenv("VEYLO_OPENAI_API_KEY", "from-env-0123456789")
 	got, err := s.Get(ref)
 	if err != nil || string(got) != "from-env-0123456789" {
 		t.Fatalf("Get = %q, %v", got, err)

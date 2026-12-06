@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/base/db"
-	"poietica/internal/features/integrations"
+	"veylo/internal/base/db"
+	"veylo/internal/features/integrations"
 )
 
 type pluginSource struct {
@@ -146,7 +146,7 @@ Read the diff carefully.
 		t.Fatal(err)
 	}
 	// A workspace skill with the same name overrides the user one.
-	wsDir := filepath.Join(workspace, ".poietica", "skills")
+	wsDir := filepath.Join(workspace, ".veylo", "skills")
 	if err := os.MkdirAll(wsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ You test things.
 		t.Fatal(err)
 	}
 	// The workspace definition overrides the user definition by name.
-	wsAgents := filepath.Join(workspace, ".poietica", "agents")
+	wsAgents := filepath.Join(workspace, ".veylo", "agents")
 	if err := os.MkdirAll(wsAgents, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
-	"poietica/internal/kit/id"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
+	"veylo/internal/kit/id"
 )
 
 // MCPServer is one configured Model Context Protocol server. The management

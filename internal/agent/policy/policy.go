@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"poietica/internal/agent/tool"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/tool"
+	"veylo/internal/kit/errs"
 )
 
 // Mode is the permission posture.

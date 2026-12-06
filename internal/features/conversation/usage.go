@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/session"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
 )
 
 // watchTurnEvents publishes a TurnFinished for every turn that ends on a

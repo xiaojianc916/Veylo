@@ -5,12 +5,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/assets"
-	"poietica/internal/contract"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/route"
-	"poietica/internal/workbench/shell"
-	"poietica/internal/workbench/slot"
+	"veylo/assets"
+	"veylo/internal/contract"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/route"
+	"veylo/internal/workbench/shell"
+	"veylo/internal/workbench/slot"
 )
 
 func TestShellRendersSlots(t *testing.T) {
@@ -72,7 +72,7 @@ func TestShellRendersSlots(t *testing.T) {
 
 	state := &shell.State{SidebarOpen: true, DockOpen: true, Statusbar: true}
 	s := &shell.Shell{
-		Title:    "Poietica Test",
+		Title:    "Veylo Test",
 		State:    state,
 		Router:   route.New("/"),
 		Slots:    slots,
@@ -83,7 +83,7 @@ func TestShellRendersSlots(t *testing.T) {
 		Context: func() slot.Context { return slot.Context{} },
 	}
 	tt := ui.NewTester(s.View, 1200, 800)
-	for _, want := range []string{"Poietica Test", "Thread list", "Settings", "Home page", "Files", "gpt-4"} {
+	for _, want := range []string{"Veylo Test", "Thread list", "Settings", "Home page", "Files", "gpt-4"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}

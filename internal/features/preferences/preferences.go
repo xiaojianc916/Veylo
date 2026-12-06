@@ -15,13 +15,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/db"
-	"poietica/internal/base/setting"
-	"poietica/internal/contract"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench"
-	"poietica/internal/workbench/settingsui"
+	"veylo/internal/base/db"
+	"veylo/internal/base/setting"
+	"veylo/internal/contract"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench"
+	"veylo/internal/workbench/settingsui"
 )
 
 // Setting keys owned by this module.
@@ -74,7 +74,7 @@ func Pages() []PageInfo {
 		{ID: PageAppearance, Title: "外观", Description: "主题、对比度与强调色"},
 		{ID: PageAdvanced, Title: "高级", Description: "界面与归档"},
 		{ID: PageAbout, Title: "关于", Description: "版本、数据目录与运行时"},
-		{ID: PageAgent, Title: "Agent", Description: "循环、提示词与工具上限"},
+		{ID: PageAgent, Title: "Veylo", Description: "循环、提示词与工具上限"},
 		{ID: PageMemory, Title: "记忆", Description: "工作区约定与长期记忆"},
 		{ID: PagePersona, Title: "个性化", Description: "回答语气与语言"},
 		{ID: PageCapabilities, Title: "电脑控制", Description: "电脑操控与浏览器控制"},
@@ -163,7 +163,7 @@ func (m *Module) Register() error {
 		},
 		{
 			Key: KeyNotifySystem, Kind: setting.KindBool, Default: true,
-			Title: "启用系统通知", Description: "允许 Poietica 发送通知。",
+			Title: "启用系统通知", Description: "允许 Veylo 发送通知。",
 			Page: PageGeneral, Group: "通知",
 		},
 		{

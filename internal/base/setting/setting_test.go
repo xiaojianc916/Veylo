@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"poietica/internal/base/db"
-	"poietica/internal/base/setting"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/db"
+	"veylo/internal/base/setting"
+	"veylo/internal/kit/errs"
 )
 
 var approvalRank = map[string]int{"plan": 0, "ask": 1, "autoedit": 2, "auto": 3}
@@ -55,7 +55,7 @@ func newStore(t *testing.T) (*setting.Store, *db.Handle) {
 
 func writeWorkspace(t *testing.T, root, body string) {
 	t.Helper()
-	dir := filepath.Join(root, ".poietica")
+	dir := filepath.Join(root, ".veylo")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 // Register adds every built-in tool to reg.

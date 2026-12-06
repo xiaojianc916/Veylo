@@ -28,7 +28,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-const modulePath = "poietica"
+const modulePath = "veylo"
 
 // violation is one rule break.
 type violation struct {
@@ -227,33 +227,33 @@ func hasPrefix(path string, prefixes ...string) bool {
 // layerOf classifies a package path.
 func layerOf(pkg string) string {
 	switch {
-	case pkg == "poietica/internal/kit", strings.HasPrefix(pkg, "poietica/internal/kit/"):
+	case pkg == "veylo/internal/kit", strings.HasPrefix(pkg, "veylo/internal/kit/"):
 		return "kit"
-	case pkg == "poietica/internal/base", strings.HasPrefix(pkg, "poietica/internal/base/"):
+	case pkg == "veylo/internal/base", strings.HasPrefix(pkg, "veylo/internal/base/"):
 		return "base"
-	case pkg == "poietica/internal/contract":
+	case pkg == "veylo/internal/contract":
 		return "contract"
-	case pkg == "poietica/internal/locales":
+	case pkg == "veylo/internal/locales":
 		return "locales"
-	case pkg == "poietica/internal/agent", strings.HasPrefix(pkg, "poietica/internal/agent/"):
+	case pkg == "veylo/internal/agent", strings.HasPrefix(pkg, "veylo/internal/agent/"):
 		return "agent"
-	case pkg == "poietica/internal/ui", strings.HasPrefix(pkg, "poietica/internal/ui/"):
+	case pkg == "veylo/internal/ui", strings.HasPrefix(pkg, "veylo/internal/ui/"):
 		return "ui"
-	case pkg == "poietica/internal/workbench", strings.HasPrefix(pkg, "poietica/internal/workbench/"):
+	case pkg == "veylo/internal/workbench", strings.HasPrefix(pkg, "veylo/internal/workbench/"):
 		return "workbench"
-	case pkg == "poietica/internal/plugin/view", strings.HasPrefix(pkg, "poietica/internal/plugin/view/"):
+	case pkg == "veylo/internal/plugin/view", strings.HasPrefix(pkg, "veylo/internal/plugin/view/"):
 		return "plugin-view"
-	case pkg == "poietica/internal/plugin", strings.HasPrefix(pkg, "poietica/internal/plugin/"):
+	case pkg == "veylo/internal/plugin", strings.HasPrefix(pkg, "veylo/internal/plugin/"):
 		return "plugin"
-	case strings.HasPrefix(pkg, "poietica/internal/features/"):
+	case strings.HasPrefix(pkg, "veylo/internal/features/"):
 		return "feature"
-	case strings.HasPrefix(pkg, "poietica/internal/bundled/"):
+	case strings.HasPrefix(pkg, "veylo/internal/bundled/"):
 		return "bundled"
-	case pkg == "poietica/internal/app", strings.HasPrefix(pkg, "poietica/internal/app/"):
+	case pkg == "veylo/internal/app", strings.HasPrefix(pkg, "veylo/internal/app/"):
 		return "app"
-	case strings.HasPrefix(pkg, "poietica/cmd/"):
+	case strings.HasPrefix(pkg, "veylo/cmd/"):
 		return "cmd"
-	case strings.HasPrefix(pkg, "poietica/scripts/"):
+	case strings.HasPrefix(pkg, "veylo/scripts/"):
 		return "scripts"
 	}
 	return "other"
@@ -400,7 +400,7 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 	return true, ""
 }
 
-// featureRoot returns "poietica/internal/features/<name>/" for a package in a
+// featureRoot returns "veylo/internal/features/<name>/" for a package in a
 // feature, so its own subpackages are always allowed.
 func featureRoot(pkg string) string {
 	const prefix = modulePath + "/internal/features/"
@@ -419,7 +419,7 @@ func bundledRoot(pkg string) string {
 
 // otherFeature reports whether a features/X package imports features/Y.
 func otherFeature(pkg, imp string) bool {
-	const prefix = "poietica/internal/features/"
+	const prefix = "veylo/internal/features/"
 	if !strings.HasPrefix(pkg, prefix) || !strings.HasPrefix(imp, prefix) {
 		return false
 	}
@@ -455,7 +455,7 @@ func checkFiles(pkg *packages.Package) []violation {
 	}
 	var out []violation
 	if pkg.Imports[modulePath+"/internal/locales"] != nil && !localesAllowed(pkg.PkgPath) {
-		out = append(out, violation{Pkg: pkg.PkgPath, Rule: "locales-gate", Target: "poietica/internal/locales"})
+		out = append(out, violation{Pkg: pkg.PkgPath, Rule: "locales-gate", Target: "veylo/internal/locales"})
 	}
 	allowedLocalePrefixes := localePrefixes(pkg.PkgPath)
 	seen := map[string]bool{}

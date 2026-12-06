@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/tool"
 )
 
 func planSpec() tool.Spec {

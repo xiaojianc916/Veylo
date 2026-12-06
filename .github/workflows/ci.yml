@@ -48,4 +48,4 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
-        run: go build -ldflags "-X main.version=${{ github.sha }}" -o build/poietica-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/poietica
+        run: go build -ldflags "-X main.version=${{ github.sha }}" -o build/veylo-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/veylo

@@ -7,11 +7,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/egoist/mygo/ui/markdown"
-	"poietica/internal/locales"
+	"veylo/internal/locales"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // MarkdownProps configures MarkdownView.

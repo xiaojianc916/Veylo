@@ -7,8 +7,8 @@
 package models
 
 import (
-	"poietica/internal/agent/llm"
-	"poietica/internal/contract"
+	"veylo/internal/agent/llm"
+	"veylo/internal/contract"
 )
 
 // Role is a model slot the agent resolves through this module.

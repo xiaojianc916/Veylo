@@ -13,8 +13,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/contract"
+	"veylo/internal/agent/core"
+	"veylo/internal/contract"
 )
 
 // ID is the canonical tool identifier: <source>/<namespace>/<name>, such as
@@ -244,7 +244,7 @@ type Env struct {
 	Workspace     contract.WorkspaceID
 	WorkspaceRoot string
 	// MemoryDir is the user-level memory root (<data>/memory). Project memory
-	// lives under the workspace's .poietica/memory.
+	// lives under the workspace's .veylo/memory.
 	MemoryDir string
 	// Skills loads skill bodies for the skill tool; nil disables it.
 	Skills SkillLoader

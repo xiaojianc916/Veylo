@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"poietica/internal/agent/change"
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/change"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
 )
 
 func tracker(t *testing.T) (*change.Tracker, string) {

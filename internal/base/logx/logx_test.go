@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/base/logx"
+	"veylo/internal/base/logx"
 )
 
 func TestRedactorStripsValuesAndShapes(t *testing.T) {

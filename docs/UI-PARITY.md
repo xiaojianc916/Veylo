@@ -1,6 +1,6 @@
-# UI parity map (Poietica source → Native UI)
+# UI parity map (Veylo source → Native UI)
 
-The old repository is the authority for the visual design. This page records
+The legacy surface is the authority for the visual design. This page records
 where each visible value and structure comes from, so the Native UI rewrite can
 be checked against the source instead of against a screenshot.
 
@@ -11,16 +11,16 @@ Implementation: `internal/app/design.go` (tokens, theme, chips, popovers) and
 
 ## Tokens
 
-| Poietica source | Used for | Values in the rewrite |
+| Veylo source | Used for | Values in the rewrite |
 | --- | --- | --- |
 | `packages/design-system/src/tokens/palette.css` | chrome/base palette | `#f3f3f3`, `#202020`, `#181818`, `#232323`, `#2a2a2a` |
 | `tokens/light.css`, `tokens/dark.css` | semantic colors | `internal/app/design.go` `paletteFor` — background, chrome, sidebar accent, dividers, input, menu, primary, destructive, success, warning, selection |
 | `tokens/assistant.css` `[data-assistant-skin]` | chat surfaces | 16 px prose, 1.625 line height, sunken user bubble, drawer surface for tool details, orange `#e46620` full-access ink |
 | `tokens/typography.css` | fonts and sizes | Segoe UI/Inter; 19 px settings titles, 16 px prose, 14 px labels, 13 px controls, 12 px sidebar, 11 px descriptions, 10 px micro |
-| `tokens/scales.css` | radii and shadows | 8/10/12/16/18 radii; Poietica lift shadow pair |
+| `tokens/scales.css` | radii and shadows | 8/10/12/16/18 radii; Veylo lift shadow pair |
 | `tokens/controls.css`, `tokens/rows.css` | control/row metrics | 32 px controls, 28 px chips, 32 px rows, 8 px inset, 8 px lead, 16 px icons |
 
-MyGo's `ui.Theme` gets the same values in `poeticaTheme`; components read the
+MyGo's `ui.Theme` gets the same values in `veyloTheme`; components read the
 `palette` directly where MyGo has no matching semantic slot.
 
 ## Shell
@@ -65,7 +65,7 @@ Source: `conversation-kit/src/styles/surface.css`,
 | user bubble: max 32 rem, 10×14 padding, 12 radius, sunken surface | `messageRow` |
 | tool activity: 16 px inline rows, action glyph, quiet text, expandable drawer | `toolRow`, `toolGroupSummary`, action-specific icons |
 | turn seal: “已完成，用时…” | seal row at the first assistant message of the last turn |
-| composer: 18 radius, hairline frame, Poietica lift shadow, 14 px editor, 32 px circular submit | `composerBox`, `pSendButton` |
+| composer: 18 radius, hairline frame, Veylo lift shadow, 14 px editor, 32 px circular submit | `composerBox`, `pSendButton` |
 | toolbar: ＋ / posture / plan chip / spacer / model / send | composer toolbar |
 | posture pill: glyph + short name; 请求批准 / 帮我批准 / 完全访问 (orange) | `pPostureChip` |
 | model pill: circular-arrows glyph + model name, popover of profiles | `pModelChip` |

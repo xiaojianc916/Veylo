@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/policy/shellparse"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/policy/shellparse"
+	"veylo/internal/agent/tool"
 )
 
 // shellTool runs one command through the platform's shell.
@@ -126,7 +126,7 @@ func childEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(strings.ToUpper(name), "POIETICA_") {
+		if strings.HasPrefix(strings.ToUpper(name), "VEYLO_") {
 			continue
 		}
 		out = append(out, kv)

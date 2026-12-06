@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/db"
-	"poietica/internal/base/setting"
-	"poietica/internal/workbench/settingsui"
+	"veylo/internal/base/db"
+	"veylo/internal/base/setting"
+	"veylo/internal/workbench/settingsui"
 )
 
 func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
@@ -25,7 +25,7 @@ func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
 	t.Cleanup(func() { h.Close() })
 	reg := setting.NewRegistry()
 	for _, def := range []setting.Definition{
-		{Key: "ui.theme", Kind: setting.KindString, Default: "poietica", Title: "Theme", Page: "appearance", Group: "Colors", Options: []string{"poietica", "nord"}},
+		{Key: "ui.theme", Kind: setting.KindString, Default: "veylo", Title: "Theme", Page: "appearance", Group: "Colors", Options: []string{"veylo", "nord"}},
 		{Key: "ui.zoom", Kind: setting.KindInt, Default: 100, Title: "Zoom", Page: "appearance", Group: "Layout"},
 		{Key: "ui.reduceMotion", Kind: setting.KindBool, Default: false, Title: "Reduce motion", Page: "appearance", Group: "Layout"},
 		{Key: "app.language", Kind: setting.KindString, Default: "zh-Hans", Title: "Language", Page: "general"},
@@ -41,9 +41,9 @@ func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
 func TestPageGroupsAndRenders(t *testing.T) {
 	b, _ := testBuilder(t)
 	tt := ui.NewTester(func(c *ui.Context) {
-		_ = b.Page(c, "appearance", "Appearance", "How Poietica looks")
+		_ = b.Page(c, "appearance", "Appearance", "How Veylo looks")
 	}, 800, 600)
-	for _, want := range []string{"Appearance", "How Poietica looks", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
+	for _, want := range []string{"Appearance", "How Veylo looks", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}

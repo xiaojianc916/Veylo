@@ -3,8 +3,8 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
 )
 
 // Option is one choice in a select.

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/kit/errs"
+	"veylo/internal/kit/errs"
 )
 
 // Spec describes one process.
@@ -37,7 +37,7 @@ type Spec struct {
 	Timeout time.Duration
 	// MaxOutput caps each captured stream in bytes. Zero means 1 MiB.
 	MaxOutput int64
-	// StripEnv removes inherited variables by exact name. POIETICA_* is always
+	// StripEnv removes inherited variables by exact name. VEYLO_* is always
 	// removed.
 	StripEnv []string
 }
@@ -233,7 +233,7 @@ func childEnv(spec Spec) []string {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		upper := strings.ToUpper(name)
-		if drop[upper] || strings.HasPrefix(upper, "POIETICA_") {
+		if drop[upper] || strings.HasPrefix(upper, "VEYLO_") {
 			continue
 		}
 		out = append(out, kv)

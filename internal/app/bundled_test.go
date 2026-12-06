@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/bundled/workbuddy"
-	"poietica/internal/features/models"
+	"veylo/internal/bundled/workbuddy"
+	"veylo/internal/features/models"
 )
 
 func TestRegisterBundledModels(t *testing.T) {

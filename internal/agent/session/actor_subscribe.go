@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/kit/errs"
 )
 
 // SubOptions configures a subscription.

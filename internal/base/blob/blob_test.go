@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/blob"
-	"poietica/internal/base/db"
-	"poietica/internal/base/paths"
+	"veylo/internal/base/blob"
+	"veylo/internal/base/db"
+	"veylo/internal/base/paths"
 )
 
 func setup(t *testing.T) (*blob.Store, *db.Handle, paths.Layout) {

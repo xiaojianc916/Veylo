@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/tool"
 )
 
 func cmdTarget(argv ...string) tool.Target {

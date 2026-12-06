@@ -1,11 +1,9 @@
-# Poietica (Go · MyGo Native UI)
+# Veylo (Go · MyGo Native UI)
 
-Poietica 的**完全重写**：单进程 Go 应用，界面由 [MyGo](https://github.com/egoist/mygo)
-Native UI 直接绘制，agent 核心参考 [ZCode](https://github.com/zai-org/ZCode) 的
-query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（当前为 JavaScript；P5 将迁到 WASM + MCP）。
-
-旧项目 `D:\xiaojianc\poietica` 只作为产品与视觉参考，未被修改；新项目位于本目录，
-没有沿用旧的 Electron 三进程、微内核装配或构建期功能拼装。
+Veylo 是单进程 Go 应用，界面由 [MyGo](https://github.com/egoist/mygo) Native UI 直接绘制；
+自研 agent **Veylo** 的运行时在 `internal/agent`，query loop、权限与工具契约参考
+[ZCode](https://github.com/zai-org/ZCode) 的设计；插件是**运行时插件系统**（当前为
+JavaScript，P5 将迁到 WASM + MCP）。
 
 > **重构进行中**：仓库正按 v2 方案迁移到模块化单体 + 垂直切片 + 插槽外壳 + 纯 Go
 > Agent 库 + WASM/MCP 插件。新架构的地基、设计系统、外壳库与新 Agent 运行时已经
@@ -18,11 +16,11 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 ## 特性
 
 - **原生桌面外壳**：36px chrome、280px 侧栏、16px 圆角主内容卡片、Windows 风格窗口
-  按钮、Poietica 浅/深色令牌（颜色、字号、间距、圆角、阴影均取自旧项目
-  `packages/design-system/src/tokens`）。
+  按钮、Veylo 浅/深色令牌（颜色、字号、间距、圆角、阴影由 `internal/ui/token` 与
+  `internal/ui/theme` 统一定义）。
 - **对话主线**：线程列表（按项目分组）、流式 Markdown、思考折叠、工具调用抽屉、
   审批卡片、排队/插话、停止、重试、分支、重命名、置顶、归档、删除、导出 Markdown。
-- **右侧辅助面板**（与旧版同构）：560px 可拖拽卡片、40px 标签条、启动器、全屏；
+- **右侧辅助面板**（与主界面同构）：560px 可拖拽卡片、40px 标签条、启动器、全屏；
   面板为辅助对话、文件树、文件预览、审查、终端、内置浏览器、**子代理**；设置页
   另有**技能文档**面板。辅助对话是隐藏的 `side=1` 线程，不进侧栏；标签按对话保存。
 - **Agent 运行时**（ZCode 风格）：
@@ -48,8 +46,8 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 - **本地数据**：SQLite（线程、消息、run、审批、用量、provider、插件状态、自动化）。
 - **工作区工具页**：git 状态与 diff 审查、非交互命令运行器、用量统计。
 - **设置**：通用/外观/模型/模型角色/智能体/记忆/个性化/插件/技能/MCP/电脑控制/
-  反向代理/用量/已归档/授权管理/存储/关于，分组、行高与控件度量照旧版。
-- **界面**：按 Poietica 的深/浅色令牌、36px chrome、280px 侧栏、浮动圆角主卡、
+  反向代理/用量/已归档/授权管理/存储/关于，分组、行高与控件度量保持同构。
+- **界面**：按 Veylo 的深/浅色令牌、36px chrome、280px 侧栏、浮动圆角主卡、
   16px 对话正文与分组式设置页复刻；主界面文案为中文。
 
 ## 运行
@@ -58,7 +56,7 @@ query loop / 权限 / 工具契约设计，插件是**运行时插件系统**（
 MyGo CLI 时需要。
 
 ```bash
-go run ./cmd/poietica
+go run ./cmd/veylo
 # 或使用 MyGo CLI（开发模式；main 见 mygo.json）
 go tool mygo dev
 ```
@@ -67,10 +65,10 @@ go tool mygo dev
 
 ```bash
 go tool mygo build                              # 正式产物：build/
-go build -o build/poietica.exe ./cmd/poietica  # 快速单文件构建
+go build -o build/veylo.exe ./cmd/veylo  # 快速单文件构建
 ```
 
-数据目录默认 `%APPDATA%\Poietica`；设置 `POIETICA_DATA_DIR` 可隔离开发/测试实例。
+数据目录默认 `%APPDATA%\Veylo`；设置 `VEYLO_DATA_DIR` 可隔离开发/测试实例。
 首次启动会写入内置示例插件，并把 SQLite、插件、日志与工具产物放在该目录下。
 
 ## 架构（重构中）
@@ -83,7 +81,7 @@ go build -o build/poietica.exe ./cmd/poietica  # 快速单文件构建
 [docs/adr/](docs/adr/)。
 
 ```
-cmd/poietica/main.go        参数解析 → app.Run；单实例锁、数据目录、日志
+cmd/veylo/main.go        参数解析 → app.Run；单实例锁、数据目录、日志
 internal/app                组合根与外壳（主题解析、路由、窗口）
 internal/kit                无业务小工具（id、errs、clock、syncx、fsx、jsonx）
 internal/base               基础设施（db、blob、bus、setting、secret、proc、paths、logx）
@@ -155,6 +153,6 @@ host.ui.panel({ id: "stats", title: "Thread Stats" }, (inputs) => ({
 队列与插话、停止/重试/分支/导出、provider 管理、用量、自动化、git 审查、
 命令运行器、运行时插件、设置与 Native UI 外壳。
 
-未移植（不是本次架构要求）：旧的 Electron 自动更新 UI、内置 Chromium 浏览器、
-PTY 交互终端、随包 Python、MCP/Skills 注册表、OS 凭据库。插件系统与工具注册表
-是这些能力后续接入的扩展点；旧仓库保持原样可继续参考。
+未纳入（不是本次架构要求）：Electron 自动更新 UI、内置 Chromium 浏览器、PTY 交互终端、
+随包 Python、MCP/Skills 注册表、OS 凭据库。插件系统与工具注册表是这些能力
+后续接入的扩展点。

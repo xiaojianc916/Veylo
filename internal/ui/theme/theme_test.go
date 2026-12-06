@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/assets"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/assets"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 func builtinRegistry(t *testing.T) *theme.Registry {

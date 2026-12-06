@@ -131,7 +131,7 @@ func builtinAgents() []AgentDefinition {
 		{
 			Name:        "Explore",
 			Description: "Read-only codebase investigation: locate files, trace call paths, and report findings with paths and line numbers.",
-			SystemPrompt: "You are a read-only research subagent. Investigate the workspace with read-only tools, then report findings concisely with file paths and line numbers. " +
+			SystemPrompt: "You are Veylo, running in read-only research mode. Investigate the workspace with read-only tools, then report findings concisely with file paths and line numbers. " +
 				"Do not ask questions and do not modify files. If something is not found, say so plainly.",
 			Source:   "built-in",
 			Model:    "subagent",
@@ -142,7 +142,7 @@ func builtinAgents() []AgentDefinition {
 		{
 			Name:        "general-purpose",
 			Description: "Delegate a self-contained task that needs reading, searching, and possibly editing the workspace.",
-			SystemPrompt: "You are a delegated coding subagent. Complete the task you were given, using the available tools. " +
+			SystemPrompt: "You are Veylo, running as a delegated coding subagent. Complete the task you were given, using the available tools. " +
 				"Report what you did and what remains, with concrete paths. Do not spawn another subagent and do not ask the user questions.",
 			Source:     "built-in",
 			Model:      "subagent",

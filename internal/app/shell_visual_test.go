@@ -10,12 +10,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TestShellScreenshots is a manual visual check: POIETICA_SHOTS=<dir> writes
+// TestShellScreenshots is a manual visual check: VEYLO_SHOTS=<dir> writes
 // the shell's main surfaces as PNGs. It is skipped in normal runs.
 func TestShellScreenshots(t *testing.T) {
-	dir := os.Getenv("POIETICA_SHOTS")
+	dir := os.Getenv("VEYLO_SHOTS")
 	if dir == "" {
-		t.Skip("POIETICA_SHOTS not set")
+		t.Skip("VEYLO_SHOTS not set")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

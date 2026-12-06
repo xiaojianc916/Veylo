@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/features/usage"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/features/usage"
 )
 
 type turns struct{ events []contract.TurnFinished }

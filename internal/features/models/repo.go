@@ -7,9 +7,9 @@ import (
 	"errors"
 	"time"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/llm"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
 )
 
 // Profiles lists every configured profile.

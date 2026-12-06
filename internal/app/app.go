@@ -1,4 +1,4 @@
-// Package app holds Poietica's application state, wires the agent, store and
+// Package app holds Veylo's application state, wires the agent, store and
 // plugin runtime together, and builds the Native UI shell.
 package app
 
@@ -16,34 +16,34 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/tool"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/base/logx"
-	"poietica/internal/base/paths"
-	"poietica/internal/base/secret"
-	"poietica/internal/base/setting"
-	"poietica/internal/contract"
-	"poietica/internal/features/automation"
-	automationview "poietica/internal/features/automation/view"
-	"poietica/internal/features/conversation"
-	chatview "poietica/internal/features/conversation/view"
-	"poietica/internal/features/integrations"
-	integrationsview "poietica/internal/features/integrations/view"
-	"poietica/internal/features/models"
-	modelsettings "poietica/internal/features/models/settings"
-	"poietica/internal/features/preferences"
-	"poietica/internal/features/usage"
-	usageview "poietica/internal/features/usage/view"
-	"poietica/internal/features/workspace"
-	workspaceview "poietica/internal/features/workspace/view"
-	"poietica/internal/locales"
-	"poietica/internal/platform"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/dispatch"
-	"poietica/internal/workbench/dock"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/tool"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/base/logx"
+	"veylo/internal/base/paths"
+	"veylo/internal/base/secret"
+	"veylo/internal/base/setting"
+	"veylo/internal/contract"
+	"veylo/internal/features/automation"
+	automationview "veylo/internal/features/automation/view"
+	"veylo/internal/features/conversation"
+	chatview "veylo/internal/features/conversation/view"
+	"veylo/internal/features/integrations"
+	integrationsview "veylo/internal/features/integrations/view"
+	"veylo/internal/features/models"
+	modelsettings "veylo/internal/features/models/settings"
+	"veylo/internal/features/preferences"
+	"veylo/internal/features/usage"
+	usageview "veylo/internal/features/usage/view"
+	"veylo/internal/features/workspace"
+	workspaceview "veylo/internal/features/workspace/view"
+	"veylo/internal/locales"
+	"veylo/internal/platform"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/dispatch"
+	"veylo/internal/workbench/dock"
 )
 
 // Options configures a new App.
@@ -191,7 +191,7 @@ type App struct {
 	postureOpen      bool
 	modelOpen        bool
 	// modelPane is the page the model popover shows: "band" (the effort rail)
-	// or "list" (the model choices), as Poietica's two-pane selector.
+	// or "list" (the model choices), as Veylo's two-pane selector.
 	modelPane string
 
 	homeWorkspace string

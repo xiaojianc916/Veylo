@@ -5,7 +5,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 // analyzePOSIX parses script with a real bash grammar and walks every simple

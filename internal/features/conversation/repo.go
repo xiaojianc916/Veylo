@@ -7,11 +7,11 @@ import (
 	"errors"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/store"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/store"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 )
 
 // Thread returns one thread's metadata.

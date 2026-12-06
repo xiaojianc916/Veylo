@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/contract"
-	"poietica/internal/features/conversation"
+	"veylo/internal/agent/core"
+	"veylo/internal/contract"
+	"veylo/internal/features/conversation"
 )
 
 func TestPinAndArchive(t *testing.T) {

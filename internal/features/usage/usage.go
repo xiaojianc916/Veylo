@@ -15,11 +15,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/features/usage/view"
-	"poietica/internal/workbench"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/features/usage/view"
+	"veylo/internal/workbench"
 )
 
 //go:embed migrations/*.sql

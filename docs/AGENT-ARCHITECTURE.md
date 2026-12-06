@@ -1,6 +1,6 @@
 # Agent 架构（ZCode 的 Go 复刻）
 
-本文描述 Poietica 的 agent 运行时。目标不是做一个“能调模型的循环”，而是把
+本文描述 Veylo 的 agent 运行时。目标不是做一个“能调模型的循环”，而是把
 [ZCode](https://github.com/zai-org/ZCode) 的 agent 子系统按模块完整复刻到 Go：
 事件溯源、Turn 状态机、工具调度、权限协商、上下文分层、压缩、子代理、Hook、
 MCP、Skill、项目记忆、后台任务、模型角色与会话恢复。
@@ -43,7 +43,7 @@ core/domain`。`core` 不导入 provider、store 或 UI；`execution` 不导入 
 
 ## 2. 与 ZCode 模块的对应关系
 
-| ZCode（`apps/zcode-cli/packages`） | Poietica（`internal/agent`） | 说明 |
+| ZCode（`apps/zcode-cli/packages`） | Veylo（`internal/agent`） | 说明 |
 | --- | --- | --- |
 | `contracts/src/interfaces/session.port.ts` | `core/ids.go`, `core/event.go`, `core/projection.go` | 品牌 ID、SessionEvent、Projection |
 | `contracts/src/events/session.events.ts` | `core/event.go` | 事件类型与 payload |
@@ -389,7 +389,7 @@ ArtifactPath/Truncated/DurationMS/Decision/RuleID`。
 Section 顺序：
 
 1. product prefix
-2. agent identity（固定 `poietica-agent`）
+2. agent identity（固定 `Veylo`）
 3. dynamic behavior（不要臆造事实、先读后改、破坏性操作先确认、引用
    `file_path:line_number`）
 4. environment（cwd、platform、shell、model、git 快照）

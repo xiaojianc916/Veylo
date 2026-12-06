@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // Token access is scoped to the view build. mygo has no provide/inject style

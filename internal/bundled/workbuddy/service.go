@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 const (

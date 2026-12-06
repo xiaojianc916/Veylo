@@ -3,8 +3,8 @@ package shellparse_test
 import (
 	"testing"
 
-	"poietica/internal/agent/policy/shellparse"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/policy/shellparse"
+	"veylo/internal/agent/tool"
 )
 
 func TestSimpleReadOnlyCommand(t *testing.T) {

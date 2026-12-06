@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	agentstore "poietica/internal/agent/store"
+	"veylo/internal/agent/core"
+	agentstore "veylo/internal/agent/store"
 )
 
 // fakeRunner executes a scripted turn.

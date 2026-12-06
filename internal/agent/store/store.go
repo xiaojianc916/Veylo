@@ -13,8 +13,8 @@ import (
 	"io"
 	"sync"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/kit/errs"
 )
 
 // EventLog is the single source of truth for session content.

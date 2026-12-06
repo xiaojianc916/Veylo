@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/proc"
+	"veylo/internal/base/proc"
 )
 
 // GitFile is one changed path from git status.

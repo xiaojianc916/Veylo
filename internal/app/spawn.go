@@ -8,16 +8,16 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent"
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/tool"
-	"poietica/internal/contract"
-	"poietica/internal/features/conversation"
-	"poietica/internal/features/integrations"
-	"poietica/internal/features/models"
+	"veylo/internal/agent"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/tool"
+	"veylo/internal/contract"
+	"veylo/internal/features/conversation"
+	"veylo/internal/features/integrations"
+	"veylo/internal/features/models"
 )
 
 // childSpawner implements tool.Spawner for one thread. The interactor is the
@@ -261,7 +261,7 @@ func (a *App) subagentProvider(ctx context.Context, defModel string) (llm.Provid
 func subagentSystem(def integrations.AgentDefinition) string {
 	system := strings.TrimSpace(def.SystemPrompt)
 	if system == "" {
-		system = "You are a delegated subagent. Complete the task and report the result."
+		system = "You are Veylo, running as a delegated subagent. Complete the task and report the result."
 	}
 	if def.Description != "" {
 		system += "\n\nYour role: " + def.Description

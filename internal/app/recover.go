@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/session"
-	"poietica/internal/features/conversation"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/features/conversation"
 )
 
 // recoverChildren repairs child sessions whose parent log says they started

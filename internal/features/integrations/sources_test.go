@@ -45,15 +45,15 @@ func TestStaticIncludesInstructionsAndMemory(t *testing.T) {
 	m, userDir := setup(t)
 	workspace := t.TempDir()
 	writeFile(t, filepath.Join(workspace, "AGENTS.md"), "Root rule: run tests.")
-	writeFile(t, filepath.Join(workspace, ".poietica", "AGENTS.md"), "Poietica rule: keep the diff small.")
-	writeFile(t, filepath.Join(workspace, ".poietica", "memory", "MEMORY.md"), "- setup: use bun\n")
+	writeFile(t, filepath.Join(workspace, ".veylo", "AGENTS.md"), "Veylo rule: keep the diff small.")
+	writeFile(t, filepath.Join(workspace, ".veylo", "memory", "MEMORY.md"), "- setup: use bun\n")
 	writeFile(t, filepath.Join(userDir, "memory", "MEMORY.md"), "- style: no emojis\n")
 
 	blocks := m.Static(workspace)
 	joined := strings.Join(blocks, "\n---\n")
 	for _, want := range []string{
 		"Root rule: run tests.",
-		"Poietica rule: keep the diff small.",
+		"Veylo rule: keep the diff small.",
 		"- setup: use bun",
 		"- style: no emojis",
 		"User memory index",

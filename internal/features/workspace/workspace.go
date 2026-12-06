@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 )
 
 //go:embed migrations/*.sql

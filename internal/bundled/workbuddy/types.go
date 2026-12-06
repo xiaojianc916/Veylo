@@ -1,6 +1,6 @@
 // Package workbuddy is the built-in WorkBuddy reverse proxy: a Go port of
-// the WorkBuddy client and proxy that Poietica shipped as the runtime plugin
-// @poietica/workbuddy-client, itself a port of magpie-community/plugins.
+// the WorkBuddy client and proxy that Veylo shipped as the runtime plugin
+// @veylo/workbuddy-client, itself a port of magpie-community/plugins.
 //
 // The plugin is official: it is compiled into the binary, runs in process,
 // and exposes one settings page (反向代理) plus a local OpenAI-compatible

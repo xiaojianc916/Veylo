@@ -7,10 +7,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/integrations"
-	integrationsview "poietica/internal/features/integrations/view"
-	"poietica/internal/kit/errs"
-	"poietica/internal/ui/theme"
+	"veylo/internal/features/integrations"
+	integrationsview "veylo/internal/features/integrations/view"
+	"veylo/internal/kit/errs"
+	"veylo/internal/ui/theme"
 )
 
 // integrationsNewPage renders one integrations settings page.

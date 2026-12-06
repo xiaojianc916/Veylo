@@ -4,11 +4,11 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"poietica/assets"
-	"poietica/internal/agent/core"
-	"poietica/internal/features/conversation/view"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/theme"
+	"veylo/assets"
+	"veylo/internal/agent/core"
+	"veylo/internal/features/conversation/view"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/theme"
 )
 
 func TestDebugWithTheme(t *testing.T) {

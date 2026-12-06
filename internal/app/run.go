@@ -8,9 +8,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/logx"
-	"poietica/internal/base/paths"
-	"poietica/internal/platform"
+	"veylo/internal/base/logx"
+	"veylo/internal/base/paths"
+	"veylo/internal/platform"
 )
 
 // RunOptions is what main passes to Run.
@@ -36,24 +36,24 @@ func Run(ctx context.Context, opts RunOptions) int {
 
 	dataDir, err := platform.DataDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "poietica: find data directory:", err)
+		fmt.Fprintln(os.Stderr, "veylo: find data directory:", err)
 		return 1
 	}
 	layout := paths.New(dataDir)
 	if err := layout.Ensure(); err != nil {
-		fmt.Fprintln(os.Stderr, "poietica: create data directory:", err)
+		fmt.Fprintln(os.Stderr, "veylo: create data directory:", err)
 		return 1
 	}
 	logger, err := logx.Open(logx.Options{Path: layout.LogFile(), Stderr: true})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "poietica: open log:", err)
+		fmt.Fprintln(os.Stderr, "veylo: open log:", err)
 		return 1
 	}
 	defer logger.Close()
 
 	a, err := New(Options{DataDir: dataDir, Version: opts.Version, Logger: logger.Logger, Redactor: logger.Redactor})
 	if err != nil {
-		logger.Error("start Poietica", "err", err)
+		logger.Error("start Veylo", "err", err)
 		return 1
 	}
 
@@ -66,7 +66,7 @@ func Run(ctx context.Context, opts RunOptions) int {
 	mygo.App.WhenReady(func() {
 		setMenu(a)
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:             "Poietica",
+			Title:             "Veylo",
 			Width:             1280,
 			Height:            820,
 			MinWidth:          960,

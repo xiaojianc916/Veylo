@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // defaultSpace is the spacing scale shared by every theme. Themes cannot

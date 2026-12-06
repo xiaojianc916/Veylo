@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // Info describes a registered theme for the appearance settings page.
@@ -151,7 +151,7 @@ func containsAppearance(list []token.Appearance, want token.Appearance) bool {
 }
 
 // fallbackFor returns the theme to use when id is unknown or lacks app:
-// the built-in with that appearance, preferring "poietica".
+// the built-in with that appearance, preferring "veylo".
 func (r *Registry) fallbackFor(id string, app token.Appearance) *File {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -180,4 +180,4 @@ func (r *Registry) fallbackFor(id string, app token.Appearance) *File {
 }
 
 // DefaultThemeID is the built-in theme used when a setting names no theme.
-const DefaultThemeID = "poietica"
+const DefaultThemeID = "veylo"

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"poietica/internal/base/db"
-	"poietica/internal/base/secret"
-	"poietica/internal/features/models"
+	"veylo/internal/base/db"
+	"veylo/internal/base/secret"
+	"veylo/internal/features/models"
 )
 
 func setup(t *testing.T) *models.Module {

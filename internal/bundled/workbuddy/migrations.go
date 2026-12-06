@@ -3,7 +3,7 @@ package workbuddy
 import (
 	"embed"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 //go:embed migrations/*.sql

@@ -6,8 +6,8 @@ import (
 	"io"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/kit/errs"
 )
 
 func ev(typ core.SessionEventType, payload any) core.SessionEvent {

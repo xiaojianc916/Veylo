@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 )
 
-// DataDir returns Poietica's private data directory. Set POIETICA_DATA_DIR
+// DataDir returns Veylo's private data directory. Set VEYLO_DATA_DIR
 // to isolate a development or test instance.
 func DataDir() (string, error) {
-	if dir := os.Getenv("POIETICA_DATA_DIR"); dir != "" {
+	if dir := os.Getenv("VEYLO_DATA_DIR"); dir != "" {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			return "", err
@@ -23,7 +23,7 @@ func DataDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("find user config directory: %w", err)
 	}
-	return filepath.Join(base, "Poietica"), nil
+	return filepath.Join(base, "Veylo"), nil
 }
 
 // EnsureDirs creates the data directory and its subdirectories.
@@ -36,7 +36,7 @@ func EnsureDirs(dir string) error {
 	return nil
 }
 
-// Paths are the files Poietica owns.
+// Paths are the files Veylo owns.
 type Paths struct {
 	Dir       string
 	Database  string
@@ -50,11 +50,11 @@ type Paths struct {
 func PathsFor(dir string) Paths {
 	return Paths{
 		Dir:       dir,
-		Database:  filepath.Join(dir, "poietica.db"),
+		Database:  filepath.Join(dir, "veylo.db"),
 		Plugins:   filepath.Join(dir, "plugins"),
 		Artifacts: filepath.Join(dir, "artifacts"),
-		LogFile:   filepath.Join(dir, "logs", "poietica.log"),
-		WindowKey: "poietica-main",
+		LogFile:   filepath.Join(dir, "logs", "veylo.log"),
+		WindowKey: "veylo-main",
 	}
 }
 

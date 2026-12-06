@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/automation/view"
+	"veylo/internal/features/automation/view"
 )
 
 func sampleJob() view.Job {

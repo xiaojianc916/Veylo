@@ -13,7 +13,7 @@
 package contract
 
 import (
-	"poietica/internal/kit/id"
+	"veylo/internal/kit/id"
 )
 
 // ThreadID identifies a conversation thread.

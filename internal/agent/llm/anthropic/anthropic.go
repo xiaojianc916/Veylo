@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
 )
 
 // Config configures the adapter.

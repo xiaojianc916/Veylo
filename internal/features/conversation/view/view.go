@@ -13,17 +13,17 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/session"
-	"poietica/internal/contract"
-	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/contract"
+	"veylo/internal/locales"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
-// The conversation card's vertical metrics, from the old Poietica surface: a
+// The conversation card's vertical metrics, from the legacy surface: a
 // 40 DIP header strip (the control line plus 8), a 32 DIP control, a 28 DIP
 // title label and a 24 DIP chevron. They are product layout, not tokens, so
 // they live here rather than in the theme.

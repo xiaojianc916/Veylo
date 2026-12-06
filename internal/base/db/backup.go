@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/kit/fsx"
+	"veylo/internal/kit/fsx"
 )
 
-// Backup copies the database to dir as backups/poietica-<time>.db and keeps
+// Backup copies the database to dir as backups/veylo-<time>.db and keeps
 // the newest keep files. It uses VACUUM INTO, which produces a consistent
 // single-file snapshot without stopping writers for long.
 func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
@@ -25,7 +25,7 @@ func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
 	if err := fsx.EnsureDir(dir); err != nil {
 		return "", err
 	}
-	name := "poietica-" + time.Now().UTC().Format("20060102-150405.000000000") + ".db"
+	name := "veylo-" + time.Now().UTC().Format("20060102-150405.000000000") + ".db"
 	dst := filepath.Join(dir, name)
 	// VACUUM INTO takes a literal path; doubling single quotes keeps a file
 	// name with a quote from breaking out of the literal.

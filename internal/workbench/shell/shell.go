@@ -14,17 +14,17 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	icommand "github.com/egoist/mygo/ui/command"
-	"poietica/internal/locales"
+	"veylo/internal/locales"
 
-	"poietica/internal/contract"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/command"
-	"poietica/internal/workbench/dispatch"
-	"poietica/internal/workbench/route"
-	"poietica/internal/workbench/slot"
+	"veylo/internal/contract"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/command"
+	"veylo/internal/workbench/dispatch"
+	"veylo/internal/workbench/route"
+	"veylo/internal/workbench/slot"
 )
 
 // State is the shell state the app owns. It lives on the UI thread.

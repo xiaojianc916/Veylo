@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/hook"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/hook"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
 )
 
 // Tracker records rollback data before a call runs and verifies that the

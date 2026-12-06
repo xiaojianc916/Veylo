@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"poietica/internal/kit/errs"
+	"veylo/internal/kit/errs"
 )
 
 // Registry holds every available tool, from every source.

@@ -6,11 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/assets"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/gallery"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/assets"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/gallery"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // inTheme enters a resolved theme for the duration of the test frame.

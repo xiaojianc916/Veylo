@@ -3,11 +3,11 @@ package pattern
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
+	"veylo/internal/locales"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
 )
 
 // EmptyStateProps configures EmptyState.

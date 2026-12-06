@@ -1,6 +1,6 @@
 # Runtime plugins
 
-Poietica loads plugins from `<data>/plugins/<id>/` at runtime. A plugin is a
+Veylo loads plugins from `<data>/plugins/<id>/` at runtime. A plugin is a
 `plugin.json` manifest plus a JavaScript entry executed in a fresh goja VM.
 Nothing is compiled, linked or restarted: saving files and reloading (or the
 two-second file watcher) installs the new code.

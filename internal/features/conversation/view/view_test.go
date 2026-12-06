@@ -11,9 +11,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/session"
-	"poietica/internal/features/conversation/view"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/features/conversation/view"
 )
 
 func TestMain(m *testing.M) {

@@ -3,9 +3,9 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // PromptInputProps configures PromptInput, the assistant composer frame.
@@ -64,7 +64,7 @@ type PromptRoundButtonProps struct {
 }
 
 // PromptRoundButton is the 26 DIP circular control that starts the composer
-// toolbar, as Poietica's .assistant-plus.
+// toolbar, as Veylo's .assistant-plus.
 func PromptRoundButton(c *ui.Context, p PromptRoundButtonProps) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Size(26, 26).Radius(t.Radius.Pill).Center().Label(p.A11yName)

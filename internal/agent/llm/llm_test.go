@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
 )
 
 func TestCallsAccumulateFragments(t *testing.T) {

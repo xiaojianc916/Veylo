@@ -10,16 +10,16 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/workbench/dock"
+	"veylo/internal/agent/llm"
+	"veylo/internal/workbench/dock"
 )
 
-// TestDockScreenshots is a manual visual check: POIETICA_SHOTS=<dir> writes the
+// TestDockScreenshots is a manual visual check: VEYLO_SHOTS=<dir> writes the
 // conversation card with its auxiliary dock as PNGs. Skipped in normal runs.
 func TestDockScreenshots(t *testing.T) {
-	dir := os.Getenv("POIETICA_SHOTS")
+	dir := os.Getenv("VEYLO_SHOTS")
 	if dir == "" {
-		t.Skip("POIETICA_SHOTS not set")
+		t.Skip("VEYLO_SHOTS not set")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

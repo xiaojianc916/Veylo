@@ -5,10 +5,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/contract"
-	usageview "poietica/internal/features/usage/view"
-	"poietica/internal/locales"
-	"poietica/internal/ui/pattern"
+	"veylo/internal/contract"
+	usageview "veylo/internal/features/usage/view"
+	"veylo/internal/locales"
+	"veylo/internal/ui/pattern"
 )
 
 // modelPrices implements usage.PriceSource over the model profiles.

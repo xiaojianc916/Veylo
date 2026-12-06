@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/agent/core"
-	agentstore "poietica/internal/agent/store"
-	"poietica/internal/kit/clock"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	agentstore "veylo/internal/agent/store"
+	"veylo/internal/kit/clock"
+	"veylo/internal/kit/errs"
 )
 
 // Runner executes one turn. The loop package implements it; the session actor

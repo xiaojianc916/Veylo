@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/contract"
-	"poietica/internal/features/usage/view"
+	"veylo/internal/contract"
+	"veylo/internal/features/usage/view"
 )
 
 func TestMain(m *testing.M) {

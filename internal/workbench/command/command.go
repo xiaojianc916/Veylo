@@ -15,8 +15,8 @@ import (
 	"strings"
 	"sync"
 
-	"poietica/internal/ui/icon"
-	"poietica/internal/workbench/slot"
+	"veylo/internal/ui/icon"
+	"veylo/internal/workbench/slot"
 )
 
 // Command is one user action.

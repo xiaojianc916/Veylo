@@ -7,14 +7,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/agent/llm"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/base/secret"
-	"poietica/internal/contract"
-	"poietica/internal/features/models/view"
-	"poietica/internal/kit/id"
-	"poietica/internal/workbench"
+	"veylo/internal/agent/llm"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/base/secret"
+	"veylo/internal/contract"
+	"veylo/internal/features/models/view"
+	"veylo/internal/kit/id"
+	"veylo/internal/workbench"
 )
 
 //go:embed migrations/*.sql
@@ -89,7 +89,7 @@ func (m *Module) ensureDefault(ctx context.Context) error {
 	}
 	profile := Profile{
 		ID: string(id.New()), Name: "Demo (offline)", Family: "openai-chat",
-		BaseURL: "http://127.0.0.1:1/v1", Model: "poietica-demo",
+		BaseURL: "http://127.0.0.1:1/v1", Model: "veylo-demo",
 		ContextWindow: 128000, MaxOutput: 2048, Temperature: 0.7,
 	}
 	if err := m.Save(ctx, profile); err != nil {

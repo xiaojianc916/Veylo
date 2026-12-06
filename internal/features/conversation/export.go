@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/contract"
+	"veylo/internal/agent/core"
+	"veylo/internal/contract"
 )
 
 // Markdown renders a thread's transcript as Markdown for export.

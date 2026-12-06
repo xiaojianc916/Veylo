@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
 )
 
 // Skill is one prompt skill discovered on disk. Skills are instructions, not
@@ -26,7 +26,7 @@ type Skill struct {
 }
 
 // ListSkills discovers user and workspace skills and applies enable state.
-// Later roots override earlier ones, so .poietica wins over legacy folders.
+// Later roots override earlier ones, so .veylo wins over legacy folders.
 func (m *Module) ListSkills(ctx context.Context, workspace string) ([]Skill, error) {
 	states, err := m.skillStates(ctx)
 	if err != nil {

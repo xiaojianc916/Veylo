@@ -9,10 +9,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // Job is one automation row.
@@ -89,7 +89,7 @@ func (m *Model) Page(c *ui.Context) {
 			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
 				comp.Text(c, comp.TextProps{Text: "自动化", Style: t.Text.Heading, Color: t.Color.Fg.Default})
 				comp.Text(c, comp.TextProps{
-					Text:  "按计划在项目里新建对话并执行提示词；运行由新的 Agent 运行时处理。",
+					Text:  "按计划在项目里新建对话并执行提示词；运行由 Veylo 运行时处理。",
 					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 				})
 			})

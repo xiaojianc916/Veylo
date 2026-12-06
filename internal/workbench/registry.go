@@ -8,8 +8,8 @@
 package workbench
 
 import (
-	"poietica/internal/contract"
-	"poietica/internal/workbench/slot"
+	"veylo/internal/contract"
+	"veylo/internal/workbench/slot"
 )
 
 // Registry is the slot registry.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 // maxFetchBytes is the hard cap on one response body. Larger pages are
@@ -72,7 +72,7 @@ func (fetchTool) Run(ctx context.Context, _ tool.Env, call tool.Call, _ tool.Pla
 	if err != nil {
 		return tool.ErrorResult(fmt.Sprintf("Cannot build the request: %v", err)), nil
 	}
-	req.Header.Set("User-Agent", "Poietica/1.0")
+	req.Header.Set("User-Agent", "Veylo/1.0")
 	req.Header.Set("Accept", "text/*, application/json, application/xml, application/xhtml+xml, text/csv;q=0.8")
 
 	client := &http.Client{Timeout: 30 * time.Second}

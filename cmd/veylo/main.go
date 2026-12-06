@@ -1,4 +1,4 @@
-// Poietica is a native Go application built on MyGo.
+// Veylo is a native Go application built on MyGo.
 //
 // main only parses the command line and hands control to app.Run. Every
 // decision about the data directory, the window, plugins and shutdown lives in
@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"poietica/internal/app"
+	"veylo/internal/app"
 )
 
 // version is injected at build time with

@@ -7,17 +7,17 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/contract"
-	"poietica/internal/features/conversation"
-	"poietica/internal/features/preferences"
-	"poietica/internal/locales"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/shell"
+	"veylo/internal/contract"
+	"veylo/internal/features/conversation"
+	"veylo/internal/features/preferences"
+	"veylo/internal/locales"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/shell"
 )
 
 const contentWidth = 768
 
-// view is the window's root. It mirrors Poietica's shell: a 36 DIP chrome
+// view is the window's root. It mirrors Veylo's shell: a 36 DIP chrome
 // bar, a 280 DIP sidebar on the chrome surface, and the main content as a
 // floating white (#181818 in dark) card with a 16 DIP corner and an 8 DIP
 // gap on the right and bottom.

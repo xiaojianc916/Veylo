@@ -3,11 +3,11 @@ package conversation
 import (
 	"context"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/base/bus"
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/base/bus"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 )
 
 // SetPinned sets a thread's pin flag.

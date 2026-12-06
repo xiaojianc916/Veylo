@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/agent"
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
-	"poietica/internal/agent/tools"
+	"veylo/internal/agent"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
+	"veylo/internal/agent/tools"
 )
 
 // TestGoldenTurn compares the durable event trajectory of one write/tool turn

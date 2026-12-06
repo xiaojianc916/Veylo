@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
 )
 
 func migrations() []db.Migration {

@@ -10,13 +10,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 func TestPageRendersAccountsAndProxy(t *testing.T) {
 	dir := t.TempDir()
 	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
-		Path: filepath.Join(dir, "poietica.db"), Migrations: Migrations(),
+		Path: filepath.Join(dir, "veylo.db"), Migrations: Migrations(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func TestPageRendersAccountsAndProxy(t *testing.T) {
 func TestPageIgnoresOtherSections(t *testing.T) {
 	dir := t.TempDir()
 	h, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
-		Path: filepath.Join(dir, "poietica.db"), Migrations: Migrations(),
+		Path: filepath.Join(dir, "veylo.db"), Migrations: Migrations(),
 	})
 	if err != nil {
 		t.Fatal(err)

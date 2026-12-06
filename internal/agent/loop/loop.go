@@ -16,14 +16,14 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/exec"
-	"poietica/internal/agent/hook"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/prompt"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/exec"
+	"veylo/internal/agent/hook"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/prompt"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/tool"
 )
 
 // Deps are the loop's collaborators for every turn.

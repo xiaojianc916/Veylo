@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/proc"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/proc"
+	"veylo/internal/kit/errs"
 )
 
 // shell returns the platform's command interpreter and its argument form.
@@ -64,17 +64,17 @@ func TestRunTimesOut(t *testing.T) {
 }
 
 func TestStripsAppEnvAndRequestedNames(t *testing.T) {
-	os.Setenv("POIETICA_TEST_SECRET", "must-not-leak")
+	os.Setenv("VEYLO_TEST_SECRET", "must-not-leak")
 	os.Setenv("EXTRA_SECRET_FOR_TEST", "also-hidden")
-	defer os.Unsetenv("POIETICA_TEST_SECRET")
+	defer os.Unsetenv("VEYLO_TEST_SECRET")
 	defer os.Unsetenv("EXTRA_SECRET_FOR_TEST")
 
 	var path string
 	var args []string
 	if runtime.GOOS == "windows" {
-		path, args = "cmd", []string{"/c", "echo [%POIETICA_TEST_SECRET%][%EXTRA_SECRET_FOR_TEST%][%KEPT%]"}
+		path, args = "cmd", []string{"/c", "echo [%VEYLO_TEST_SECRET%][%EXTRA_SECRET_FOR_TEST%][%KEPT%]"}
 	} else {
-		path, args = "sh", []string{"-c", `echo "[$POIETICA_TEST_SECRET][$EXTRA_SECRET_FOR_TEST][$KEPT]"`}
+		path, args = "sh", []string{"-c", `echo "[$VEYLO_TEST_SECRET][$EXTRA_SECRET_FOR_TEST][$KEPT]"`}
 	}
 	res, err := proc.Run(context.Background(), proc.Spec{
 		Path: path, Args: args,

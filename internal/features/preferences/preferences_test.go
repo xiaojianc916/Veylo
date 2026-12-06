@@ -7,13 +7,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/assets"
-	"poietica/internal/base/db"
-	"poietica/internal/base/setting"
-	"poietica/internal/contract"
-	"poietica/internal/features/preferences"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/slot"
+	"veylo/assets"
+	"veylo/internal/base/db"
+	"veylo/internal/base/setting"
+	"veylo/internal/contract"
+	"veylo/internal/features/preferences"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/slot"
 )
 
 func setup(t *testing.T) (*preferences.Module, *setting.Store) {

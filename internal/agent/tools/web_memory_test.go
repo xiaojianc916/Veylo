@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/tool"
 )
 
 func TestFetchPlanAndRun(t *testing.T) {
@@ -126,7 +126,7 @@ func TestMemoryProjectScopeUsesWorkspace(t *testing.T) {
 	if err != nil || res.IsError {
 		t.Fatalf("write = %+v, %v", res, err)
 	}
-	path := filepath.Join(env.WorkspaceRoot, ".poietica", "memory", "repo.md")
+	path := filepath.Join(env.WorkspaceRoot, ".veylo", "memory", "repo.md")
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("project note missing: %v", err)
 	}

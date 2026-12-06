@@ -6,10 +6,10 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/shell"
+	"veylo/internal/locales"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/shell"
 )
 
 // settingsSection is one settings navigation row.
@@ -45,7 +45,7 @@ func settingsGroups() [][]settingsSection {
 	}
 }
 
-// settingsSidebar is the settings-mode navigation, matching Poietica's
+// settingsSidebar is the settings-mode navigation, matching Veylo's
 // settings-navigation geometry: 32 DIP rows, 8 DIP inset, grouped sections.
 func (a *App) settingsSidebar(c *ui.Context) {
 	t := theme.T(c)

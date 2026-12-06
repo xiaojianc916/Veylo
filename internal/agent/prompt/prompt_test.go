@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/prompt"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/prompt"
 )
 
 func user(text string) core.Message {

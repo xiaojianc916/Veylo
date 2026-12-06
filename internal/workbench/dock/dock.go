@@ -6,7 +6,7 @@
 // active, whether the panel is full screen) and passes the panels in, so the
 // dock never learns what a file tree or a terminal is.
 //
-// The metrics come from the old Poietica shell: one 8 DIP gap and a 16 DIP
+// The metrics come from the legacy shell: one 8 DIP gap and a 16 DIP
 // corner around both cards, a 40 DIP tab strip whose tabs are 24 to 44 wide
 // characters plus an icon, and a launcher column capped at 320 DIP.
 package dock
@@ -14,11 +14,11 @@ package dock
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/locales"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // The dock's product geometry. It is layout, not visual tokens: the tab strip

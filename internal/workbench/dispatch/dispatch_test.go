@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/workbench/dispatch"
+	"veylo/internal/workbench/dispatch"
 )
 
 func TestPostCoalescesIntoOneFrame(t *testing.T) {

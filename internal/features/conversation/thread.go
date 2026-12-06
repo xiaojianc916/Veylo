@@ -3,8 +3,8 @@ package conversation
 import (
 	"time"
 
-	"poietica/internal/contract"
-	"poietica/internal/kit/errs"
+	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 )
 
 // Thread is one conversation's metadata. The content lives in the event log.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/hook"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/hook"
 )
 
 func fixed(id string, src hook.Source, events ...hook.Event) *hook.Func {

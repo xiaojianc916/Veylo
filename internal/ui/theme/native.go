@@ -5,12 +5,12 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/token"
 )
 
 // Native maps a token set onto mygo's ui.Theme so that mygo's own widgets
 // (Markdown, text fields, scroll areas, menus) draw with the same colors and
-// metrics as Poietica's components.
+// metrics as Veylo's components.
 //
 // It must not call WithPreferences or WithAccent: the resolver has already
 // applied accessibility preferences, and doing it twice would double text

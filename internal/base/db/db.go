@@ -22,7 +22,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"poietica/internal/kit/errs"
+	"veylo/internal/kit/errs"
 )
 
 // Options configures Open.

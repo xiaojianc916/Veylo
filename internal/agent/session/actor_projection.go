@@ -3,7 +3,7 @@ package session
 import (
 	"encoding/json"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from

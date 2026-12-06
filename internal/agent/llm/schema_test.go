@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/llm"
+	"veylo/internal/agent/llm"
 )
 
 func TestConvertSchemaPassesThroughDefaultDialects(t *testing.T) {

@@ -7,12 +7,12 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/theme"
-	"poietica/internal/workbench/shell"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/shell"
 )
 
-// shellButton is Poietica's compact push button in a shell page.
+// shellButton is Veylo's compact push button in a shell page.
 func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, onClick func()) ui.Element {
 	t := theme.T(c)
 	textColor := t.Color.Fg.Default

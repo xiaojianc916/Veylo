@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 )
 
 // RunNow starts a job immediately and records the run.

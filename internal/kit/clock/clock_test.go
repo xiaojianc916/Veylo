@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/kit/clock"
+	"veylo/internal/kit/clock"
 )
 
 func TestFakeFiresInOrder(t *testing.T) {

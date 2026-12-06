@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"poietica/internal/kit/clock"
-	"poietica/internal/kit/syncx"
+	"veylo/internal/kit/clock"
+	"veylo/internal/kit/syncx"
 )
 
 // Options configures a Dispatcher.

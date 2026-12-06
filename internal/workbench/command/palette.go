@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	icommand "github.com/egoist/mygo/ui/command"
 
-	"poietica/internal/workbench/slot"
+	"veylo/internal/workbench/slot"
 )
 
 // PaletteItems converts the enabled commands into the palette's item shape.

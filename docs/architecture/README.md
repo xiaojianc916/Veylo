@@ -7,7 +7,7 @@ this page is the map and the honest status.
 ## Layers
 
 ```
-L6  cmd/poietica → internal/app        composition root
+L6  cmd/veylo → internal/app        composition root
 L5  internal/features, internal/bundled  business features, official extensions
 L4  internal/plugin/view               plugin UI adaptation
 L3  internal/workbench, internal/plugin  shell + slots, headless plugin host
@@ -23,7 +23,7 @@ L0  internal/kit, internal/base        small tools, infrastructure adapters
 
 | Plan section | Package | State |
 | --- | --- | --- |
-| 3.2 skeleton, 3.5 lifecycle | `cmd/poietica`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging and the module wiring live here. The composition root constructs only the current modules and the shell. |
+| 3.2 skeleton, 3.5 lifecycle | `cmd/veylo`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging and the module wiring live here. The composition root constructs only the current modules and the shell. |
 | 3.3 dependency rules | `scripts/archcheck` | Enforced with no baseline. The old agent, store, domain, tools and plugin packages are deleted; `bundled/workbuddy` has no package-level mutable state. |
 | 3.4 contract layer | `internal/contract` | Thread, workspace, model and usage contracts plus the slot table. |
 | 3.6 UI dispatcher | `internal/workbench/dispatch` | Implemented and tested: one main-thread drain per frame. |

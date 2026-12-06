@@ -4,17 +4,17 @@ import (
 	"context"
 	"fmt"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/exec"
-	"poietica/internal/agent/hook"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/loop"
-	"poietica/internal/agent/policy"
-	"poietica/internal/agent/prompt"
-	"poietica/internal/agent/session"
-	"poietica/internal/agent/store"
-	"poietica/internal/agent/tool"
-	"poietica/internal/kit/errs"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/exec"
+	"veylo/internal/agent/hook"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/loop"
+	"veylo/internal/agent/policy"
+	"veylo/internal/agent/prompt"
+	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tool"
+	"veylo/internal/kit/errs"
 )
 
 // Config is the fixed part of a runtime: which model to use, the prompt's

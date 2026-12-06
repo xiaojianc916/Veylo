@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"poietica/internal/agent/core"
-	"poietica/internal/agent/llm"
-	"poietica/internal/agent/llm/openai"
+	"veylo/internal/agent/core"
+	"veylo/internal/agent/llm"
+	"veylo/internal/agent/llm/openai"
 )
 
 func sseServer(t *testing.T, lines []string, capture *map[string]any) *httptest.Server {

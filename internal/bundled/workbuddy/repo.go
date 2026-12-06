@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"sync"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 // repo keeps everything in the service's own table. Accounts are one JSON

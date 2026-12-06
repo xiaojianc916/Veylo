@@ -3,7 +3,7 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/theme"
 )
 
 // InputProps configures Input.

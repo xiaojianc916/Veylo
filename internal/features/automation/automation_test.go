@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/contract"
-	"poietica/internal/features/automation"
+	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/features/automation"
 )
 
 type starter struct{ specs []contract.StartSpec }

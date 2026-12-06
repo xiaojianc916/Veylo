@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"poietica/internal/base/db"
-	"poietica/internal/kit/errs"
+	"veylo/internal/base/db"
+	"veylo/internal/kit/errs"
 )
 
 //go:embed migrations/*.sql
@@ -170,7 +170,7 @@ func (m *Module) MCPStatuses() map[string]MCPStatus {
 }
 
 // workspaceRoots returns the conventional workspace skill/agent directories,
-// least specific first so .poietica wins.
+// least specific first so .veylo wins.
 func workspaceRoots(workspace string) []string {
 	if strings.TrimSpace(workspace) == "" {
 		return nil
@@ -179,7 +179,7 @@ func workspaceRoots(workspace string) []string {
 		filepath.Join(workspace, ".zcode"),
 		filepath.Join(workspace, ".claude"),
 		filepath.Join(workspace, ".agents"),
-		filepath.Join(workspace, ".poietica"),
+		filepath.Join(workspace, ".veylo"),
 	}
 }
 

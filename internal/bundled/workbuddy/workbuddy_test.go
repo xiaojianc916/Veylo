@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"poietica/internal/base/db"
+	"veylo/internal/base/db"
 )
 
 func TestUsageOfSplitsPlanAndExtra(t *testing.T) {

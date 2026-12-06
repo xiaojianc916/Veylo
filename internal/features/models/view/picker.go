@@ -5,10 +5,10 @@ package view
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/locales"
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
+	"veylo/internal/locales"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
 )
 
 // Option is one model profile as the picker draws it.

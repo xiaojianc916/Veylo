@@ -5,9 +5,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/features/workspace"
-	workspaceview "poietica/internal/features/workspace/view"
-	"poietica/internal/ui/theme"
+	"veylo/internal/features/workspace"
+	workspaceview "veylo/internal/features/workspace/view"
+	"veylo/internal/ui/theme"
 )
 
 // ensureWorkspace loads the default workspace once per app session.

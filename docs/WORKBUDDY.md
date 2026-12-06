@@ -1,7 +1,6 @@
 # WorkBuddy 反向代理（官方内置插件）
 
-`workbuddy` 是编译进二进制的官方内置插件，对应旧版 Poietica 的
-`features/workbuddy` + `packages/workbuddy-client`。运行时插件运行在 goja 沙箱里，
+`workbuddy` 是编译进二进制的官方内置插件，运行时插件运行在 goja 沙箱里，
 没有网络、文件系统与本地端口，因此这个功能用 Go 实现，但仍在「插件」页以
 **官方内置**条目出现，设置入口是 **设置 → 反向代理**。
 
@@ -12,8 +11,8 @@
 3. 在本机启动一个只监听 `127.0.0.1` 的 OpenAI 兼容反代，把对话请求按账号轮换
    转发到 `https://copilot.tencent.com`，并把模型注册进「模型」页。
 
-WorkBuddy 没有公开 API。协议来自对桌面端行为的复刻：旧版插件
-`@poietica/workbuddy-client` 与 magpie（yetone/magpie、magpie-community/plugins）
+WorkBuddy 没有公开 API。协议来自对桌面端行为的复刻：早期的插件
+`@veylo/workbuddy-client` 与 magpie（yetone/magpie、magpie-community/plugins）
 是唯一参考，上游改动可能让它失效。
 
 ---
@@ -29,8 +28,8 @@ WorkBuddy 没有公开 API。协议来自对桌面端行为的复刻：旧版插
 - 登录对话框自动打开系统浏览器，可再次打开或复制链接；成功后自动关闭。
 - 移除账号需要确认。
 
-界面度量与旧版一致（720 DIP 设置列、SettingsGroup 卡片、11/13px 文案、
-蓝色积分条、金色首选星标）。
+界面度量（720 DIP 设置列、SettingsGroup 卡片、11/13px 文案、蓝色积分条、
+金色首选星标）与外壳的其余设置页一致。
 
 ---
 
@@ -50,7 +49,7 @@ http://127.0.0.1:<随机端口>/p/<每进程随机口令>/v1
 | `/images/*` | `400`：反代只提供对话 |
 | 其它 | `404` JSON |
 
-`/chat/completions` 的请求体会先做与旧插件相同的准备：
+`/chat/completions` 的请求体会先做转发前的准备：
 
 - `max_completion_tokens` → `max_tokens`，`developer` → `system`；
 - 没有 system 消息时补 `You are a helpful assistant.`；
@@ -68,7 +67,7 @@ http://127.0.0.1:<随机端口>/p/<每进程随机口令>/v1
 
 ### 账号轮换
 
-一次对话请求按下面的顺序选号（与旧版 `Smart` 策略一致）：
+一次对话请求按下面的顺序选号：
 
 1. 用量分档（≥90% / ≥98% 排后）、积分最早到期、已用比例、首选、创建时间；
 2. 同一会话黏住上次答出来的账号（5 分钟），只为保住上游前缀缓存；

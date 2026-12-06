@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/comp"
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/pattern"
-	"poietica/internal/ui/theme"
+	"veylo/internal/ui/comp"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/ui/theme"
 )
 
 // UIDeps are the host services the page needs: the UI-thread dispatcher, a
@@ -352,7 +352,7 @@ func (u *UI) proxy(c *ui.Context, snap Snapshot) {
 				})
 			})
 			u.divider(c)
-			u.row(c, "本地端点", "omp 用这条地址访问本地反代。", func() {
+			u.row(c, "本地端点", "Veylo 用这条地址访问本地反代。", func() {
 				comp.Text(c, comp.TextProps{Text: endpoint, Style: t.Text.Code, Color: t.Color.Fg.Muted}).SingleLine()
 			})
 			u.divider(c)

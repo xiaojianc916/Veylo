@@ -3,9 +3,9 @@ package comp
 import (
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/ui/icon"
-	"poietica/internal/ui/theme"
-	"poietica/internal/ui/token"
+	"veylo/internal/ui/icon"
+	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // Variant is the visual weight of a button.

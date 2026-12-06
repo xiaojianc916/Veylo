@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"poietica/internal/agent/tool"
+	"veylo/internal/agent/tool"
 )
 
 func skillSpec() tool.Spec {

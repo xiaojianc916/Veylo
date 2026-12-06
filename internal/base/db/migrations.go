@@ -8,7 +8,7 @@ import (
 	"sort"
 	"time"
 
-	"poietica/internal/kit/jsonx"
+	"veylo/internal/kit/jsonx"
 )
 
 // Migration is one versioned statement group owned by a module. Modules

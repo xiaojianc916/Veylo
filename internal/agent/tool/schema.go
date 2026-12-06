@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"poietica/internal/kit/errs"
+	"veylo/internal/kit/errs"
 )
 
 // ValidateSchema checks args against a JSON Schema subset: type, properties,

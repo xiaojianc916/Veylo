@@ -10,10 +10,10 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"poietica/internal/base/db"
-	"poietica/internal/bundled/workbuddy"
-	modelsmod "poietica/internal/features/models"
-	"poietica/internal/kit/id"
+	"veylo/internal/base/db"
+	"veylo/internal/bundled/workbuddy"
+	modelsmod "veylo/internal/features/models"
+	"veylo/internal/kit/id"
 )
 
 // bundledPage is the UI surface a bundled extension contributes. The shell

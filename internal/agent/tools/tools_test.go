@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"poietica/internal/agent/tool"
-	"poietica/internal/agent/tools"
+	"veylo/internal/agent/tool"
+	"veylo/internal/agent/tools"
 )
 
 func setup(t *testing.T) (tool.Env, map[string]tool.Tool) {

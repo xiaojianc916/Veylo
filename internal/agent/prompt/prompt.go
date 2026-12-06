@@ -18,7 +18,7 @@ import (
 	"sort"
 	"strings"
 
-	"poietica/internal/agent/core"
+	"veylo/internal/agent/core"
 )
 
 // SkillSource supplies the model-facing skill directory for a workspace.
