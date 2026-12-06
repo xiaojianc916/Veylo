@@ -108,8 +108,8 @@ func (a *App) workspacePage(c *ui.Context, tab int) {
 
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
+		theme.PushScope(res)
+		defer theme.PopScope()
 	}
 	a.wsView.Page(c)
 }

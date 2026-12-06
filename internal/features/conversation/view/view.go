@@ -220,10 +220,7 @@ func (m *Model) modePicker(c *ui.Context) {
 	}
 	chip.OnClick(func() { *m.ModeMenuOpen = !*m.ModeMenuOpen })
 	ui.PopoverBase(c, chip, m.ModeMenuOpen, func(panel ui.Element) {
-		sh := t.Elevation.Overlay
-		panel.Background(t.Color.Bg.Raised).Radius(t.Radius.Control).
-			Border(t.Border.Default, t.Color.Border.Default).Padding(t.Space.Px4).
-			Width(336).Shadow(sh.X, sh.Y, sh.Blur, sh.Spread, sh.Color)
+		panel = comp.MenuPanel(c, panel, 336)
 		panel.Children(func() {
 			for _, option := range modeOptions() {
 				option := option
@@ -330,28 +327,20 @@ func (m *Model) modelPicker(c *ui.Context) {
 	})
 	chip.OnClick(func() { *m.ModelMenuOpen = !*m.ModelMenuOpen })
 	ui.PopoverBase(c, chip, m.ModelMenuOpen, func(panel ui.Element) {
-		sh := t.Elevation.Overlay
 		panel.AttachTo(chip, ui.AnchorBottomEnd, ui.AnchorTopEnd)
-		panel.Background(t.Color.Bg.Raised).Radius(t.Radius.Control).
-			Border(t.Border.Default, t.Color.Border.Default).Padding(t.Space.Px4).
-			Width(224).Shadow(sh.X, sh.Y, sh.Blur, sh.Spread, sh.Color)
+		panel = comp.MenuPanel(c, panel, 224)
 		panel.Children(func() {
 			for _, option := range m.Models {
 				option := option
-				item := ui.ButtonBase(c).Height(29).FillWidth().Radius(6).
-					Padding(0, t.Space.Px8).Gap(t.Space.Px8).
-					AlignItems(ui.Center).Label(option.Name)
-				if item.Hovered() {
-					item.Background(t.Color.State.Hover)
-				}
-				item.Children(func() {
+				item := ui.ButtonBase(c).Label(option.Name)
+				comp.MenuRow(c, item, comp.MenuRowProps{Chosen: option.Active, Build: func() {
 					comp.Text(c, comp.TextProps{
 						Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
 					}).Grow(1).MaxLines(1)
 					if option.Active {
-						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
 					}
-				})
+				}})
 				item.OnClick(func() {
 					if m.OnModelSelect != nil {
 						m.OnModelSelect(option.ID)

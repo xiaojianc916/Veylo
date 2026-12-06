@@ -21,19 +21,35 @@ var uiScope = &scopeStack{}
 
 type scopeStack struct {
 	frames []*Resolved
+	// saved holds the stack each Enter found; Exit restores the last.
+	saved [][]*Resolved
 }
 
-// Enter begins a frame's token scope with r at the bottom of the stack. A root
-// view calls it once per frame, after resolving.
+// Enter begins a token scope with r at the bottom of the stack. A root view
+// calls it once per frame, after resolving; a page nested in the frame, such
+// as a bundled extension drawing its own surface, calls it too. Enter saves
+// the stack it found and Exit restores it, so a nested scope never clears the
+// frame's: everything built after the page, the shell's own bottom half
+// included, would otherwise draw the neutral fallback set, a light input in a
+// dark window.
 func Enter(r *Resolved) {
-	uiScope.frames = uiScope.frames[:0]
+	uiScope.saved = append(uiScope.saved, uiScope.frames)
+	uiScope.frames = []*Resolved{}
 	if r != nil {
 		uiScope.frames = append(uiScope.frames, r)
 	}
 }
 
-// Exit ends the frame's scope. It is the deferred partner of Enter.
-func Exit() { uiScope.frames = uiScope.frames[:0] }
+// Exit ends the scope Enter began, restoring the stack it found.
+func Exit() {
+	n := len(uiScope.saved)
+	if n == 0 {
+		uiScope.frames = nil
+		return
+	}
+	uiScope.frames = uiScope.saved[n-1]
+	uiScope.saved = uiScope.saved[:n-1]
+}
 
 // Current returns the innermost resolved theme, or nil outside a frame.
 func Current() *Resolved {
@@ -50,6 +66,8 @@ func T(c *ui.Context) *token.Set {
 	if r := Current(); r != nil && r.Tokens != nil {
 		return r.Tokens
 	}
+	FallbackHits++
+	FallbackHits++
 	return fallbackTokens()
 }
 
@@ -58,6 +76,10 @@ var fallback struct {
 	once sync.Once
 	set  *token.Set
 }
+
+// FallbackHits counts the frames that asked for tokens outside a scope. A
+// frame that hits it draws the neutral light set.
+var FallbackHits int
 
 // fallbackTokens builds the neutral set used outside any scope.
 func fallbackTokens() *token.Set {
@@ -76,6 +98,14 @@ func fallbackTokens() *token.Set {
 	})
 	return fallback.set
 }
+
+// PushScope builds children under r for their duration, leaving the frame
+// scope below it intact. A page that draws one surface of its own uses it
+// instead of Enter, which begins a frame.
+func PushScope(r *Resolved) { push(r) }
+
+// PopScope ends the scope PushScope began.
+func PopScope() { pop() }
 
 // push and pop manage one local scope.
 func push(r *Resolved) { uiScope.frames = append(uiScope.frames, r) }

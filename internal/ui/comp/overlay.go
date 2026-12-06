@@ -23,7 +23,6 @@ type PopoverProps struct {
 
 // Popover is a floating panel anchored to a trigger.
 func Popover(c *ui.Context, p PopoverProps) ui.Element {
-	t := theme.T(c)
 	if p.Open == nil {
 		return ui.Element{}
 	}
@@ -36,12 +35,7 @@ func Popover(c *ui.Context, p PopoverProps) ui.Element {
 		}
 	})
 	ui.PopoverBase(c, anchor, p.Open, func(panel ui.Element) {
-		panel.Padding(t.Space.Px6).Radius(t.Radius.Card).
-			Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
-		panel = elevation(panel, t.Elevation.Overlay)
-		if p.Width > 0 {
-			panel.Width(p.Width)
-		}
+		panel = MenuPanel(c, panel, p.Width)
 		panel.Children(func() {
 			if p.Build != nil {
 				p.Build(panel)
@@ -245,12 +239,7 @@ func Menu(c *ui.Context, p MenuProps) ui.Element {
 		}
 	})
 	parts.Popup(func(panel ui.Element) {
-		panel.Padding(t.Space.Px4).Radius(t.Radius.Card).
-			Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
-		panel = elevation(panel, t.Elevation.Overlay)
-		if p.Width > 0 {
-			panel.Width(p.Width)
-		}
+		panel = MenuPanel(c, panel, p.Width)
 		panel.Children(func() {
 			for _, action := range p.Items {
 				if action.Separator {
@@ -260,38 +249,30 @@ func Menu(c *ui.Context, p MenuProps) ui.Element {
 				}
 				a := action
 				item := parts.Item()
-				item.Padding(t.Space.Px6, t.Space.Px8).Radius(t.Space.Px6).
-					Gap(t.Space.Px8).AlignItems(ui.Center)
-				if a.Disabled {
-					item.Disabled(true)
-				}
-				if item.Highlighted() {
-					item.Background(t.Color.Accent.Solid).TextColor(t.Color.Accent.OnSolid)
-				}
-				item.Children(func() {
+				clicked := MenuRow(c, item, MenuRowProps{Disabled: a.Disabled, Build: func() {
 					if a.Checked != nil {
 						if *a.Checked {
-							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM})
+							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
 						} else {
 							ui.Row(c).Width(t.Size.IconSM)
 						}
 					}
 					if a.Icon != "" {
-						Icon(c, IconProps{Name: a.Icon, Size: t.Size.IconSM})
+						Icon(c, IconProps{Name: a.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
 					}
 					styleText(ui.Text(c, a.Label), t.Text.Body).Grow(1)
 					if a.Shortcut != "" {
-						styleText(ui.Text(c, a.Shortcut), t.Text.Caption).
-							TextColor(t.Color.Fg.Subtle)
+						styleText(ui.Text(c, a.Shortcut), t.Text.Caption).TextColor(t.Color.Fg.Subtle)
 					}
-				})
-				if item.Clicked() && a.OnClick != nil {
+				}})
+				if clicked && a.OnClick != nil {
 					a.OnClick()
 					if p.Open != nil {
 						*p.Open = false
 					}
 				}
 			}
+
 		})
 	})
 	return trigger

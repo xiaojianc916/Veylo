@@ -32,8 +32,8 @@ func (a *App) renderModelsSettingsPage(c *ui.Context, section string) bool {
 	m.OnDismiss = func() { m.Error, m.Message = "", "" }
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
+		theme.PushScope(res)
+		defer theme.PopScope()
 	}
 	m.Page(c, section)
 	return true

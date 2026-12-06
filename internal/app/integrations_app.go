@@ -45,8 +45,8 @@ func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
 	m.OnDismiss = func() { m.Message, m.Error = "", "" }
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
+		theme.PushScope(res)
+		defer theme.PopScope()
 	}
 	switch section {
 	case "plugins":

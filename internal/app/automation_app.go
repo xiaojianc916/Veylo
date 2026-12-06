@@ -73,8 +73,8 @@ func (a *App) automationsNewPage(c *ui.Context) {
 	m.OnDismiss = func() { m.Message = ""; m.Error = "" }
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
+		theme.PushScope(res)
+		defer theme.PopScope()
 	}
 	m.Page(c)
 }

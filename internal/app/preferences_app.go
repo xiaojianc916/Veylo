@@ -75,8 +75,8 @@ func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
 	}
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.Enter(res)
-		defer theme.Exit()
+		theme.PushScope(res)
+		defer theme.PopScope()
 	}
 	_ = a.prefs.Page(c, section)
 	return true

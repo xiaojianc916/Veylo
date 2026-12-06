@@ -155,8 +155,7 @@ func (s *Shell) sidebar(c *ui.Context) {
 				}
 				if s.footerMore {
 					ui.PopoverBase(c, btn, &s.footerMore, func(panel ui.Element) {
-						panel.Padding(t.Space.Px4).Radius(t.Radius.Card).
-							Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
+						panel = comp.MenuPanel(c, panel, 0)
 						panel.Children(func() {
 							for _, contrib := range overflow {
 								if contrib.Render != nil {

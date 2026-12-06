@@ -65,38 +65,28 @@ func Select[T comparable](c *ui.Context, p SelectProps[T]) ui.Element {
 		sel.Trigger.Label(p.A11yName)
 	}
 
+	// The panel and its rows are the shared dropdown look: a neutral hover face,
+	// no accent fill on the chosen row, and the check trailing it.
 	sel.Popup(func(panel ui.Element) {
-		panel.Padding(t.Space.Px4).Radius(t.Radius.Card).
-			Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
-		panel = elevation(panel, t.Elevation.Overlay)
+		panel = MenuPanel(c, panel, 0)
 		panel.Children(func() {
-			for _, o := range p.Options {
-				item := sel.Item(o.Value)
-				item.Padding(t.Space.Px6, t.Space.Px8).Radius(t.Space.Px6).
-					Gap(t.Space.Px8).AlignItems(ui.Center)
-				if o.Disabled {
-					item.Disabled(true)
+			rows := MenuRowList(c)
+			rows.Children(func() {
+				for _, o := range p.Options {
+					option := o
+					chosen := p.Selected != nil && option.Value == *p.Selected
+					row := sel.Item(option.Value)
+					MenuRow(c, row, MenuRowProps{Chosen: chosen, Disabled: option.Disabled, Build: func() {
+						if option.Icon != "" {
+							Icon(c, IconProps{Name: option.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						}
+						styleText(ui.Text(c, option.Label), t.Text.Body).Grow(1)
+						if chosen {
+							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						}
+					}})
 				}
-				chosen := p.Selected != nil && o.Value == *p.Selected
-				switch {
-				case item.Highlighted():
-					item.Background(t.Color.Accent.Solid).TextColor(t.Color.Accent.OnSolid)
-				case chosen:
-					item.Background(t.Color.Accent.Subtle).TextColor(t.Color.Accent.Fg)
-				default:
-					item.TextColor(t.Color.Fg.Default)
-				}
-				item.Children(func() {
-					if o.Icon != "" {
-						Icon(c, IconProps{Name: o.Icon, Size: t.Size.IconSM})
-					}
-					styleText(ui.Text(c, o.Label), t.Text.Body)
-					if chosen {
-						ui.Row(c).Grow(1)
-						Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM})
-					}
-				})
-			}
+			})
 		})
 	})
 	return sel.Trigger

@@ -50,37 +50,35 @@ func (p *Picker) View(c *ui.Context) ui.Element {
 		comp.Icon(c, comp.IconProps{Name: icon.Chevron, Size: t.Size.IconSM})
 	})
 	parts.Popup(func(panel ui.Element) {
-		panel.Padding(t.Space.Px4).Radius(t.Radius.Card).
-			Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
+		panel = comp.MenuPanel(c, panel, 0)
 		panel.Children(func() {
 			if len(p.Options) == 0 {
-				comp.Text(c, comp.TextProps{Text: locales.ModelPickerEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+				comp.Text(c, comp.TextProps{Text: locales.ModelPickerEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Padding(0, t.Space.Px8)
 				return
 			}
-			for _, option := range p.Options {
-				pr := option
-				item := parts.Item()
-				item.Padding(t.Space.Px6, t.Space.Px8).Radius(t.Space.Px6).Gap(t.Space.Px6).AlignItems(ui.Center)
-				active := pr.ID == p.ActiveID
-				if item.Highlighted() {
-					item.Background(t.Color.Accent.Solid).TextColor(t.Color.Accent.OnSolid)
-				}
-				item.Children(func() {
-					ui.Column(c).Grow(1).Gap(t.Space.Px0).Children(func() {
-						comp.Text(c, comp.TextProps{Text: pr.Name, Style: t.Text.Body, Color: t.Color.Fg.Default})
-						comp.Text(c, comp.TextProps{Text: pr.Detail, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-					})
-					if pr.Tools {
-						comp.Badge(c, comp.BadgeProps{Label: "tools", Tone: comp.RoleNeutral})
+			rows := comp.MenuRowList(c)
+			rows.Children(func() {
+				for _, option := range p.Options {
+					pr := option
+					row := parts.Item()
+					active := pr.ID == p.ActiveID
+					row.Label(pr.Name)
+					if comp.MenuRow(c, row, comp.MenuRowProps{Chosen: active, Build: func() {
+						ui.Column(c).Grow(1).Gap(t.Space.Px0).Children(func() {
+							comp.Text(c, comp.TextProps{Text: pr.Name, Style: t.Text.Body, Color: t.Color.Fg.Default})
+							comp.Text(c, comp.TextProps{Text: pr.Detail, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+						})
+						if pr.Tools {
+							comp.Badge(c, comp.BadgeProps{Label: "tools", Tone: comp.RoleNeutral})
+						}
+						if active {
+							comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						}
+					}}) && p.OnSelect != nil {
+						p.OnSelect(pr.ID)
 					}
-					if active {
-						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconSM})
-					}
-				})
-				if item.Clicked() && p.OnSelect != nil {
-					p.OnSelect(pr.ID)
 				}
-			}
+			})
 		})
 	})
 	return trigger

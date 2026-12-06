@@ -194,10 +194,10 @@ func (a *App) initChatView() {
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
-		OnSend:    a.sendChat,
-		OnStop:    a.stopChat,
-		OnRespond: a.respondChat,
-		OnAdd:     a.ChooseWorkspace,
+		OnSend:      a.sendChat,
+		OnStop:      a.stopChat,
+		OnRespond:   a.respondChat,
+		OnAdd:       a.ChooseWorkspace,
 		OnWorkspace: a.ChooseWorkspace,
 		OnLink: func(url string) {
 			_ = mygo.Shell.OpenExternal(url)
