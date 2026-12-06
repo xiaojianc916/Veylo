@@ -108,6 +108,7 @@ func TestBuiltinLightMatchesDesign(t *testing.T) {
 		{"fg.link", set.Color.Fg.Link, "#2e82d2"},
 		{"selection", set.Color.Selection, "#c1e1ff"},
 		{"scrollbar", set.Color.Scrollbar, "#e5e5e5"},
+		{"close.hover", set.Color.CloseHover, "#c42b1c"},
 	}
 	for _, c := range checks {
 		if got := hex(c.got); got != c.want {
@@ -136,6 +137,7 @@ func TestBuiltinDarkMatchesDesign(t *testing.T) {
 		{"accent.solid", set.Color.Accent.Solid, "#5e9fe8"},
 		{"accent.solidHover", set.Color.Accent.SolidHover, "#7ab2ee"},
 		{"selection", set.Color.Selection, "#384c5e"},
+		{"close.hover", set.Color.CloseHover, "#c42b1c"},
 	}
 	for _, c := range checks {
 		if got := hex(c.got); got != c.want {

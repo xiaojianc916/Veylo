@@ -125,6 +125,10 @@ type Colors struct {
 	// AccentIdle is the fill of a disabled accent control, such as the send
 	// button before there is anything to send.
 	AccentIdle ui.Color
+	// CloseHover is the fill of the title bar's close control under the pointer.
+	// It is chrome rather than a status role: the platform's close red stays the
+	// same in both appearances and is never reused as an ink.
+	CloseHover ui.Color
 }
 
 // TextStyle is one typographic role.

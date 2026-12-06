@@ -185,6 +185,9 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 	}
 	c.Scrollbar = n[3]
 	c.Alert = ui.Hex("#e46620")
+	// The title bar's close control keeps the platform red in both appearances:
+	// it is chrome, not a status, and users read it as the window control it is.
+	c.CloseHover = ui.Hex("#c42b1c")
 	// A disabled accent control keeps the accent's hue at about a third of its
 	// strength over the surface behind it.
 	idleBase := c.Bg.Canvas
@@ -373,6 +376,7 @@ func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Se
 		"scrim":       func(s *token.Set) *ui.Color { return &s.Color.Scrim },
 		"scrollbar":   func(s *token.Set) *ui.Color { return &s.Color.Scrollbar },
 		"alert":       func(s *token.Set) *ui.Color { return &s.Color.Alert },
+		"close.hover": func(s *token.Set) *ui.Color { return &s.Color.CloseHover },
 		"accent.idle": func(s *token.Set) *ui.Color { return &s.Color.AccentIdle },
 	}
 	roleTargets := func(name string, get func(*token.Set) *token.Role) {
