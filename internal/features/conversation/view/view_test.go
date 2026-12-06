@@ -269,3 +269,84 @@ func TestElicitationCardRequiresRequiredFields(t *testing.T) {
 		t.Fatal("submit accepted with the required field empty")
 	}
 }
+
+func TestComposerModelSelectorPages(t *testing.T) {
+	draft := ""
+	open := false
+	pane := ""
+	idx := 2.0
+	effort := ""
+	selected := ""
+	m := &view.Model{
+		Draft: &draft, Mode: "ask", ModelMenuOpen: &open,
+		ModelPane: &pane, ModelEffortIdx: &idx, ModelBand: "High",
+		Models: []view.ModelOption{
+			{ID: "ds", Name: "DeepSeek-V4.1-Flash", Active: true,
+				Efforts: []string{"none", "low", "high", "max"}},
+			{ID: "glm", Name: "GLM-5.2", Efforts: []string{"high", "xhigh"}},
+		},
+		OnModelSelect: func(id string) { selected = id },
+		OnModelEffort: func(e string) { effort = e },
+	}
+	tt := ui.NewTester(m.Home, 900, 700)
+	if err := tt.Click("选择模型"); err != nil {
+		t.Fatalf("Click chip: %v", err)
+	}
+	tt.Frame()
+	if !open || pane != "band" {
+		t.Fatalf("after open: open=%v pane=%q", open, pane)
+	}
+	head, ok := tt.AccessByRole(ui.RoleButton, "DeepSeek-V4.1-Flash")
+	if !ok {
+		t.Fatalf("no head button: %+v", tt.AccessAll())
+	}
+	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.Frame()
+	if pane != "list" {
+		t.Fatalf("after head click: pane=%q", pane)
+	}
+	if !tt.HasText("GLM-5.2") {
+		t.Fatalf("list texts = %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if !open || pane != "band" {
+		t.Fatalf("after escape: open=%v pane=%q", open, pane)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if open {
+		t.Fatal("escape on the rail did not close the card")
+	}
+
+	// The rail is a discrete slider: a click at its far end picks the last
+	// level.
+	if err := tt.Click("选择模型"); err != nil {
+		t.Fatalf("reopen chip: %v", err)
+	}
+	tt.Frame()
+	rail, ok := tt.AccessByRole(ui.RoleSlider, "推理档位")
+	if !ok {
+		t.Fatalf("no rail: %+v", tt.AccessAll())
+	}
+	tt.ClickAt(rail.Bounds.X+rail.Bounds.W-2, rail.Bounds.Y+rail.Bounds.H/2)
+	tt.Frame()
+	if effort != "max" || idx != 3 {
+		t.Fatalf("rail pick: effort=%q idx=%v", effort, idx)
+	}
+
+	// A model row chooses and closes the card.
+	head, ok = tt.AccessByRole(ui.RoleButton, "DeepSeek-V4.1-Flash")
+	if !ok {
+		t.Fatalf("no head button: %+v", tt.AccessAll())
+	}
+	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.Frame()
+	if err := tt.Click("GLM-5.2"); err != nil {
+		t.Fatalf("Click model: %v", err)
+	}
+	tt.Frame()
+	if selected != "glm" || open {
+		t.Fatalf("choice: selected=%q open=%v", selected, open)
+	}
+}

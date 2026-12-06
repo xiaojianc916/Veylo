@@ -53,6 +53,10 @@ type Deps struct {
 	// Summarize compacts history when the budget runs out. Nil disables
 	// summary compaction.
 	Summarize func(ctx context.Context, old []core.Message) (string, error)
+	// Reasoning returns the provider effort for each model call, so a level
+	// changed between turns applies without rebuilding the engine. Nil sends
+	// the provider's default.
+	Reasoning func() string
 	// MaxSteps ends a turn after this many model calls. Zero means 100.
 	MaxSteps int
 	// KeepResults is how many recent tool results microcompaction leaves
@@ -172,6 +176,9 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		Tools:       toSchemas(assembled.Tools),
 		MaxTokens:   e.deps.Model.MaxOutput,
 		Temperature: 0.7,
+	}
+	if e.deps.Reasoning != nil {
+		req.Reasoning = e.deps.Reasoning()
 	}
 	var stream llm.Stream
 	err := llm.Retry(ctx, llm.RetryPolicy{MaxAttempts: 3, BaseDelay: 500 * time.Millisecond}, func(ctx context.Context) error {

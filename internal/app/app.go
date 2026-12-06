@@ -203,6 +203,9 @@ type App struct {
 	// modelPane is the page the model popover shows: "band" (the effort rail)
 	// or "list" (the model choices), as Veylo's two-pane selector.
 	modelPane string
+	// modelEffortIdx is the rail's position, the index of the active model's
+	// effort in its levels.
+	modelEffortIdx float64
 
 	homeWorkspace string
 	homeDraft     string

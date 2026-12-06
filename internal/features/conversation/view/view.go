@@ -42,6 +42,8 @@ type ModelOption struct {
 	Name   string
 	Detail string
 	Active bool
+	// Efforts are the reasoning levels the model accepts, in increasing order.
+	Efforts []string
 }
 
 // Model is the view state of one conversation or of the empty new-chat page.
@@ -74,6 +76,13 @@ type Model struct {
 	ActiveModelID string
 	ModelMenuOpen *bool
 	OnModelSelect func(id string)
+	// ModelPane is the selector's page: "list" shows the model choices, the
+	// rest the active model's effort rail. ModelEffortIdx is the rail's
+	// position among the active model's efforts, and OnModelEffort stores the
+	// level the user picked.
+	ModelPane      *string
+	ModelEffortIdx *float64
+	OnModelEffort  func(effort string)
 	// Workspace and Branch feed the shelf under the composer; OnWorkspace
 	// opens the project picker.
 	Workspace   string
@@ -424,9 +433,20 @@ func baseName(path string) string {
 	return path
 }
 
-// modelPicker is the composer's model menu: the chip shows the model and its
-// reasoning level; the panel is the compact 224 DIP list of the old UI, with
-// the current model checked on the right.
+// The model selector's metrics: the 224 DIP card, its 29 DIP model rows and
+// the ten rows the list shows before it scrolls. The rail is 24 DIP with a
+// 28 DIP thumb, so the thumb overhangs it by two on each side.
+const (
+	modelPanelWidth float32 = 224
+	modelRowHeight  float32 = 29
+	modelListRows   float32 = 10
+	modelRailHeight float32 = 24
+	modelThumbSize  float32 = 28
+)
+
+// modelPicker is the composer's model selector, the two-page card of the
+// reference: the active model's effort rail, and the model list behind its
+// header. The chip shows the model and its level.
 func (m *Model) modelPicker(c *ui.Context) {
 	t := theme.T(c)
 	if len(m.Models) == 0 {
@@ -436,40 +456,229 @@ func (m *Model) modelPicker(c *ui.Context) {
 	if m.ModelMenuOpen == nil {
 		return
 	}
-	activeName := locales.ConvChooseModel()
+	active := m.Models[0]
 	for _, option := range m.Models {
 		if option.Active {
-			activeName = option.Name
+			active = option
 		}
 	}
 	chip := comp.PromptModelChip(c, comp.PromptModelChipProps{
-		Name: activeName, Band: m.ModelBand, A11yName: locales.ConvChooseModel(),
+		Name: active.Name, Band: m.ModelBand, A11yName: locales.ConvChooseModel(),
 	})
-	chip.OnClick(func() { *m.ModelMenuOpen = !*m.ModelMenuOpen })
+	chip.OnClick(func() {
+		// The card always opens on the rail, as the reference does.
+		if !*m.ModelMenuOpen && m.ModelPane != nil {
+			*m.ModelPane = "band"
+		}
+		*m.ModelMenuOpen = !*m.ModelMenuOpen
+	})
+	// The chip keeps the focus while the card opens, so Escape reaches this
+	// before the popover's own close: from the list it goes back to the rail.
+	chip.OnShortcut(0, ui.KeyEscape, func() {
+		if m.backToEffort(active) {
+			return
+		}
+		*m.ModelMenuOpen = false
+	})
 	ui.PopoverBase(c, chip, m.ModelMenuOpen, func(panel ui.Element) {
 		panel.AttachTo(chip, ui.AnchorBottomEnd, ui.AnchorTopEnd)
-		panel = comp.MenuPanel(c, panel, 224)
+		panel.Width(modelPanelWidth).Padding(t.Space.Px4).
+			Radius(t.Radius.Panel).Background(t.Color.Bg.Raised).
+			Border(t.Border.Default, t.Color.Border.Default).
+			Shadow(t.Elevation.Overlay.X, t.Elevation.Overlay.Y,
+				t.Elevation.Overlay.Blur, t.Elevation.Overlay.Spread, t.Elevation.Overlay.Color)
+		pane := "band"
+		if m.ModelPane != nil {
+			pane = *m.ModelPane
+		}
+		if len(active.Efforts) == 0 {
+			pane = "list"
+		}
+		// Changing pages replaces the focused control, so the keyboard focus
+		// moves to the page that arrived; Escape keeps working on either.
+		shown := ui.Local(panel, "model-pane", func() string { return "" })
+		previous := *shown
+		*shown = pane
+		var target ui.Element
 		panel.Children(func() {
-			for _, option := range m.Models {
+			if pane == "list" {
+				target = m.modelList(c, active)
+				return
+			}
+			target = m.effortPane(c, active)
+		})
+		if previous != pane && (pane == "list" || previous == "list") {
+			target.Focus()
+		}
+	})
+}
+
+// backToEffort moves the card from the model list back to the rail. It
+// reports whether the key was handled; a model without levels has no rail.
+func (m *Model) backToEffort(active ModelOption) bool {
+	if m.ModelPane == nil || *m.ModelPane != "list" || len(active.Efforts) == 0 {
+		return false
+	}
+	*m.ModelPane = "band"
+	return true
+}
+
+// effortPane is the card's first page: the level and model name centered over
+// the rail. Clicking the head opens the model list. It returns the head, the
+// page's focus target.
+func (m *Model) effortPane(c *ui.Context, active ModelOption) ui.Element {
+	t := theme.T(c)
+	var head ui.Element
+	ui.Column(c).FillWidth().Gap(t.Space.Px12).
+		Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8).Children(func() {
+		head = ui.ButtonBase(c).Label(active.Name)
+		// Two text lines and a little air: the head grows with the text scale.
+		headHeight := t.Text.Body.Size*t.Text.Body.LineHeight +
+			t.Text.Caption.Size*t.Text.Caption.LineHeight + t.Space.Px8
+		head.FillWidth().Height(headHeight).Radius(t.Space.Px6).
+			AlignItems(ui.Center).Justify(ui.Center)
+		if head.Hovered() {
+			head.Background(t.Color.State.Hover)
+		}
+		head.Children(func() {
+			ui.Column(c).AlignItems(ui.Center).Gap(t.Space.Px2).Children(func() {
+				level := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px4)
+				level.Children(func() {
+					comp.Text(c, comp.TextProps{Text: m.ModelBand, Style: t.Text.Body}).
+						FontWeight(600).TextColor(t.Color.Accent.Solid)
+					comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: 12, Color: t.Color.Fg.Subtle})
+				})
+				comp.Text(c, comp.TextProps{
+					Text: active.Name, Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
+				}).MaxLines(1)
+			})
+		})
+		head.OnClick(func() {
+			if m.ModelPane != nil {
+				*m.ModelPane = "list"
+			}
+		})
+		head.OnShortcut(0, ui.KeyEscape, func() {
+			if m.backToEffort(active) {
+				return
+			}
+			*m.ModelMenuOpen = false
+		})
+		m.effortRail(c, active)
+	})
+	return head
+}
+
+// effortRail is the discrete rail: the passed levels fill in the accent, the
+// levels sit as dots on the track, and a white thumb marks the current one.
+func (m *Model) effortRail(c *ui.Context, active ModelOption) {
+	t := theme.T(c)
+	idx := m.ModelEffortIdx
+	if idx == nil {
+		idx = new(float64)
+	}
+	last := len(active.Efforts) - 1
+	rail := ui.SliderBase(c, idx, 0, float64(last)).
+		Height(modelThumbSize).PaddingX(modelThumbSize / 2).Step(1).
+		Label(locales.ConvModelEffort()).Value(m.ModelBand)
+	face := t.Color.Fg.Default.Alpha(0.14)
+	fill := t.Color.Accent.Solid
+	dot := t.Color.Fg.Default.Alpha(0.26)
+	passed := t.Color.Accent.OnSolid.Alpha(0.30)
+	thumb := t.Color.Accent.OnSolid
+	edge := t.Color.Fg.Default.Alpha(0.08)
+	rail.Draw(func(p *ui.Painter, r ui.Rect) {
+		cy := r.Y + r.H/2
+		track := ui.Rect{
+			X: r.X + modelThumbSize/2, Y: cy - modelRailHeight/2,
+			W: r.W - modelThumbSize, H: modelRailHeight,
+		}
+		p.Fill(track, face, modelRailHeight/2)
+		ratio := float32(0)
+		if last > 0 {
+			ratio = float32(*idx) / float32(last)
+		}
+		center := track.X + ratio*track.W
+		if center > track.X {
+			p.Fill(ui.Rect{X: track.X, Y: track.Y, W: center - track.X, H: track.H}, fill, track.H/2)
+		}
+		for i := range active.Efforts {
+			at := float32(0)
+			if last > 0 {
+				at = float32(i) / float32(last)
+			}
+			x := track.X + at*track.W
+			color := dot
+			if float64(i) <= *idx {
+				color = passed
+			}
+			p.Fill(ui.Rect{X: x - 2, Y: cy - 2, W: 4, H: 4}, color, 2)
+		}
+		thumbRect := ui.Rect{
+			X: center - modelThumbSize/2, Y: cy - modelThumbSize/2,
+			W: modelThumbSize, H: modelThumbSize,
+		}
+		p.Fill(thumbRect, thumb, modelThumbSize/2)
+		p.Stroke(thumbRect, edge, modelThumbSize/2, t.Border.Default)
+	})
+	if rail.Changed() && m.OnModelEffort != nil {
+		i := int(*idx + 0.5)
+		if i < 0 {
+			i = 0
+		}
+		if i > last {
+			i = last
+		}
+		m.OnModelEffort(active.Efforts[i])
+	}
+}
+
+// modelList is the card's second page: the models in a scroll capped at ten
+// rows, the current one checked. A choice closes the card. It returns the
+// first row, the page's focus target.
+func (m *Model) modelList(c *ui.Context, active ModelOption) ui.Element {
+	t := theme.T(c)
+	var first ui.Element
+	list := ui.Scroll(c).FillWidth().
+		MaxHeight(modelListRows*modelRowHeight+t.Space.Px12).
+		ScrollbarAxes(false, false)
+	list.Children(func() {
+		ui.Column(c).FillWidth().Padding(t.Space.Px6, 0).Children(func() {
+			for i, option := range m.Models {
 				option := option
-				item := ui.ButtonBase(c).Label(option.Name)
-				comp.MenuRow(c, item, comp.MenuRowProps{Chosen: option.Active, Build: func() {
+				row := ui.ButtonBase(c).Label(option.Name)
+				if i == 0 {
+					first = row
+				}
+				row.Height(modelRowHeight).FillWidth().Radius(t.Space.Px6).
+					Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center)
+				if row.Hovered() {
+					row.Background(t.Color.State.Hover)
+				}
+				row.Children(func() {
 					comp.Text(c, comp.TextProps{
 						Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
 					}).Grow(1).MaxLines(1)
 					if option.Active {
-						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
 					}
-				}})
-				item.OnClick(func() {
+				})
+				row.OnClick(func() {
 					if m.OnModelSelect != nil {
 						m.OnModelSelect(option.ID)
+					}
+					*m.ModelMenuOpen = false
+				})
+				row.OnShortcut(0, ui.KeyEscape, func() {
+					if m.backToEffort(active) {
+						return
 					}
 					*m.ModelMenuOpen = false
 				})
 			}
 		})
 	})
+	return first
 }
 
 func (m *Model) send(c *ui.Context) {

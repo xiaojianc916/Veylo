@@ -221,7 +221,9 @@ func (a *App) newChatView() chatview.Model {
 		List:   &ui.ListState{FollowEnd: true},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
-		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
+		ModelPane: &a.modelPane, ModelEffortIdx: &a.modelEffortIdx,
+		OnModelEffort: a.setModelEffort,
+		ModeMenuOpen:  &a.modeMenuOpen, OnModeSelect: a.setChatMode,
 		TitleMenuOpen: &a.titleMenuOpen,
 		OnSend:        a.sendChat,
 		OnStop:        a.stopChat,
@@ -256,10 +258,19 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		// policy denies instead of blocking a turn.
 		interactor = conversation.NewInteractor(nil)
 	}
+	// The effort is read per model call, so the composer's rail applies to the
+	// next step without reopening the session.
+	var reasoning func() string
+	if a.models != nil {
+		if active, aerr := a.models.Active(ctx); aerr == nil {
+			reasoning = func() string { return a.models.EffectiveEffortCached(active.ID) }
+		}
+	}
 	cfg := agent.Config{
-		Provider: provider,
-		Model:    modelInfo,
-		System:   a.agentSystemPrompt(),
+		Provider:  provider,
+		Model:     modelInfo,
+		System:    a.agentSystemPrompt(),
+		Reasoning: reasoning,
 		Bounds: policy.Boundaries{
 			WorkspaceRoot: a.defaultWorkspace(),
 			// User memory is app data the agent owns; treat it as an
@@ -455,6 +466,7 @@ func (a *App) chatHome(c *ui.Context) {
 	a.chatView.Models = a.modelOptions()
 	a.chatView.ActiveModelID = a.modelActiveID
 	a.chatView.ModelBand = a.modelBand()
+	a.syncModelEffortIdx()
 	a.chatView.Workspace = a.homeWorkspace
 	a.chatView.Branch = a.homeBranch
 	a.refreshBranch("", a.homeWorkspace)
@@ -493,6 +505,7 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	model.Models = a.modelOptions()
 	model.ActiveModelID = a.modelActiveID
 	model.ModelBand = a.modelBand()
+	a.syncModelEffortIdx()
 	model.Workspace = a.chatWorkspace
 	model.Branch = a.chatBranch
 	// Every frame restates the header's controls: the view state is rebuilt
@@ -765,10 +778,60 @@ func (a *App) setChatMode(mode contract.Mode) {
 func (a *App) modelBand() string {
 	for _, profile := range a.modelProfiles {
 		if profile.ID == a.modelActiveID {
-			return effortLabel(profile.DefaultReasoning)
+			return effortLabel(profile.EffectiveEffort())
 		}
 	}
 	return ""
+}
+
+// syncModelEffortIdx points the rail at the active model's effort.
+func (a *App) syncModelEffortIdx() {
+	for _, profile := range a.modelProfiles {
+		if profile.ID != a.modelActiveID {
+			continue
+		}
+		effort := profile.EffectiveEffort()
+		for i, level := range profile.ReasoningLevels {
+			if level == effort {
+				a.modelEffortIdx = float64(i)
+				return
+			}
+		}
+	}
+	a.modelEffortIdx = 0
+}
+
+// setModelEffort stores the effort the rail chose. The cached profile changes
+// first so this frame's label and the next model call see the new level; the
+// write and the reload follow.
+func (a *App) setModelEffort(effort string) {
+	id := a.modelActiveID
+	if id == "" {
+		return
+	}
+	for i := range a.modelProfiles {
+		if a.modelProfiles[i].ID == id {
+			a.modelProfiles[i].DefaultReasoning = effort
+			break
+		}
+	}
+	a.chatView.ModelBand = effortLabel(effort)
+	if a.models == nil {
+		return
+	}
+	go func() {
+		if err := a.models.SetEffort(context.Background(), id, effort); err != nil {
+			a.logger.Warn("set model effort", "err", err)
+			return
+		}
+		a.uiPost(func() {
+			a.reloadModels()
+			a.chatView.Models = a.modelOptions()
+			a.chatView.ModelBand = a.modelBand()
+			a.syncModelEffortIdx()
+			a.invalidate()
+		})
+	}()
 }
 
 // effortLabel is the reasoning level's display form: "high" reads "High" and
@@ -956,7 +1019,8 @@ func (a *App) modelOptions() []chatview.ModelOption {
 	for _, profile := range a.modelProfiles {
 		out = append(out, chatview.ModelOption{
 			ID: profile.ID, Name: modelLabel(profile.Name), Detail: profile.Model,
-			Active: profile.ID == a.modelActiveID,
+			Active:  profile.ID == a.modelActiveID,
+			Efforts: append([]string(nil), profile.ReasoningLevels...),
 		})
 	}
 	return out

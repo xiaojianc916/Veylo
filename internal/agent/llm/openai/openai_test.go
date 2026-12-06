@@ -107,7 +107,7 @@ func TestOpenAIRequestEncoding(t *testing.T) {
 		}},
 	}
 	a := openai.New(openai.Config{BaseURL: srv.URL})
-	s, err := a.Stream(context.Background(), llm.Request{Model: "m", System: "sys", Messages: msgs, MaxTokens: 100})
+	s, err := a.Stream(context.Background(), llm.Request{Model: "m", System: "sys", Messages: msgs, MaxTokens: 100, Reasoning: "high"})
 	if err != nil {
 		t.Fatalf("Stream: %v", err)
 	}
@@ -115,6 +115,9 @@ func TestOpenAIRequestEncoding(t *testing.T) {
 
 	if body["model"] != "m" || body["max_tokens"] != float64(100) {
 		t.Fatalf("body = %+v", body)
+	}
+	if body["reasoning_effort"] != "high" {
+		t.Fatalf("reasoning_effort = %v", body["reasoning_effort"])
 	}
 	messages, _ := body["messages"].([]any)
 	if len(messages) != 4 {

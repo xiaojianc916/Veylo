@@ -59,6 +59,11 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
+	// The chat-completions spelling of a reasoning level. A proxy that picks
+	// its own default only does so while the field is absent.
+	if req.Reasoning != "" {
+		body["reasoning_effort"] = req.Reasoning
+	}
 	if len(req.Tools) > 0 {
 		tools := make([]map[string]any, 0, len(req.Tools))
 		for _, t := range req.Tools {

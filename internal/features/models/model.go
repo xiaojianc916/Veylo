@@ -71,6 +71,30 @@ func (p Profile) Ref(role Role) contract.ModelRef {
 	return contract.ModelRef{ProfileID: p.ID, Provider: p.Family, Model: p.Model, Role: string(role)}
 }
 
+// EffectiveEffort returns the reasoning level the model runs at: its stored
+// default when that is one of its levels, otherwise the level reasoning models
+// normally default to ("high", else the middle of the ladder).
+func (p Profile) EffectiveEffort() string {
+	if len(p.ReasoningLevels) == 0 {
+		return ""
+	}
+	if p.DefaultReasoning != "" {
+		for _, level := range p.ReasoningLevels {
+			if level == p.DefaultReasoning {
+				return p.DefaultReasoning
+			}
+		}
+	}
+	for _, want := range []string{"high", "medium"} {
+		for _, level := range p.ReasoningLevels {
+			if level == want {
+				return level
+			}
+		}
+	}
+	return p.ReasoningLevels[len(p.ReasoningLevels)/2]
+}
+
 // Info converts a profile to the agent's model description.
 func (p Profile) Info() llm.ModelInfo {
 	info := llm.ModelInfo{

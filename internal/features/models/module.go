@@ -152,6 +152,19 @@ func (m *Module) Cached() ([]Profile, string) {
 	return append([]Profile(nil), m.profiles...), m.active
 }
 
+// EffectiveEffortCached returns a profile's reasoning effort from the cache.
+// A turn reads it on its own goroutine, so it never waits on the database.
+func (m *Module) EffectiveEffortCached(id string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.profiles {
+		if p.ID == id {
+			return p.EffectiveEffort()
+		}
+	}
+	return ""
+}
+
 // ActiveCached returns the cached active profile.
 func (m *Module) ActiveCached() (Profile, bool) {
 	m.mu.Lock()

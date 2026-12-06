@@ -107,6 +107,41 @@ func (m *Module) Save(ctx context.Context, p Profile) error {
 	return db.Classify(err)
 }
 
+// SetEffort stores the reasoning level a profile's next turns use. The value
+// must be one of the profile's levels; "" leaves the provider's default.
+func (m *Module) SetEffort(ctx context.Context, id, effort string) error {
+	p, err := m.Profile(ctx, id)
+	if err != nil {
+		return err
+	}
+	if effort != "" {
+		valid := false
+		for _, level := range p.ReasoningLevels {
+			if level == effort {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			return errs.Newf(errs.ErrInvalid, "unknown effort %q", effort)
+		}
+	}
+	_, err = m.deps.DB.Write().ExecContext(ctx,
+		`UPDATE model_profiles SET default_reasoning = ?, updated_at = ? WHERE id = ?`,
+		effort, time.Now().Unix(), id)
+	if err != nil {
+		return db.Classify(err)
+	}
+	m.mu.Lock()
+	for i := range m.profiles {
+		if m.profiles[i].ID == id {
+			m.profiles[i].DefaultReasoning = effort
+		}
+	}
+	m.mu.Unlock()
+	return nil
+}
+
 // Delete removes a profile and its role mappings.
 func (m *Module) Delete(ctx context.Context, id string) error {
 	return m.deps.DB.Tx(ctx, func(tx *sql.Tx) error {

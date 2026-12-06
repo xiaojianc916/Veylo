@@ -118,3 +118,36 @@ func TestSetAPIKey(t *testing.T) {
 		t.Fatalf("Provider after SetAPIKey: %v", err)
 	}
 }
+
+func TestReasoningEffort(t *testing.T) {
+	m := setup(t)
+	ctx := context.Background()
+	saveProfile(t, m, models.Profile{
+		ID: "p5", Name: "Reasoner", Family: "openai-chat", Model: "r",
+		ContextWindow: 1000, MaxOutput: 100,
+		ReasoningLevels: []string{"none", "low", "high", "max"},
+	}, "")
+	if err := m.Reload(ctx); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	profile, err := m.Profile(ctx, "p5")
+	if err != nil {
+		t.Fatalf("Profile: %v", err)
+	}
+	if got := profile.EffectiveEffort(); got != "high" {
+		t.Fatalf("default effort = %q", got)
+	}
+	if err := m.SetEffort(ctx, "p5", "max"); err != nil {
+		t.Fatalf("SetEffort: %v", err)
+	}
+	profile, err = m.Profile(ctx, "p5")
+	if err != nil || profile.DefaultReasoning != "max" {
+		t.Fatalf("stored effort = %q, %v", profile.DefaultReasoning, err)
+	}
+	if got := m.EffectiveEffortCached("p5"); got != "max" {
+		t.Fatalf("cached effort = %q", got)
+	}
+	if err := m.SetEffort(ctx, "p5", "bogus"); err == nil {
+		t.Fatal("unknown effort accepted")
+	}
+}

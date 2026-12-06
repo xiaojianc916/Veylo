@@ -41,6 +41,7 @@
   "convChooseModel": "Choose a model",
   "convJumpToLatest": "Jump to latest",
   "convReasoning": "Reasoning",
+  "convModelEffort": "Reasoning effort",
   "convThinking": "Thinking…",
   "convFailed": "Failed",
   "convDone": "Done",

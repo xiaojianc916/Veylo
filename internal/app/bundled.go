@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -140,7 +141,11 @@ func (a *App) registerBundledModels(baseURL string, models []workbuddy.Model) er
 		}
 		existing.Caps.ReasoningLevels = append([]string(nil), model.Efforts...)
 		existing.ReasoningLevels = append([]string(nil), model.Efforts...)
-		existing.DefaultReasoning = model.DefaultEffort
+		// A level the user picked from the composer survives a refresh; only a
+		// level the catalogue no longer offers falls back to its default.
+		if existing.DefaultReasoning == "" || !slices.Contains(model.Efforts, existing.DefaultReasoning) {
+			existing.DefaultReasoning = model.DefaultEffort
+		}
 		if err := a.models.Save(ctx, existing); err != nil {
 			return err
 		}

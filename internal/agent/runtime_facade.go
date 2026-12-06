@@ -28,6 +28,9 @@ type Config struct {
 	Source   prompt.StaticSource
 	Bounds   policy.Boundaries
 	MaxSteps int
+	// Reasoning returns the effort for each model call, so a session picks up
+	// a level changed from the composer without reopening. nil sends none.
+	Reasoning func() string
 	// AllowTools and DenyTools filter the registry for this session. Child
 	// sessions use them to apply a subagent definition's tool list.
 	AllowTools []tool.ID
@@ -110,6 +113,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Spawner:     r.deps.Spawner,
 		Interact:    r.deps.Interact,
 		Summarize:   r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
+		Reasoning: r.cfg.Reasoning,
 	})
 	actor, err := session.NewActor(ctx, session.ActorDeps{
 		Log: r.deps.Log, Snapshots: r.deps.Snapshots, Drafts: r.deps.Drafts, Runner: runner,

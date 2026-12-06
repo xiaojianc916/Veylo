@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/secret"
+	"veylo/internal/features/models"
 )
 
 func newTestApp(t *testing.T) *App {
@@ -66,5 +68,41 @@ func TestHomeAndSettingsRender(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("用量") {
 		t.Fatalf("usage texts = %q", tt.Texts())
+	}
+}
+
+func TestModelEffortFromComposer(t *testing.T) {
+	a := newTestApp(t)
+	ctx := context.Background()
+	if err := a.models.Save(ctx, models.Profile{
+		ID: "reasoner", Name: "WorkBuddy · Reasoner", Family: "openai-chat",
+		Model: "reasoner", ContextWindow: 1000, MaxOutput: 100,
+		ReasoningLevels: []string{"none", "low", "high", "max"},
+	}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := a.models.SetActive(ctx, "reasoner"); err != nil {
+		t.Fatalf("SetActive: %v", err)
+	}
+	a.reloadModels()
+	if got := a.modelBand(); got != "High" {
+		t.Fatalf("band = %q", got)
+	}
+	a.setModelEffort("max")
+	if got := a.modelBand(); got != "Max" {
+		t.Fatalf("band after pick = %q", got)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for a.models.EffectiveEffortCached("reasoner") != "max" && time.Now().Before(deadline) {
+		a.drainPendingChat()
+		time.Sleep(5 * time.Millisecond)
+	}
+	profile, err := a.models.Profile(ctx, "reasoner")
+	if err != nil || profile.DefaultReasoning != "max" {
+		t.Fatalf("stored effort = %q, %v", profile.DefaultReasoning, err)
+	}
+	a.syncModelEffortIdx()
+	if a.modelEffortIdx != 3 {
+		t.Fatalf("rail index = %v", a.modelEffortIdx)
 	}
 }
