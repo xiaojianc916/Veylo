@@ -52,7 +52,11 @@ type Model struct {
 	Live       *session.LiveState
 	Busy       bool
 	Draft      *string
-	List       ui.ListState
+	// List is the timeline's scroll/anchor state. It is a pointer so each
+	// conversation (and the home draft) owns its own: the router builds the
+	// page leaving a transition alongside the new one, and a shared value let
+	// a stale layout node see a nil state (crash in layoutList).
+	List       *ui.ListState
 	// Expanded tracks tool cards the user opened.
 	Expanded map[string]bool
 	// ModelName is the header's model badge; Mode is the composer's permission
@@ -486,15 +490,21 @@ func (m *Model) timeline(c *ui.Context) {
 	// than the composer would sit on a second, invisible edge.
 	ui.Column(c).Grow(1).Padding(t.Space.Px16, t.Space.Px24).Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Grow(1).Children(func() {
-			ui.List(c, &m.List, len(blocks)).Fill().Gap(t.Space.Px16).Justify(ui.End).
+			ls := m.List
+			if ls == nil {
+				ls = &ui.ListState{FollowEnd: true}
+			}
+			ui.List(c, ls, len(blocks)).Fill().Gap(t.Space.Px16).Justify(ui.End).
 				Rows(func(row ui.ListRow) {
 					m.blockRow(row.Context, blocks[row.Index])
 				})
 		})
 	})
-	if !m.List.AtEnd() {
+	if ls := m.List; ls != nil && !ls.AtEnd() {
 		comp.Button(c, comp.ButtonProps{Label: locales.ConvJumpToLatest(), Variant: comp.Ghost, Size: comp.SizeSM}).OnClick(func() {
-			m.List.ScrollToEnd()
+			if ls := m.List; ls != nil {
+				ls.ScrollToEnd()
+			}
 		})
 	}
 }

@@ -198,6 +198,7 @@ func (a *App) initChatView() {
 func (a *App) newChatView() chatview.Model {
 	return chatview.Model{
 		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		List: &ui.ListState{FollowEnd: true},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
 		ModeMenuOpen: &a.modeMenuOpen, OnModeSelect: a.setChatMode,
@@ -521,7 +522,7 @@ func (a *App) ensureChatThread(id string) {
 			}
 			a.chatSession = sess
 			a.chatView.Thread = contract.ThreadID(id)
-			a.chatView.List = ui.ListState{FollowEnd: true}
+			a.chatView.List = &ui.ListState{FollowEnd: true}
 			a.chatView.Projection = sess.Snapshot()
 			a.chatView.Busy = a.chatView.Projection.Running
 			a.chatView.Draft = &a.chatDraft
@@ -587,7 +588,9 @@ func (a *App) sendChat(text string) {
 		return
 	}
 	a.chatView.Busy = true
-	a.chatView.List.FollowEnd = true
+	if a.chatView.List != nil {
+		a.chatView.List.FollowEnd = true
+	}
 	a.chatErr = ""
 	if a.chatView.Thread == "" {
 		go a.startAndSend(text)
@@ -658,7 +661,7 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.chatSession = sess
 	a.chatView.Thread = id
 	a.chatView.Title = a.chatTitle(string(id))
-	a.chatView.List = ui.ListState{FollowEnd: true}
+	a.chatView.List = &ui.ListState{FollowEnd: true}
 	a.chatView.Projection = sess.Snapshot()
 	a.chatView.Busy = a.chatView.Projection.Running
 	a.chatView.Draft = &a.chatDraft
