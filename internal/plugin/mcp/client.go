@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -61,8 +62,13 @@ type Client struct {
 
 	// onNotify is called for server notifications, on the reader goroutine.
 	onNotify func(method string, params json.RawMessage)
-	// onRequest answers a server-initiated request such as elicitation.
+	// onRequest answers a server-initiated request such as ping.
 	onRequest func(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error)
+
+	// elicit answers an elicitation while a tool call is in flight. It is set
+	// by the tool adapter, because only that call knows which session waits.
+	elicitMu sync.Mutex
+	elicit   func(ctx context.Context, server string, params json.RawMessage) (json.RawMessage, error)
 
 	readErr chan error
 	closed  chan struct{}
@@ -99,7 +105,7 @@ func (c *Client) readLoop() {
 		}
 		if msg.Method != "" {
 			// A server-initiated request: handle it and answer with the same ID.
-			go c.answer(*msg.ID, msg.Method, msg.Params)
+			go c.handleRequest(*msg.ID, msg.Method, msg.Params)
 			continue
 		}
 		c.mu.Lock()
@@ -117,15 +123,34 @@ func (c *Client) readLoop() {
 	}
 }
 
-// answer handles one server request and sends its response. A request without
-// a handler is answered with "method not found", as JSON-RPC requires.
-func (c *Client) answer(id int64, method string, params json.RawMessage) {
+// handleRequest handles one server request and sends its response. An
+// elicitation goes to the tool call that set an elicitor; everything else goes
+// to the manager's handler. A request without a handler is answered with
+// "method not found", as JSON-RPC requires.
+func (c *Client) handleRequest(id int64, method string, params json.RawMessage) {
 	msg := rpcMessage{JSONRPC: "2.0", ID: &id}
-	if c.onRequest == nil {
-		msg.Error = &rpcError{Code: -32601, Message: "method not found: " + method}
-	} else if result, err := c.onRequest(context.Background(), method, params); err != nil {
-		msg.Error = &rpcError{Code: -32603, Message: err.Error()}
+	var result json.RawMessage
+	var err error
+	if method == "elicitation/create" {
+		c.elicitMu.Lock()
+		fn := c.elicit
+		c.elicitMu.Unlock()
+		if fn == nil {
+			result, err = json.RawMessage(`{"action":"decline"}`), nil
+		} else {
+			result, err = fn(context.Background(), c.name, params)
+		}
+	} else if c.onRequest == nil {
+		err = fmt.Errorf("method not found: %s", method)
 	} else {
+		result, err = c.onRequest(context.Background(), method, params)
+	}
+	switch {
+	case err != nil && c.onRequest == nil && method != "elicitation/create" && strings.Contains(err.Error(), "method not found"):
+		msg.Error = &rpcError{Code: -32601, Message: err.Error()}
+	case err != nil:
+		msg.Error = &rpcError{Code: -32603, Message: err.Error()}
+	default:
 		msg.Result = result
 	}
 	body, err := json.Marshal(msg)
@@ -145,6 +170,20 @@ func (c *Client) fail(err error) {
 		default:
 		}
 	})
+}
+
+// SetElicitor installs the handler an elicitation during a tool call uses.
+func (c *Client) SetElicitor(fn func(ctx context.Context, server string, params json.RawMessage) (json.RawMessage, error)) {
+	c.elicitMu.Lock()
+	c.elicit = fn
+	c.elicitMu.Unlock()
+}
+
+// ClearElicitor removes the elicitation handler after the call.
+func (c *Client) ClearElicitor() {
+	c.elicitMu.Lock()
+	c.elicit = nil
+	c.elicitMu.Unlock()
 }
 
 // Close closes the connection.

@@ -51,8 +51,14 @@ type Shell struct {
 	Dispatch *dispatch.Dispatcher
 	// Inputs returns the current theme inputs. It runs once per frame.
 	Inputs func() theme.Inputs
+	// InputsFor is Inputs when the caller needs the frame's context (the
+	// system's dark mode, the desktop preferences). It wins over Inputs.
+	InputsFor func(c *ui.Context) theme.Inputs
 	// Context returns the values slot expressions read.
 	Context func() slot.Context
+	// ChromeStart builds the controls at the left of the title bar; nil leaves
+	// the title centered between two equal spacers.
+	ChromeStart func(c *ui.Context)
 	// ChromeEnd builds the window controls at the right of the title bar.
 	ChromeEnd func(c *ui.Context)
 	// Overlays builds dialogs, popovers and toasts after the shell.
@@ -69,7 +75,7 @@ func (s *Shell) View(c *ui.Context) {
 		return
 	}
 	s.Router.Sync()
-	res := s.Resolver.BeginResolved(c, s.currentInputs())
+	res := s.Resolver.BeginResolved(c, s.currentInputs(c))
 	defer theme.Exit()
 	t := res.Tokens
 
@@ -77,11 +83,12 @@ func (s *Shell) View(c *ui.Context) {
 	root.Children(func() {
 		s.chrome(c)
 		body := ui.Row(c).Grow(1).AlignItems(ui.Stretch)
-		_ = body
-		if s.State.SidebarOpen {
-			s.sidebar(c)
-		}
-		s.content(c)
+		body.Children(func() {
+			if s.State.SidebarOpen {
+				s.sidebar(c)
+			}
+			s.content(c)
+		})
 		if s.State.Statusbar {
 			s.statusbar(c)
 		}
@@ -98,11 +105,14 @@ func (s *Shell) View(c *ui.Context) {
 	})
 }
 
-func (s *Shell) currentInputs() theme.Inputs {
-	if s.Inputs == nil {
-		return theme.Inputs{}
+func (s *Shell) currentInputs(c *ui.Context) theme.Inputs {
+	var in theme.Inputs
+	switch {
+	case s.InputsFor != nil:
+		in = s.InputsFor(c)
+	case s.Inputs != nil:
+		in = s.Inputs()
 	}
-	in := s.Inputs()
 	in.RegistryRev = s.Resolver.Registry().Revision()
 	return in
 }
@@ -114,15 +124,25 @@ func (s *Shell) currentContext() slot.Context {
 	return s.Context()
 }
 
-// chrome draws the 36 DIP title bar.
+// chrome draws the 36 DIP title bar. The app supplies the leading and trailing
+// controls; the title stays centered when neither pushes it.
 func (s *Shell) chrome(c *ui.Context) {
 	t := theme.T(c)
 	bar := ui.Row(c).Height(ChromeHeight).Padding(0, 12).AlignItems(ui.Center).
-		Background(t.Color.Bg.Sunken)
+		Background(t.Color.Bg.Sunken).DragWindow()
 	bar.Children(func() {
-		ui.Row(c).Width(72) // keeps the title centered next to the controls
-		comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
-		ui.Row(c).Width(72)
+		if s.ChromeStart != nil {
+			s.ChromeStart(c)
+			if s.Title != "" {
+				comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
+			} else {
+				ui.Spacer(c).Grow(1)
+			}
+		} else {
+			ui.Row(c).Width(72) // keeps the title centered next to the controls
+			comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
+			ui.Row(c).Width(72)
+		}
 		if s.ChromeEnd != nil {
 			s.ChromeEnd(c)
 		}
@@ -132,7 +152,7 @@ func (s *Shell) chrome(c *ui.Context) {
 // sidebar draws the sections, their footer and the footer overflow.
 func (s *Shell) sidebar(c *ui.Context) {
 	t := theme.T(c)
-	col := ui.Column(c).Width(SidebarWidth).Fill()
+	col := ui.Column(c).Width(SidebarWidth).FillHeight()
 	col.Children(func() {
 		ui.Column(c).Grow(1).Padding(0, 4).Gap(t.Space.Px2).Children(func() {
 			for _, e := range s.Slots.Render(c, contract.SlotSidebarSection, s.currentContext()) {
@@ -217,15 +237,29 @@ func (s *Shell) mainCard(c *ui.Context, start, end float32) {
 	})
 }
 
-// page draws the contribution registered for the current path.
+// page draws the contribution registered for the current path. An exact key
+// wins; a key ending in "/*" matches its prefix (so a feature can register
+// /chat/* once); "*" is the fallback page.
 func (s *Shell) page(c *ui.Context) {
 	ctx := s.currentContext()
 	path := route.RouteFor(s.Router.Path())
-	for _, contrib := range s.Slots.Contributions(contract.SlotRoutePage, ctx) {
-		if contrib.Key == path || contrib.Key == "*" {
-			if contrib.Render != nil {
-				contrib.Render(c, ctx)
-			}
+	list := s.Slots.Contributions(contract.SlotRoutePage, ctx)
+	for _, contrib := range list {
+		if contrib.Key == path && contrib.Render != nil {
+			contrib.Render(c, ctx)
+			return
+		}
+	}
+	for _, contrib := range list {
+		if strings.HasSuffix(contrib.Key, "/*") &&
+			strings.HasPrefix(path, strings.TrimSuffix(contrib.Key, "*")) && contrib.Render != nil {
+			contrib.Render(c, ctx)
+			return
+		}
+	}
+	for _, contrib := range list {
+		if contrib.Key == "*" && contrib.Render != nil {
+			contrib.Render(c, ctx)
 			return
 		}
 	}

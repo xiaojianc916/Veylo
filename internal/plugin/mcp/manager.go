@@ -57,8 +57,6 @@ type Options struct {
 	Workspace func() string
 	// OnChanged runs after the tool set changes.
 	OnChanged func()
-	// Elicit asks the user a question a server raised. Nil declines.
-	Elicit func(ctx context.Context, server string, params json.RawMessage) (map[string]any, error)
 	// RetryBase and RetryMax bound the restart backoff.
 	RetryBase time.Duration
 	RetryMax  time.Duration
@@ -305,22 +303,13 @@ func (m *Manager) connect(ctx context.Context, s *server) error {
 	return nil
 }
 
-// requestHandler answers server-initiated requests: ping and elicitation.
+// requestHandler answers server-initiated requests that are not tied to a tool
+// call. Elicitation is handled by the client, which knows the waiting call.
 func (m *Manager) requestHandler(name string) func(context.Context, string, json.RawMessage) (json.RawMessage, error) {
 	return func(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error) {
 		switch method {
 		case "ping":
 			return json.RawMessage(`{}`), nil
-		case "elicitation/create":
-			if m.opts.Elicit == nil {
-				return json.RawMessage(`{"action":"decline"}`), nil
-			}
-			content, err := m.opts.Elicit(ctx, name, params)
-			if err != nil {
-				return json.RawMessage(`{"action":"cancel"}`), nil
-			}
-			out, err := json.Marshal(map[string]any{"action": "accept", "content": content})
-			return out, err
 		}
 		return nil, fmt.Errorf("unsupported request %s", method)
 	}

@@ -4,6 +4,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
@@ -44,7 +45,13 @@ func TestHomeAndSettingsRender(t *testing.T) {
 	}
 
 	a.router.Push("/plugins")
-	tt.Frame()
+	// The plugin list loads off the UI thread; pump frames until it lands.
+	deadline := time.Now().Add(3 * time.Second)
+	for !tt.HasText("未安装插件") && time.Now().Before(deadline) {
+		tt.Frame()
+		a.drainPendingChat()
+		time.Sleep(5 * time.Millisecond)
+	}
 	if !tt.HasText("运行时插件从磁盘加载") || !tt.HasText("未安装插件") {
 		t.Fatalf("plugins texts = %q", tt.Texts())
 	}

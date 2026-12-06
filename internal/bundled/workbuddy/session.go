@@ -107,7 +107,7 @@ func (s *Session) Fetch(ctx context.Context, raw []byte, session string) (*ChatR
 		return nil, err
 	}
 	if creds.Type == AuthAPI && creds.Key == "" {
-		return nil, &Error{Message: "这个 WorkBuddy 账号没有 API Key"}
+		return nil, &Error{Message: msgNoAPIKey}
 	}
 	list := s.effortList(ctx, creds)
 	prep, err := prepareChat(raw, list, session, creds, s.salt, s.extras)
@@ -150,7 +150,7 @@ func (s *Session) sendChat(ctx context.Context, creds Credentials, prep *prepare
 			if e, ok := refreshErr.(*Error); ok && e.Bare {
 				signIn = "expired"
 			}
-			return signInResponse("WorkBuddy 拒绝了这次登录，请重新登录", signIn), false, nil
+			return signInResponse("WorkBuddy rejected this sign-in; sign in again.", signIn), false, nil
 		}
 		s.save(next)
 		creds = next
@@ -166,7 +166,7 @@ func (s *Session) sendChat(ctx context.Context, creds Credentials, prep *prepare
 			if invalid {
 				signIn = "expired"
 			}
-			return signInResponse("WorkBuddy 拒绝了续期后的令牌，请重新登录", signIn), false, nil
+			return signInResponse("WorkBuddy rejected the renewed token; sign in again.", signIn), false, nil
 		}
 		return s.recover400(ctx, creds, again, prep, session, true)
 	}

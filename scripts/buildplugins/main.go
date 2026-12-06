@@ -78,7 +78,12 @@ func Build(src, out string) ([]string, error) {
 		if err := copyResources(dir, dest); err != nil {
 			return nil, fmt.Errorf("%s: %w", man.ID, err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "main.go")); err == nil {
+		switch {
+		case fileExists(filepath.Join(dir, "Cargo.toml")):
+			if err := buildRust(dir, filepath.Join(dest, man.Main), filepath.Join(out, ".cargo", man.ID)); err != nil {
+				return nil, fmt.Errorf("%s: %w", man.ID, err)
+			}
+		case fileExists(filepath.Join(dir, "main.go")):
 			if err := buildWasm(dir, filepath.Join(dest, man.Main)); err != nil {
 				return nil, fmt.Errorf("%s: %w", man.ID, err)
 			}
@@ -105,9 +110,37 @@ func buildWasm(dir, out string) error {
 	return nil
 }
 
-// copyResources copies everything except Go sources and build leftovers, so the
+// fileExists reports whether path exists.
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// buildRust compiles one example crate for wasm32-wasip1 and copies its module
+// to main. The target directory lives under the output, so a build leaves no
+// artifacts in the example directory.
+func buildRust(dir, main, targetDir string) error {
+	cargoBin, err := exec.LookPath("cargo")
+	if err != nil {
+		return fmt.Errorf("cargo is not installed; run: rustup target add wasm32-wasip1")
+	}
+	cmd := exec.Command(cargoBin, "build", "--release", "--target", "wasm32-wasip1")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "CARGO_TARGET_DIR="+targetDir)
+	if combined, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%w\n%s", err, combined)
+	}
+	built, err := filepath.Glob(filepath.Join(targetDir, "wasm32-wasip1", "release", "*.wasm"))
+	if err != nil || len(built) == 0 {
+		return fmt.Errorf("cargo produced no wasm module in %s", targetDir)
+	}
+	return copyFile(built[0], main)
+}
+
+// copyResources copies everything except sources and build leftovers, so the
 // output is exactly what a plugin package ships.
 func copyResources(src, dest string) error {
+	hasCargo := fileExists(filepath.Join(src, "Cargo.toml"))
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -121,12 +154,16 @@ func copyResources(src, dest string) error {
 		}
 		name := d.Name()
 		if d.IsDir() {
-			if name == ".git" || name == "node_modules" {
+			if name == ".git" || name == "node_modules" || name == "target" {
+				return filepath.SkipDir
+			}
+			if name == "src" && hasCargo {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(dest, rel), 0o755)
 		}
-		if strings.HasSuffix(name, ".go") || name == "go.mod" || name == "go.sum" {
+		if strings.HasSuffix(name, ".go") || name == "go.mod" || name == "go.sum" ||
+			name == "Cargo.toml" || name == "Cargo.lock" {
 			return nil
 		}
 		return copyFile(path, filepath.Join(dest, rel))

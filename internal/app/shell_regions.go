@@ -1,0 +1,377 @@
+package app
+
+// The app's side of the shell: every region the plan calls a slot is declared
+// and filled here, and the window is drawn by workbench/shell. The app keeps no
+// parallel list of pages, dock panels or sidebar sections; a contribution is
+// the only way something reaches the interface.
+
+import (
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"veylo/internal/contract"
+	"veylo/internal/locales"
+	"veylo/internal/ui/gallery"
+	"veylo/internal/ui/pattern"
+	"veylo/internal/workbench/shell"
+	"veylo/internal/workbench/slot"
+)
+
+// initShell declares the slots and registers what the app owns, then builds the
+// window frame.
+func (a *App) initShell() {
+	a.slots = slot.New()
+	a.shellState = &shell.State{SidebarOpen: a.sidebarOpen}
+	for _, decl := range []struct {
+		id   contract.SlotID
+		spec slot.Spec
+	}{
+		{contract.SlotSidebarSection, slot.Spec{}},
+		{contract.SlotSidebarFooter, slot.Spec{Cardinality: slot.Cardinality{Kind: slot.Overflow, N: 3}}},
+		{contract.SlotStatusbarItem, slot.Spec{Groups: []string{contract.GroupLeading, contract.GroupTrailing}}},
+		{contract.SlotDockPanel, slot.Spec{}},
+		{contract.SlotRoutePage, slot.Spec{}},
+		{contract.SlotSettingsPage, slot.Spec{Groups: []string{
+			contract.GroupSettingsApp, contract.GroupSettingsExtensions, contract.GroupSettingsSystem,
+		}}},
+	} {
+		if err := a.slots.Declare(decl.id, decl.spec); err != nil {
+			a.logger.Warn("declare slot", "slot", decl.id, "err", err)
+		}
+	}
+
+	// Modules contribute their own regions: conversation owns the thread
+	// sidebar and the side-chat pane, workspace owns the file/review/terminal
+	// panes, preferences owns its settings pages.
+	if a.conv != nil {
+		a.conv.Contribute(a.slots)
+	}
+	if a.wsMod != nil {
+		a.wsMod.Contribute(a.slots)
+	}
+	if a.prefs != nil {
+		a.prefs.Contribute(a.slots)
+	}
+	if a.usageMod != nil {
+		a.usageMod.Contribute(a.slots)
+	}
+
+	a.registerAppRoutePages()
+	a.registerAppSettingsPages()
+	a.registerSidebarContributions()
+	a.registerDockContributions()
+	a.syncPluginPanels()
+
+	a.frame = &shell.Shell{
+		State:     a.shellState,
+		Router:    a.router,
+		Slots:     a.slots,
+		Resolver:  a.uiTheme,
+		InputsFor: a.chatThemeInputs,
+		Context:   a.slotContext,
+		ChromeStart: func(c *ui.Context) {
+			shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.sidebarOpen, func() {
+				a.sidebarOpen = !a.sidebarOpen
+			})
+		},
+		ChromeEnd: a.windowControls,
+		Overlays: func(c *ui.Context) {
+			a.commandPalette(c)
+			a.dialogs(c)
+		},
+	}
+}
+
+// slotContext reports the values every When expression may read.
+func (a *App) slotContext() slot.Context {
+	path := a.router.Path()
+	values := map[string]string{
+		"settings.open": boolString(strings.HasPrefix(path, "/settings")),
+		"dock.surface":  boolString(a.onChatRoute()),
+	}
+	if a.chatThreadID != "" {
+		values[contract.CtxThreadActive] = "true"
+	}
+	if a.chatView.Busy {
+		values[contract.CtxThreadRunning] = "true"
+	}
+	if a.chatThreadID == "" {
+		values[contract.CtxThreadEmpty] = "true"
+	}
+	if a.defaultWorkspace() != "" {
+		values[contract.CtxWorkspaceOpen] = "true"
+	}
+	if a.wsWorkspace.Trusted {
+		values[contract.CtxWorkspaceTrust] = "true"
+	}
+	if strings.TrimSpace(a.chatDraft) != "" {
+		values[contract.CtxComposerEmpty] = "false"
+	} else {
+		values[contract.CtxComposerEmpty] = "true"
+	}
+	return slot.ContextFrom(contract.ThreadID(a.chatThreadID), contract.WorkspaceID(a.defaultWorkspace()), values)
+}
+
+// boolString renders a context flag.
+func boolString(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
+}
+
+// onChatRoute reports whether the conversation surface is showing, which is
+// where the dock belongs.
+func (a *App) onChatRoute() bool {
+	path := a.router.Path()
+	return path == "/" || strings.HasPrefix(path, "/chat") || strings.HasPrefix(path, "/threads/")
+}
+
+// syncShellState follows the app's own navigation state into the shell.
+func (a *App) syncShellState() {
+	a.shellState.SidebarOpen = a.sidebarOpen
+	a.shellState.DockOpen = a.dockWanted && a.onChatRoute()
+	if !a.shellState.DockOpen {
+		a.shellState.DockFullscreen = false
+	}
+}
+
+// --- route pages -----------------------------------------------------------
+
+// registerAppRoutePages registers one page per route. A key ending in "/*"
+// matches its prefix, so a detail page does not need a contribution per ID.
+func (a *App) registerAppRoutePages() {
+	add := func(key string, rank int, render func(*ui.Context)) {
+		_ = a.slots.Add(slot.Contribution{
+			ID: "app.page." + slug(key), Slot: contract.SlotRoutePage, Key: key,
+			Rank: rank, Source: slot.Builtin,
+			Render: func(c *ui.Context, _ slot.Context) ui.Element {
+				render(c)
+				return ui.Element{}
+			},
+		})
+	}
+	add("/", 10, a.chatHome)
+	add("/chat", 11, a.chatHome)
+	add("/chat/*", 12, func(c *ui.Context) {
+		a.chatThread(c, strings.TrimPrefix(a.router.Path(), "/chat/"))
+	})
+	add("/threads/*", 13, func(c *ui.Context) {
+		a.chatThread(c, strings.TrimPrefix(a.router.Path(), "/threads/"))
+	})
+	add("/settings", 19, a.settingsRoutePage)
+	add("/settings/*", 20, a.settingsRoutePage)
+	add("/plugins", 30, func(c *ui.Context) { a.integrationsNewPage(c, "plugins") })
+	add("/automations", 31, func(c *ui.Context) { a.automationsNewPage(c) })
+	add("/workspace", 32, func(c *ui.Context) { a.workspacePage(c, 0) })
+	add("/review", 33, func(c *ui.Context) { a.workspacePage(c, 1) })
+	add("/terminal", 34, func(c *ui.Context) { a.workspacePage(c, 2) })
+	if mygo.IsDev() {
+		add("/gallery", 40, func(c *ui.Context) {
+			(&gallery.Gallery{Resolver: a.uiTheme}).View(c)
+		})
+	}
+	add("*", 90, a.notFoundPage)
+}
+
+// slug turns a route key into a contribution ID segment.
+func slug(key string) string {
+	out := strings.TrimPrefix(key, "/")
+	out = strings.ReplaceAll(out, "/*", ".detail")
+	out = strings.ReplaceAll(out, "/", ".")
+	if out == "" {
+		return "home"
+	}
+	return out
+}
+
+// settingsRoutePage draws the settings page the current section names.
+func (a *App) settingsRoutePage(c *ui.Context) {
+	section := strings.TrimPrefix(a.router.Path(), "/settings/")
+	section = strings.Split(section, "/")[0]
+	if section == "" {
+		section = "general"
+	}
+	ctx := a.slotContext()
+	for _, page := range a.slots.Contributions(contract.SlotSettingsPage, ctx) {
+		if page.Key == section && page.Render != nil {
+			page.Render(c, ctx)
+			return
+		}
+	}
+	pattern.EmptyState(c, pattern.EmptyStateProps{
+		Icon: "settings", Title: locales.WbNoPageForRoute(), Description: section,
+	})
+}
+
+// notFoundPage is the fallback route contribution.
+func (a *App) notFoundPage(c *ui.Context) {
+	ui.Column(c).Fill().Center().Children(func() {
+		ui.Text(c, "Page not found").FontSize(18).Bold()
+		if ui.Button(c, "Go home").Clicked() {
+			a.router.Push("/")
+		}
+	})
+}
+
+// --- settings pages --------------------------------------------------------
+
+// registerAppSettingsPages registers the pages the app itself owns. Feature and
+// bundled pages register their own.
+func (a *App) registerAppSettingsPages() {
+	add := func(section, title, icon, group string, rank int, render func(*ui.Context)) {
+		_ = a.slots.Add(slot.Contribution{
+			ID: "app.settings." + section, Slot: contract.SlotSettingsPage, Key: section,
+			Title: title, Icon: icon, Group: group, Rank: rank, Source: slot.Builtin,
+			Render: func(c *ui.Context, _ slot.Context) ui.Element {
+				render(c)
+				return ui.Element{}
+			},
+		})
+	}
+	add("providers", locales.WbNavProviders(), "sparkles", contract.GroupSettingsApp, 60, func(c *ui.Context) {
+		if !a.renderModelsSettingsPage(c, "providers") {
+			a.missingPage(c, "providers")
+		}
+	})
+	add("roles", locales.WbNavRoles(), "cpu", contract.GroupSettingsApp, 70, func(c *ui.Context) {
+		if !a.renderModelsSettingsPage(c, "roles") {
+			a.missingPage(c, "roles")
+		}
+	})
+	add("plugins", locales.WbPlugins(), "plugins", contract.GroupSettingsExtensions, 10, func(c *ui.Context) {
+		if !a.renderIntegrationsPage(c, "plugins") {
+			a.missingPage(c, "plugins")
+		}
+	})
+	add("skills", locales.WbNavSkills(), "package", contract.GroupSettingsExtensions, 20, func(c *ui.Context) {
+		if !a.renderIntegrationsPage(c, "skills") {
+			a.missingPage(c, "skills")
+		}
+	})
+	add("mcp", "MCP", "plug", contract.GroupSettingsExtensions, 30, func(c *ui.Context) {
+		if !a.renderIntegrationsPage(c, "mcp") {
+			a.missingPage(c, "mcp")
+		}
+	})
+	add("subagents", locales.WbNavSubagents(), "cpu", contract.GroupSettingsExtensions, 40, func(c *ui.Context) {
+		if !a.renderIntegrationsPage(c, "subagents") {
+			a.missingPage(c, "subagents")
+		}
+	})
+	add("proxy", locales.WbNavProxy(), "component", contract.GroupSettingsExtensions, 60, func(c *ui.Context) {
+		a.renderBundledSection(c, "proxy")
+	})
+	add("usage", locales.WbNavUsage(), "chart", contract.GroupSettingsSystem, 10, a.usageSettingsPage)
+	add("archived", locales.WbArchived(), "archive", contract.GroupSettingsSystem, 20, a.archivedPage)
+}
+
+// missingPage stands in when a module that owns a section is unavailable.
+func (a *App) missingPage(c *ui.Context, section string) {
+	pattern.EmptyState(c, pattern.EmptyStateProps{
+		Icon: "settings", Title: locales.WbNoPageForRoute(), Description: section,
+	})
+}
+
+// renderBundledSection draws the bundled extension page for a section.
+func (a *App) renderBundledSection(c *ui.Context, section string) {
+	for _, page := range a.bundled {
+		if page.Page(c, section) {
+			return
+		}
+	}
+	a.missingPage(c, section)
+}
+
+// settingsNavGroups returns the settings pages in navigation order, grouped as
+// the slot declares them.
+func (a *App) settingsNavGroups() [][]slot.Contribution {
+	pages := a.slots.Contributions(contract.SlotSettingsPage, a.slotContext())
+	var groups [][]slot.Contribution
+	last := ""
+	for _, page := range pages {
+		if len(groups) == 0 || page.Group != last {
+			groups = append(groups, nil)
+			last = page.Group
+		}
+		groups[len(groups)-1] = append(groups[len(groups)-1], page)
+	}
+	return groups
+}
+
+// --- sidebar ---------------------------------------------------------------
+
+// registerSidebarContributions puts the two sidebars and their footer in the
+// shell's slots.
+func (a *App) registerSidebarContributions() {
+	_ = a.slots.Add(slot.Contribution{
+		ID: "app.sidebar.settings", Slot: contract.SlotSidebarSection,
+		When: "settings.open", Source: slot.Builtin,
+		Render: func(c *ui.Context, _ slot.Context) ui.Element {
+			a.settingsSidebar(c)
+			return ui.Element{}
+		},
+	})
+	_ = a.slots.Add(slot.Contribution{
+		ID: "app.footer.help", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
+		Render: func(c *ui.Context, _ slot.Context) ui.Element {
+			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
+				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {
+					a.router.Push("/settings/about")
+				})
+			return ui.Element{}
+		},
+	})
+	_ = a.slots.Add(slot.Contribution{
+		ID: "app.footer.settings", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
+		Render: func(c *ui.Context, _ slot.Context) ui.Element {
+			shellIconButton(c, "settings", locales.WbSettings(), shell.IconButton,
+				strings.HasPrefix(a.router.Path(), "/settings"), func() {
+					a.router.Push("/settings/general")
+				})
+			return ui.Element{}
+		},
+	})
+}
+
+// --- dock ------------------------------------------------------------------
+
+// registerDockContributions puts every dock panel in shell.dock.panel. Plugin
+// panels are added and removed as plugins change.
+func (a *App) registerDockContributions() {
+	add := func(id, title string, rank int, render func(*ui.Context)) {
+		_ = a.slots.Add(slot.Contribution{
+			ID: id, Slot: contract.SlotDockPanel, Title: title, Rank: rank,
+			When: "dock.surface", Source: slot.Builtin,
+			Render: func(c *ui.Context, _ slot.Context) ui.Element {
+				render(c)
+				return ui.Element{}
+			},
+		})
+	}
+	// The conversation and workspace panes are registered by their own
+	// modules; the browser is the app's, because it needs a window web view.
+	add("app.dock.browser", locales.ConvDockBrowser(), 50, a.dockBrowser)
+}
+
+// dockPanelIndex returns the index of a dock panel contribution.
+func (a *App) dockPanelIndex(id string) int {
+	for i, contrib := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
+		if contrib.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// openDockPanel focuses a dock panel, opening the dock if needed.
+func (a *App) openDockPanel(id string) {
+	if index := a.dockPanelIndex(id); index >= 0 {
+		a.shellState.ActiveDockTab = index
+	}
+	a.dockWanted = true
+	a.syncShellState()
+	a.loadDockPanel(id)
+}

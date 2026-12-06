@@ -12,11 +12,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/session"
 	"veylo/internal/base/bus"
 	"veylo/internal/base/db"
 	"veylo/internal/contract"
+	convview "veylo/internal/features/conversation/view"
 	"veylo/internal/kit/errs"
 	"veylo/internal/workbench"
 )
@@ -52,6 +55,11 @@ type Deps struct {
 	Open SessionOpener
 	// Time is the clock; nil uses the wall clock.
 	Time func() time.Time
+	// Sidebar and SideChat render this module's regions of the shell. The app
+	// owns the view state, so it supplies the models; the module owns the
+	// contributions and their When conditions.
+	Sidebar  func() *convview.Sidebar
+	SideChat func() *convview.SideChat
 }
 
 // Session is the part of a session actor the service uses.
@@ -97,7 +105,28 @@ func (m *Module) Migrations() []db.Migration { return Migrations() }
 // Contribute implements the module contract. The timeline, composer and
 // interaction cards are rendered by the conversation view; until
 // then this module has no UI contribution to register.
-func (m *Module) Contribute(*workbench.Registry) {}
+// Contribute registers the conversation's sidebar section and side-chat pane.
+func (m *Module) Contribute(r *workbench.Registry) {
+	if m.deps.Sidebar != nil {
+		_ = r.Add(workbench.Contribution{
+			ID: "conversation.sidebar", Slot: contract.SlotSidebarSection,
+			When: "!settings.open", Source: workbench.Builtin,
+			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
+				return m.deps.Sidebar().View(c)
+			},
+		})
+	}
+	if m.deps.SideChat != nil {
+		_ = r.Add(workbench.Contribution{
+			ID: "conversation.dock.side-chat", Slot: contract.SlotDockPanel,
+			Title: convview.DockChatTitle(), Rank: 10, When: "dock.surface",
+			Source: workbench.Builtin,
+			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
+				return m.deps.SideChat().View(c)
+			},
+		})
+	}
+}
 
 // Start marks threads that were running when the process died. The real
 // repair happens when the session actor opens them.

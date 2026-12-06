@@ -32,7 +32,7 @@ func TestDebugWithTheme(t *testing.T) {
 	in := approvalInteraction(t)
 	got2 := false
 	tt2 := ui.NewTester(func(c *ui.Context) {
-		view.InteractionCard(c, in, func(core.InteractionID, core.Response) { got2 = true })
+		view.InteractionCard(c, in, func(core.InteractionID, core.Response) { got2 = true }, nil)
 	}, 900, 400)
 	if err := tt2.Click("全部允许"); err != nil {
 		t.Log("card err", err)

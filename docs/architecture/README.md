@@ -23,7 +23,7 @@ L0  internal/kit, internal/base        small tools, infrastructure adapters
 
 | Plan section | Package | State |
 | --- | --- | --- |
-| 3.2 skeleton, 3.5 lifecycle | `cmd/veylo`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging and the module wiring live here. The composition root constructs only the current modules and the shell. |
+| 3.2 skeleton, 3.5 lifecycle | `cmd/veylo`, `internal/app` | main delegates to `app.Run`; single-instance lock, layout, logging and the module wiring live here. The composition root constructs the current modules, declares the slots and registers its contributions; `workbench/shell` draws the window and the app keeps no parallel page/dock/sidebar lists. |
 | 3.3 dependency rules | `scripts/archcheck` | Enforced with no baseline. The old agent, store, domain, tools and plugin packages are deleted; `bundled/workbuddy` has no package-level mutable state. |
 | 3.4 contract layer | `internal/contract` | Thread, workspace, model and usage contracts plus the slot table. |
 | 3.6 UI dispatcher | `internal/workbench/dispatch` | Implemented and tested: one main-thread drain per frame. |
@@ -31,11 +31,11 @@ L0  internal/kit, internal/base        small tools, infrastructure adapters
 | 3.8 persistence | `internal/base/db`, `internal/base/blob` | WAL + `synchronous=FULL`, per-module migrations, backup before migrating, downgrade guard (read-only), CAS with refs and GC. |
 | 3.9 settings and trust | `internal/base/setting` | Schema registry, scopes, restricted keys with a tighten callback, workspace file hashing and per-content confirmation. |
 | 3.10 secrets | `internal/base/secret` | Keychain, encrypted large values with a keychain-held data key, explicit memory/file fallback, env override, redaction. |
-| 3.11 i18n | `internal/locales` | Started: `mygo.json` catalogs (`en` source, `zh-Hans`), generated `catalog_gen.go`, shell and conversation copy migrated, dock chrome moved to the workbench prefix. The workspace panes, the extension management surface, the preference pages, the automation page, the shell chrome/navigation/palette and the app's messages are migrated; only bundled WorkBuddy is still hardcoded (116 lines), and it gets its own embedded catalog per plan 3.11. |
+| 3.11 i18n | `internal/locales` | Started: `mygo.json` catalogs (`en` source, `zh-Hans`), generated `catalog_gen.go`, shell and conversation copy migrated, dock chrome moved to the workbench prefix. Every layer is migrated, including bundled WorkBuddy, which ships its own embedded catalog per plan 3.11 (service messages are stored as keys and translated by the page). Only three upstream-response regexes in WorkBuddy keep Chinese, as data. The coverage gate is a test in `internal/locales` and in WorkBuddy, wired into CI. |
 | 4 tokens and themes | `internal/ui/token`, `internal/ui/theme` | Three token layers, JSON themes with whitelist validation, OKLCH seed derivation, explicit overrides, contrast repair, accessibility transforms, immutable `Resolved`, LRU cache, token scope stack. |
 | 4 components | `internal/ui/comp`, `internal/ui/pattern`, `internal/ui/gallery` | Core components and patterns with pure style functions and state matrices; gallery renders both appearances at two text scales. The shell resolves the theme once per frame and draws with `theme.T`; `design.go` and its `p*` palette helpers are gone. The gallery is a dev route at `/gallery`. |
 | 4 icons | `internal/ui/icon` | Typed names generated from the existing Lucide-style paths. |
-| 4.8 slots | `internal/workbench/slot` | Declarations, deterministic ordering, cardinalities, compiled `When`, plugin-safe add/remove, diagnostics. |
+| 4.8 slots | `internal/workbench/slot`, `internal/app/shell_regions.go` | Declarations, deterministic ordering, cardinalities, compiled `When`, plugin-safe add/remove, diagnostics. In use: route pages, settings pages and navigation, sidebar sections and footer, dock panels (including plugin panes). |
 | 4.9 plugin panels | `internal/plugin/view` | Snapshots rendered on the UI thread, plan-driven async render/action, 300ms progress threshold, 3-failure pause, uischema validation and truncation. |
 | 4.10 timeline | — | **Not implemented** as a feature; the agent history/transcript projections it needs exist. |
 | 5.1 agent DAG | `internal/agent/{core,llm,tool,policy,hook,store,prompt,change,exec,loop,session,tools}` | Implemented as a pure library and the only agent; the legacy engine was deleted in P4. |
@@ -56,10 +56,10 @@ L0  internal/kit, internal/base        small tools, infrastructure adapters
 | 5.16 context | `internal/agent/prompt` | Cache-friendly order, deferred tool index, repair pairing, microcompaction, summary compaction. The skill catalog, project instructions, memory indexes and subagent catalog are wired from `features/integrations`; summary compaction uses the `compact` role model through the app. |
 | 5.17/5.18 subagents, memory, skills | `features/integrations`, `internal/agent/tools`, `internal/app` | Skill discovery/listing/body loading, subagent definition management, and the `task` tool spawning foreground or background child sessions with the definition's prompt, model role, mode and tool filter. Background reports arrive as reminders; spawned/finished events let startup recovery reopen interrupted children, and parent recovery attaches the child's partial report. Memory notes and indexes are read/written by the `memory` tool. |
 | 6.5 permissions | `internal/plugin/manifest`, `internal/plugin/grant`, `internal/plugin/host` | Manifest permissions are the consent surface; the grant store diffs a new version's set and blocks the update until approved. Host functions check the permission at each call. |
-| 6.6 ABI | `sdk/api`, `sdk/pdk`, `internal/plugin/wasm` | Versioned JSON ABI over wasip1 reactor modules; handles keep plugin buffers alive; one host import per function; errors carry status + JSON. |
-| 6.7 MCP | `internal/plugin/mcp` | stdio and Streamable HTTP clients, tool adapter (`mcp/<server>/<tool>`), prompts and resources, backoff restart, elicitation declination. |
+| 6.6 ABI | `sdk/api`, `sdk/pdk`, `sdk/rust`, `internal/plugin/wasm` | Versioned JSON ABI over wasip1 reactor modules; handles keep plugin buffers alive; one host import per function; errors carry status + JSON. Go and Rust PDKs; `example.rust` proves the ABI is language-neutral. |
+| 6.7 MCP | `internal/plugin/mcp` | stdio and Streamable HTTP clients, tool adapter (`mcp/<server>/<tool>`), prompts and resources, backoff restart, and elicitation as a core Interaction with a schema-derived card. |
 | 3.2 features (slices so far) | `internal/features/conversation` (+ `view`), `internal/features/models` (+ `view`), `internal/features/usage` (+ `view`), `internal/features/preferences`, `internal/features/workspace` (+ `view`), `internal/features/automation` (+ `view`), `internal/features/integrations` (+ `view`) | Conversation: module contract, thread table, SQLite event log/snapshots/drafts, service, interactor, timeline, composer, approval cards, new-chat home. Models: profiles, roles, capabilities, pricing, secret refs, a seeded default profile, provider factory, composer picker and settings page. Usage: per-turn usage rows, event backfill, usage page and today badge/statusbar contribution. Preferences: settings declarations, generated pages, appearance preview, about, agent/memory/persona/capabilities/storage pages, and appearance/workspace/notification settings wired to consumers. Workspace: trust state, symlink-safe tree/preview, Git status/diff, trusted command runner, and the file/review/terminal panes. Automation: interval/daily jobs, headless thread starts through the contract, scheduler and editor. Integrations: plugin management through the headless host (list, consent, enable/disable, reload), MCP server CRUD, skill discovery with per-path enable state and prompt listing, subagent discovery, and the migrated plugins/skills/MCP/subagents settings pages. The old transcript, dock, plugin panels, legacy engine and legacy packages are gone; `/threads/{id}` renders the conversation module. There is no compatibility path or data migration; the app writes only the canonical new tables. App is composition root + shell. WorkBuddy is `internal/bundled/workbuddy` and the app only wires it through `internal/app/bundled.go`. |
-| 6 plugins | `internal/plugin/{manifest,grant,wasm,host,mcp,view}`, `sdk/`, `examples/plugins` | Implemented: manifest validation, per-version consent, wazero runtime with a per-plugin runtime and disk compile cache, lazy activation through a 3-priority worker mailbox, permission-checked host functions, crash auto-disable and file watching, MCP stdio/HTTP supervision, declarative panel snapshots, and three runnable examples. The ABI is a handle-based JSON protocol on wazero, not Extism's ABI; only a Go PDK ships. |
+| 6 plugins | `internal/plugin/{manifest,grant,wasm,host,mcp,view}`, `sdk/`, `examples/plugins` | Implemented: manifest validation, per-version consent, wazero runtime with a per-plugin runtime and disk compile cache, lazy activation through a 3-priority worker mailbox, permission-checked host functions, crash auto-disable and file watching, MCP stdio/HTTP supervision, declarative panel snapshots, and four runnable examples. The ABI is a handle-based JSON protocol on wazero, not Extism's ABI; Go and Rust PDKs ship. |
 | 7 other | partially | proc (process tree, env sanitization, Windows decoding), logx (rotation, redaction), command registry, routes, schema settings pages. |
 
 ## Deviations from the plan, and why
@@ -84,15 +84,14 @@ L0  internal/kit, internal/base        small tools, infrastructure adapters
   delegated through a small app-owned page/dialog interface rather than the
   `settings.page` slot. The extension itself already has the module contract and
   contributes no app-private state.
-- Plugin panels are real dock panels but they reach the dock through the app's
-  panel list, not through `shell.dock.panel`; the slot registry gains them with
-  the shell adoption. Plugin settings render on the plugins page through
-  `workbench/settingsui` for the same reason they are not a `settings.page`
-  contribution yet.
+- Plugin panels reach the dock through `shell.dock.panel`, and every settings
+  page (including the preference pages, which contribute themselves) through
+  `settings.page`.
+- The dock no longer offers the old launcher: the shell's dock is a tab strip
+  over the contributed panels, which is what the plan's slot table describes.
 - The plugin sandbox is wazero with a small JSON ABI of its own (`sdk/api`)
-  rather than Extism's ABI. The trade-off is documented in STATUS: one Go PDK
-  exists, so an Extism-compatible ABI would have been machinery without a second
-  consumer.
+  rather than Extism's ABI: Go and Rust PDKs consume it, so Extism compatibility
+  would have been machinery without a consumer.
 - The manifest engine key is `veylo` (the product was renamed) and `sdk/` is an
   independent module wired with a `replace` in the root module and in each
   example.

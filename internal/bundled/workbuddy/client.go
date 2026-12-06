@@ -375,7 +375,7 @@ func (c Credentials) enterpriseHeaders() map[string]string {
 // is marked Bare so a caller can tell "sign in again" from a transient error.
 func (c *client) refresh(ctx context.Context, creds Credentials) (Credentials, error) {
 	if creds.Refresh == "" {
-		return creds, &Error{Message: "这个 WorkBuddy 账号没有刷新令牌，请重新登录", Bare: true}
+		return creds, &Error{Message: msgNoRefreshToken, Bare: true}
 	}
 	headers := map[string]string{
 		"X-Refresh-Token":       creds.Refresh,
@@ -394,7 +394,7 @@ func (c *client) refresh(ctx context.Context, creds Credentials) (Credentials, e
 		return creds, err
 	}
 	if got.AccessToken == "" {
-		return creds, &Error{Message: "WorkBuddy 没有返回刷新后的令牌", Bare: true}
+		return creds, &Error{Message: msgNoRenewedToken, Bare: true}
 	}
 	return mergeGrant(creds, got), nil
 }
@@ -409,7 +409,7 @@ func (c *client) fresh(ctx context.Context, creds Credentials, save func(Credent
 		if creds.Access != "" {
 			return creds, nil
 		}
-		return creds, &Error{Message: "WorkBuddy 账号尚未登录，请重新登录", Bare: true}
+		return creds, &Error{Message: msgNotSignedIn, Bare: true}
 	}
 	next, err := c.refresh(ctx, creds)
 	if err != nil {
@@ -442,11 +442,11 @@ func (c *client) StartSignIn(ctx context.Context) (*SignIn, error) {
 		return nil, err
 	}
 	if out.State == "" || out.AuthURL == "" {
-		return nil, errors.New("WorkBuddy 没有返回登录页")
+		return nil, errors.New(msgNoLoginPage)
 	}
 	base, err := url.Parse(out.AuthURL)
 	if err != nil || !strings.EqualFold(base.Scheme, "https") {
-		return nil, errors.New("WorkBuddy 的登录页不是 https")
+		return nil, errors.New(msgLoginPageHTTPS)
 	}
 	q := base.Query()
 	q.Set("version", siteApp)
@@ -454,7 +454,7 @@ func (c *client) StartSignIn(ctx context.Context) (*SignIn, error) {
 	base.RawQuery = q.Encode()
 	return &SignIn{
 		URL:          base.String(),
-		Instructions: "在浏览器里完成 WorkBuddy 登录；完成后会自动回到这里。",
+		Instructions: msgInstructions,
 		state:        out.State,
 	}, nil
 }
@@ -476,7 +476,7 @@ func (c *client) WaitSignIn(ctx context.Context, signIn *SignIn) (Credentials, e
 	var gotToken bool
 	for !gotToken {
 		if time.Now().After(deadline) {
-			return Credentials{}, errors.New("WorkBuddy 登录超时")
+			return Credentials{}, errors.New(msgLoginTimeout)
 		}
 		err := c.call(ctx, http.MethodGet, "/v2/plugin/auth/token?state="+state, nil, nil, &token)
 		if err == nil {
@@ -492,7 +492,7 @@ func (c *client) WaitSignIn(ctx context.Context, signIn *SignIn) (Credentials, e
 		}
 	}
 	if token.AccessToken == "" {
-		return Credentials{}, errors.New("WorkBuddy 没有返回登录令牌")
+		return Credentials{}, errors.New(msgNoLoginToken)
 	}
 	creds := mergeGrant(Credentials{}, token)
 	var who struct {
@@ -510,7 +510,7 @@ func (c *client) WaitSignIn(ctx context.Context, signIn *SignIn) (Credentials, e
 	}
 	for {
 		if time.Now().After(deadline) {
-			return Credentials{}, errors.New("WorkBuddy 登录超时")
+			return Credentials{}, errors.New(msgLoginTimeout)
 		}
 		err := c.call(ctx, http.MethodGet, "/v2/plugin/login/account?state="+state, whoHeaders, nil, &who)
 		if err == nil {
@@ -688,7 +688,7 @@ func (c *client) liveModels(ctx context.Context, creds Credentials) ([]Model, er
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("WorkBuddy 模型目录: HTTP %d", res.StatusCode)
+		return nil, fmt.Errorf("WorkBuddy model catalogue: HTTP %d", res.StatusCode)
 	}
 	payload, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	env, err := parseEnvelope(payload)
@@ -696,7 +696,7 @@ func (c *client) liveModels(ctx context.Context, creds Credentials) ([]Model, er
 		return nil, err
 	}
 	if code := envCode(env); code != 0 {
-		return nil, fmt.Errorf("WorkBuddy 模型目录: %s (%d)", env.Msg, code)
+		return nil, fmt.Errorf("WorkBuddy model catalogue: %s (%d)", env.Msg, code)
 	}
 	var cfg struct {
 		Agents []struct {
@@ -1300,7 +1300,7 @@ func (c *client) Usage(ctx context.Context, creds Credentials, save func(Credent
 	if creds.Type == AuthAPI {
 		return Usage{
 			Windows: nil,
-			Error:   stringPtr("API Key 账号不提供积分读数；请在 " + siteKeysURL + " 查看"),
+			Error:   stringPtr(msgNoUsageAPIKey),
 			SignIn:  stringPtr("kept"),
 		}, nil
 	}
@@ -1322,7 +1322,7 @@ func (c *client) Usage(ctx context.Context, creds Credentials, save func(Credent
 			if errors.As(refreshErr, &wb) && wb.Bare {
 				signIn = "expired"
 			}
-			return Usage{Windows: nil, Error: stringPtr("WorkBuddy 拒绝了这次登录，请重新登录"), SignIn: stringPtr(signIn)}, nil
+			return Usage{Windows: nil, Error: stringPtr(msgSignInRejected), SignIn: stringPtr(signIn)}, nil
 		}
 		creds = next
 		if save != nil {
@@ -1364,7 +1364,7 @@ type checkinStatus struct {
 // Checkin claims the account's daily credits. Transient failures retry twice.
 func (c *client) Checkin(ctx context.Context, creds Credentials, save func(Credentials)) (Checkin, error) {
 	if creds.Type == AuthAPI {
-		return Checkin{Outcome: CheckinIneligible, Message: "API Key 账号不参与签到"}, nil
+		return Checkin{Outcome: CheckinIneligible, Message: msgAPIKeyNoCheckin}, nil
 	}
 	fresh, err := c.fresh(ctx, creds, save)
 	if err != nil {
@@ -1441,7 +1441,7 @@ func (c *client) Checkin(ctx context.Context, creds Credentials, save func(Crede
 			}
 			if wb.Status == http.StatusUnauthorized {
 				if _, probeErr := c.meter(ctx, creds, "/billing/meter/get-user-resource-summary", nil); probeErr == nil {
-					return Checkin{Outcome: CheckinIneligible, Message: "WorkBuddy 的签到只在它自己的应用里可用"}, nil
+					return Checkin{Outcome: CheckinIneligible, Message: msgCheckinInAppOnly}, nil
 				}
 				return Checkin{}, err
 			}

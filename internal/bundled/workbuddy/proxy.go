@@ -134,8 +134,8 @@ func (h *proxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// the request URL, and the URL carries this process's secret.
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			h.opts.Log("WorkBuddy 反代内部错误", map[string]any{"error": fmt.Sprint(recovered)})
-			writeFailure(w, http.StatusInternalServerError, "WorkBuddy 反代内部错误", "proxy_failed", 0)
+			h.opts.Log("WorkBuddy proxy internal error", map[string]any{"error": fmt.Sprint(recovered)})
+			writeFailure(w, http.StatusInternalServerError, "WorkBuddy proxy internal error", "proxy_failed", 0)
 		}
 	}()
 	path := r.URL.Path
@@ -151,7 +151,7 @@ func (h *proxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": list})
 	case strings.HasPrefix(path, h.prefix+"/images/"):
-		writeFailure(w, http.StatusBadRequest, "WorkBuddy 反代只提供对话，不提供绘图", "images_not_supported", 0)
+		writeFailure(w, http.StatusBadRequest, "The WorkBuddy proxy serves chat completions only, not images", "images_not_supported", 0)
 	case path != h.prefix+"/chat/completions":
 		writeFailure(w, http.StatusNotFound, "not found", "not_found", 0)
 	default:
@@ -165,27 +165,27 @@ func (h *proxyHandler) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.ContentLength > maxProxyBody {
-		writeFailure(w, http.StatusRequestEntityTooLarge, "请求体过大", "body_too_large", 0)
+		writeFailure(w, http.StatusRequestEntityTooLarge, "request body too large", "body_too_large", 0)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxProxyBody+1))
 	if err != nil {
-		writeFailure(w, http.StatusBadRequest, "读不到请求体", "invalid_body", 0)
+		writeFailure(w, http.StatusBadRequest, "cannot read the request body", "invalid_body", 0)
 		return
 	}
 	if len(body) == 0 {
-		writeFailure(w, http.StatusBadRequest, "请求体为空", "invalid_body", 0)
+		writeFailure(w, http.StatusBadRequest, "request body is empty", "invalid_body", 0)
 		return
 	}
 	if len(body) > maxProxyBody {
-		writeFailure(w, http.StatusRequestEntityTooLarge, "请求体过大", "body_too_large", 0)
+		writeFailure(w, http.StatusRequestEntityTooLarge, "request body too large", "body_too_large", 0)
 		return
 	}
 	session := sessionKeyOf(r, body)
 	handed, err := h.opts.Accounts(session)
 	if err != nil {
-		h.opts.Log("读取 WorkBuddy 账号失败", map[string]any{"error": err.Error()})
-		writeFailure(w, http.StatusInternalServerError, "WorkBuddy 账号状态不可用", "accounts_unavailable", 0)
+		h.opts.Log("reading WorkBuddy accounts failed", map[string]any{"error": err.Error()})
+		writeFailure(w, http.StatusInternalServerError, "WorkBuddy account state is unavailable", "accounts_unavailable", 0)
 		return
 	}
 	if len(handed.Accounts) == 0 {
@@ -196,11 +196,11 @@ func (h *proxyHandler) chat(w http.ResponseWriter, r *http.Request) {
 			}
 			minutes := (seconds + 59) / 60
 			writeFailure(w, http.StatusTooManyRequests,
-				fmt.Sprintf("所有 WorkBuddy 账号都在冷却，最早 %d 分钟后恢复", minutes),
+				fmt.Sprintf("every WorkBuddy account is cooling down; the earliest recovers in %d min", minutes),
 				"all_accounts_resting", seconds)
 			return
 		}
-		writeFailure(w, http.StatusUnauthorized, "还没有登录 WorkBuddy 账号", "not_signed_in", 0)
+		writeFailure(w, http.StatusUnauthorized, "no WorkBuddy account is signed in", "not_signed_in", 0)
 		return
 	}
 	h.sendToAccounts(w, r, handed.Accounts, body, session)
@@ -215,17 +215,17 @@ type attempt struct {
 }
 
 func (h *proxyHandler) sendToAccounts(w http.ResponseWriter, r *http.Request, accounts []ProxyAccount, body []byte, session string) {
-	reason := "WorkBuddy 没有可用账号"
+	reason := "WorkBuddy has no available account"
 	for i, account := range accounts {
 		if r.Context().Err() != nil {
-			writeFailure(w, 499, "客户端已取消这次请求", "request_cancelled", 0)
+			writeFailure(w, 499, "the client cancelled the request", "request_cancelled", 0)
 			return
 		}
 		result, err := h.ask(r.Context(), account, body, session)
 		if err != nil {
-			h.opts.Log("WorkBuddy 上游请求失败", map[string]any{"account": account.ID, "error": err.Error()})
+			h.opts.Log("WorkBuddy upstream request failed", map[string]any{"account": account.ID, "error": err.Error()})
 			if i == len(accounts)-1 {
-				writeFailure(w, http.StatusBadGateway, "WorkBuddy 上游没有应答", "upstream_unavailable", 0)
+				writeFailure(w, http.StatusBadGateway, "WorkBuddy upstream did not answer", "upstream_unavailable", 0)
 				return
 			}
 			continue
@@ -278,7 +278,7 @@ func (h *proxyHandler) ask(ctx context.Context, account ProxyAccount, body []byt
 		return attempt{resp: judged}, nil
 	}
 	return attempt{
-		resp: judged, reason: "WorkBuddy 没有可用账号", failure: failure, renewed: result.Renewed,
+		resp: judged, reason: "WorkBuddy has no available account", failure: failure, renewed: result.Renewed,
 	}, nil
 }
 
@@ -305,7 +305,7 @@ func judgeFailure(res *http.Response, model, said string) (*http.Response, *Fail
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxErrorBytes))
 	res.Body.Close()
 	if err != nil {
-		return failureResponse(http.StatusBadGateway, "WorkBuddy 上游的应答读不下来", "upstream_unavailable", 0, ""), nil
+		return failureResponse(http.StatusBadGateway, "cannot read the WorkBuddy upstream response", "upstream_unavailable", 0, ""), nil
 	}
 	rebuilt := &http.Response{
 		Status: res.Status, StatusCode: res.StatusCode, Header: res.Header.Clone(),

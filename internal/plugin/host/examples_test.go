@@ -56,7 +56,7 @@ func TestExamplePluginsRun(t *testing.T) {
 
 	// Approve what every example asks for; notes asks for nothing.
 	list := h.List()
-	if len(list) != 3 {
+	if len(list) != 4 {
 		t.Fatalf("discovered %d plugins: %+v", len(list), list)
 	}
 	for _, p := range list {
@@ -108,6 +108,28 @@ func TestExamplePluginsRun(t *testing.T) {
 	rendered, _ := json.Marshal(panel.Root)
 	if !strings.Contains(string(rendered), "Saved snippets (1)") || !strings.Contains(string(rendered), "**hi**") {
 		t.Fatalf("panel tree = %s", rendered)
+	}
+
+	// rust: the same ABI works from another language's PDK.
+	shout, ok := registry.Get(ToolID("example.rust", "shout"))
+	if !ok {
+		t.Fatalf("rust tool missing: %v", registry.IDs())
+	}
+	res, err = shout.Run(context.Background(), tool.Env{}, tool.Call{
+		Args: json.RawMessage(`{"text":"hello"}`),
+	}, tool.Plan{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Content) != 1 || res.Content[0].Text != "HELLO" {
+		t.Fatalf("rust tool = %+v", res.Content)
+	}
+	text, err = h.RunCommand(context.Background(), "example.rust.hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text != "Rust says hello" {
+		t.Fatalf("rust command = %q", text)
 	}
 
 	// notes: a manifest-only plugin contributes settings and a skill without

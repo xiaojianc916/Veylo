@@ -154,7 +154,7 @@ func (s *Service) Start() {
 	s.mu.Unlock()
 	go func() {
 		if err := s.Sync(); err != nil {
-			s.log.Warn("WorkBuddy 反代启动失败", "err", err)
+			s.log.Warn("WorkBuddy proxy failed to start", "err", err)
 		}
 		s.autoCheckinAll()
 	}()
@@ -372,7 +372,7 @@ func (s *Service) mutate(id string, fn func(*Account)) bool {
 	fn(rec)
 	rec.UpdatedAt = s.now()
 	if err := s.repo.save(s.accounts); err != nil {
-		s.log.Warn("保存 WorkBuddy 账号失败", "err", err)
+		s.log.Warn("saving the WorkBuddy account failed", "err", err)
 	}
 	return true
 }
@@ -604,17 +604,17 @@ func (s *Service) restMsOf(id string, f Failure) (time.Duration, bool) {
 func restReasonOf(kind FailureKind) string {
 	switch kind {
 	case FailSignIn:
-		return "需要重新登录"
+		return msgNeedSignIn
 	case FailRestricted:
-		return "WorkBuddy 说这个账号存在异常行为，先歇一会儿"
+		return msgAccountRestricted
 	case FailExhausted:
-		return "这个账号的积分用完了，等回血"
+		return msgCreditsExhausted
 	case FailRateLimit:
-		return "请求太密，先缓一缓"
+		return msgTooManyRequests
 	case FailModelState:
-		return "这个模型此刻在模型侧不可用，换一个账号试"
+		return msgModelUnavailable
 	default:
-		return "上游这次没答上来，先跳过它"
+		return msgUpstreamSilent
 	}
 }
 
@@ -638,7 +638,7 @@ func (s *Service) noteAccountFailure(id string, f Failure) {
 		}
 		s.probeAt[id] = at
 		s.mu.Unlock()
-		s.log.Warn("WorkBuddy 账号进入休息", "account", id, "kind", f.Kind, "status", f.Status, "restMs", rest.Milliseconds())
+		s.log.Warn("WorkBuddy account resting", "account", id, "kind", f.Kind, "status", f.Status, "restMs", rest.Milliseconds())
 	}
 	s.changed()
 }
@@ -646,7 +646,7 @@ func (s *Service) noteAccountFailure(id string, f Failure) {
 func (s *Service) noteSignInFailure(id string, f Failure) {
 	switch f.SignIn {
 	case "kept":
-		s.log.Warn("WorkBuddy 拒绝了这次请求，但账号仍有效", "account", id, "status", f.Status)
+		s.log.Warn("WorkBuddy rejected the request, but the account is still valid", "account", id, "status", f.Status)
 		return
 	case "renewed":
 		s.setStatus(id, "ok", "")
@@ -657,7 +657,7 @@ func (s *Service) noteSignInFailure(id string, f Failure) {
 		s.changed()
 		return
 	}
-	s.setStatus(id, "expired", "WorkBuddy 拒绝了这次登录，请重新登录")
+	s.setStatus(id, "expired", msgSignInRejected)
 	s.clearRest(id)
 	s.mu.Lock()
 	delete(s.sessions, id)
@@ -809,7 +809,7 @@ func (s *Service) stopServer(removeProvider bool) {
 	}
 	if s.deps.RemoveModels != nil {
 		if err := s.deps.RemoveModels(); err != nil {
-			s.log.Warn("移除 WorkBuddy 模型服务商失败", "err", err)
+			s.log.Warn("removing the WorkBuddy provider failed", "err", err)
 			return
 		}
 	}
@@ -825,16 +825,16 @@ func (s *Service) ensureProvider() error {
 	chat := append([]Model(nil), s.modelsCache...)
 	s.mu.Unlock()
 	if len(chat) == 0 {
-		return errors.New("WorkBuddy 没有可用模型")
+		return errors.New(msgNoModels)
 	}
 	if len(s.chatModels()) == 0 {
-		return errors.New("WorkBuddy 没有可用的对话模型")
+		return errors.New(msgNoChatModels)
 	}
 	s.mu.Lock()
 	p := s.proxy
 	s.mu.Unlock()
 	if p == nil {
-		return errors.New("WorkBuddy 反代没有启动")
+		return errors.New(msgProxyNotRunning)
 	}
 	if s.deps.RegisterModels != nil {
 		if err := s.deps.RegisterModels(p.BaseURL, chat); err != nil {
@@ -877,7 +877,7 @@ func (s *Service) syncOnce() error {
 	if count == 0 {
 		s.stopServer(true)
 		s.mu.Lock()
-		s.providerState, s.providerMessage = "missing", "先登录一个 WorkBuddy 账号"
+		s.providerState, s.providerMessage = "missing", msgSignInFirst
 		s.mu.Unlock()
 		return nil
 	}
@@ -894,7 +894,7 @@ func (s *Service) syncOnce() error {
 		s.mu.Lock()
 		s.providerState, s.providerMessage = "error", err.Error()
 		s.mu.Unlock()
-		s.log.Warn("WorkBuddy 反代注册失败", "err", err)
+		s.log.Warn("registering the WorkBuddy provider failed", "err", err)
 		return err
 	}
 	return nil
@@ -945,7 +945,7 @@ func (s *Service) StartBrowserLogin(accountID string) (string, string, string, e
 		s.modelsCache = nil
 		s.mu.Unlock()
 		if err := s.Sync(); err != nil {
-			s.log.Warn("登录后启动 WorkBuddy 反代失败", "err", err)
+			s.log.Warn("starting the WorkBuddy proxy after sign-in failed", "err", err)
 		}
 	}()
 	return loginID, signIn.URL, signIn.Instructions, nil
@@ -963,7 +963,7 @@ func (s *Service) CancelLogin(loginID string) {
 	}
 	s.mu.Unlock()
 	if attempt != nil && s.deps.EmitLogin != nil {
-		s.deps.EmitLogin(LoginEvent{LoginID: loginID, State: LoginFailed, Message: "登录已取消"})
+		s.deps.EmitLogin(LoginEvent{LoginID: loginID, State: LoginFailed, Message: msgLoginCancelled})
 	}
 }
 
@@ -1047,7 +1047,7 @@ func (s *Service) RemoveAccount(id string) error {
 	s.mu.Lock()
 	if s.recordLocked(id) == nil {
 		s.mu.Unlock()
-		return errors.New("WorkBuddy 账号不存在")
+		return errors.New(msgAccountMissing)
 	}
 	s.removeAccountLocked(id)
 	delete(s.sessions, id)
@@ -1070,7 +1070,7 @@ func (s *Service) SetPreferred(id string) error {
 	s.mu.Lock()
 	if s.recordLocked(id) == nil {
 		s.mu.Unlock()
-		return errors.New("WorkBuddy 账号不存在")
+		return errors.New(msgAccountMissing)
 	}
 	s.preferred = id
 	s.repo.setSetting(keyPreferred, id)
@@ -1127,7 +1127,7 @@ func (s *Service) RefreshUsage(id string) (Snapshot, error) {
 	}
 	s.mu.Unlock()
 	if id != "" && len(records) == 0 {
-		return s.Snapshot(), errors.New("WorkBuddy 账号不存在")
+		return s.Snapshot(), errors.New(msgAccountMissing)
 	}
 	var wg sync.WaitGroup
 	for _, rec := range records {
@@ -1164,7 +1164,7 @@ func (s *Service) refreshUsageRecord(rec Account) {
 	cancel()
 	at := s.now()
 	if err != nil {
-		s.log.Warn("读取 WorkBuddy 积分失败", "account", rec.ID, "err", err)
+		s.log.Warn("reading WorkBuddy credits failed", "account", rec.ID, "err", err)
 		_ = s.mutate(rec.ID, func(a *Account) {
 			a.Status, a.StatusMessage = "error", err.Error()
 		})
@@ -1177,7 +1177,7 @@ func (s *Service) refreshUsageRecord(rec Account) {
 		}
 		if usage.SignIn != nil && *usage.SignIn == "expired" {
 			a.Status = "expired"
-			a.StatusMessage = "WorkBuddy 登录已过期"
+			a.StatusMessage = msgLoginExpired
 			return
 		}
 		if usage.Error != nil {
@@ -1209,7 +1209,7 @@ func (s *Service) Checkin(id string) (Checkin, error) {
 	}
 	s.mu.Unlock()
 	if rec == nil {
-		return Checkin{}, errors.New("WorkBuddy 账号不存在")
+		return Checkin{}, errors.New(msgAccountMissing)
 	}
 	return s.checkinRecord(copy, true)
 }
@@ -1217,7 +1217,7 @@ func (s *Service) Checkin(id string) (Checkin, error) {
 func (s *Service) checkinRecord(rec Account, manual bool) (Checkin, error) {
 	at := s.now()
 	if rec.AuthType == AuthAPI {
-		result := Checkin{Day: localDay(at), At: at, Outcome: CheckinIneligible, Message: "API Key 账号不参与签到"}
+		result := Checkin{Day: localDay(at), At: at, Outcome: CheckinIneligible, Message: msgAPIKeyNoCheckin}
 		_ = s.mutate(rec.ID, func(a *Account) { a.Checkin = &result })
 		s.changed()
 		return result, nil
@@ -1226,7 +1226,7 @@ func (s *Service) checkinRecord(rec Account, manual bool) (Checkin, error) {
 	result, err := s.sessionFor(rec).Checkin(ctx)
 	cancel()
 	if err != nil {
-		s.log.Warn("WorkBuddy 签到失败", "account", rec.ID, "err", err)
+		s.log.Warn("WorkBuddy check-in failed", "account", rec.ID, "err", err)
 		if !manual {
 			failed := Checkin{
 				Day: localDay(at), At: at, Outcome: CheckinFailed,

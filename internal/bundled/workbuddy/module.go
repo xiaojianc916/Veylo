@@ -19,7 +19,8 @@ type Module struct {
 // NewModule builds the service and wires its login events to the page.
 func NewModule(deps Deps, uiDeps UIDeps) *Module {
 	svc := New(deps)
-	ui := &UI{svc: svc, deps: uiDeps}
+	extensionCatalog, _ := newCatalog()
+	ui := &UI{svc: svc, deps: uiDeps, catalog: extensionCatalog}
 	svc.deps.EmitLogin = ui.HandleLogin
 	return &Module{Service: svc, UI: ui}
 }

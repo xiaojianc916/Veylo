@@ -6,6 +6,7 @@ package workbuddy
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/i18n"
 	"strings"
 	"time"
 
@@ -29,9 +30,10 @@ type UIDeps struct {
 
 // UI owns the page's interaction state. Only the UI thread touches it.
 type UI struct {
-	svc   *Service
-	deps  UIDeps
-	state pageState
+	svc     *Service
+	deps    UIDeps
+	catalog *i18n.Catalog
+	state   pageState
 }
 
 type pageState struct {
@@ -60,7 +62,7 @@ func (u *UI) Page(c *ui.Context, section string) bool {
 	}
 	snap := u.svc.Snapshot()
 	pattern.SettingsPage(c, pattern.SettingsPageProps{
-		Title: "反向代理",
+		Title: u.text("wbProxyTitle"),
 		Body: func() {
 			if u.state.err != "" {
 				u.errorBanner(c)
@@ -80,14 +82,14 @@ func (u *UI) Dialogs(c *ui.Context) {
 		login := u.state.login
 		ui.Modal(c, &u.state.loginOpen, func() {
 			ui.Column(c).Width(460).Padding(t.Space.Px20).Gap(t.Space.Px12).Children(func() {
-				comp.Text(c, comp.TextProps{Text: "WorkBuddy 登录", Style: t.Text.Title, Color: t.Color.Fg.Default})
-				comp.Text(c, comp.TextProps{Text: login.Instructions, Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 4})
+				comp.Text(c, comp.TextProps{Text: u.text("wbLoginTitle"), Style: t.Text.Title, Color: t.Color.Fg.Default})
+				comp.Text(c, comp.TextProps{Text: u.text(login.Instructions), Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 4})
 				comp.Text(c, comp.TextProps{Text: login.URL, Style: t.Text.Code, Color: t.Color.Fg.Muted, Selectable: true, MaxLines: 5})
 				ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-					if comp.Button(c, comp.ButtonProps{Label: "在浏览器中打开", Variant: comp.Secondary, Size: comp.SizeSM}).Clicked() {
+					if comp.Button(c, comp.ButtonProps{Label: u.text("wbOpenInBrowser"), Variant: comp.Secondary, Size: comp.SizeSM}).Clicked() {
 						u.openURL(login.URL)
 					}
-					if comp.Button(c, comp.ButtonProps{Label: "复制链接", Variant: comp.Ghost, Size: comp.SizeSM}).Clicked() {
+					if comp.Button(c, comp.ButtonProps{Label: u.text("wbCopyLink"), Variant: comp.Ghost, Size: comp.SizeSM}).Clicked() {
 						if u.deps.CopyText != nil {
 							u.deps.CopyText(login.URL)
 						}
@@ -96,17 +98,17 @@ func (u *UI) Dialogs(c *ui.Context) {
 				if login.State == "waiting" {
 					ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
 						comp.Icon(c, comp.IconProps{Name: icon.Clock, Size: t.Size.IconSM})
-						comp.Text(c, comp.TextProps{Text: "等待浏览器完成授权…", Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+						comp.Text(c, comp.TextProps{Text: u.text("wbWaitingBrowser"), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 					})
 				}
 				if login.State == "failed" {
-					comp.Text(c, comp.TextProps{Text: login.Message, Style: t.Text.Caption, Color: t.Color.Danger.Fg, MaxLines: 4})
+					comp.Text(c, comp.TextProps{Text: u.text(login.Message), Style: t.Text.Caption, Color: t.Color.Danger.Fg, MaxLines: 4})
 				}
 				ui.Row(c).Gap(t.Space.Px8).Children(func() {
 					ui.Spacer(c)
-					label := "取消"
+					label := u.text("wbCancel")
 					if login.State != "waiting" {
-						label = "关闭"
+						label = u.text("wbClose")
 					}
 					if comp.Button(c, comp.ButtonProps{Label: label, Variant: comp.Ghost, Size: comp.SizeSM}).Clicked() {
 						u.cancelLogin()
@@ -125,12 +127,12 @@ func (u *UI) Dialogs(c *ui.Context) {
 				label, preferred = account.Label, account.Preferred
 			}
 		}
-		desc := "移除后，这个账号的令牌和积分缓存会从本机删除。"
+		desc := u.text("wbRemoveDesc")
 		if preferred {
-			desc += "它是当前首选账号，移除后会自动换下一个。"
+			desc += u.text("wbRemoveDescPreferred")
 		}
 		choice := ui.AlertDialog(c, &u.state.removeOpen,
-			fmt.Sprintf("移除 %s？", label), desc, "取消", "移除")
+			u.textf("wbRemoveTitle", map[string]any{"name": label}), desc, u.text("wbCancel"), u.text("wbRemove"))
 		if choice == 1 {
 			u.removeAccount()
 		} else if choice >= 0 {
@@ -147,7 +149,7 @@ func (u *UI) errorBanner(c *ui.Context) {
 		Padding(t.Space.Px8, t.Space.Px12).Gap(t.Space.Px8).Children(func() {
 		comp.Icon(c, comp.IconProps{Name: icon.Warning, Size: t.Size.IconSM, Color: t.Color.Danger.Fg})
 		comp.Text(c, comp.TextProps{Text: u.state.err, Style: t.Text.Caption, Color: t.Color.Danger.Fg, Selectable: true}).Grow(1)
-		if comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: "关闭提示"}).Clicked() {
+		if comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: u.text("wbCloseHint")}).Clicked() {
 			u.state.err = ""
 		}
 	})
@@ -157,10 +159,10 @@ func (u *UI) accounts(c *ui.Context, snap Snapshot) {
 	t := theme.T(c)
 	ui.Column(c).Gap(t.Space.Px8).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			comp.Text(c, comp.TextProps{Text: "账号", Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
-			label := "刷新积分"
+			comp.Text(c, comp.TextProps{Text: u.text("wbAccounts"), Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
+			label := u.text("wbRefreshUsage")
 			if u.state.busy == "usage" {
-				label = "刷新中…"
+				label = u.text("wbRefreshing")
 			}
 			u.textButton(c, label, u.state.busy != "", func() {
 				u.run("usage", func() error {
@@ -172,7 +174,7 @@ func (u *UI) accounts(c *ui.Context, snap Snapshot) {
 		u.settingsCard(c, func() {
 			if len(snap.Accounts) == 0 {
 				comp.Text(c, comp.TextProps{
-					Text:  "还没有 WorkBuddy 账号。登录后，这里会显示套餐、积分和每日签到。",
+					Text:  u.text("wbNoAccounts"),
 					Style: t.Text.Caption, Color: t.Color.Fg.Muted,
 				}).Padding(t.Space.Px16)
 			}
@@ -182,7 +184,7 @@ func (u *UI) accounts(c *ui.Context, snap Snapshot) {
 				}
 				u.accountRow(c, account)
 			}
-			add := comp.Button(c, comp.ButtonProps{Label: "添加 WorkBuddy 账号", Icon: icon.Plus, Variant: comp.Ghost, Disabled: u.state.busy != ""})
+			add := comp.Button(c, comp.ButtonProps{Label: u.text("wbAddAccount"), Icon: icon.Plus, Variant: comp.Ghost, Disabled: u.state.busy != ""})
 			if add.Clicked() {
 				u.startLogin("")
 			}
@@ -195,7 +197,7 @@ func (u *UI) accountRow(c *ui.Context, account AccountView) {
 	ui.Column(c).Padding(t.Space.Px12, t.Space.Px16).Gap(t.Space.Px8).Children(func() {
 		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
 			comp.Text(c, comp.TextProps{Text: account.Label, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default}).SingleLine()
-			plan := "未读取套餐"
+			plan := u.text("wbPlanUnread")
 			if account.Kind == "api_key" {
 				plan = "API Key"
 			}
@@ -204,12 +206,12 @@ func (u *UI) accountRow(c *ui.Context, account AccountView) {
 			}
 			comp.Badge(c, comp.BadgeProps{Label: plan})
 			if account.Status == "expired" {
-				comp.Badge(c, comp.BadgeProps{Label: "需要重新登录", Tone: comp.RoleWarning})
+				comp.Badge(c, comp.BadgeProps{Label: u.text("wbNeedsSignIn"), Tone: comp.RoleWarning})
 			}
 			if account.Status == "error" {
-				comp.Badge(c, comp.BadgeProps{Label: "读取失败", Tone: comp.RoleDanger})
+				comp.Badge(c, comp.BadgeProps{Label: u.text("wbReadFailed"), Tone: comp.RoleDanger})
 			}
-			if label := restLabel(account); label != "" {
+			if label := u.restLabel(account); label != "" {
 				comp.Badge(c, comp.BadgeProps{Label: label, Tone: comp.RoleWarning})
 			}
 			ui.Spacer(c)
@@ -217,14 +219,14 @@ func (u *UI) accountRow(c *ui.Context, account AccountView) {
 		})
 		ui.Column(c).Gap(t.Space.Px6).Children(func() {
 			u.credits(c, account)
-			if text := checkinText(account); text != "" {
+			if text := u.checkinText(account); text != "" {
 				comp.Text(c, comp.TextProps{Text: text, Style: t.Text.Caption, Color: t.Color.Success.Fg})
 			}
 			if account.StatusMessage != nil && account.Status != "expired" {
-				comp.Text(c, comp.TextProps{Text: *account.StatusMessage, Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+				comp.Text(c, comp.TextProps{Text: u.text(*account.StatusMessage), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 			}
 			if account.RestReason != nil {
-				comp.Text(c, comp.TextProps{Text: *account.RestReason, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+				comp.Text(c, comp.TextProps{Text: u.text(*account.RestReason), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 			}
 		})
 	})
@@ -233,16 +235,16 @@ func (u *UI) accountRow(c *ui.Context, account AccountView) {
 func (u *UI) credits(c *ui.Context, account AccountView) {
 	t := theme.T(c)
 	if account.Usage == nil {
-		comp.Text(c, comp.TextProps{Text: "积分尚未读取，点右上角刷新。", Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: u.text("wbCreditsUnread"), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 		return
 	}
 	if len(account.Usage.Windows) == 0 {
-		empty := "上游没有返回积分窗口。"
+		empty := u.text("wbNoUsageWindows")
 		if account.Kind == "api_key" {
-			empty = "API Key 账号不提供积分读数。"
+			empty = u.text("wbAPIKeyNoUsage")
 		}
 		if account.Usage.Error != nil && *account.Usage.Error != "" {
-			empty = *account.Usage.Error
+			empty = u.text(*account.Usage.Error)
 		}
 		comp.Text(c, comp.TextProps{Text: empty, Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 3})
 		return
@@ -255,12 +257,12 @@ func (u *UI) credits(c *ui.Context, account AccountView) {
 		}
 	}
 	ui.Row(c).AlignItems(ui.Center).Children(func() {
-		comp.Text(c, comp.TextProps{Text: usageLine(primary), Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Grow(1).SingleLine()
+		comp.Text(c, comp.TextProps{Text: u.usageLine(primary), Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Grow(1).SingleLine()
 		if primary.RunsOut != nil {
-			comp.Text(c, comp.TextProps{Text: formatNumber(*primary.RunsOut) + " 积分即将到期", Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+			comp.Text(c, comp.TextProps{Text: u.textf("wbCreditsExpiring", map[string]any{"amount": formatNumber(*primary.RunsOut)}), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 		}
 		if primary.Refused {
-			comp.Badge(c, comp.BadgeProps{Label: "已用尽", Tone: comp.RoleWarning})
+			comp.Badge(c, comp.BadgeProps{Label: u.text("wbExhausted"), Tone: comp.RoleWarning})
 		}
 	})
 	if percent := usagePercent(primary); percent != nil {
@@ -273,23 +275,23 @@ func (u *UI) accountActions(c *ui.Context, account AccountView) {
 	busy := u.state.busy != ""
 	star := icon.Star
 	starColor := ui.Transparent
-	starLabel := "设为首选"
+	starLabel := u.text("wbSetPreferred")
 	if account.Preferred {
-		star, starColor, starLabel = icon.StarFilled, t.Color.Warning.Solid, "首选"
+		star, starColor, starLabel = icon.StarFilled, t.Color.Warning.Solid, u.text("wbPreferred")
 	}
 	u.iconAction(c, star, starLabel, account.Preferred || busy, busy, starColor, func() {
 		u.run("preferred:"+account.ID, func() error {
 			return u.svc.SetPreferred(account.ID)
 		})
 	})
-	u.iconAction(c, icon.LogIn, "重新登录", busy, busy, ui.Transparent, func() {
+	u.iconAction(c, icon.LogIn, u.text("wbSignInAgain"), busy, busy, ui.Transparent, func() {
 		u.startLogin(account.ID)
 	})
 	if account.Kind != "api_key" {
 		checkinBusy := u.state.busy == "checkin:"+account.ID
-		label := "签到"
+		label := u.text("wbCheckin")
 		if account.CheckedIn {
-			label = "今日已签到"
+			label = u.text("wbCheckedIn")
 		}
 		u.iconAction(c, icon.CalendarCheck, label, checkinBusy || busy || account.CheckedIn, checkinBusy || busy, ui.Transparent, func() {
 			u.run("checkin:"+account.ID, func() error {
@@ -298,7 +300,7 @@ func (u *UI) accountActions(c *ui.Context, account AccountView) {
 			})
 		})
 	}
-	u.iconAction(c, icon.Trash, "移除", busy, busy, t.Color.Danger.Fg, func() {
+	u.iconAction(c, icon.Trash, u.text("wbRemove"), busy, busy, t.Color.Danger.Fg, func() {
 		u.state.removeID = account.ID
 		u.state.removeOpen = true
 	})
@@ -328,39 +330,43 @@ func (u *UI) proxy(c *ui.Context, snap Snapshot) {
 	t := theme.T(c)
 	view := snap.Proxy
 	providerText := map[string]string{
-		"disabled": "未启用", "registered": "已注册为模型服务商",
-		"missing": "未注册", "conflict": "workbuddy 已被占用", "error": "注册失败",
+		"disabled":   "wbProviderDisabled",
+		"registered": "wbProviderRegistered",
+		"missing":    "wbProviderMissing",
+		"conflict":   "wbProviderConflict",
+		"error":      "wbProviderError",
 	}[view.ProviderState]
 	if providerText == "" {
-		providerText = "未注册"
+		providerText = "wbProviderMissing"
 	}
-	providerDesc := "注册后会在「模型」里出现 WorkBuddy 服务商。"
+	providerText = u.text(providerText)
+	providerDesc := u.text("wbProviderDesc")
 	if view.ProviderMessage != "" {
-		providerDesc = view.ProviderMessage
+		providerDesc = u.text(view.ProviderMessage)
 	}
-	endpoint := "未启动"
+	endpoint := u.text("wbEndpointNotStarted")
 	if view.Endpoint != "" {
 		endpoint = view.Endpoint
 	}
 	ui.Column(c).Gap(t.Space.Px8).Children(func() {
-		comp.Text(c, comp.TextProps{Text: "反代", Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		comp.Text(c, comp.TextProps{Text: u.text("wbProxySection"), Style: t.Text.Label, Color: t.Color.Fg.Muted})
 		u.settingsCard(c, func() {
-			u.switchRow(c, "启用内置反代", "只监听本机，只把 OpenAI 兼容的对话请求转发到 WorkBuddy；不代理其它站点。", view.Enabled, u.state.busy != "", func(on bool) {
+			u.switchRow(c, u.text("wbEnableProxy"), u.text("wbEnableProxyDesc"), view.Enabled, u.state.busy != "", func(on bool) {
 				u.run("enabled", func() error {
 					_, err := u.svc.SetEnabled(on)
 					return err
 				})
 			})
 			u.divider(c)
-			u.row(c, "本地端点", "Veylo 用这条地址访问本地反代。", func() {
+			u.row(c, u.text("wbLocalEndpoint"), u.text("wbLocalEndpointDesc"), func() {
 				comp.Text(c, comp.TextProps{Text: endpoint, Style: t.Text.Code, Color: t.Color.Fg.Muted}).SingleLine()
 			})
 			u.divider(c)
-			u.row(c, "模型服务商", providerDesc, func() {
+			u.row(c, u.text("wbProvider"), providerDesc, func() {
 				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
 					comp.Text(c, comp.TextProps{Text: providerText, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 					if len(snap.Accounts) > 0 && view.Enabled && view.ProviderState != "registered" {
-						u.textButton(c, "重新注册", u.state.busy != "", func() {
+						u.textButton(c, u.text("wbRegisterAgain"), u.state.busy != "", func() {
 							u.run("repair", func() error {
 								_, err := u.svc.RepairProvider()
 								return err
@@ -370,7 +376,7 @@ func (u *UI) proxy(c *ui.Context, snap Snapshot) {
 				})
 			})
 			u.divider(c)
-			u.switchRow(c, "每日自动签到", "应用运行时，每天第一次打开就替所有已登录账号领一次；失败会在账号下写明。", snap.AutoCheckin, u.state.busy != "", func(on bool) {
+			u.switchRow(c, u.text("wbAutoCheckin"), u.text("wbAutoCheckinDesc"), snap.AutoCheckin, u.state.busy != "", func(on bool) {
 				u.run("auto", func() error {
 					_, err := u.svc.SetAutoCheckin(on)
 					return err
@@ -431,7 +437,7 @@ func (u *UI) run(key string, fn func() error) {
 		u.publish(func() {
 			u.state.busy = ""
 			if err != nil {
-				u.state.err = err.Error()
+				u.state.err = u.text(err.Error())
 			}
 			if u.deps.ModelsChanged != nil {
 				u.deps.ModelsChanged()
@@ -456,7 +462,7 @@ func (u *UI) startLogin(accountID string) {
 		u.publish(func() {
 			u.state.busy = ""
 			if err != nil {
-				u.state.err = err.Error()
+				u.state.err = u.text(err.Error())
 				u.invalidate()
 				return
 			}
@@ -591,7 +597,7 @@ func usagePercent(w UsageWindow) *float64 {
 	return &p
 }
 
-func usageLine(w UsageWindow) string {
+func (u *UI) usageLine(w UsageWindow) string {
 	var value string
 	if left := usageRemaining(w); left != nil {
 		value = formatNumber(*left)
@@ -603,7 +609,7 @@ func usageLine(w UsageWindow) string {
 	}
 	name := w.Name
 	if name == "" {
-		name = "Credits"
+		name = u.text("wbCreditsName")
 	}
 	if value == "" {
 		return name
@@ -611,7 +617,7 @@ func usageLine(w UsageWindow) string {
 	return name + " · " + value
 }
 
-func restLabel(account AccountView) string {
+func (u *UI) restLabel(account AccountView) string {
 	left := account.RestUntil - time.Now().UnixMilli()
 	if left <= 0 {
 		return ""
@@ -621,38 +627,39 @@ func restLabel(account AccountView) string {
 		minutes = 1
 	}
 	if minutes >= 60 {
-		return fmt.Sprintf("冷却中 · %d 小时 %d 分后重试", minutes/60, minutes%60)
+		return u.textf("wbCooldownHours", map[string]any{"hours": minutes / 60, "minutes": minutes % 60})
 	}
-	return fmt.Sprintf("冷却中 · %d 分钟后重试", minutes)
+	return u.textf("wbCooldownMinutes", map[string]any{"minutes": minutes})
 }
 
-func checkinText(account AccountView) string {
+func (u *UI) checkinText(account AccountView) string {
 	c := account.Checkin
 	if c == nil {
 		return ""
 	}
 	if account.CheckedIn {
-		text := "今日已签到"
+		text := u.text("wbCheckinToday")
 		if c.Credit != nil {
 			text += " +" + formatNumber(*c.Credit)
 		}
 		if c.Streak != nil {
-			text += fmt.Sprintf(" · 连续 %d 天", *c.Streak)
+			text += " · " + u.textf("wbCheckinStreak", map[string]any{"count": *c.Streak})
 		}
 		return text
 	}
 	labels := map[CheckinOutcome]string{
-		CheckinDone: "已签到", CheckinClaimed: "已签到",
-		CheckinFailed: "失败", CheckinIneligible: "不可用",
-		CheckinInactive: "未开放",
+		CheckinDone: "wbCheckinDone", CheckinClaimed: "wbCheckinDone",
+		CheckinFailed: "wbCheckinFailed", CheckinIneligible: "wbCheckinIneligible",
+		CheckinInactive: "wbCheckinInactive",
 	}
+	outcome := u.text(labels[c.Outcome])
 	today := time.Now().Format("2006-01-02")
 	if c.Day == today {
-		text := "今日签到：" + labels[c.Outcome]
+		text := u.textf("wbCheckinTodayState", map[string]any{"state": outcome})
 		if c.Message != "" {
-			text += " · " + c.Message
+			text += " · " + u.text(c.Message)
 		}
 		return text
 	}
-	return "上次签到 " + time.UnixMilli(c.At).Format("01/02")
+	return u.textf("wbCheckinLast", map[string]any{"date": time.UnixMilli(c.At).Format("01/02")})
 }

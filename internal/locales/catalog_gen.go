@@ -4949,3 +4949,183 @@ func WbDaysAgo(count string) string { return In(i18n.Locale()).WbDaysAgo(count) 
 func (msgs Messages) WbDaysAgo(count string) string {
 	return Catalog.Format(msgs.locale, "wbDaysAgo", map[string]any{"count": count})
 }
+
+// ConvElicitationHint says "The MCP server needs this to continue."
+// in the language the app shows.
+func ConvElicitationHint() string { return In(i18n.Locale()).ConvElicitationHint() }
+
+// ConvElicitationHint says "The MCP server needs this to continue."
+// in the language of msgs.
+func (msgs Messages) ConvElicitationHint() string {
+	return Catalog.Format(msgs.locale, "convElicitationHint", nil)
+}
+
+// ConvSubmit says "Submit"
+// in the language the app shows.
+func ConvSubmit() string { return In(i18n.Locale()).ConvSubmit() }
+
+// ConvSubmit says "Submit"
+// in the language of msgs.
+func (msgs Messages) ConvSubmit() string {
+	return Catalog.Format(msgs.locale, "convSubmit", nil)
+}
+
+// ConvElicitationYes says "Yes"
+// in the language the app shows.
+func ConvElicitationYes() string { return In(i18n.Locale()).ConvElicitationYes() }
+
+// ConvElicitationYes says "Yes"
+// in the language of msgs.
+func (msgs Messages) ConvElicitationYes() string {
+	return Catalog.Format(msgs.locale, "convElicitationYes", nil)
+}
+
+// ConvElicitationNo says "No"
+// in the language the app shows.
+func ConvElicitationNo() string { return In(i18n.Locale()).ConvElicitationNo() }
+
+// ConvElicitationNo says "No"
+// in the language of msgs.
+func (msgs Messages) ConvElicitationNo() string {
+	return Catalog.Format(msgs.locale, "convElicitationNo", nil)
+}
+
+// WsDockFiles says "Files"
+// in the language the app shows.
+func WsDockFiles() string { return In(i18n.Locale()).WsDockFiles() }
+
+// WsDockFiles says "Files"
+// in the language of msgs.
+func (msgs Messages) WsDockFiles() string {
+	return Catalog.Format(msgs.locale, "wsDockFiles", nil)
+}
+
+// WsDockReview says "Review"
+// in the language the app shows.
+func WsDockReview() string { return In(i18n.Locale()).WsDockReview() }
+
+// WsDockReview says "Review"
+// in the language of msgs.
+func (msgs Messages) WsDockReview() string {
+	return Catalog.Format(msgs.locale, "wsDockReview", nil)
+}
+
+// WsDockTerminal says "Terminal"
+// in the language the app shows.
+func WsDockTerminal() string { return In(i18n.Locale()).WsDockTerminal() }
+
+// WsDockTerminal says "Terminal"
+// in the language of msgs.
+func (msgs Messages) WsDockTerminal() string {
+	return Catalog.Format(msgs.locale, "wsDockTerminal", nil)
+}
+
+// PlugRetry says "Retry"
+// in the language the app shows.
+func PlugRetry() string { return In(i18n.Locale()).PlugRetry() }
+
+// PlugRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) PlugRetry() string {
+	return Catalog.Format(msgs.locale, "plugRetry", nil)
+}
+
+// WsDockTerminalDetail says "Run one command and read its output"
+// in the language the app shows.
+func WsDockTerminalDetail() string { return In(i18n.Locale()).WsDockTerminalDetail() }
+
+// WsDockTerminalDetail says "Run one command and read its output"
+// in the language of msgs.
+func (msgs Messages) WsDockTerminalDetail() string {
+	return Catalog.Format(msgs.locale, "wsDockTerminalDetail", nil)
+}
+
+// WsDockCommandPlaceholder says "Type a command…"
+// in the language the app shows.
+func WsDockCommandPlaceholder() string { return In(i18n.Locale()).WsDockCommandPlaceholder() }
+
+// WsDockCommandPlaceholder says "Type a command…"
+// in the language of msgs.
+func (msgs Messages) WsDockCommandPlaceholder() string {
+	return Catalog.Format(msgs.locale, "wsDockCommandPlaceholder", nil)
+}
+
+// WsDockRun says "Run"
+// in the language the app shows.
+func WsDockRun() string { return In(i18n.Locale()).WsDockRun() }
+
+// WsDockRun says "Run"
+// in the language of msgs.
+func (msgs Messages) WsDockRun() string {
+	return Catalog.Format(msgs.locale, "wsDockRun", nil)
+}
+
+// WsDockClear says "Clear"
+// in the language the app shows.
+func WsDockClear() string { return In(i18n.Locale()).WsDockClear() }
+
+// WsDockClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) WsDockClear() string {
+	return Catalog.Format(msgs.locale, "wsDockClear", nil)
+}
+
+// WsDockRefresh says "Refresh"
+// in the language the app shows.
+func WsDockRefresh() string { return In(i18n.Locale()).WsDockRefresh() }
+
+// WsDockRefresh says "Refresh"
+// in the language of msgs.
+func (msgs Messages) WsDockRefresh() string {
+	return Catalog.Format(msgs.locale, "wsDockRefresh", nil)
+}
+
+// WsDockPickProject says "Choose a project from a new chat, or set a default in Settings."
+// in the language the app shows.
+func WsDockPickProject() string { return In(i18n.Locale()).WsDockPickProject() }
+
+// WsDockPickProject says "Choose a project from a new chat, or set a default in Settings."
+// in the language of msgs.
+func (msgs Messages) WsDockPickProject() string {
+	return Catalog.Format(msgs.locale, "wsDockPickProject", nil)
+}
+
+// WsDockChanged says "Uncommitted changes"
+// in the language the app shows.
+func WsDockChanged() string { return In(i18n.Locale()).WsDockChanged() }
+
+// WsDockChanged says "Uncommitted changes"
+// in the language of msgs.
+func (msgs Messages) WsDockChanged() string {
+	return Catalog.Format(msgs.locale, "wsDockChanged", nil)
+}
+
+// WsDockNotGit says "Not a Git repository"
+// in the language the app shows.
+func WsDockNotGit() string { return In(i18n.Locale()).WsDockNotGit() }
+
+// WsDockNotGit says "Not a Git repository"
+// in the language of msgs.
+func (msgs Messages) WsDockNotGit() string {
+	return Catalog.Format(msgs.locale, "wsDockNotGit", nil)
+}
+
+// WsDockNoChanges says "No uncommitted changes."
+// in the language the app shows.
+func WsDockNoChanges() string { return In(i18n.Locale()).WsDockNoChanges() }
+
+// WsDockNoChanges says "No uncommitted changes."
+// in the language of msgs.
+func (msgs Messages) WsDockNoChanges() string {
+	return Catalog.Format(msgs.locale, "wsDockNoChanges", nil)
+}
+
+// WsDockPickDiff says "Pick a file to see its diff."
+// in the language the app shows.
+func WsDockPickDiff() string { return In(i18n.Locale()).WsDockPickDiff() }
+
+// WsDockPickDiff says "Pick a file to see its diff."
+// in the language of msgs.
+func (msgs Messages) WsDockPickDiff() string {
+	return Catalog.Format(msgs.locale, "wsDockPickDiff", nil)
+}

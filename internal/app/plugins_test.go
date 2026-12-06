@@ -15,8 +15,9 @@ import (
 
 	"veylo/internal/agent/tool"
 	"veylo/internal/base/secret"
+	"veylo/internal/contract"
 	"veylo/internal/ui/theme"
-	"veylo/internal/workbench/dock"
+	"veylo/internal/workbench/slot"
 )
 
 // buildExamples compiles the example plugins into a plugins directory.
@@ -50,7 +51,7 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 		t.Fatal("the plugin host was not created")
 	}
 	list := a.plugins.List()
-	if len(list) != 3 {
+	if len(list) != 4 {
 		t.Fatalf("plugins = %+v", list)
 	}
 	// Consent is the app's job through the management surface.
@@ -77,15 +78,22 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 		t.Fatalf("greet = %+v", res.Content)
 	}
 
-	var kinds []dock.Kind
-	for _, panel := range a.pluginPanels() {
-		kinds = append(kinds, panel.Kind)
-		if panel.Title != "Snippets" {
-			t.Fatalf("panel = %+v", panel)
+	// The panel reaches the dock through the shell.dock.panel slot, with the
+	// source the registry assigned.
+	var panelIDs []string
+	var panelTitle string
+	for _, panel := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
+		if panel.Source != slot.Plugin {
+			continue
 		}
+		panelIDs = append(panelIDs, panel.ID)
+		panelTitle = panel.Title
 	}
-	if !slices.Contains(kinds, dock.Kind("plugin:example.snippets.panel")) {
-		t.Fatalf("plugin panel missing from the dock: %v", kinds)
+	if !slices.Contains(panelIDs, "plugin.example.snippets.panel") {
+		t.Fatalf("plugin panel missing from shell.dock.panel: %v", panelIDs)
+	}
+	if panelTitle != "Snippets" {
+		t.Fatalf("panel title = %q", panelTitle)
 	}
 
 	var commandIDs []string
@@ -99,7 +107,7 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 	// The management surface sees the same three plugins, with no pending
 	// consent after approval.
 	managed := a.integrations.Plugins()
-	if len(managed) != 3 {
+	if len(managed) != 4 {
 		t.Fatalf("managed plugins = %+v", managed)
 	}
 	for _, p := range managed {
@@ -168,5 +176,73 @@ func TestPluginSettingsRenderOnThePluginsPage(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { a.pluginSettingsBody(c) }, 900, 700)
 	if !tt.HasText("Snippets kept") {
 		t.Fatalf("plugin settings texts = %q", tt.Texts())
+	}
+}
+
+// TestEverySettingsSectionComesFromTheSlot checks that the settings navigation
+// and pages have one source: the settings.page slot. Every section the nav can
+// reach has a contribution, and no section renders from a hardcoded switch.
+func TestEverySettingsSectionComesFromTheSlot(t *testing.T) {
+	a := newTestApp(t)
+	pages := a.slots.Contributions(contract.SlotSettingsPage, a.slotContext())
+	if len(pages) < 10 {
+		t.Fatalf("settings pages = %d", len(pages))
+	}
+	seen := map[string]bool{}
+	for _, page := range pages {
+		if page.Key == "" || page.Title == "" || page.Icon == "" {
+			t.Fatalf("incomplete settings contribution: %+v", page)
+		}
+		if seen[page.Key] {
+			t.Fatalf("settings section %s is contributed twice", page.Key)
+		}
+		seen[page.Key] = true
+	}
+	for _, section := range []string{
+		"general", "appearance", "providers", "roles", "agent", "memory", "persona",
+		"plugins", "skills", "mcp", "subagents", "capabilities", "proxy",
+		"usage", "archived", "storage", "about",
+	} {
+		if !seen[section] {
+			t.Errorf("section %s has no settings.page contribution", section)
+		}
+	}
+	// The nav is built from the same contributions, grouped in declared order.
+	var navTotal int
+	for _, group := range a.settingsNavGroups() {
+		navTotal += len(group)
+	}
+	if navTotal != len(pages) {
+		t.Fatalf("nav shows %d of %d pages", navTotal, len(pages))
+	}
+}
+
+// TestRoutePagesComeFromTheSlot checks the shell's page region: every route the
+// app serves is a route.page contribution, with detail pages matched by a
+// prefix key.
+func TestRoutePagesComeFromTheSlot(t *testing.T) {
+	a := newTestApp(t)
+	keys := map[string]bool{}
+	for _, page := range a.slots.Contributions(contract.SlotRoutePage, a.slotContext()) {
+		keys[page.Key] = true
+	}
+	for _, key := range []string{"/", "/chat", "/chat/*", "/threads/*", "/settings/*", "/plugins", "/automations", "/workspace", "/review", "/terminal", "*"} {
+		if !keys[key] {
+			t.Errorf("route %s has no route.page contribution", key)
+		}
+	}
+}
+
+// TestSettingsSidebarComesFromTheSlot checks the settings navigation is drawn
+// from the settings.page contributions and the chat sidebar steps aside.
+func TestSettingsSidebarComesFromTheSlot(t *testing.T) {
+	a := newTestApp(t)
+	a.router.Push("/settings/general")
+	tt := ui.NewTester(a.View(), 1200, 800)
+	if !tt.HasText("返回") || !tt.HasText("通用") || !tt.HasText("外观") {
+		t.Fatalf("settings sidebar texts = %q", tt.Texts())
+	}
+	if tt.HasText("项目") {
+		t.Fatalf("the chat sidebar is still drawn next to settings: %q", tt.Texts())
 	}
 }

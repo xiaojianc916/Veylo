@@ -74,6 +74,33 @@ type PlanReviewResponse struct {
 	Feedback string
 }
 
+// ElicitationRequest is the payload of InteractionElicitation: an MCP server
+// asks for input while one of its tool calls waits. The fields are the common
+// subset of an elicitation schema the card can draw.
+type ElicitationRequest struct {
+	Server  string             `json:"server"`
+	Message string             `json:"message"`
+	Fields  []ElicitationField `json:"fields,omitempty"`
+}
+
+// ElicitationField is one input of an elicitation form.
+type ElicitationField struct {
+	Name     string   `json:"name"`
+	Title    string   `json:"title,omitempty"`
+	Hint     string   `json:"hint,omitempty"`
+	Kind     string   `json:"kind,omitempty"` // string, number, boolean, enum
+	Required bool     `json:"required,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Default  string   `json:"default,omitempty"`
+}
+
+// ElicitationResponse is the answer to an elicitation. Action is accept,
+// decline or cancel; Content carries the accepted field values.
+type ElicitationResponse struct {
+	Action  string            `json:"action"`
+	Content map[string]string `json:"content,omitempty"`
+}
+
 // ApprovalDecision is one item's answer.
 type ApprovalDecision struct {
 	Call CallID

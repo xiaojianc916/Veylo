@@ -8,8 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"veylo/internal/agent/core"
 	"veylo/internal/agent/tool"
 )
+
+// nl is the stdio frame separator.
+const nl = '\n'
 
 // TestMain doubles as the fake server: when the helper environment variable is
 // set, the test binary speaks MCP on stdio instead of running tests.
@@ -80,6 +84,10 @@ func runHelper() {
 					"name": "fail", "description": "Always reports an error",
 					"inputSchema": map[string]any{"type": "object"},
 				},
+				{
+					"name": "ask", "description": "Asks the client a question first",
+					"inputSchema": map[string]any{"type": "object"},
+				},
 			}})
 		case "tools/call":
 			var params struct {
@@ -91,6 +99,13 @@ func runHelper() {
 				respond(msg.ID, map[string]any{
 					"isError": true,
 					"content": []map[string]any{{"type": "text", "text": "it broke"}},
+				})
+				continue
+			}
+			if params.Name == "ask" {
+				answer := askClient(in, out)
+				respond(msg.ID, map[string]any{
+					"content": []map[string]any{{"type": "text", "text": "elicit:" + answer}},
 				})
 				continue
 			}
@@ -119,6 +134,35 @@ func runHelper() {
 	}
 }
 
+// askClient sends one elicitation to the client and returns its raw response.
+func askClient(in *bufio.Reader, out *bufio.Writer) string {
+	const id = 9001
+	body, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "id": id, "method": "elicitation/create",
+		"params": map[string]any{
+			"message": "Your name?",
+			"requestedSchema": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"name": map[string]any{"type": "string", "title": "Name"}},
+				"required":   []string{"name"},
+			},
+		},
+	})
+	out.Write(append(body, nl))
+	out.Flush()
+	for {
+		line, err := in.ReadBytes(nl)
+		if err != nil {
+			return ""
+		}
+		var msg rpcMessage
+		if json.Unmarshal(line, &msg) != nil || msg.ID == nil || *msg.ID != id {
+			continue
+		}
+		return string(msg.Result)
+	}
+}
+
 // newTestManager returns a manager with a registry and no background retries.
 func newTestManager(t *testing.T, trusted bool) (*Manager, *tool.Registry) {
 	t.Helper()
@@ -137,7 +181,7 @@ func TestConnectRegistersAndRunsTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := m.Statuses()["fake"]
-	if !status.Connected || status.Tools != 2 || status.Error != "" {
+	if !status.Connected || status.Tools != 3 || status.Error != "" {
 		t.Fatalf("status = %+v", status)
 	}
 	if status.Info.Name != "fake-mcp" {
@@ -179,6 +223,67 @@ func TestUntrustedAnnotationsAreIgnored(t *testing.T) {
 	if !plan.Effects.Has(tool.EffectNetwork) || plan.Effects.Has(tool.EffectRead) {
 		t.Fatalf("untrusted plan = %s", plan.Effects)
 	}
+}
+
+// TestElicitationBecomesAnInteraction drives the whole path: a server asks for
+// input during a tool call, the adapter turns it into an Interaction on the
+// session, and the answer goes back to the server.
+func TestElicitationBecomesAnInteraction(t *testing.T) {
+	m, registry := newTestManager(t, true)
+	if err := m.Connect(context.Background(), "fake"); err != nil {
+		t.Fatal(err)
+	}
+	adapter, ok := registry.Get(ToolID("fake", "ask"))
+	if !ok {
+		t.Fatalf("ask tool missing: %v", registry.IDs())
+	}
+	interact := &fakeInteractor{}
+	res, err := adapter.Run(context.Background(), tool.Env{Interact: interact}, tool.Call{Args: json.RawMessage(`{}`)}, tool.Plan{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(interact.seen) != 1 {
+		t.Fatalf("interactions = %+v", interact.seen)
+	}
+	in := interact.seen[0]
+	if in.Kind != core.InteractionElicitation {
+		t.Fatalf("kind = %s", in.Kind)
+	}
+	var req core.ElicitationRequest
+	if err := json.Unmarshal(in.Payload, &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.Server != "fake" || req.Message != "Your name?" || len(req.Fields) != 1 ||
+		req.Fields[0].Name != "name" || !req.Fields[0].Required {
+		t.Fatalf("request = %+v", req)
+	}
+	if len(res.Content) != 1 || !strings.Contains(res.Content[0].Text, "accept") ||
+		!strings.Contains(res.Content[0].Text, "Ada") {
+		t.Fatalf("result = %+v", res.Content)
+	}
+
+	// Without an interactor the server gets a decline, which is the headless
+	// policy.
+	res, err = adapter.Run(context.Background(), tool.Env{}, tool.Call{Args: json.RawMessage(`{}`)}, tool.Plan{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Content) != 1 || !strings.Contains(res.Content[0].Text, "decline") {
+		t.Fatalf("headless result = %+v", res.Content)
+	}
+}
+
+// fakeInteractor answers elicitations with a fixed form.
+type fakeInteractor struct {
+	seen []core.Interaction
+}
+
+func (f *fakeInteractor) Request(_ context.Context, in core.Interaction) (core.Response, error) {
+	f.seen = append(f.seen, in)
+	raw, _ := json.Marshal(core.ElicitationResponse{
+		Action: "accept", Content: map[string]string{"name": "Ada"},
+	})
+	return core.Response{Answered: true, Data: raw}, nil
 }
 
 func TestServerErrorIsAToolError(t *testing.T) {
@@ -224,7 +329,7 @@ func TestRemovedServerRemovesTools(t *testing.T) {
 	if err := m.Connect(context.Background(), "fake"); err != nil {
 		t.Fatal(err)
 	}
-	if len(registry.IDs()) != 2 {
+	if len(registry.IDs()) != 3 {
 		t.Fatalf("tools = %v", registry.IDs())
 	}
 	m.SetServers(nil)
@@ -249,17 +354,13 @@ func TestBrokenServerStatus(t *testing.T) {
 	}
 }
 
-func TestElicitationDeclinesWithoutAHandler(t *testing.T) {
+// TestRequestHandlerPingAndUnknown checks the manager answers ping and refuses
+// what it does not know. Elicitation is answered by the client, which knows the
+// waiting tool call (TestElicitationBecomesAnInteraction).
+func TestRequestHandlerPingAndUnknown(t *testing.T) {
 	m := New(Options{})
 	defer m.Close()
 	handler := m.requestHandler("fake")
-	out, err := handler(context.Background(), "elicitation/create", json.RawMessage(`{"message":"name?"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(out), "decline") {
-		t.Fatalf("answer = %s", out)
-	}
 	if _, err := handler(context.Background(), "ping", nil); err != nil {
 		t.Fatalf("ping: %v", err)
 	}

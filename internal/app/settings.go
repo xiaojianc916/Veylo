@@ -12,39 +12,6 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-// settingsSection is one settings navigation row.
-type settingsSection struct {
-	id, title, icon string
-}
-
-func settingsGroups() [][]settingsSection {
-	return [][]settingsSection{
-		{
-			{"general", locales.WbNavGeneral(), "settings"},
-			{"appearance", locales.WbNavAppearance(), "sparkles"},
-		},
-		{
-			{"providers", locales.WbNavProviders(), "sparkles"},
-			{"roles", locales.WbNavRoles(), "cpu"},
-			{"agent", locales.WbNavAgent(), "terminal"},
-			{"memory", locales.WbNavMemory(), "brain"},
-			{"persona", locales.WbNavPersona(), "wand"},
-			{"plugins", locales.WbPlugins(), "plugins"},
-			{"skills", locales.WbNavSkills(), "package"},
-			{"mcp", "MCP", "plug"},
-			{"subagents", locales.WbNavSubagents(), "cpu"},
-			{"capabilities", locales.WbNavCapabilities(), "monitor"},
-			{"proxy", locales.WbNavProxy(), "component"},
-		},
-		{
-			{"usage", locales.WbNavUsage(), "chart"},
-			{"archived", locales.WbArchived(), "archive"},
-			{"storage", locales.WbNavStorage(), "folder"},
-			{"about", locales.WbNavAbout(), "message"},
-		},
-	}
-}
-
 // settingsSidebar is the settings-mode navigation, matching Veylo's
 // settings-navigation geometry: 32 DIP rows, 8 DIP inset, grouped sections.
 func (a *App) settingsSidebar(c *ui.Context) {
@@ -65,26 +32,17 @@ func (a *App) settingsSidebar(c *ui.Context) {
 		})
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16, t.Space.Px8).Gap(t.Space.Px16).Children(func() {
-				for _, group := range settingsGroups() {
+				for _, group := range a.settingsNavGroups() {
 					ui.Column(c).Gap(t.Space.Px2).Children(func() {
-						for _, item := range group {
-							item := item
-							shellNavRow(c, item.title, item.icon, section == item.id, func() {
-								a.router.Push("/settings/" + item.id)
+						for _, page := range group {
+							key := page.Key
+							icon := page.Icon
+							shellNavRow(c, page.Title, icon, section == key, func() {
+								a.router.Push("/settings/" + key)
 							})
 						}
 					})
 				}
-			})
-		})
-		// The footer matches the chat sidebar's padding exactly, so switching
-		// between the two sidebars never moves the icon buttons.
-		ui.Row(c).Padding(t.Space.Px8).Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
-			ui.Spacer(c)
-			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
-				section == "about", func() { a.router.Push("/settings/about") })
-			shellIconButton(c, "settings", locales.WbSettings(), shell.IconButton, true, func() {
-				a.router.Push("/settings/general")
 			})
 		})
 	})
@@ -116,18 +74,6 @@ func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec
 			}
 		},
 	})
-}
-
-// settings renders the shell-owned pages. Every
-// other section is owned by a feature or a bundled extension.
-func (a *App) settings(c *ui.Context, section string) {
-	section = strings.Split(section, "/")[0]
-	switch section {
-	case "usage":
-		a.usageSettingsPage(c)
-	case "archived":
-		a.archivedPage(c)
-	}
 }
 
 // applyTheme resolves appearance.theme and hands it to MyGo. It is safe

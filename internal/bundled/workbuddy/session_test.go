@@ -208,7 +208,7 @@ func TestSessionExpiredWhenRefreshRefused(t *testing.T) {
 	}
 	var payload map[string]any
 	_ = json.NewDecoder(result.Response.Body).Decode(&payload)
-	if !strings.Contains(payload["error"].(map[string]any)["message"].(string), "登录") {
+	if !strings.Contains(payload["error"].(map[string]any)["message"].(string), "rejected") {
 		t.Fatalf("payload = %v", payload)
 	}
 }

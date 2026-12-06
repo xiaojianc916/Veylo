@@ -48,8 +48,10 @@ import (
 	"veylo/internal/plugin/view"
 	"veylo/internal/ui/theme"
 	"veylo/internal/workbench/dispatch"
-	"veylo/internal/workbench/dock"
+	"veylo/internal/workbench/route"
 	"veylo/internal/workbench/settingsui"
+	"veylo/internal/workbench/shell"
+	"veylo/internal/workbench/slot"
 )
 
 // Options configures a new App.
@@ -63,17 +65,6 @@ type Options struct {
 	// Keychain overrides the credential backend. Tests pass a memory backend so
 	// they never read or write the real OS keychain.
 	Keychain secret.Backend
-}
-
-// navItem is one selectable row of the sidebar.
-type navItem struct {
-	id    string // route or "header:<name>"
-	kind  string // header, thread, panel
-	title string
-	sub   string
-	icon  string
-	// thread data for conversation rows
-	thread conversation.Thread
 }
 
 // rowAction is a sidebar thread menu choice applied after the list is built.
@@ -116,8 +107,6 @@ type App struct {
 	// The auxiliary dock beside the conversation card. Its state is the
 	// panel strip (which tabs are open, which one shows), and its width,
 	// full-screen flag and the panels' own drafts live beside it.
-	dockState     dock.State
-	dockWidth     float32
 	dockAsk       string
 	dockURL       string
 	dockPage      *mygo.WebView
@@ -186,11 +175,19 @@ type App struct {
 	bundled              []bundledPage
 	bundledMods          []moduleLifecycle
 
-	router *ui.Router
+	router *route.Router
 	win    *mygo.Window
 
+	// The shell's slot registry and its window state. Every region the plan
+	// calls a slot (route pages, settings pages, dock panels, sidebar sections)
+	// is served from here; the app registers what it owns and never keeps a
+	// parallel list.
+	slots      *slot.Registry
+	shellState *shell.State
+	frame      *shell.Shell
+	dockWanted bool
+
 	sidebarList     ui.ListState
-	sidebarItems    []navItem
 	sidebarSelected int
 	sidebarRoute    string
 	search          string
@@ -251,7 +248,7 @@ func New(opts Options) (*App, error) {
 		paths:          paths,
 		logger:         opts.Logger,
 		secrets:        secrets,
-		router:         ui.NewRouter("/"),
+		router:         route.New("/"),
 		intLoaded:      map[string]bool{},
 		intLoading:     map[string]bool{},
 		expandedGroups: map[string]bool{},
@@ -266,6 +263,7 @@ func New(opts Options) (*App, error) {
 
 	a.initChat()
 	a.initBundled()
+	a.initShell()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
 	a.homeMode = contract.ModeAsk
 	if saved := contract.Mode(a.prefString("default_mode", "")); saved.Valid() {

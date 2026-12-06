@@ -16,10 +16,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"veylo/internal/base/bus"
 	"veylo/internal/base/db"
 	"veylo/internal/contract"
+	wsview "veylo/internal/features/workspace/view"
 	"veylo/internal/kit/errs"
+	"veylo/internal/workbench"
 )
 
 //go:embed migrations/*.sql
@@ -68,6 +72,9 @@ func (w Workspace) Info() contract.WorkspaceInfo {
 type Deps struct {
 	DB  *db.DB
 	Bus *bus.Bus
+	// Dock renders this module's dock panes. The app owns the view state, so
+	// it supplies the model; the module owns the contributions.
+	Dock func() *wsview.Model
 }
 
 // Module is the workspace feature.
@@ -83,6 +90,25 @@ func (m *Module) Name() string { return "workspace" }
 
 // Migrations implements the module contract.
 func (m *Module) Migrations() []db.Migration { return Migrations() }
+
+// Contribute registers the file, review and terminal panes of the dock.
+func (m *Module) Contribute(r *workbench.Registry) {
+	if m.deps.Dock == nil {
+		return
+	}
+	add := func(id, title string, rank int, render func(*wsview.Model, *ui.Context) ui.Element) {
+		_ = r.Add(workbench.Contribution{
+			ID: id, Slot: contract.SlotDockPanel, Title: title, Rank: rank,
+			When: "dock.surface", Source: workbench.Builtin,
+			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
+				return render(m.deps.Dock(), c)
+			},
+		})
+	}
+	add("workspace.dock.files", wsview.DockTitleFiles(), 20, (*wsview.Model).DockFiles)
+	add("workspace.dock.review", wsview.DockTitleReview(), 30, (*wsview.Model).DockReview)
+	add("workspace.dock.terminal", wsview.DockTitleTerminal(), 40, (*wsview.Model).DockTerminal)
+}
 
 // Start implements the module contract.
 func (m *Module) Start(context.Context) error { return nil }

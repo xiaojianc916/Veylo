@@ -1,0 +1,10 @@
+[package]
+name = "veylo-pdk"
+version = "0.1.0"
+edition = "2021"
+description = "Rust PDK for Veylo plugins (wasm32-wasip1)"
+license = "AGPL-3.0-or-later"
+
+[lib]
+name = "veylo_pdk"
+path = "src/lib.rs"

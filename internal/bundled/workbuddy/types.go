@@ -3,7 +3,7 @@
 // @veylo/workbuddy-client, itself a port of magpie-community/plugins.
 //
 // The plugin is official: it is compiled into the binary, runs in process,
-// and exposes one settings page (反向代理) plus a local OpenAI-compatible
+// and exposes one settings page (the reverse proxy) plus a local OpenAI-compatible
 // endpoint. Only WorkBuddy is proxied; no other host is ever contacted.
 package workbuddy
 

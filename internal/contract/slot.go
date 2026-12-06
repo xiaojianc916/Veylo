@@ -53,6 +53,11 @@ const (
 	GroupLeading  = "leading"
 	GroupTrailing = "trailing"
 	GroupMain     = "main"
+
+	// The settings page slot's groups, in navigation order.
+	GroupSettingsApp        = "settings.app"
+	GroupSettingsExtensions = "settings.extensions"
+	GroupSettingsSystem     = "settings.system"
 )
 
 // Context keys are the only inputs a slot's When expression may read. The

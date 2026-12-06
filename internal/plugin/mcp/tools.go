@@ -76,10 +76,21 @@ func (t *mcpTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage) 
 
 // Run calls the server. A server-reported error is a normal tool error; only a
 // broken connection surfaces as a failure, and the next call reconnects.
+//
+// An elicitation the server raises while this call waits becomes an
+// Interaction on the calling session, so the user answers it in the same card
+// flow as ask_user (plan 6.7). The handler is installed for this call only;
+// concurrent calls from one server share the newest handler.
 func (t *mcpTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
 	client, err := t.manager.ensureConnected(ctx, t.server.cfg.Name)
 	if err != nil {
 		return tool.Result{}, err
+	}
+	if env.Interact != nil {
+		client.SetElicitor(func(ctx context.Context, server string, params json.RawMessage) (json.RawMessage, error) {
+			return askElicitation(ctx, env.Interact, server, params)
+		})
+		defer client.ClearElicitor()
 	}
 	res, err := client.CallTool(ctx, t.def.Name, call.Args)
 	if err != nil {

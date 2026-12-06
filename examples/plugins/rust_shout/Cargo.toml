@@ -1,0 +1,13 @@
+[package]
+name = "rust_shout"
+version = "1.0.0"
+edition = "2021"
+description = "A Veylo plugin written in Rust"
+
+[lib]
+name = "rust_shout"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+veylo-pdk = { path = "../../../sdk/rust" }

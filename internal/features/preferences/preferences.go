@@ -77,20 +77,32 @@ type PageInfo struct {
 	ID          string
 	Title       string
 	Description string
+	// Icon, Group and Rank place the page in the settings navigation; the page
+	// slot's owner draws them.
+	Icon  string
+	Group string
+	Rank  int
 }
 
 // Pages returns the pages this module renders, in display order.
 func Pages() []PageInfo {
 	return []PageInfo{
-		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(), Description: locales.PrefPageGeneralDesc()},
-		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(), Description: locales.PrefPageAppearanceDesc()},
-		{ID: PageAdvanced, Title: locales.PrefPageAdvancedTitle(), Description: locales.PrefPageAdvancedDesc()},
-		{ID: PageAbout, Title: locales.PrefPageAboutTitle(), Description: locales.PrefPageAboutDesc()},
-		{ID: PageAgent, Title: "Veylo", Description: locales.PrefPageAgentDesc()},
-		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(), Description: locales.PrefPageMemoryDesc()},
-		{ID: PagePersona, Title: locales.PrefPagePersonaTitle(), Description: locales.PrefPagePersonaDesc()},
-		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(), Description: locales.PrefPageCapabilitiesDesc()},
-		{ID: PageStorage, Title: locales.PrefPageStorageTitle(), Description: locales.PrefPageStorageDesc()},
+		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(), Description: locales.PrefPageGeneralDesc(),
+			Icon: "settings", Group: contract.GroupSettingsApp, Rank: 10},
+		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(), Description: locales.PrefPageAppearanceDesc(),
+			Icon: "sparkles", Group: contract.GroupSettingsApp, Rank: 20},
+		{ID: PageAgent, Title: "Veylo", Description: locales.PrefPageAgentDesc(),
+			Icon: "terminal", Group: contract.GroupSettingsApp, Rank: 30},
+		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(), Description: locales.PrefPageMemoryDesc(),
+			Icon: "brain", Group: contract.GroupSettingsApp, Rank: 40},
+		{ID: PagePersona, Title: locales.PrefPagePersonaTitle(), Description: locales.PrefPagePersonaDesc(),
+			Icon: "wand", Group: contract.GroupSettingsApp, Rank: 50},
+		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(), Description: locales.PrefPageCapabilitiesDesc(),
+			Icon: "monitor", Group: contract.GroupSettingsExtensions, Rank: 50},
+		{ID: PageStorage, Title: locales.PrefPageStorageTitle(), Description: locales.PrefPageStorageDesc(),
+			Icon: "folder", Group: contract.GroupSettingsSystem, Rank: 30},
+		{ID: PageAbout, Title: locales.PrefPageAboutTitle(), Description: locales.PrefPageAboutDesc(),
+			Icon: "message", Group: contract.GroupSettingsSystem, Rank: 40},
 	}
 }
 
@@ -258,6 +270,7 @@ func (m *Module) Contribute(r *workbench.Registry) {
 		p := page
 		_ = r.Add(workbench.Contribution{
 			ID: "preferences." + p.ID, Slot: contract.SlotSettingsPage, Key: p.ID,
+			Title: p.Title, Icon: p.Icon, Group: p.Group, Rank: p.Rank,
 			Source: workbench.Builtin,
 			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
 				return m.Page(c, p.ID)

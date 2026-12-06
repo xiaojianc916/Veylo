@@ -44,10 +44,36 @@ Done: `contract` (thread/workspace/model/usage, slot table, context keys),
 `workbench/dispatch`, `workbench/slot`, `workbench/command`, `workbench/route`,
 `workbench/shell`, `workbench/settingsui`.
 
-Not done: the shell library is tested standalone; the app still builds its own
-frame (now token-based) instead of adopting `workbench/shell` and its slot
-regions. The plan's criterion "the shell does not import any feature" holds for
-the package, but the app wiring is still pending.
+The app runs on the shell. `internal/app/shell_regions.go` declares the slots
+and registers what the app owns; `view` is now just the shell frame plus the
+post-frame bookkeeping:
+
+- `route.page`: one contribution per route, with prefix keys (`/chat/*`,
+  `/settings/*`) and a `*` fallback. The app's route switch is gone.
+- `settings.page`: preferences contributes its own pages; the app contributes
+  providers/roles/plugins/skills/MCP/subagents/proxy/usage/archived. The
+  settings navigation is built from these contributions, so the hardcoded
+  section switch and nav table are deleted.
+- `shell.sidebar.section` / `shell.sidebar.footer`: the conversation module
+  contributes the thread sidebar (`conversation.sidebar`, `!settings.open`)
+  and the app contributes the settings sidebar and the footer buttons.
+- `shell.dock.panel`: conversation contributes the side-chat pane, workspace
+  the file/review/terminal panes, `plugin/view` the panes plugins declare, and
+  the app only the browser, which needs a window web view. The app's
+  `dock.Model` list and launcher are gone; the shell's tab strip is the only
+  dock chrome.
+- Module ownership is tested where it lives: `conversation/contribute_test.go`
+  and `workspace/contribute_test.go` check the module registers its regions
+  with their When conditions without the app, and `plugin/view` checks its
+  reconcile of plugin panes.
+- The shell needed three fixes the app's adoption exposed: the body row was
+  never a parent (sidebar and content stacked), the sidebar used `Fill` and so
+  took the full width, and route keys had no prefix matching. All three have
+  tests now.
+
+The app now adopts `workbench/shell` and its slot regions (see P2 below): every
+surface the plan lists as a slot is filled through the registry, and the app no
+longer keeps a parallel page, dock or sidebar list.
 
 ## P3 — agent
 
@@ -123,7 +149,7 @@ the import rule holds, and both suites pass.
 ## Locales (plan §3.11)
 
 `mygo.json` declares `internal/locales` with `en` as the source; `en.json` and
-`zh-Hans.json` hold 490 messages and `mygo generate` writes `catalog_gen.go`.
+`zh-Hans.json` hold 508 messages and `mygo generate` writes `catalog_gen.go`.
 The shell chrome, sidebar, settings navigation, conversation home/composer/
 cards, the workspace file/review/terminal panes, the whole extension management
 surface (`/plugins`, `/settings/skills`, `/settings/mcp`, `/settings/subagents`)
@@ -139,18 +165,25 @@ label: `setting.Definition.OptionLabels` lets the generator draw "跟随系统" 
 (`default`/`concise`/`detailed`, `zh-Hans`/`en`) are mapped to English prompt
 text in the app, which is where model-facing prompts belong.
 
-Everything outside `bundled/` is migrated: `ui`, `workbench`, `plugin/view`,
-`features` and `app` hold no Han literals in non-test code. That includes the
-extension management surface, the preference pages, the automation page, the
-shell's routes, sidebar, settings navigation, command palette, archived page and
-its relative-time strings (CLDR dates through `i18n.FormatDate`).
+Every layer is migrated: `ui`, `workbench`, `plugin/view`, `features`, `app` and
+`bundled/workbuddy` hold no Chinese copy in non-test code. The only Chinese
+literals left are three regular expressions in `bundled/workbuddy/chat.go` that
+match WorkBuddy's own responses; they are data, not copy.
 
-The one gap is `bundled/workbuddy` (116 lines). The plan (3.11) gives bundled
-extensions their own embedded catalog rather than the app's, so that they can
-leave the repository unchanged; moving its copy means adding
-`bundled/workbuddy/locales/{en,zh-Hans}.json` and loading it with
-`i18n.NewCatalog`, and turning its service/client/proxy errors into codes the
-page maps, the same way automation and MCP validation errors now work.
+WorkBuddy follows the plan's bundled rule (3.11): it carries its own
+`locales/{en,zh-Hans}.json`, loaded with `i18n.NewCatalog` and independent of the
+app's catalog, so the extension can leave the repository unchanged. The page
+renders through `UI.text`/`textf`; the service stores message keys
+(`wbMsgNeedSignIn` and friends) instead of sentences, and the page translates
+them, so a language change does not rewrite stored accounts. Protocol-facing
+errors (the OpenAI-compatible error bodies and proxied reasons) stay English,
+and diagnostics moved to English log lines.
+
+The coverage gate is now CI: `internal/locales/coverage_test.go` fails when the
+shipping language lacks a message or its placeholders (mygo's own check only
+warns), `bundled/workbuddy/i18n_test.go` does the same for the extension's
+catalog, and the workflow runs strict archcheck, catalog freshness, `i18n
+check`, the SDK's vet/tests/wasip1 build and the example build.
 
 ## P4 — feature slices
 
@@ -260,7 +293,7 @@ are still hardcoded.
 
 ## P5 — extensions
 
-Done. The plugin system exists end to end and the three example plugins build and
+Done. The plugin system exists end to end and the four example plugins build and
 run through the real host and the real app wiring.
 
 - `sdk/` is an independent module (`veylo/sdk`: `api`, `uischema`, `pdk`) and
@@ -296,19 +329,30 @@ run through the real host and the real app wiring.
   keeps stdin open for interactive children) and Streamable HTTP. It maps tools
   into the agent registry (`mcp/<server>/<tool>`), prompts to slash commands and
   resources to @ mentions, restarts crashed servers with a backoff, and answers
-  server requests (`ping`, `elicitation/create`) — elicitation is declined until
-  the app has a schema dialog.
+  server requests (`ping`, `elicitation/create`).
+- MCP elicitation is an Interaction (6.7): while a tool call waits, the server's
+  `elicitation/create` becomes a `core.ElicitationRequest` with fields derived
+  from its schema, the conversation view draws an elicitation card (message,
+  text/enum/boolean inputs, required-field validation), and the answer returns
+  as `ElicitationResponse` with values coerced to the schema's types. Without an
+  interactor the server gets a decline, the headless policy.
 - `plugin/view` renders `uischema` with the design system and keeps panels as
   snapshots: the UI thread never runs plugin code, a stale result is dropped by
   generation, a slow render shows a progress bar over the old tree, and three
   failures pause the panel until Retry.
-- `examples/plugins/` has three runnable examples and `scripts/buildplugins`
-  builds them into a drop-in plugins directory. `example.greet` (tool +
-  command), `example.snippets` (tool + kv storage + settings + dock panel) and
-  `example.notes` (manifest only: skill, enum setting, theme). The host test
-  builds them with the real script and calls each contribution; the app test
-  checks that the tool reaches the agent registry, the panel reaches the dock
-  and the command reaches the palette.
+- `examples/plugins/` has four runnable examples and `scripts/buildplugins`
+  builds them into a drop-in plugins directory: `example.greet` (Go: tool +
+  command), `example.snippets` (Go: tool + kv storage + settings + dock panel),
+  `example.rust` (Rust: tool + command + kv, built with
+  `cargo --target wasm32-wasip1`) and `example.notes` (manifest only: skill,
+  enum setting, theme). The host test builds them with the real script and
+  calls each contribution, including the Rust tool, command and host call; the
+  app test checks that the tool reaches the agent registry, the panel reaches
+  the dock and the command reaches the palette.
+- `sdk/rust` is the second PDK: the same handle-based ABI, host imports and
+  `export_plugin!` macro, with JSON helpers that avoid a dependency so a plugin
+  can build offline. It is verified by building and running `example.rust`
+  through the host.
 - The app is the composition root for all of it: `internal/app/plugins.go`
   constructs the host and the MCP manager, adapts them to the integrations
   module, adds plugin hooks to each session, forwards public agent events, and
@@ -323,9 +367,10 @@ Deviations from the plan, and why:
   Extism on wazero for cross-language PDKs; this build ships a Go PDK only, so a
   small, fully tested protocol was less machinery than an Extism-compatible
   layer. `sdk/pdk` is the only place a second language would have to be ported.
-- The example set is two Go plugins and one manifest-only plugin. A Rust or JS
-  example needs a PDK for that language; the ABI is language-neutral, but no
-  such PDK exists yet, and an unbuildable example is worse than an honest gap.
+- The Rust PDK and example exist; a JS PDK does not. A JS plugin needs a JS
+  engine compiled into wasm (QuickJS or similar) and an official PDK build,
+  which this repository cannot produce offline, so the language-neutral ABI is
+  demonstrated by Go and Rust instead.
 - The manifest's engine key is `veylo`, not the plan's `poietica`, because the
   product was renamed; there is no legacy key.
 - Plugin settings live on the extension management page rather than in the
@@ -345,13 +390,21 @@ Deviations from the plan, and why:
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
-- `go tool mygo i18n check`: green (490 messages, en source, zh-Hans). The
-  coverage gate is not yet wired to every package. The earlier revision said 40
+- `go tool mygo i18n check`: green (508 messages, en source, zh-Hans), and the
+  hard coverage gates (`internal/locales` and `bundled/workbuddy` tests) pass.
+- Rust: `cargo build --release --target wasm32-wasip1` builds the PDK and the
+  example. On this machine the configured rustup mirror (tuna) has no
+  `wasm32-wasip1` component (404), so its std was installed from
+  `static.rust-lang.org`; CI installs the target normally.
+- `.github/workflows/ci.yml` runs vet, tests, race tests, `archcheck -strict`,
+  catalog freshness, `mygo i18n check`, the Go SDK's vet/tests/wasip1 build,
+  the wasm32-wasip1 Rust target and `scripts/buildplugins` (which builds the
+  Rust example with cargo). The earlier revision said 40
   messages; the catalogs had already grown past that.
 - `GOOS=wasip1 GOARCH=wasm go build ./...` in `sdk/`: green; the wasm and host
   tests build a real plugin at test time and skip only when no toolchain can
   target wasip1.
-- `go run ./scripts/buildplugins`: builds all three examples.
+- `go run ./scripts/buildplugins`: builds all four examples.
 
 ## What to do next, in order
 

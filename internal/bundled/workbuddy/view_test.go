@@ -3,15 +3,25 @@ package workbuddy
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/db"
 )
+
+// TestMain pins the shipping language so the page's copy assertions stay
+// meaningful: the extension's catalog follows the app's language.
+func TestMain(m *testing.M) {
+	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	os.Exit(m.Run())
+}
 
 func TestPageRendersAccountsAndProxy(t *testing.T) {
 	dir := t.TempDir()

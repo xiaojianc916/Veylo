@@ -196,3 +196,59 @@ func TestNoticeBannerIsNonFatal(t *testing.T) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
+
+// TestElicitationCardAcceptsDefaults checks an MCP server's request becomes a
+// card: the message and its fields render, and submitting sends the values back
+// as an ElicitationResponse.
+func TestElicitationCardAcceptsDefaults(t *testing.T) {
+	draft := ""
+	payload, _ := json.Marshal(core.ElicitationRequest{
+		Server: "fake", Message: "Which name?",
+		Fields: []core.ElicitationField{{Name: "name", Title: "Name", Kind: "string", Required: true, Default: "Ada"}},
+	})
+	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionElicitation, Payload: payload}
+	m := &view.Model{
+		Title: "T", Draft: &draft, Drafts: view.NewInteractionDrafts(),
+		Projection: session.Projection{Pending: []core.Interaction{in}},
+	}
+	var got core.Response
+	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	if !tt.HasText("Which name?") || !tt.HasText("MCP 服务器需要这些信息才能继续。") || !tt.HasText("提交") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	if err := tt.Click("提交"); err != nil {
+		t.Fatalf("Click: %v", err)
+	}
+	tt.Frame()
+	var answer core.ElicitationResponse
+	if err := json.Unmarshal(got.Data, &answer); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	if answer.Action != "accept" || answer.Content["name"] != "Ada" {
+		t.Fatalf("answer = %+v", answer)
+	}
+}
+
+// TestElicitationCardRequiresRequiredFields checks submit stays disabled until
+// a required field has a value.
+func TestElicitationCardRequiresRequiredFields(t *testing.T) {
+	draft := ""
+	payload, _ := json.Marshal(core.ElicitationRequest{
+		Message: "Which name?",
+		Fields:  []core.ElicitationField{{Name: "name", Title: "Name", Required: true}},
+	})
+	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionElicitation, Payload: payload}
+	m := &view.Model{
+		Title: "T", Draft: &draft, Drafts: view.NewInteractionDrafts(),
+		Projection: session.Projection{Pending: []core.Interaction{in}},
+	}
+	answered := false
+	m.OnRespond = func(core.InteractionID, core.Response) { answered = true }
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	_ = tt.Click("提交")
+	tt.Frame()
+	if answered {
+		t.Fatal("submit accepted with the required field empty")
+	}
+}

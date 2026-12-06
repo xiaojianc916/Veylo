@@ -20,7 +20,23 @@ jobs:
       - name: race tests for the foundation and agent
         run: go test -race ./internal/kit/... ./internal/base/... ./internal/agent/...
       - name: architecture rules
-        run: go run ./scripts/archcheck
+        run: go run ./scripts/archcheck -strict
+      - name: catalogs are current
+        run: |
+          go tool mygo generate
+          git diff --exit-code -- internal/locales/catalog_gen.go
+      - name: message catalogs
+        run: go tool mygo i18n check
+      - name: plugin SDK
+        run: |
+          cd sdk
+          go vet ./...
+          go test ./...
+          GOOS=wasip1 GOARCH=wasm go build ./...
+      - name: wasm target for the Rust example
+        run: rustup target add wasm32-wasip1
+      - name: example plugins
+        run: go run ./scripts/buildplugins -out build/plugins
 
   build:
     strategy:

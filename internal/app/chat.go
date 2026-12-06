@@ -32,6 +32,7 @@ import (
 	"veylo/internal/features/preferences"
 	"veylo/internal/features/usage"
 	"veylo/internal/features/workspace"
+	workspaceview "veylo/internal/features/workspace/view"
 	"veylo/internal/locales"
 	"veylo/internal/plugin/grant"
 	pluginhost "veylo/internal/plugin/host"
@@ -158,6 +159,8 @@ func (a *App) initChat() {
 		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
 			return a.openChatSession(ctx, id)
 		},
+		Sidebar:  a.sidebarModel,
+		SideChat: a.sideChatModel,
 	})
 	if err := a.conv.Start(context.Background()); err != nil {
 		a.logger.Warn("start conversation module", "err", err)
@@ -175,7 +178,10 @@ func (a *App) initChat() {
 	if err := a.usageMod.Start(context.Background()); err != nil {
 		a.logger.Warn("start usage module", "err", err)
 	}
-	a.wsMod = workspace.New(workspace.Deps{DB: convDB.DB, Bus: a.convBus})
+	a.wsMod = workspace.New(workspace.Deps{
+		DB: convDB.DB, Bus: a.convBus,
+		Dock: func() *workspaceview.Model { return &a.wsView },
+	})
 	a.autom = automation.New(automation.Deps{
 		DB: convDB.DB, Threads: a.conv, AutoRun: true,
 		OnChanged: func() { a.uiPost(a.reloadAutomations) },
@@ -211,7 +217,7 @@ func (a *App) initChatView() {
 // chatThread, which knows which thread is open.
 func (a *App) newChatView() chatview.Model {
 	return chatview.Model{
-		Draft: &a.chatDraft, Expanded: map[string]bool{},
+		Draft: &a.chatDraft, Expanded: map[string]bool{}, Drafts: chatview.NewInteractionDrafts(),
 		List:   &ui.ListState{FollowEnd: true},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
@@ -229,12 +235,11 @@ func (a *App) newChatView() chatview.Model {
 	}
 }
 
-// toggleDock opens or closes the auxiliary panel beside the conversation.
+// toggleDock opens or closes the auxiliary panel beside the conversation. The
+// wanted flag survives a detour through a route without a dock.
 func (a *App) toggleDock() {
-	a.dockState.Open = !a.dockState.Open
-	if !a.dockState.Open {
-		a.dockState.Fullscreen = false
-	}
+	a.dockWanted = !a.dockWanted
+	a.syncShellState()
 	a.invalidate()
 }
 
@@ -490,7 +495,7 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	// Every frame restates the header's controls: the view state is rebuilt
 	// when a thread opens, and a nil callback silently drops the control
 	// (this is how the dock toggle once disappeared on every conversation).
-	model.DockOpen = a.dockState.Open
+	model.DockOpen = a.shellState.DockOpen
 	model.OnToggleDock = a.toggleDock
 	model.TitleMenuOpen = &a.titleMenuOpen
 	a.fillThreadActions(model, id)

@@ -103,6 +103,10 @@ type Contribution struct {
 	// Title is the tab or menu label a plugin contribution declares. Native
 	// contributions draw their own label and leave it empty.
 	Title string
+	// Icon names a glyph for owners that draw a navigation row, such as the
+	// settings sidebar. The owner interprets the name; the registry only
+	// carries it.
+	Icon string
 
 	when func(Context) bool
 }

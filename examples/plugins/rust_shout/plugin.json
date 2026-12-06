@@ -1,0 +1,19 @@
+{
+  "id": "example.rust",
+  "name": "Rust Shout",
+  "version": "1.0.0",
+  "description": "A plugin written in Rust: one tool, one command, the plugin key-value store",
+  "author": "Veylo examples",
+  "engines": { "veylo": ">=2.0", "api": 1 },
+  "main": "plugin.wasm",
+  "permissions": ["agent:tools", "ui:commands", "storage"],
+  "contributes": {
+    "tools": [{
+      "name": "shout",
+      "description": "Repeat text in upper case",
+      "effects": ["read"],
+      "schema": "schemas/shout.json"
+    }],
+    "commands": [{ "id": "example.rust.hello", "title": "Say hello from Rust" }]
+  }
+}

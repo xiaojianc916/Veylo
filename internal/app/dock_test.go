@@ -7,7 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/agent/llm"
-	"veylo/internal/workbench/dock"
+	"veylo/internal/contract"
+	"veylo/internal/workbench/slot"
 )
 
 // TestDockTogglesFromTheConversationHeader checks the header's toggle: it is
@@ -15,25 +16,21 @@ import (
 func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/chat")
-	if a.dockOpen() {
+	a.syncShellState()
+	if a.shellState.DockOpen {
 		t.Fatal("dock should start closed")
 	}
 	a.toggleDock()
-	if !a.dockState.Open {
+	if !a.shellState.DockOpen || !a.dockWanted {
 		t.Fatal("toggle did not open the dock")
 	}
-	a.dockState.Tabs = nil
-	a.openDockPanel("aux.files")
-	if a.dockState.Active != "aux.files" || len(a.dockState.Tabs) != 1 {
-		t.Fatalf("state = %+v", a.dockState)
+	a.openDockPanel("workspace.dock.files")
+	if got := a.shellState.ActiveDockTab; got != a.dockPanelIndex("workspace.dock.files") {
+		t.Fatalf("active tab = %d, files at %d", got, a.dockPanelIndex("workspace.dock.files"))
 	}
-	a.openDockPanel("aux.files")
-	if len(a.dockState.Tabs) != 1 {
-		t.Fatalf("reopening the same panel duplicated the tab: %+v", a.dockState.Tabs)
-	}
-	a.closeDockPanel("aux.files")
-	if a.dockState.Open || len(a.dockState.Tabs) != 0 {
-		t.Fatalf("closing the last tab left the dock open: %+v", a.dockState)
+	a.toggleDock()
+	if a.shellState.DockOpen || a.dockWanted {
+		t.Fatal("the second toggle did not close the dock")
 	}
 }
 
@@ -41,14 +38,42 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 // surface: no conversation, no card.
 func TestDockBelongsToTheConversation(t *testing.T) {
 	a := newTestApp(t)
+	a.dockWanted = true
 	a.router.Push("/settings/general")
-	a.dockState.Open = true
-	if a.dockOpen() {
+	a.syncShellState()
+	if a.shellState.DockOpen {
 		t.Fatal("the dock should not show outside a conversation")
 	}
 	a.router.Push("/chat")
-	if !a.dockOpen() {
+	a.syncShellState()
+	if !a.shellState.DockOpen {
 		t.Fatal("the dock should show on the conversation route")
+	}
+}
+
+// TestDockPanelsComeFromTheSlotTable checks the panel list moved: the dock
+// panels are contributions, and the plugin ones are added as plugins appear.
+func TestDockPanelsComeFromTheSlotTable(t *testing.T) {
+	a := newTestApp(t)
+	var ids []string
+	for _, panel := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
+		ids = append(ids, panel.ID)
+	}
+	for _, want := range []string{"conversation.dock.side-chat", "workspace.dock.files", "workspace.dock.review", "workspace.dock.terminal", "app.dock.browser"} {
+		found := false
+		for _, id := range ids {
+			if id == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("missing dock contribution %s in %v", want, ids)
+		}
+	}
+	for _, panel := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
+		if panel.Source == slot.Plugin {
+			t.Fatalf("a fresh app has a plugin panel: %s", panel.ID)
+		}
 	}
 }
 
@@ -89,49 +114,29 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	if err := tt.Click("切换辅助面板"); err != nil {
 		t.Fatalf("Click toggle: %v", err)
 	}
-	if !a.dockState.Open {
+	if !a.shellState.DockOpen {
 		t.Fatal("clicking the header toggle did not open the dock")
 	}
 }
 
-// TestLauncherClickOpensAPanelOnTheFrame guards the second regression: the
-// dock copied its state per frame and wrote the copy back at the end, so a
-// click made while the frame built (a launcher entry) was undone before it
-// could draw. Every entry looked dead.
-func TestLauncherClickOpensAPanelOnTheFrame(t *testing.T) {
+// TestDockTabClicksSwitchPanels drives the shell's tab strip: every panel is a
+// tab, and clicking one focuses it.
+func TestDockTabClicksSwitchPanels(t *testing.T) {
 	a := newTestApp(t)
-	provider := &chatProvider{replies: []string{"ok"}}
-	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
-		return provider, llm.ModelInfo{ID: "fake", ContextWindow: 100000, MaxOutput: 2048}, nil
-	}
+	a.dockWanted = true
 	a.router.Push("/chat")
-	a.homeWorkspace = "D:\\MyGo"
-	a.sendChat("hello launcher")
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		a.drainPendingChat()
-		if a.chatView.Thread != "" {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if a.chatView.Thread == "" {
-		t.Fatal("thread did not open")
-	}
-	a.dockState = dock.State{Open: true}
+	a.syncShellState()
+	a.shellState.ActiveDockTab = a.dockPanelIndex("conversation.dock.side-chat")
 	tt := ui.NewTester(a.View(), 1400, 860)
 	tt.Frame()
 	if !tt.HasText("文件") {
-		t.Fatalf("launcher texts = %q", tt.Texts())
+		t.Fatalf("tab strip texts = %q", tt.Texts())
 	}
 	if err := tt.Click("文件"); err != nil {
-		t.Fatalf("Click launcher row: %v", err)
+		t.Fatalf("Click files tab: %v", err)
 	}
 	tt.Frame()
-	if a.dockState.Active != dock.KindFiles {
-		t.Fatalf("active = %q, state %+v", a.dockState.Active, a.dockState)
-	}
-	if len(a.dockState.Tabs) != 1 || a.dockState.Tabs[0] != dock.KindFiles {
-		t.Fatalf("tabs = %+v", a.dockState.Tabs)
+	if got, want := a.shellState.ActiveDockTab, a.dockPanelIndex("workspace.dock.files"); got != want {
+		t.Fatalf("active tab = %d, want files at %d", got, want)
 	}
 }

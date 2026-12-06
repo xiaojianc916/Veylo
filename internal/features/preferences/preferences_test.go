@@ -69,7 +69,9 @@ func pageTitle(id string) string {
 func TestContributeSettingsPages(t *testing.T) {
 	m, _ := setup(t)
 	reg := slot.New()
-	if err := reg.Declare(contract.SlotSettingsPage, slot.Spec{}); err != nil {
+	if err := reg.Declare(contract.SlotSettingsPage, slot.Spec{Groups: []string{
+		contract.GroupSettingsApp, contract.GroupSettingsExtensions, contract.GroupSettingsSystem,
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	m.Contribute(reg)

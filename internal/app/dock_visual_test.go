@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/agent/llm"
-	"veylo/internal/workbench/dock"
 )
 
 // TestDockScreenshots is a manual visual check: VEYLO_SHOTS=<dir> writes the
@@ -50,21 +49,21 @@ func TestDockScreenshots(t *testing.T) {
 	shots := []struct {
 		name string
 		dock bool
-		tab  dock.Kind
+		tab  string
 		full bool
 	}{
 		{"chat-plain", false, "", false},
-		{"chat-dock-launcher", true, "", false},
-		{"chat-dock-chat", true, dock.KindSideChat, false},
-		{"chat-dock-files", true, dock.KindFiles, false},
-		{"chat-dock-review", true, dock.KindReview, false},
-		{"chat-dock-full", true, dock.KindTerminal, true},
+		{"chat-dock-chat", true, "conversation.dock.side-chat", false},
+		{"chat-dock-files", true, "workspace.dock.files", false},
+		{"chat-dock-review", true, "workspace.dock.review", false},
+		{"chat-dock-full", true, "workspace.dock.terminal", true},
 	}
 	// The same two looks in dark: the card, the strip and the launcher are
 	// the only surfaces that changed, so the dark pass proves them too.
 	// The launcher under the pointer: every row keeps its soft face at rest and
 	// takes the stronger one on hover.
-	a.dockState = dock.State{Open: true}
+	a.dockWanted = true
+	a.syncShellState()
 	hover := ui.NewTester(a.View(), 1600, 900)
 	hover.Frame()
 	if rect, ok := hover.Find("文件"); ok {
@@ -80,13 +79,12 @@ func TestDockScreenshots(t *testing.T) {
 		}
 	}
 
-	// The launcher after a real click: the entries have to open their panel on
-	// the same frame, not only look like buttons.
-	a.dockState = dock.State{Open: true}
+	// A tab click has to switch the panel on the same frame, not only look like
+	// a button.
 	tt := ui.NewTester(a.View(), 1600, 900)
 	tt.Frame()
 	if err := tt.Click("文件"); err != nil {
-		t.Logf("click launcher: %v", err)
+		t.Logf("click files tab: %v", err)
 	}
 	tt.Advance(200 * 1e6)
 	tt.Frame()
@@ -99,9 +97,11 @@ func TestDockScreenshots(t *testing.T) {
 	}
 
 	for _, shot := range shots {
-		a.dockState = dock.State{Open: shot.dock, Active: shot.tab, Fullscreen: shot.full}
-		if shot.dock && shot.tab != "" {
-			a.dockState.Tabs = []dock.Kind{shot.tab}
+		a.dockWanted = shot.dock
+		a.syncShellState()
+		a.shellState.DockFullscreen = shot.full
+		if shot.tab != "" {
+			a.shellState.ActiveDockTab = a.dockPanelIndex(shot.tab)
 		}
 		tt := ui.NewTester(a.View(), 1600, 900)
 		tt.Advance(200 * 1e6)
@@ -125,20 +125,20 @@ func TestDockScreenshots(t *testing.T) {
 	dark := []struct {
 		name string
 		dock bool
-		tab  dock.Kind
+		tab  string
 	}{
 		{"dark-chat-plain", false, ""},
-		{"dark-chat-dock", true, dock.KindSideChat},
-		{"dark-chat-launcher", true, ""},
+		{"dark-chat-dock", true, "conversation.dock.side-chat"},
 	}
 	for _, shot := range dark {
 		if err := a.settingsStore.SetUser(context.Background(), "appearance.theme", "dark"); err != nil {
 			t.Fatal(err)
 		}
 		a.reloadAppearance()
-		a.dockState = dock.State{Open: shot.dock, Active: shot.tab}
-		if shot.dock && shot.tab != "" {
-			a.dockState.Tabs = []dock.Kind{shot.tab}
+		a.dockWanted = shot.dock
+		a.syncShellState()
+		if shot.tab != "" {
+			a.shellState.ActiveDockTab = a.dockPanelIndex(shot.tab)
 		}
 		tt := ui.NewTester(a.View(), 1600, 900)
 		tt.Advance(200 * 1e6)

@@ -56,7 +56,7 @@ type Model struct {
 	// conversation (and the home draft) owns its own: the router builds the
 	// page leaving a transition alongside the new one, and a shared value let
 	// a stale layout node see a nil state (crash in layoutList).
-	List       *ui.ListState
+	List *ui.ListState
 	// Expanded tracks tool cards the user opened.
 	Expanded map[string]bool
 	// ModelName is the header's model badge; Mode is the composer's permission
@@ -106,6 +106,8 @@ type Model struct {
 	OnStop    func()
 	OnRespond func(id core.InteractionID, resp core.Response)
 	OnLink    func(url string)
+	// Drafts keeps typed elicitation answers across frames.
+	Drafts *InteractionDrafts
 }
 
 // Home renders the new-chat page: the composer, its project shelf and any
@@ -665,15 +667,14 @@ func (m *Model) pendingInteractions(c *ui.Context) {
 	col := ui.Column(c).FillWidth().Padding(t.Space.Px8, t.Space.Px16).Gap(t.Space.Px6)
 	col.Children(func() {
 		for i := range m.Projection.Pending {
-			InteractionCard(c, m.Projection.Pending[i], m.OnRespond)
+			InteractionCard(c, m.Projection.Pending[i], m.OnRespond, m.Drafts)
 		}
 	})
 }
 
-// InteractionCard renders an approval or question. It is exported so the
-// card can be tested on its own and reused by the conversation view while the
-// migration finishes.
-func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.InteractionID, core.Response)) {
+// InteractionCard renders an approval, a question, a plan review or an MCP
+// elicitation. It is exported so a card can be tested on its own.
+func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
 	t := theme.T(c)
 	card := ui.Column(c).FillWidth().Gap(t.Space.Px6).Padding(t.Space.Px12).
 		Radius(t.Radius.Card).Background(t.Color.Bg.Raised).
@@ -706,6 +707,9 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 					}
 				}
 			})
+			return
+		case core.InteractionElicitation:
+			elicitationCard(c, in, onRespond, drafts)
 			return
 		case core.InteractionPlanReview:
 			var req core.PlanReviewRequest

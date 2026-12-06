@@ -7,7 +7,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -28,13 +27,9 @@ import (
 	pluginhost "veylo/internal/plugin/host"
 	"veylo/internal/plugin/mcp"
 	"veylo/internal/plugin/view"
-	"veylo/internal/ui/comp"
-	iconset "veylo/internal/ui/icon"
-	"veylo/internal/workbench/dock"
 	"veylo/internal/workbench/settingsui"
 	"veylo/internal/workbench/slot"
 	sdk "veylo/sdk/api"
-	"veylo/sdk/uischema"
 )
 
 // initPlugins creates the plugin host and the MCP manager and declares the
@@ -70,8 +65,9 @@ func (a *App) initPlugins(database *db.Handle) {
 	}
 	a.plugins = host
 	a.pluginView = view.New(view.Options{
-		Host: host,
-		Post: func(fn func()) { a.uiPost(fn) },
+		Host:      host,
+		Post:      func(fn func()) { a.uiPost(fn) },
+		OnChanged: func() { a.uiPost(a.invalidate) },
 	})
 	if err := a.registerPluginSettings(); err != nil {
 		a.logger.Warn("plugin settings", "err", err)
@@ -89,7 +85,6 @@ func (a *App) initPlugins(database *db.Handle) {
 				a.invalidate()
 			})
 		},
-		Elicit: a.elicit,
 	})
 }
 
@@ -180,6 +175,7 @@ func (a *App) pluginsChanged() {
 	if a.integrations != nil {
 		a.integrations.SetExtraRoots(a.pluginResourceRoots(), a.pluginAgentRoots())
 	}
+	a.syncPluginPanels()
 	a.dispatch(func() {
 		a.intLoaded = map[string]bool{}
 		a.invalidate()
@@ -211,13 +207,6 @@ func (a *App) pluginPanelInvalidated(pluginID, panel string) {
 		a.pluginView.Invalidate(pluginID, panel)
 	}
 	a.dispatch(func() { a.invalidate() })
-}
-
-// elicit asks the user a question an MCP server raised. The app has no generic
-// schema dialog yet, so it declines by default and records the request.
-func (a *App) elicit(ctx context.Context, server string, params json.RawMessage) (map[string]any, error) {
-	a.logger.Info("mcp elicitation declined", "server", server, "params", string(params))
-	return nil, errors.New("no elicitation dialog")
 }
 
 // pluginSource adapts the plugin host to the integrations management surface.
@@ -469,77 +458,12 @@ func (a *App) runPluginCommand(id string) {
 	}()
 }
 
-// pluginPanels returns the dock panels plugins contribute. They are ordinary
-// dock panels: the dock does not know they come from plugins.
-func (a *App) pluginPanels() []dock.Panel {
-	if a.plugins == nil || a.pluginView == nil {
-		return nil
+// syncPluginPanels lets the plugin view register the panels in the dock slot.
+func (a *App) syncPluginPanels() {
+	if a.plugins == nil || a.slots == nil || a.pluginView == nil {
+		return
 	}
-	panels := a.plugins.Panels()
-	out := make([]dock.Panel, 0, len(panels))
-	for _, panel := range panels {
-		if panel.Slot != sdk.SlotDockPanel {
-			continue
-		}
-		ref := panel
-		kind := dock.Kind("plugin:" + ref.ID)
-		out = append(out, dock.Panel{
-			Kind: kind, Title: ref.Title, Icon: iconset.Plugins, Offer: true,
-			Build: func(c *ui.Context) { a.pluginPanelBody(c, ref) },
-		})
-	}
-	return out
-}
-
-// pluginPanelBody draws one plugin panel from its snapshot.
-func (a *App) pluginPanelBody(c *ui.Context, panel pluginhost.Panel) {
-	key := view.Key(panel.PluginID, panel.ID)
-	a.pluginView.Open(panel.PluginID, panel.ID)
-	snap := a.pluginView.Snapshot(key)
-	if snap.Loading {
-		ui.Column(c).Gap(6).Children(func() {
-			if snap.Title != "" {
-				ui.Text(c, snap.Title)
-			}
-			ui.Progress(c, 0.5)
-		})
-		// Keep the old tree readable underneath the progress bar.
-		if snap.Root.Type == "" {
-			return
-		}
-	}
-	if snap.Err != "" {
-		ui.Text(c, snap.Err)
-	}
-	if snap.Paused {
-		if retry := comp.Button(c, comp.ButtonProps{Label: "Retry", Icon: iconset.Refresh, Size: comp.SizeSM, Variant: comp.Secondary}); retry.Clicked() {
-			a.pluginView.Retry(key)
-			a.invalidate()
-		}
-	}
-	actions := pluginPanelActions{a: a, key: key, panel: panel}
-	view.Render(c, snap.Root, a.pluginPanelForm(key), actions)
-}
-
-// pluginPanelForm returns the form state for a panel.
-func (a *App) pluginPanelForm(key string) *view.Form {
-	if p, ok := a.pluginView.Panel(key); ok {
-		return p.Form
-	}
-	return view.NewForm()
-}
-
-// pluginPanelActions routes a panel click to the plugin.
-type pluginPanelActions struct {
-	a     *App
-	key   string
-	panel pluginhost.Panel
-}
-
-// Click implements view.Actions.
-func (p pluginPanelActions) Click(node uischema.Node) {
-	p.a.pluginView.Action(p.key, node.ID, node)
-	p.a.invalidate()
+	view.Contribute(a.slots, a.plugins.Panels(), a.pluginView)
 }
 
 // pluginSessions serves the sessions host functions from the conversation

@@ -50,6 +50,9 @@ type Options struct {
 	Run func(fn func())
 	// Now is the clock used for the slow-render threshold.
 	Now func() time.Time
+	// OnChanged runs after the model changed something a frame should redraw,
+	// such as an action being dispatched or a paused panel retried.
+	OnChanged func()
 }
 
 // Form holds the values the user typed into a panel, keyed by node ID. The
@@ -143,10 +146,11 @@ type Snapshot struct {
 
 // Model holds every open panel.
 type Model struct {
-	host PanelSource
-	post func(func())
-	run  func(fn func())
-	now  func() time.Time
+	host     PanelSource
+	post     func(func())
+	run      func(fn func())
+	now      func() time.Time
+	onChange func()
 
 	mu     sync.Mutex
 	panels map[string]*Panel
@@ -154,7 +158,10 @@ type Model struct {
 
 // New returns a model.
 func New(o Options) *Model {
-	m := &Model{host: o.Host, post: o.Post, run: o.Run, now: o.Now, panels: map[string]*Panel{}}
+	m := &Model{
+		host: o.Host, post: o.Post, run: o.Run, now: o.Now, onChange: o.OnChanged,
+		panels: map[string]*Panel{},
+	}
 	if m.post == nil {
 		m.post = func(fn func()) { fn() }
 	}
@@ -165,6 +172,13 @@ func New(o Options) *Model {
 		m.now = time.Now
 	}
 	return m
+}
+
+// changed reports that a frame should redraw.
+func (m *Model) changed() {
+	if m.onChange != nil {
+		m.onChange()
+	}
 }
 
 // Key names a panel: <plugin>/<panel>.
