@@ -18,9 +18,16 @@ import (
 // stays readable underneath while the plugin works.
 const SlowRender = 300 * time.Millisecond
 
+// ChangeDebounce coalesces typing before an onChange call reaches the plugin.
+const ChangeDebounce = 150 * time.Millisecond
+
 // MaxFailures pauses a panel after that many consecutive failures, so a broken
 // plugin stops re-rendering on every frame.
 const MaxFailures = 3
+
+// PanelDeadline bounds one render or action. The plan's default is five
+// seconds; a plugin that has not answered by then shows an error and a retry.
+const PanelDeadline = 5 * time.Second
 
 // PanelSource renders plugin panels. host.Host implements it; tests fake it so
 // the snapshot rules can be checked without a wasm runtime.
@@ -107,12 +114,23 @@ type Panel struct {
 	Root     uischema.Node
 	Form     *Form
 
-	loaded   bool
-	loading  bool
-	since    time.Time
-	err      string
+	loaded  bool
+	loading bool
+	since   time.Time
+	err     string
+	// notice is a non-fatal validation or truncation report; it survives a
+	// successful render so the user sees that the tree was cut down.
+	notice   string
 	failures int
 	paused   bool
+	// lastInvalidate and pendingInvalidate rate-limit panel_invalidate to ten
+	// renders a second per panel, coalescing the rest.
+	lastInvalidate    time.Time
+	pendingInvalidate bool
+	// changeTimers debounces onChange per node; pendingNode remembers the
+	// latest change to run when an in-flight render finishes.
+	changeTimers  map[string]*time.Timer
+	pendingChange *uischema.Node
 	// generation drops a result that arrived after a newer request.
 	generation int
 }
@@ -123,8 +141,9 @@ type Snapshot struct {
 	Root    uischema.Node
 	Loading bool
 	// Slow is true once loading has passed the progress threshold.
-	Slow bool
-	Err  string
+	Slow   bool
+	Err    string
+	Notice string
 	// Paused is set after repeated failures; the panel shows a retry control.
 	Paused bool
 }
@@ -198,7 +217,7 @@ func (m *Model) Snapshot(key string) Snapshot {
 		return Snapshot{}
 	}
 	s := Snapshot{
-		Title: p.Title, Root: p.Root, Err: p.err, Paused: p.paused,
+		Title: p.Title, Root: p.Root, Err: p.err, Notice: p.notice, Paused: p.paused,
 	}
 	if p.loading {
 		s.Loading = true
@@ -223,15 +242,45 @@ func (m *Model) Reload(key string) {
 	m.mu.Unlock()
 
 	m.run(func() {
-		res, err := m.host.RenderPanel(context.Background(), pluginID, panelID, m.formValues(key))
+		ctx, cancel := context.WithTimeout(context.Background(), PanelDeadline)
+		defer cancel()
+		res, err := m.host.RenderPanel(ctx, pluginID, panelID, m.formValues(key))
 		m.post(func() { m.finish(key, gen, res, err) })
 	})
+}
+
+func (m *Model) Change(key string, node uischema.Node) {
+	m.mu.Lock()
+	p, ok := m.panels[key]
+	if !ok || p.paused {
+		m.mu.Unlock()
+		return
+	}
+	if p.changeTimers == nil {
+		p.changeTimers = map[string]*time.Timer{}
+	}
+	if timer := p.changeTimers[node.ID]; timer != nil {
+		timer.Stop()
+	}
+	n := node
+	p.changeTimers[node.ID] = time.AfterFunc(ChangeDebounce, func() {
+		m.Action(key, n.ID, n)
+	})
+	m.mu.Unlock()
 }
 
 func (m *Model) Action(key, nodeID string, node uischema.Node) {
 	m.mu.Lock()
 	p, ok := m.panels[key]
 	if !ok || p.paused {
+		m.mu.Unlock()
+		return
+	}
+	if p.loading {
+		// One call in flight, one latest pending: typing cannot start a
+		// second plugin call while the first is still running.
+		n := node
+		p.pendingChange = &n
 		m.mu.Unlock()
 		return
 	}
@@ -245,7 +294,9 @@ func (m *Model) Action(key, nodeID string, node uischema.Node) {
 	m.mu.Unlock()
 
 	m.run(func() {
-		res, err := m.host.PanelAction(context.Background(), pluginID, req)
+		ctx, cancel := context.WithTimeout(context.Background(), PanelDeadline)
+		defer cancel()
+		res, err := m.host.PanelAction(ctx, pluginID, req)
 		m.post(func() { m.finish(key, gen, res, err) })
 	})
 }
@@ -255,6 +306,8 @@ func (m *Model) Retry(key string) {
 	if p, ok := m.panels[key]; ok {
 		p.paused = false
 		p.failures = 0
+		p.err = ""
+		p.notice = ""
 	}
 	m.mu.Unlock()
 	m.Reload(key)
@@ -271,11 +324,26 @@ func (m *Model) Invalidate(pluginID, panelID string) {
 	if !ok {
 		return
 	}
+	if !inFlight {
+		now := m.now()
+		if now.Sub(p.lastInvalidate) < 100*time.Millisecond {
+			m.mu.Lock()
+			p.pendingInvalidate = true
+			m.mu.Unlock()
+			return
+		}
+	}
 	if inFlight {
-		// The in-flight result is newer than what the plugin just changed, and
-		// the next frame will draw it; the plugin's own update follows.
+		// The in-flight result is newer than what the plugin just changed;
+		// remember one trailing render instead of queueing every call.
+		m.mu.Lock()
+		p.pendingInvalidate = true
+		m.mu.Unlock()
 		return
 	}
+	m.mu.Lock()
+	p.lastInvalidate = m.now()
+	m.mu.Unlock()
 	m.Reload(key)
 }
 
@@ -295,17 +363,34 @@ func (m *Model) SetForm(key, nodeID, value string) {
 
 func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	p, ok := m.panels[key]
 	if !ok || p.generation != gen {
+		m.mu.Unlock()
 		return
 	}
 	p.loading = false
+	trailing := p.pendingInvalidate
+	p.pendingInvalidate = false
+	var pending *uischema.Node
+	if p.pendingChange != nil {
+		n := *p.pendingChange
+		pending = &n
+		p.pendingChange = nil
+	}
 	if err != nil {
 		p.err = err.Error()
+		p.notice = ""
 		p.failures++
 		if p.failures >= MaxFailures {
 			p.paused = true
+			trailing = false
+		}
+		m.mu.Unlock()
+		if trailing && !p.paused {
+			m.Reload(key)
+		}
+		if pending != nil {
+			m.Action(key, pending.ID, *pending)
 		}
 		return
 	}
@@ -314,12 +399,21 @@ func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 	}
 	root, problems := uischema.Validate(res.Root)
 	if len(problems) > 0 {
-		p.err = problems[0]
+		p.notice = problems[0]
+	} else {
+		p.notice = ""
 	}
 	p.Root = root
 	p.loaded = true
 	p.failures = 0
 	p.err = ""
+	m.mu.Unlock()
+	if trailing {
+		m.Reload(key)
+	}
+	if pending != nil {
+		m.Action(key, pending.ID, *pending)
+	}
 }
 
 func (m *Model) formValues(key string) map[string]string {

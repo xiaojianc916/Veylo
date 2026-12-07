@@ -187,6 +187,9 @@ type entry struct {
 	worker       *worker
 	tools        []tool.ID
 	hooks        []hookSpec
+	// dropped counts events evicted from this plugin's mailbox; the next
+	// delivered event reports it as Lagged.
+	dropped int
 	// mtime is the newest modification time of the package, for the watcher.
 	mtime time.Time
 }
@@ -493,6 +496,11 @@ func (h *Host) Uninstall(ctx context.Context, id string) error {
 	if err := h.kv.remove(id); err != nil {
 		return err
 	}
+	// The plugin's private files are part of its installation; leaving them
+	// behind would resurrect stale state if the same ID is installed again.
+	if err := os.RemoveAll(h.pluginDataDir(id)); err != nil {
+		return err
+	}
 	if h.deps.Grants != nil {
 		if err := h.deps.Grants.Revoke(ctx, id); err != nil {
 			return err
@@ -535,8 +543,29 @@ func (h *Host) Reload(id string) error {
 	e.mtime = newestModTime(man.Dir)
 	e.hooks = manifestHooks(man)
 	h.mu.Unlock()
+	// A reloaded package may have changed a tool's schema, effects or timeout;
+	// the old adapter must go so refreshContributions builds the new one.
+	h.unregisterTools(id)
 	h.refreshContributions()
 	return nil
+}
+
+// unregisterTools removes the tool adapters a plugin registered, so a reload
+// replaces them instead of silently keeping the old manifest's behavior.
+func (h *Host) unregisterTools(pluginID string) {
+	prefix := "plugin/" + pluginID + "/"
+	h.mu.Lock()
+	var ids []tool.ID
+	for id := range h.registered {
+		if strings.HasPrefix(string(id), prefix) {
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range ids {
+		h.opts.Tools.Remove(id)
+		delete(h.registered, id)
+	}
+	h.mu.Unlock()
 }
 
 func (h *Host) ReloadAll() {

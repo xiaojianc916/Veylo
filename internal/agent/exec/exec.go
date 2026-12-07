@@ -256,6 +256,18 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 		Payload: mustPayload(core.InteractionResolvedData{ID: interaction.ID, By: resolvedBy, Answer: resp.Data}),
 	})
 
+	if errors.Is(ctx.Err(), context.Canceled) {
+		// Cancelling during approval cancels every undecided call; it is not a
+		// user denial, and recovery treats it differently.
+		for _, p := range asks {
+			if p.status == "" {
+				p.finish(tool.ErrorResult("Cancelled: the turn was cancelled."))
+				p.status = "cancelled"
+				p.denied = true
+			}
+		}
+		return
+	}
 	decisions := map[core.CallID]core.ApprovalDecision{}
 	for _, d := range answer.Decisions {
 		decisions[d.Call] = d
@@ -437,7 +449,7 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	}
 	result := p.result
 	if !result.IsError && p.status == "ok" {
-		result = e.trim(ctx, p.call, result)
+		result = e.trim(ctx, req.Session, p.call, result)
 	}
 	if e.deps.Hooks != nil && p.status != "denied" {
 		res := e.deps.Hooks.Run(ctx, hook.PostToolUse, hook.Input{
@@ -457,6 +469,7 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	}
 	payload := core.ToolFinishedData{
 		Call: p.call.ID, Name: p.call.Name, Status: out.Status, Executed: out.Executed,
+		Display: result.Display,
 	}
 	if out.Status != "denied" {
 		msg := core.Message{ID: string(p.call.ID), Role: core.RoleTool, Parts: result.Content}
@@ -468,7 +481,7 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	return out
 }
 
-func (e *Executor) trim(ctx context.Context, call tool.Call, result tool.Result) tool.Result {
+func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.Call, result tool.Result) tool.Result {
 	text := resultText(result)
 	if len(text) <= e.deps.MaxOutputBytes {
 		return result
@@ -476,6 +489,13 @@ func (e *Executor) trim(ctx context.Context, call tool.Call, result tool.Result)
 	if e.deps.Blobs != nil {
 		ref, err := e.deps.Blobs.Put(ctx, strings.NewReader(text))
 		if err == nil {
+			// Name the session as the owner so a later delete can drop the
+			// reference and GC may reclaim the bytes.
+			if refs, ok := e.deps.Blobs.(interface {
+				Ref(ctx context.Context, hash, owner string) error
+			}); ok {
+				_ = refs.Ref(ctx, ref.Hash, string(session))
+			}
 			ref.Name = call.Name + ".txt"
 			result.Artifacts = append(result.Artifacts, ref)
 			preview := truncateUTF8(text, e.deps.MaxOutputBytes/4)

@@ -49,19 +49,21 @@ func (m *Model) PanelPane(c *ui.Context, pluginID, panel string) ui.Element {
 	snap := m.Snapshot(key)
 	root := ui.Column(c).Fill().Gap(6)
 	root.Children(func() {
-		if snap.Loading {
-			if snap.Title != "" {
-				ui.Text(c, snap.Title)
-			}
+		if snap.Title != "" {
+			ui.Text(c, snap.Title)
+		}
+		// The old tree stays readable while a slow render runs; the bar only
+		// appears after the 300ms threshold, not on every keystroke.
+		if snap.Loading && snap.Slow {
 			ui.Progress(c, 0.5)
-			if snap.Root.Type == "" {
-				return
-			}
 		}
 		if snap.Err != "" {
 			ui.Text(c, snap.Err)
 		}
-		if snap.Paused {
+		if snap.Notice != "" {
+			ui.Text(c, snap.Notice)
+		}
+		if snap.Err != "" || snap.Paused {
 			if retry := comp.Button(c, comp.ButtonProps{
 				Label: locales.PlugRetry(), Icon: icon.Refresh, Size: comp.SizeSM, Variant: comp.Secondary,
 			}); retry.Clicked() {
@@ -84,6 +86,10 @@ func (m *Model) formOf(key string) *Form {
 type panelActions struct {
 	m   *Model
 	key string
+}
+
+func (a panelActions) Change(node uischema.Node) {
+	a.m.Change(a.key, node)
 }
 
 func (a panelActions) Click(node uischema.Node) {

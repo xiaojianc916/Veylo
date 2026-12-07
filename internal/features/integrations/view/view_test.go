@@ -105,8 +105,8 @@ func TestSkillsFilterAndToggle(t *testing.T) {
 func TestMCPPageAndForm(t *testing.T) {
 	m := &view.Model{Servers: []view.MCPServer{
 		{ID: "s1", Name: "github", Command: "npx", Args: []string{"-y", "server"}, Enabled: true,
-			Connected: true, Tools: 3, Env: map[string]string{"TOKEN": "x"}},
-		{ID: "s2", Name: "local", Command: "local-mcp", Enabled: false},
+			Consented: true, Connected: true, Tools: 3, Env: map[string]string{"TOKEN": "x"}},
+		{ID: "s2", Name: "local", Command: "local-mcp", Enabled: false, Consented: true},
 	}}
 	tt := ui.NewTester(m.MCPPage, 1000, 900)
 	for _, want := range []string{"MCP", "github", "已连接 · 3 个工具", "local", "已停用", "环境变量 TOKEN"} {

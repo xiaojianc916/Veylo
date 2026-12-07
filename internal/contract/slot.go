@@ -123,6 +123,10 @@ type SlashCommand struct {
 	Description string
 	// Insert is the text inserted; empty uses "/name ".
 	Insert string
+	// Action, when set, runs instead of inserting text: a command that opens a
+	// page or calls a host action is not something the model should receive as
+	// a message.
+	Action func()
 }
 
 type SlashProvider interface {
@@ -136,4 +140,13 @@ type AttachmentSource interface {
 	Label() string
 	// Pick asks the user, through the source's own UI, for one attachment.
 	Pick(ctx context.Context) (Attachment, error)
+}
+
+// TextOrPath is what inserting an attachment should add to the draft: the file
+// path when there is one, otherwise the literal text.
+func (a Attachment) TextOrPath() string {
+	if a.Path != "" {
+		return a.Path
+	}
+	return a.Text
 }

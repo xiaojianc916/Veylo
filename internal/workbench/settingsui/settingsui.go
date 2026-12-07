@@ -219,7 +219,13 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 			b.commit(def, items)
 		}
 	case setting.KindJSON:
-		text := b.State.draft(def.Key, "")
+		initial := "{}"
+		if value != nil {
+			if raw, err := json.MarshalIndent(value, "", "  "); err == nil {
+				initial = string(raw)
+			}
+		}
+		text := b.State.draft(def.Key, initial)
 		e := comp.TextArea(c, comp.TextAreaProps{Value: text, MinHeight: 120, A11yName: def.Title})
 		if e.Changed() {
 			var v any

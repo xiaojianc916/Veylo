@@ -45,10 +45,60 @@ type ActorDeps struct {
 	Drafts    agentstore.DraftStore
 	Clock     clock.Clock
 	Runner    Runner
+	// Rewinder restores a turn's files. Nil disables rewind.
+	Rewinder Rewinder
+	// PromptSubmit runs UserPromptSubmit hooks before the user message is
+	// written. It returns context to append and a reason to reject the prompt.
+	PromptSubmit func(ctx context.Context, session core.SessionID, turn core.TurnID, text string) (added, deny string)
+	// Logf receives diagnostics the actor cannot return, such as an event from
+	// a newer build. Nil discards them.
+	Logf func(format string, args ...any)
+	// IdleTimeout closes the actor after this long without a subscriber or a
+	// running turn. Zero means ten minutes.
+	IdleTimeout time.Duration
 	// Model is the default model name; Toolset is the frozen tool-set digest.
 	// Both are recorded in turn.started.
 	Model   string
 	Toolset string
+}
+
+// RestorePlan is what a rollback can do for a turn, without changing anything.
+// It is the session's own shape so the actor never imports the change package.
+type RestorePlan struct {
+	Turn core.TurnID
+	// Exact files that can be restored byte for byte.
+	Exact []RestoreFile
+	// Snapshot is the revision a workspace snapshot can restore to.
+	Snapshot string
+	// Degraded means the workspace was too large to snapshot.
+	Degraded bool
+	// Conflicts are files the user changed after the agent wrote them.
+	Conflicts []RestoreConflict
+	// Irreversible lists effects a rollback cannot undo.
+	Irreversible []string
+}
+
+type RestoreFile struct {
+	Path    string
+	Existed bool
+	Hash    string
+}
+
+type RestoreConflict struct {
+	Path        string
+	CurrentHash string
+	PostHash    string
+}
+
+type RestoreResult struct {
+	Restored []string
+	Skipped  []string
+}
+
+// Rewinder is implemented by the composition root over the change tracker.
+type Rewinder interface {
+	PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error)
+	Restore(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error)
 }
 
 // Actor owns one session: its log, projections, subscribers and live state.
@@ -71,6 +121,10 @@ type Actor struct {
 	steers    []string
 	followUps []string
 	pending   map[core.InteractionID]chan core.Response
+
+	// idleTimer closes an unused session so its projection is not kept in
+	// memory forever. Subscribers and running turns cancel it.
+	idleTimer *time.Timer
 
 	wg sync.WaitGroup
 }
@@ -131,6 +185,7 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 	if err := a.recover(ctx, replayed); err != nil {
 		return nil, err
 	}
+	a.armIdle()
 	return a, nil
 }
 
@@ -157,8 +212,19 @@ func (a *Actor) load(ctx context.Context) ([]core.SessionEvent, error) {
 }
 
 // apply adds an event to the in-memory state; during load the caller holds no
-// lock.
+// lock. An event this build does not understand is skipped with a warning, so a
+// newer log never crashes an older build in read-only recovery.
 func (a *Actor) apply(e core.SessionEvent) {
+	if !core.Known(e.Type) {
+		a.logf("session %s: unknown event %q skipped", a.id, e.Type)
+		return
+	}
+	payload, ok := core.Upcast(e.Type, e.V, e.Payload)
+	if !ok {
+		a.logf("session %s: event %q version %d is newer than this build; skipped", a.id, e.Type, e.V)
+		return
+	}
+	e.Payload = payload
 	if e.Seq > a.seq {
 		a.seq = e.Seq
 	}
@@ -169,12 +235,32 @@ func (a *Actor) apply(e core.SessionEvent) {
 	a.proj.reduce(e)
 }
 
+func (a *Actor) logf(format string, args ...any) {
+	if a.deps.Logf != nil {
+		a.deps.Logf(format, args...)
+	}
+}
+
 func (a *Actor) ID() core.SessionID { return a.id }
 
 func (a *Actor) Seq() uint64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.seq
+}
+
+// Recent returns the newest events, for a debug inspector or an audit view.
+// It copies under the actor lock and never blocks a writer.
+func (a *Actor) Recent(limit int) []core.SessionEvent {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := len(a.ring)
+	if limit > 0 && n > limit {
+		n = limit
+	}
+	out := make([]core.SessionEvent, n)
+	copy(out, a.ring[len(a.ring)-n:])
+	return out
 }
 
 // Append writes events as the session's single writer: it assigns sequence
@@ -201,10 +287,13 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	}
 
 	a.mu.Lock()
+	before := a.seq
 	for _, e := range events {
 		a.apply(e)
 	}
-	shouldSnapshot := a.deps.Snapshots != nil && a.seq%500 == 0
+	// A batch may cross several snapshot intervals; compare the interval
+	// number, not an exact multiple, so an append never skips a snapshot.
+	shouldSnapshot := a.deps.Snapshots != nil && before/500 != a.seq/500
 	var data []byte
 	var snapSeq uint64
 	if shouldSnapshot {
@@ -286,6 +375,15 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 		mode = in.Mode
 	}
 	turn := core.NewTurnID()
+	if a.deps.PromptSubmit != nil {
+		added, deny := a.deps.PromptSubmit(ctx, a.id, turn, in.Text)
+		if deny != "" {
+			return errs.Newf(errs.ErrDenied, "prompt rejected by a hook: %s", deny)
+		}
+		if added != "" {
+			in.Text += "\n\n" + added
+		}
+	}
 	msg := core.Message{
 		ID: string(core.NewCallID()), Role: core.RoleUser,
 		Parts:     []core.Part{{Kind: core.PartText, Text: in.Text}},
@@ -333,6 +431,9 @@ func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 		if next != "" {
 			_ = a.startTurn(context.Background(), TurnInput{Text: next})
 		}
+		// With no follow-up and no subscriber, the session becomes eligible for
+		// idle reclamation after the timeout.
+		a.armIdle()
 	}()
 
 	res := TurnResult{Status: "completed"}
@@ -398,6 +499,36 @@ func (a *Actor) SetMode(ctx context.Context, mode string) error {
 	return a.Append(ctx, core.SessionEvent{Type: core.TypeSessionMode, Payload: must(core.ModeSetData{Mode: mode})})
 }
 
+// PlanRestore reports what rolling back turn would change, without touching
+// the workspace. The UI shows exact, best-effort and irreversible work from it
+// before asking the user.
+func (a *Actor) PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error) {
+	if a.deps.Rewinder == nil {
+		return RestorePlan{}, errs.Newf(errs.ErrUnsupported, "session has no change tracker")
+	}
+	return a.deps.Rewinder.PlanRestore(ctx, turn)
+}
+
+// Rewind restores the files a turn changed. Conversation rollback is separate
+// (a fork at the turn's start), because the log is append-only and the original
+// history is never destroyed.
+func (a *Actor) Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error) {
+	if a.deps.Rewinder == nil {
+		return RestoreResult{}, errs.Newf(errs.ErrUnsupported, "session has no change tracker")
+	}
+	res, err := a.deps.Rewinder.Restore(ctx, turn, keep)
+	if err != nil {
+		return res, err
+	}
+	if err := a.Append(ctx, core.SessionEvent{
+		Type: core.TypeChangeRestored, Turn: turn,
+		Payload: must(core.ChangeRestoredData{Turn: turn}),
+	}); err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
 // Respond answers a pending interaction. An answer to an expired question is
 // submitted as a new user message ("补答").
 func (a *Actor) Respond(ctx context.Context, id core.InteractionID, resp core.Response) error {
@@ -411,18 +542,23 @@ func (a *Actor) Respond(ctx context.Context, id core.InteractionID, resp core.Re
 		}
 		return nil
 	}
-	// The interaction expired across a restart: submit the answer as text.
-	if len(resp.Data) > 0 {
-		var text string
-		if json.Unmarshal(resp.Data, &text) == nil && text != "" {
-			return a.Submit(ctx, TurnInput{Text: "About your earlier question: " + text})
-		}
+	// The interaction expired across a restart: submit the answer as text so
+	// the model sees it, starting a new turn.
+	if text := responseText(resp.Data); text != "" {
+		return a.Submit(ctx, TurnInput{Text: "About your earlier question: " + text})
 	}
 	return errs.Newf(errs.ErrNotFound, "interaction %s", id)
 }
 
 // RequestInteraction blocks until the user answers or ctx ends.
 func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (core.Response, error) {
+	if !in.Deadline.IsZero() {
+		// Headless and automation callers set a deadline; when it passes the
+		// interaction expires instead of blocking a turn forever.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, in.Deadline)
+		defer cancel()
+	}
 	ch := make(chan core.Response, 1)
 	a.mu.Lock()
 	a.pending[in.ID] = ch
@@ -477,12 +613,83 @@ func (a *Actor) Close() {
 	}
 	a.closed = true
 	cancel := a.cancel
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
 	a.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
 	a.wake()
 	a.wg.Wait()
+	a.saveSnapshot()
+}
+
+// Closed reports that the actor is idle-closed or explicitly closed. A caller
+// holding a cached actor reopens the session when it sees true.
+func (a *Actor) Closed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.closed
+}
+
+// saveSnapshot persists the projection at the current head. It is the idle
+// boundary: reopening reads the snapshot and only the tail after it.
+func (a *Actor) saveSnapshot() {
+	if a.deps.Snapshots == nil {
+		return
+	}
+	a.mu.Lock()
+	seq := a.seq
+	data := exportProjection(a.proj)
+	a.mu.Unlock()
+	if seq > 0 {
+		_ = a.deps.Snapshots.Save(context.Background(), agentstore.Snapshot{
+			Session: a.id, Seq: seq, ProjVersion: ProjectionVersion, Data: data,
+		})
+	}
+}
+
+// armIdle starts the idle countdown. A running turn or a subscriber cancels it.
+func (a *Actor) armIdle() {
+	timeout := a.deps.IdleTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Minute
+	}
+	a.mu.Lock()
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
+	if !a.running && len(a.subs) == 0 && !a.closed {
+		a.idleTimer = time.AfterFunc(timeout, a.idleClose)
+	}
+	a.mu.Unlock()
+}
+
+func (a *Actor) cancelIdle() {
+	a.mu.Lock()
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
+	a.mu.Unlock()
+}
+
+// idleClose closes an actor nobody is using. It rechecks under the lock so a
+// subscriber that arrived first wins.
+func (a *Actor) idleClose() {
+	a.mu.Lock()
+	if a.running || len(a.subs) > 0 || a.closed {
+		a.mu.Unlock()
+		return
+	}
+	a.closed = true
+	a.idleTimer = nil
+	a.mu.Unlock()
+	a.saveSnapshot()
+	a.wake()
 }
 
 // must encodes a payload, panicking only for types this package controls.
@@ -495,3 +702,33 @@ func must(v any) json.RawMessage {
 }
 
 func (a *Actor) now() time.Time { return a.deps.Clock.Now() }
+
+// responseText extracts a human-readable answer from a response payload. A
+// plain string is the common case; question and plan answers arrive as objects
+// with a text or answer field.
+func responseText(data json.RawMessage) string {
+	if len(data) == 0 {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(data, &text) == nil {
+		return text
+	}
+	var obj struct {
+		Text   string          `json:"text"`
+		Answer string          `json:"answer"`
+		Value  json.RawMessage `json:"value"`
+	}
+	if json.Unmarshal(data, &obj) == nil {
+		if obj.Text != "" {
+			return obj.Text
+		}
+		if obj.Answer != "" {
+			return obj.Answer
+		}
+		if len(obj.Value) > 0 {
+			return string(obj.Value)
+		}
+	}
+	return string(data)
+}

@@ -245,6 +245,12 @@ func (p *Plugin) Validate(o Options) error {
 		add("tools, commands, panels and hooks need main; a manifest-only plugin may declare settings, skills, agents, themes and MCP servers")
 	}
 
+	if slug := lastIDPart(p.ID); slug == "mcp" || builtinToolNames()[slug] {
+		add("plugin id ends with the reserved slug %q", slug)
+	}
+	if len(p.Contributes.Tools) > 0 && !p.hasPerm(api.PermAgentTools) {
+		add("tools need the agent:tools permission")
+	}
 	toolNames := map[string]bool{}
 	for _, tool := range p.Contributes.Tools {
 		if !toolPattern().MatchString(tool.Name) {
@@ -298,6 +304,9 @@ func (p *Plugin) Validate(o Options) error {
 		}
 	}
 
+	if len(p.Contributes.Commands) > 0 && !p.hasPerm(api.PermUICommands) {
+		add("commands need the ui:commands permission")
+	}
 	commandIDs := map[string]bool{}
 	for _, cmd := range p.Contributes.Commands {
 		if !strings.HasPrefix(cmd.ID, p.ID+".") || !settingPattern().MatchString(cmd.ID) {
@@ -312,6 +321,9 @@ func (p *Plugin) Validate(o Options) error {
 		}
 	}
 
+	if len(p.Contributes.Slots) > 0 && !p.hasPerm(api.PermUIPanel) {
+		add("slots need the ui:panel permission")
+	}
 	slotIDs := map[string]bool{}
 	for _, s := range p.Contributes.Slots {
 		if !contains(o.PublicSlots, s.Slot) {
@@ -371,6 +383,9 @@ func (p *Plugin) Validate(o Options) error {
 		}
 	}
 
+	if len(p.Contributes.Hooks) > 0 && !p.hasPerm(api.PermAgentHooks) {
+		add("hooks need the agent:hooks permission")
+	}
 	for _, event := range p.Contributes.Hooks {
 		if !contains(api.HookEvents, event) {
 			add("hook event %q is not a lifecycle point", event)
@@ -529,4 +544,22 @@ func CheckWhen(expr string) error {
 		return fmt.Errorf("unbalanced parentheses")
 	}
 	return nil
+}
+
+// builtinToolNames are the model-facing names of the builtin tools. A plugin
+// slug may not be one of them, because its tools would shadow or be shadowed by
+// a builtin name.
+func builtinToolNames() map[string]bool {
+	return map[string]bool{
+		"read": true, "write": true, "edit": true, "shell": true, "glob": true,
+		"grep": true, "fetch": true, "skill": true, "memory": true, "task": true,
+		"ask": true, "plan": true, "todo": true,
+	}
+}
+
+func lastIDPart(id string) string {
+	if i := strings.LastIndexByte(id, '.'); i >= 0 {
+		return id[i+1:]
+	}
+	return id
 }

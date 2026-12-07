@@ -194,6 +194,31 @@ func (t *ToolSet) Models() []string {
 	return out
 }
 
+// Search matches deferred tools by model name, canonical ID and description.
+func (t *ToolSet) Search(query string, limit int) []DeferredTool {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if limit <= 0 {
+		limit = 12
+	}
+	var out []DeferredTool
+	for _, e := range t.Entries {
+		if !e.Deferred {
+			continue
+		}
+		if q != "" && !strings.Contains(strings.ToLower(e.Model+" "+string(e.Canonical)+" "+e.Spec.Description), q) {
+			continue
+		}
+		out = append(out, DeferredTool{
+			Model: e.Model, Canonical: e.Canonical,
+			Description: e.Spec.Description, Schema: e.Spec.Schema,
+		})
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
+}
+
 func (t *ToolSet) Active() []Entry {
 	var out []Entry
 	for _, e := range t.Entries {

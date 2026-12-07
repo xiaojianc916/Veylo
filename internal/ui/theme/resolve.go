@@ -153,8 +153,10 @@ func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 		// than break the frame.
 		set = &token.Set{Appearance: app, ID: file.ID}
 	}
-	warnings := EnforceContrast(set, contrast == token.High)
+	// The desktop accent is applied before enforcement, so an accent the user
+	// borrowed from the system is checked and repaired like every other color.
 	followAccent(set, in)
+	warnings := EnforceContrast(set, contrast == token.High)
 	applyTextScale(set, in.Prefs.TextScale)
 	applyReduceMotion(set, in.Prefs.ReduceMotion)
 	applyReduceTransparency(set, in.Prefs.ReduceTransparency)
@@ -215,7 +217,7 @@ func applyTextScale(s *token.Set, scale float32) {
 	}
 	styles := []*token.TextStyle{
 		&s.Text.Caption, &s.Text.Label, &s.Text.Body, &s.Text.BodyStrong,
-		&s.Text.Prose, &s.Text.Title, &s.Text.Heading, &s.Text.Code, &s.Text.CodeInline,
+		&s.Text.Prose, &s.Text.Title, &s.Text.PageTitle, &s.Text.Heading, &s.Text.Code, &s.Text.CodeInline,
 	}
 	for _, st := range styles {
 		st.Size = roundHalf(st.Size * scale)

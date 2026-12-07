@@ -38,11 +38,13 @@ func newMCPTool(m *Manager, s *server, def ToolDef) (*mcpTool, error) {
 	}
 	effects := tool.EffectNetwork | tool.EffectExternal
 	if s.cfg.Trusted {
+		// A trusted server's hints map onto effects; an untrusted server's
+		// hints are only a suggestion and stay at the conservative default.
 		if def.Annotations.ReadOnlyHint {
-			effects = tool.EffectRead | tool.EffectNetwork
+			effects = tool.EffectRead
 		}
 		if def.Annotations.DestructiveHint {
-			effects |= tool.EffectDestructive
+			effects = tool.EffectDestructive
 		}
 	}
 	return &mcpTool{
@@ -63,13 +65,23 @@ func (t *mcpTool) Spec() tool.Spec { return t.spec }
 // Plan declares the call: the server is the target, and the effects come from
 // the server's annotations when it is trusted.
 func (t *mcpTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage) (tool.Plan, error) {
-	return tool.Plan{
+	plan := tool.Plan{
 		Effects: t.effects,
 		Targets: []tool.Target{{
 			Kind: tool.TargetResource, Value: t.server.cfg.Name + "/" + t.def.Name,
 		}},
-		Access: []tool.Access{{Key: "mcp:" + t.server.cfg.Name + "/" + t.def.Name, Mode: tool.AccessRead}},
-	}, nil
+		// Calls to one server run in turn: MCP servers commonly keep one
+		// connection and one workspace, so parallel calls can interleave.
+		Access: []tool.Access{{
+			Key: "mcp:" + t.server.cfg.Name, Mode: tool.AccessWrite, Exclusive: true,
+		}},
+	}
+	// A local stdio server changes local state the shadow snapshot covers; a
+	// remote server is outside the workspace and cannot be rolled back.
+	if t.server.cfg.Command != "" {
+		plan.Tracking = tool.Tracking{Level: tool.TrackingSnapshot}
+	}
+	return plan, nil
 }
 
 // Run calls the server. A server-reported error is a normal tool error; only a

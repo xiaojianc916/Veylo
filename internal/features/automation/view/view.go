@@ -4,6 +4,7 @@ package view
 
 import (
 	"fmt"
+	"github.com/egoist/mygo/i18n"
 	"strings"
 	"time"
 
@@ -264,10 +265,10 @@ func modeLabel(mode string) string {
 func runTimes(job Job) string {
 	parts := []string{}
 	if !job.LastRunAt.IsZero() {
-		parts = append(parts, locales.AutoLastRun(job.LastRunAt.Format("01-02 15:04")))
+		parts = append(parts, locales.AutoLastRun(formatTime(job.LastRunAt)))
 	}
 	if job.Enabled && !job.NextRunAt.IsZero() {
-		parts = append(parts, locales.AutoNextRun(job.NextRunAt.Format("01-02 15:04")))
+		parts = append(parts, locales.AutoNextRun(formatTime(job.NextRunAt)))
 	}
 	if job.RunCount > 0 {
 		parts = append(parts, locales.AutoRunCount(fmt.Sprint(job.RunCount)))
@@ -276,4 +277,10 @@ func runTimes(job Job) string {
 		return locales.AutoNeverRun()
 	}
 	return strings.Join(parts, " · ")
+}
+
+// formatTime writes a schedule's time in the locale's own date and time
+// pattern, as CLDR defines it.
+func formatTime(t time.Time) string {
+	return i18n.FormatDate(i18n.Locale(), t, i18n.DateOptions{Date: i18n.ShortStyle, Time: i18n.ShortStyle})
 }

@@ -67,21 +67,40 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	}
 
 	cfg := agent.Config{
-		Provider:   provider,
-		Model:      info,
-		System:     subagentSystem(def),
-		Bounds:     policy.Boundaries{WorkspaceRoot: spec.Workspace, Authorized: []string{filepath.Join(s.a.paths.Dir, "memory")}},
+		Provider: provider,
+		Model:    info,
+		System:   subagentSystem(def),
+		Bounds: policy.Boundaries{
+			WorkspaceRoot: spec.Workspace,
+			Protected:     protectedPaths(spec.Workspace),
+			Authorized:    []string{filepath.Join(s.a.paths.Dir, "memory")},
+		},
 		MaxSteps:   maxSteps,
 		AllowTools: toolIDs(s.a.chatTools, def.Tools),
 		DenyTools:  append(toolIDs(s.a.chatTools, def.Disallowed), "builtin/agent/task"),
 	}
+	scope := s.a.scopeForRoot(spec.Workspace)
+	parentHeadless := false
+	if parent, err := s.a.conv.Thread(ctx, contract.ThreadID(spec.Parent)); err == nil {
+		parentHeadless = parent.Headless
+	}
+	changes, rewinder := s.a.changeTrackerDeps(spec.Workspace)
 	deps := agent.Deps{
 		Log:       conversation.NewEventLog(s.a.convDB.DB),
 		Snapshots: conversation.NewSnapshots(s.a.convDB.DB),
 		Drafts:    conversation.NewDrafts(s.a.convDB.DB),
+		Blobs:     agentBlobs{s.a.blobs},
+		Changes:   changes,
+		Rewinder:  rewinder,
+		Shell:     procShell{},
+		// A child's rules are its parent's session rules plus the user and
+		// workspace configuration, never the parent's tool permissions.
+		Rules:     sessionRules{a: s.a, parentSession: string(spec.Parent)},
+		Hooks:     s.a.hooksFor(scope, parentHeadless),
 		Tools:     s.a.chatTools,
 		Interact:  s.interact,
 		Summarize: s.a.summarizeHistory,
+		Logf:      s.a.logger.Warn,
 		MemoryDir: filepath.Join(s.a.paths.Dir, "memory"),
 	}
 	if s.a.integrations != nil {

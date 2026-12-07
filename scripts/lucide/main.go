@@ -105,6 +105,9 @@ var entries = []entry{
 	{"star-filled", "star", true},
 	{"log-in", "log-in", false},
 	{"calendar-check", "calendar-check", false},
+	{"paperclip", "paperclip", false},
+	{"slash", "slash", false},
+	{"at-sign", "at-sign", false},
 }
 
 func main() {

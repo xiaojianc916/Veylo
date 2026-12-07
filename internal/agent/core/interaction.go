@@ -31,6 +31,7 @@ type Interaction struct {
 	Payload json.RawMessage
 	// Deadline is optional; headless strategies use it to fail fast.
 	Deadline time.Time
+	Expired  bool
 }
 
 // ApprovalItem is one call inside a batched approval.

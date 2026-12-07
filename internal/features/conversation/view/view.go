@@ -128,6 +128,11 @@ type Model struct {
 	// current model cannot express.
 	Notice string
 	Empty  string
+	// Interrupted marks a turn the previous process left unfinished. The
+	// banner offers Continue, which starts a new turn that asks the model to
+	// check the workspace first.
+	Interrupted bool
+	OnContinue  func()
 
 	OnSend    func(text string)
 	OnStop    func()
@@ -135,6 +140,19 @@ type Model struct {
 	OnLink    func(url string)
 	// Drafts keeps typed elicitation answers across frames.
 	Drafts *InteractionDrafts
+	// Slot renders contributions of a slot owned by this view: header actions,
+	// message actions and per-tool renderers. Nil hides the region.
+	Slot func(c *ui.Context, id contract.SlotID, values map[string]string) []ui.Element
+	// Toolbar renders the composer toolbar contributions (the model picker and
+	// whatever else a module adds). Nil falls back to the built-in picker.
+	Toolbar func(c *ui.Context) []ui.Element
+	// Slash returns slash-command suggestions for a prefix, and Mentions the @
+	// candidates for a query. Both are fed by data-slot providers the app
+	// aggregates off the UI thread.
+	Slash    func(prefix string) []contract.SlashCommand
+	Mentions func(query string) []contract.Mention
+	// OnAttachment opens the attachment menu; it returns what to insert.
+	OnAttachment func() (contract.Attachment, bool)
 }
 
 // Home renders the new-chat page: the composer, its project shelf and any
@@ -166,6 +184,22 @@ func (m *Model) Conversation(c *ui.Context) {
 	ui.Box(c).Fill().Children(func() {
 		ui.Column(c).Fill().Children(func() {
 			m.header(c)
+			if m.Interrupted && !m.Busy {
+				m.strip(c, func() {
+					pattern.Banner(c, pattern.BannerProps{
+						Title: locales.ConvInterruptedTitle(), Text: locales.ConvInterruptedBody(),
+						Tone: comp.RoleWarning,
+						Action: func() {
+							btn := comp.Button(c, comp.ButtonProps{
+								Label: locales.ConvContinue(), Variant: comp.Primary, Size: comp.SizeSM,
+							})
+							if btn.Clicked() && m.OnContinue != nil {
+								m.OnContinue()
+							}
+						},
+					})
+				})
+			}
 			if m.Notice != "" {
 				m.strip(c, func() {
 					pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
@@ -249,6 +283,11 @@ func (m *Model) header(c *ui.Context) {
 			})
 			if stop.Clicked() && m.OnStop != nil {
 				m.OnStop()
+			}
+		}
+		if m.Slot != nil {
+			for _, action := range m.Slot(c, contract.SlotThreadHeaderAction, nil) {
+				_ = action
 			}
 		}
 		if m.OnToggleDock != nil {
@@ -346,27 +385,200 @@ func (m *Model) composer(c *ui.Context, large bool) {
 }
 
 func (m *Model) composerCard(c *ui.Context, large bool) {
-	comp.PromptInput(c, comp.PromptInputProps{
-		Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
-		A11yName: locales.ConvComposerLabel(), MinHeight: 65,
-		Toolbar: func() {
-			if m.OnAdd != nil {
-				comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
-					Icon: icon.Plus, A11yName: locales.ConvAddAttachment(), OnClick: m.OnAdd,
+	t := theme.T(c)
+	ui.Column(c).FillWidth().Gap(t.Space.Px8).Children(func() {
+		m.suggestions(c)
+		comp.PromptInput(c, comp.PromptInputProps{
+			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
+			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
+			Toolbar: func() {
+				if m.OnAdd != nil {
+					comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
+						Icon: icon.Plus, A11yName: locales.ConvAddAttachment(), OnClick: m.OnAdd,
+					})
+				}
+				if m.OnAttachment != nil {
+					attach := comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
+						Icon: icon.Paperclip, A11yName: locales.ConvAddAttachment(),
+						OnClick: func() {
+							if a, ok := m.OnAttachment(); ok {
+								m.insert(a.TextOrPath())
+							}
+						},
+					})
+					_ = attach
+				}
+				m.modePicker(c)
+				ui.Spacer(c)
+				if m.Toolbar != nil {
+					if items := m.Toolbar(c); len(items) > 0 {
+						for _, el := range items {
+							_ = el
+						}
+					} else {
+						m.modelPicker(c)
+					}
+				} else {
+					m.modelPicker(c)
+				}
+				// The home composer needs a project before it can send; an open
+				// thread already has one.
+				disabled := trimSpace(*m.Draft) == "" || (large && m.Workspace == "")
+				comp.PromptSend(c, comp.PromptSendProps{
+					Disabled: disabled, A11yName: locales.ConvSend(),
+					OnClick: func() { m.send(c) },
 				})
-			}
-			m.modePicker(c)
-			ui.Spacer(c)
-			m.modelPicker(c)
-			// The home composer needs a project before it can send; an open
-			// thread already has one.
-			disabled := trimSpace(*m.Draft) == "" || (large && m.Workspace == "")
-			comp.PromptSend(c, comp.PromptSendProps{
-				Disabled: disabled, A11yName: locales.ConvSend(),
-				OnClick: func() { m.send(c) },
-			})
-		},
+			},
+		})
 	})
+}
+
+// suggestions renders slash-command or @-mention candidates above the input.
+// Both are data slots: the list is what providers returned, and the owner (this
+// view) owns the popup's appearance and keyboard-free click selection.
+func (m *Model) suggestions(c *ui.Context) {
+	if m.Draft == nil {
+		return
+	}
+	draft := *m.Draft
+	if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
+		items := m.Slash(prefix)
+		if len(items) > 8 {
+			items = items[:8]
+		}
+		if len(items) == 0 {
+			return
+		}
+		m.suggestionPanel(c, len(items), func(i int) (icon.Name, string, string, func()) {
+			item := items[i]
+			insert := item.Insert
+			if insert == "" {
+				insert = "/" + item.Name + " "
+			}
+			action := item.Action
+			return icon.Slash, "/" + item.Name, item.Description, func() {
+				if action != nil {
+					m.replaceDraft("")
+					action()
+					return
+				}
+				m.replaceDraft(insert)
+			}
+		})
+		return
+	}
+	if query, ok := mentionQuery(draft); ok && m.Mentions != nil {
+		items := m.Mentions(query)
+		if len(items) > 8 {
+			items = items[:8]
+		}
+		if len(items) == 0 {
+			return
+		}
+		m.suggestionPanel(c, len(items), func(i int) (icon.Name, string, string, func()) {
+			item := items[i]
+			name := icon.File
+			if item.Icon != "" {
+				name = icon.Name(item.Icon)
+			}
+			insert := item.Detail
+			if insert == "" {
+				insert = item.Label
+			}
+			return name, item.Label, insert, func() { m.replaceMention(insert) }
+		})
+	}
+}
+
+// suggestionPanel draws the candidate list in a card. Each row is a full-width
+// button so the click target is the row, not just the label.
+func (m *Model) suggestionPanel(c *ui.Context, n int, row func(int) (icon.Name, string, string, func())) {
+	t := theme.T(c)
+	box := ui.Column(c).FillWidth().Padding(t.Space.Px4).Gap(t.Space.Px2).
+		Radius(t.Radius.Card).Border(t.Border.Default, t.Color.Border.Subtle).
+		Background(t.Color.Bg.Overlay).Shadow(t.Elevation.Overlay.X, t.Elevation.Overlay.Y, t.Elevation.Overlay.Blur, t.Elevation.Overlay.Spread, t.Elevation.Overlay.Color)
+	box.Children(func() {
+		for i := 0; i < n; i++ {
+			iconName, label, detail, action := row(i)
+			item := ui.ButtonBase(c).FillWidth().Height(32).Radius(t.Space.Px6).
+				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(label)
+			if item.Hovered() {
+				item.Background(t.Color.State.Hover)
+			}
+			item.Children(func() {
+				comp.Icon(c, comp.IconProps{Name: iconName, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+				comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default})
+				if detail != "" {
+					comp.Text(c, comp.TextProps{Text: detail, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Grow(1)
+				}
+			})
+			item.OnClick(action)
+		}
+	})
+}
+
+// slashPrefix returns the text after "/" while the draft is a single command
+// word.
+func slashPrefix(draft string) (string, bool) {
+	if !strings.HasPrefix(draft, "/") {
+		return "", false
+	}
+	word := draft[1:]
+	if strings.ContainsAny(word, " \n\t") {
+		return "", false
+	}
+	return word, true
+}
+
+// mentionQuery returns what follows the last @ that starts a word.
+func mentionQuery(draft string) (string, bool) {
+	i := strings.LastIndexByte(draft, '@')
+	if i < 0 {
+		return "", false
+	}
+	if i > 0 {
+		prev := draft[i-1]
+		if prev != ' ' && prev != '\n' && prev != '\t' {
+			return "", false
+		}
+	}
+	word := draft[i+1:]
+	if strings.ContainsAny(word, " \n\t") {
+		return "", false
+	}
+	return word, true
+}
+
+func (m *Model) replaceDraft(text string) {
+	if m.Draft != nil {
+		*m.Draft = text
+	}
+}
+
+// replaceMention swaps the @word being typed for the chosen reference, keeping
+// the text before it.
+func (m *Model) replaceMention(text string) {
+	if m.Draft == nil {
+		return
+	}
+	draft := *m.Draft
+	i := strings.LastIndexByte(draft, '@')
+	if i < 0 {
+		*m.Draft = draft + "@" + text
+		return
+	}
+	*m.Draft = draft[:i] + "@" + text + " "
+}
+
+func (m *Model) insert(text string) {
+	if m.Draft == nil || text == "" {
+		return
+	}
+	draft := *m.Draft
+	if draft != "" && !strings.HasSuffix(draft, " ") {
+		draft += " "
+	}
+	*m.Draft = draft + text
 }
 
 type modeOption struct {
@@ -827,6 +1039,11 @@ type block struct {
 	gap        float32
 	toolCall   *core.ToolCall
 	toolResult *core.ToolResult
+	// code marks a fenced code block split out of a message, with its language
+	// and line count: a long one folds at 40 lines.
+	code      bool
+	codeLang  string
+	codeLines int
 }
 
 // toolSummary is the one-line description ZCode shows for a tool call: the
@@ -846,6 +1063,91 @@ type toolSummary struct {
 // gap-1, while text and user rows are flow items with gap-5. The flat list has
 // one gap, so each row records the gap it wants above it; blockRow turns the
 // difference into top padding.
+// mdBlock is one top-level Markdown structure: a paragraph group or a fenced
+// code block. Splitting at this level keeps a long answer from becoming one
+// enormous list row, which is what makes ui.List's virtualisation effective.
+type mdBlock struct {
+	text  string
+	code  bool
+	lang  string
+	lines int
+}
+
+// splitMarkdownBlocks separates fenced code from prose and splits prose at
+// blank lines. It is deliberately shallow: it never tries to parse inline
+// Markdown, so mygo's parser still does the rendering.
+func splitMarkdownBlocks(src string) []mdBlock {
+	lines := strings.Split(src, "\n")
+	var out []mdBlock
+	var prose []string
+	flush := func() {
+		text := strings.TrimSpace(strings.Join(prose, "\n"))
+		if text != "" {
+			out = append(out, mdBlock{text: text})
+		}
+		prose = nil
+	}
+	for i := 0; i < len(lines); {
+		trimmed := strings.TrimSpace(lines[i])
+		if fence, lang, ok := fenceStart(trimmed); ok {
+			flush()
+			start := i
+			i++
+			for i < len(lines) {
+				if strings.HasPrefix(strings.TrimSpace(lines[i]), fence) {
+					i++
+					break
+				}
+				i++
+			}
+			block := strings.Join(lines[start:i], "\n")
+			out = append(out, mdBlock{
+				text: block, code: true, lang: lang, lines: i - start - 2,
+			})
+			continue
+		}
+		if trimmed == "" {
+			flush()
+			i++
+			continue
+		}
+		prose = append(prose, lines[i])
+		i++
+	}
+	flush()
+	if len(out) == 0 {
+		return []mdBlock{{text: src}}
+	}
+	return out
+}
+
+// fenceStart reports the fence marker and language of a code fence's opening
+// line.
+func fenceStart(line string) (fence, lang string, ok bool) {
+	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
+		return "", "", false
+	}
+	fence = line[:3]
+	lang = strings.TrimSpace(line[3:])
+	if f := strings.Fields(lang); len(f) > 0 {
+		lang = f[0]
+	}
+	return fence, lang, true
+}
+
+// codeBody strips the fences so pattern.CodeBlock can draw the lines itself.
+func codeBody(block string) string {
+	lines := strings.Split(block, "\n")
+	if len(lines) >= 2 {
+		lines = lines[1:]
+	}
+	if len(lines) > 0 && (strings.HasPrefix(strings.TrimSpace(lines[len(lines)-1]), "```") ||
+		strings.HasPrefix(strings.TrimSpace(lines[len(lines)-1]), "~~~")) {
+		lines = lines[:len(lines)-1]
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (m *Model) blocks() []block {
 	var out []block
 	prevWork := false
@@ -876,8 +1178,16 @@ func (m *Model) blocks() []block {
 					continue
 				}
 				streaming := m.Busy && mi == len(msgs)-1 && pi == lastTextPart(msg)
-				add(block{kind: "text", key: key, msg: msg, text: part.Text, streaming: streaming, first: first})
-				first = false
+				pieces := splitMarkdownBlocks(part.Text)
+				for si, piece := range pieces {
+					b := block{
+						kind: "text", key: key + "#" + itoa(si), msg: msg, text: piece.text,
+						streaming: streaming && si == len(pieces)-1, first: first,
+						code: piece.code, codeLang: piece.lang, codeLines: piece.lines,
+					}
+					add(b)
+					first = false
+				}
 			case core.PartReasoning:
 				if part.Text == "" {
 					continue
@@ -964,6 +1274,27 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 	return nil
 }
 
+// messageActions renders the conv.message.action contributions for one
+// message. Extra values carry the message identity; the When expressions only
+// see declared context keys.
+func (m *Model) messageActions(c *ui.Context, msg core.Message) {
+	if m.Slot == nil {
+		return
+	}
+	t := theme.T(c)
+	actions := m.Slot(c, contract.SlotMessageAction, map[string]string{
+		"message.id": msg.ID, "message.role": string(msg.Role),
+	})
+	if len(actions) == 0 {
+		return
+	}
+	ui.Row(c).Gap(t.Space.Px2).Children(func() {
+		for _, action := range actions {
+			_ = action
+		}
+	})
+}
+
 // blockRow lays a row across the whole scroll viewport and centers its
 // content on the reading column. Keeping the row full width is what makes a
 // wheel over either gutter scroll the transcript.
@@ -1001,13 +1332,23 @@ func (m *Model) blockBody(c *ui.Context, b block) {
 					comp.Text(c, comp.TextProps{
 						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
 					})
+					m.messageActions(c, b.msg)
 				})
 			})
+			return
+		}
+		if b.code && b.codeLines > 40 {
+			pattern.CodeBlock(c, pattern.CodeBlockProps{
+				Code: codeBody(b.text), Language: b.codeLang,
+				CollapseAfter: 40, Expanded: m.fold(b.key),
+			})
+			m.messageActions(c, b.msg)
 			return
 		}
 		pattern.MarkdownView(c, pattern.MarkdownProps{
 			Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
 		})
+		m.messageActions(c, b.msg)
 	case "busy":
 		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
 			comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconMD})
@@ -1082,6 +1423,11 @@ func (m *Model) toolRow(c *ui.Context, b block) {
 }
 
 func (m *Model) toolStatus(b block) string {
+	if b.toolCall != nil {
+		if status := m.Projection.ToolStatus[b.toolCall.ID]; status == "interrupted" {
+			return locales.ConvToolInterrupted()
+		}
+	}
 	switch {
 	case b.toolResult == nil && m.Busy:
 		return locales.ConvToolRunning()
@@ -1102,9 +1448,26 @@ func (m *Model) toolStatusColor(c *ui.Context, b block) ui.Color {
 	return t.Color.Fg.Subtle
 }
 
-// toolDetail is the folded body: the tool's output, or why there is none.
+// toolDetail is the folded body: a registered renderer for this tool or display
+// kind when one exists, otherwise the tool's output.
 func (m *Model) toolDetail(c *ui.Context, b block) {
 	t := theme.T(c)
+	if m.Slot != nil && b.toolCall != nil {
+		values := map[string]string{
+			"tool.name": b.toolCall.Name, "tool.call": string(b.toolCall.ID),
+			"tool.display": "",
+		}
+		if b.toolResult != nil {
+			values["tool.display"] = displayKind(b.toolResult.Display)
+			values["tool.display_json"] = string(b.toolResult.Display)
+		}
+		if rendered := m.Slot(c, contract.SlotToolRenderer, values); len(rendered) > 0 {
+			for _, el := range rendered {
+				_ = el
+			}
+			return
+		}
+	}
 	box := ui.Column(c).FillWidth().Padding(t.Space.Px12).Gap(t.Space.Px8).
 		Radius(t.Radius.Card).Border(t.Border.Default, t.Color.Border.Default).
 		Background(t.Color.Bg.Surface)
@@ -1119,11 +1482,29 @@ func (m *Model) toolDetail(c *ui.Context, b block) {
 			if b.toolResult.IsError {
 				color = t.Color.Danger.Fg
 			}
+			text := resultText(b.toolResult)
+			lines := strings.Split(text, "\n")
+			expanded := m.fold(b.key + ":full")
+			hidden := 0
+			// Ten lines over the plan's twenty: a large output is an artifact by
+			// then, and the tail is what a failure usually needs.
+			if !*expanded && len(lines) > 20 {
+				hidden = len(lines) - 20
+				text = strings.Join(lines[hidden:], "\n")
+			}
 			ui.Scroll(c).MaxHeight(FoldHeight).Children(func() {
 				comp.Text(c, comp.TextProps{
-					Text: resultText(b.toolResult), Style: t.Text.Code, Color: color, Selectable: true,
+					Text: text, Style: t.Text.Code, Color: color, Selectable: true,
 				})
 			})
+			if hidden > 0 {
+				more := comp.Button(c, comp.ButtonProps{
+					Label: locales.ConvShowAllLines(itoa(len(lines))), Variant: comp.Ghost, Size: comp.SizeSM,
+				})
+				if more.Clicked() {
+					*expanded = true
+				}
+			}
 		}
 	})
 }
@@ -1226,6 +1607,11 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 			}
 			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
 		})
+		if in.Expired {
+			comp.Text(c, comp.TextProps{
+				Text: locales.ConvInteractionExpired(), Style: t.Text.Caption, Color: t.Color.Warning.Fg,
+			})
+		}
 		switch in.Kind {
 		case core.InteractionQuestion:
 			var req core.QuestionRequest
@@ -1287,29 +1673,54 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 				}
 			})
 		}
-		ui.Row(c).Gap(t.Space.Px6).Children(func() {
+		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
 			deny := comp.Button(c, comp.ButtonProps{Label: locales.ConvRejectAll(), Variant: comp.Secondary, Size: comp.SizeSM})
 			if deny.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, false))
+				onRespond(in.ID, approvalResponse(req, false, false, false))
+			}
+			stop := comp.Button(c, comp.ButtonProps{Label: locales.ConvDenyStop(), Variant: comp.Ghost, Size: comp.SizeSM})
+			if stop.Clicked() && onRespond != nil {
+				onRespond(in.ID, approvalResponse(req, false, false, true))
+			}
+			always := comp.Button(c, comp.ButtonProps{Label: locales.ConvAlwaysAllow(), Variant: comp.Secondary, Size: comp.SizeSM})
+			if always.Clicked() && onRespond != nil {
+				onRespond(in.ID, approvalResponse(req, true, true, false))
 			}
 			allow := comp.Button(c, comp.ButtonProps{Label: locales.ConvAllowAll(), Variant: comp.Primary, Size: comp.SizeSM})
 			if allow.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, true))
+				onRespond(in.ID, approvalResponse(req, true, false, false))
 			}
 		})
 	})
 }
 
-func approvalResponse(req core.ApprovalRequest, allow bool) core.Response {
-	resp := core.ApprovalResponse{}
+func approvalResponse(req core.ApprovalRequest, allow, remember, stop bool) core.Response {
+	resp := core.ApprovalResponse{StopAfter: stop}
 	for _, item := range req.Items {
-		resp.Decisions = append(resp.Decisions, core.ApprovalDecision{Call: item.Call, Allow: allow})
+		resp.Decisions = append(resp.Decisions, core.ApprovalDecision{
+			Call: item.Call, Allow: allow, Remember: remember,
+		})
 	}
 	raw, err := json.Marshal(resp)
 	if err != nil {
 		return core.Response{Answered: false}
 	}
 	return core.Response{Answered: true, Data: raw}
+}
+
+// displayKind reads the root kind of a uischema document without importing the
+// SDK into the view: the renderer slot keys on it.
+func displayKind(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var doc struct {
+		Kind string `json:"kind"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return ""
+	}
+	return doc.Kind
 }
 
 func resultText(r *core.ToolResult) string {

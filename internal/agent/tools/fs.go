@@ -5,6 +5,8 @@ package tools
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -28,6 +30,7 @@ func Builtins() []tool.Tool {
 	return []tool.Tool{
 		readTool{}, writeTool{}, editTool{}, shellTool{}, globTool{}, grepTool{},
 		fetchTool{}, skillTool{}, memoryTool{}, taskTool{}, askTool{}, planTool{}, todoTool{},
+		toolSearchTool{},
 	}
 }
 
@@ -254,11 +257,6 @@ func (editTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 }
 
 func hashBytes(data []byte) string {
-	// FNV is enough for read-state identity; the change tracker uses sha256.
-	var h uint64 = 1469598103934665603
-	for _, b := range data {
-		h ^= uint64(b)
-		h *= 1099511628211
-	}
-	return fmt.Sprintf("%x", h)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }

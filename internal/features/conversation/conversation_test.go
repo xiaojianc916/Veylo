@@ -109,9 +109,19 @@ func (f *fakeSession) Snapshot() session.Projection { return session.Projection{
 func (f *fakeSession) Subscribe(session.SubOptions) *session.Subscription {
 	return nil
 }
-func (f *fakeSession) Seq() uint64   { return 0 }
-func (f *fakeSession) Cancel(string) {}
-func (f *fakeSession) Close()        { f.closed = true }
+func (f *fakeSession) Seq() uint64                    { return 0 }
+func (f *fakeSession) Cancel(string)                  {}
+func (f *fakeSession) Close()                         { f.closed = true }
+func (f *fakeSession) Recent(int) []core.SessionEvent { return nil }
+func (f *fakeSession) Respond(_ context.Context, _ core.InteractionID, _ core.Response) error {
+	return nil
+}
+func (f *fakeSession) Rewind(_ context.Context, _ core.TurnID, _ map[string]bool) (session.RestoreResult, error) {
+	return session.RestoreResult{}, nil
+}
+func (f *fakeSession) PlanRestore(_ context.Context, _ core.TurnID) (session.RestorePlan, error) {
+	return session.RestorePlan{}, nil
+}
 
 func TestModuleStartsThreadAndSubmits(t *testing.T) {
 	h := openDB(t)

@@ -96,7 +96,7 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer resp.Body.Close()
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
-		return nil, errorFromBody(resp.StatusCode, data)
+		return nil, errorFromBody(resp.StatusCode, resp.Header.Get("Retry-After"), data)
 	}
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body)}, nil
 }
@@ -104,7 +104,7 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 // errorFromBody turns a chat-completions error body into an APIError, preferring
 // the nested error.message; otherwise the stored failure reason would be the
 // whole JSON document, which the conversation then shows to the user.
-func errorFromBody(status int, body []byte) *llm.APIError {
+func errorFromBody(status int, retryAfter string, body []byte) *llm.APIError {
 	message := strings.TrimSpace(string(body))
 	code := ""
 	var shaped struct {
@@ -119,7 +119,8 @@ func errorFromBody(status int, body []byte) *llm.APIError {
 	}
 	return &llm.APIError{
 		Status: status, Code: code, Message: message,
-		Retryable: status == 429 || status >= 500,
+		Retryable:  status == 429 || status >= 500,
+		RetryDelay: llm.ParseRetryAfter(retryAfter, time.Now()),
 	}
 }
 

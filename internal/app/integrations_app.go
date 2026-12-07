@@ -42,6 +42,7 @@ func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
 	m.OnMCPEdit = a.editMCPForm
 	m.OnMCPToggle = a.toggleMCP
 	m.OnMCPDelete = a.deleteMCP
+	m.OnMCPConsent = a.consentMCP
 	m.OnMCPSave = a.saveMCP
 	m.OnMCPCancel = func() { m.MCPFormOpen = false }
 	m.OnRefresh = func() { a.refreshIntegrations(section) }
@@ -207,6 +208,21 @@ func (a *App) editMCPForm(id string) {
 	}
 }
 
+func (a *App) consentMCP(id string) {
+	go func() {
+		err := a.integrations.SetMCPConsent(context.Background(), id, true)
+		a.uiPost(func() {
+			if err != nil {
+				a.intView.Error = a.integError(err)
+				a.invalidate()
+				return
+			}
+			a.reloadIntegrations("mcp")
+			a.invalidate()
+		})
+	}()
+}
+
 func (a *App) toggleMCP(id string, enabled bool) {
 	go func() {
 		err := a.integrations.SetMCPEnabled(context.Background(), id, enabled)
@@ -244,7 +260,8 @@ func (a *App) saveMCP(form integrationsview.MCPForm) {
 	}
 	server := integrations.MCPServer{
 		ID: form.ID, Name: strings.TrimSpace(form.Name), Command: strings.TrimSpace(form.Command),
-		Args: splitLines(form.Args), Env: env, Enabled: form.Enabled,
+		URL: strings.TrimSpace(form.URL), Args: splitLines(form.Args), Env: env,
+		Trusted: form.Trusted, Consented: form.ID != "", Enabled: form.Enabled,
 	}
 	go func() {
 		_, err := a.integrations.SaveMCPServer(context.Background(), server)
@@ -324,8 +341,9 @@ func convertServers(list []integrations.MCPServer, statuses map[string]integrati
 	for _, server := range list {
 		status := statuses[server.Name]
 		out = append(out, integrationsview.MCPServer{
-			ID: server.ID, Name: server.Name, Command: server.Command, Args: server.Args,
-			Env: server.Env, Enabled: server.Enabled, Connected: status.Connected,
+			ID: server.ID, Name: server.Name, Command: server.Command, URL: server.URL,
+			Args: server.Args, Env: server.Env, Trusted: server.Trusted,
+			Consented: server.Consented, Enabled: server.Enabled, Connected: status.Connected,
 			Tools: status.Tools, StatusError: status.Error, UpdatedAt: status.UpdatedAt,
 		})
 	}

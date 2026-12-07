@@ -95,6 +95,9 @@ type Node struct {
 	// Action makes a button, a list row or a link invoke the plugin. A button
 	// without an action is disabled.
 	Action *Action `json:"action,omitempty"`
+	// OnChange calls the plugin when an input, textarea, select or checkbox
+	// changes. Without it, typing only updates the host-held form value.
+	OnChange bool `json:"on_change,omitempty"`
 }
 
 // Option is one choice of a select.

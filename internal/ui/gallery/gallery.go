@@ -29,26 +29,28 @@ func (g *Gallery) View(c *ui.Context) ui.Element {
 	root.Children(func() {
 		for _, app := range []token.Appearance{token.Light, token.Dark} {
 			for _, scale := range []float32{1, 1.5} {
-				p := prefs
-				p.TextScale = scale
-				in := theme.Inputs{
-					Prefs:        p,
-					Mode:         theme.ModeLight,
-					LightID:      theme.DefaultThemeID,
-					DarkID:       theme.DefaultThemeID,
-					HighContrast: theme.HCOff,
-					RegistryRev:  g.Resolver.Registry().Revision(),
+				for _, hc := range []theme.HCMode{theme.HCOff, theme.HCOn} {
+					p := prefs
+					p.TextScale = scale
+					in := theme.Inputs{
+						Prefs:        p,
+						Mode:         theme.ModeLight,
+						LightID:      theme.DefaultThemeID,
+						DarkID:       theme.DefaultThemeID,
+						HighContrast: hc,
+						RegistryRev:  g.Resolver.Registry().Revision(),
+					}
+					if app == token.Dark {
+						in.Mode = theme.ModeDark
+					}
+					g.Resolver.ScopeResolved(c, in, func() {
+						column := ui.Column(c).Gap(20).Width(340).Padding(16).
+							Radius(12).Border(1, theme.T(c).Color.Border.Default).
+							Background(theme.T(c).Color.Bg.Canvas)
+						_ = column
+						g.sections(c)
+					})
 				}
-				if app == token.Dark {
-					in.Mode = theme.ModeDark
-				}
-				g.Resolver.ScopeResolved(c, in, func() {
-					column := ui.Column(c).Gap(20).Width(340).Padding(16).
-						Radius(12).Border(1, theme.T(c).Color.Border.Default).
-						Background(theme.T(c).Color.Bg.Canvas)
-					_ = column
-					g.sections(c)
-				})
 			}
 		}
 	})

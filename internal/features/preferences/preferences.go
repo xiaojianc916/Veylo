@@ -23,6 +23,8 @@ import (
 
 const (
 	KeyTheme        = "appearance.theme"
+	KeyLightTheme   = "appearance.light_theme"
+	KeyDarkTheme    = "appearance.dark_theme"
 	KeyContrast     = "appearance.contrast"
 	KeyFollowAccent = "appearance.follow_accent"
 
@@ -31,8 +33,11 @@ const (
 	KeyNotifyDone    = "notifications.on_complete"
 	KeyNotifySystem  = "notifications.system"
 	KeyShowArchived  = "advanced.show_archived"
+	KeyShortcuts     = "general.shortcuts"
 
 	KeyMaxSteps        = "agent.max_steps"
+	KeyAgentRules      = "agent.rules"
+	KeyAgentHooks      = "agent.hooks"
 	KeySystemPrompt    = "agent.system_prompt"
 	KeyPersonaTone     = "agent.persona_tone"
 	KeyPersonaLanguage = "agent.persona_language"
@@ -59,6 +64,7 @@ const (
 	PageAppearance   = "appearance"
 	PageAdvanced     = "advanced"
 	PageAbout        = "about"
+	PageShortcuts    = "shortcuts"
 	PageAgent        = "agent"
 	PageMemory       = "memory"
 	PagePersona      = "persona"
@@ -152,6 +158,16 @@ func (m *Module) Register() error {
 			Page: PageAppearance, Group: locales.PrefGroupTheme(),
 		},
 		{
+			Key: KeyLightTheme, Kind: setting.KindString, Default: theme.DefaultThemeID,
+			Options: themeOptions(m.deps.Themes), Title: locales.PrefLightThemeTitle(),
+			Description: locales.PrefLightThemeDesc(), Page: PageAppearance, Group: locales.PrefGroupTheme(),
+		},
+		{
+			Key: KeyDarkTheme, Kind: setting.KindString, Default: theme.DefaultThemeID,
+			Options: themeOptions(m.deps.Themes), Title: locales.PrefDarkThemeTitle(),
+			Description: locales.PrefDarkThemeDesc(), Page: PageAppearance, Group: locales.PrefGroupTheme(),
+		},
+		{
 			Key: KeyContrast, Kind: setting.KindString, Default: "system",
 			Options: []string{"system", "on", "off"},
 			OptionLabels: map[string]string{
@@ -169,6 +185,11 @@ func (m *Module) Register() error {
 			Key: KeyWorkspace, Kind: setting.KindString, Default: "",
 			Title: locales.PrefWorkspaceTitle(), Description: locales.PrefWorkspaceDesc(),
 			Page: PageGeneral, Group: locales.PrefGroupWorkspace(),
+		},
+		{
+			Key: KeyShortcuts, Kind: setting.KindJSON, Default: map[string]any{},
+			Title: locales.PrefShortcutsTitle(), Description: locales.PrefShortcutsDesc(),
+			Page: PageShortcuts,
 		},
 		{
 			Key: KeyConfirmDelete, Kind: setting.KindBool, Default: true,
@@ -194,6 +215,18 @@ func (m *Module) Register() error {
 			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 60,
 			Title: locales.PrefMaxStepsTitle(), Description: locales.PrefMaxStepsDesc(),
 			Page: PageAgent, Group: locales.PrefGroupLoop(),
+		},
+		{
+			Key: KeyAgentRules, Kind: setting.KindJSON, Default: []any{},
+			Restricted: true, Tighten: TightenRules,
+			Title: locales.PrefRulesTitle(), Description: locales.PrefRulesDesc(),
+			Page: PageAgent, Group: locales.PrefGroupSecurity(),
+		},
+		{
+			Key: KeyAgentHooks, Kind: setting.KindJSON, Default: []any{},
+			Restricted: true, Tighten: TightenHooks,
+			Title: locales.PrefHooksTitle(), Description: locales.PrefHooksDesc(),
+			Page: PageAgent, Group: locales.PrefGroupSecurity(),
 		},
 		{
 			Key: KeyPersonaTone, Kind: setting.KindString, Default: ToneDefault,
@@ -343,4 +376,19 @@ func (m *Module) Appearance(ctx context.Context) (mode, contrast string, followA
 		followAccent = v
 	}
 	return mode, contrast, followAccent, nil
+}
+
+// themeOptions lists the installed theme IDs for the picker. The built-in one
+// is always present because the resolver falls back to it.
+func themeOptions(resolver *theme.Resolver) []string {
+	out := []string{theme.DefaultThemeID}
+	if resolver == nil {
+		return out
+	}
+	for _, info := range resolver.Registry().List() {
+		if info.ID != theme.DefaultThemeID {
+			out = append(out, info.ID)
+		}
+	}
+	return out
 }

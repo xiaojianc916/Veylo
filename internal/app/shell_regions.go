@@ -33,6 +33,13 @@ func (a *App) initShell() {
 		{contract.SlotStatusbarItem, slot.Spec{Groups: []string{contract.GroupLeading, contract.GroupTrailing}}},
 		{contract.SlotDockPanel, slot.Spec{}},
 		{contract.SlotRoutePage, slot.Spec{}},
+		{contract.SlotComposerToolbar, slot.Spec{Groups: []string{contract.GroupLeading, contract.GroupTrailing}}},
+		{contract.SlotComposerMention, slot.Spec{}},
+		{contract.SlotComposerSlash, slot.Spec{}},
+		{contract.SlotComposerAttachment, slot.Spec{}},
+		{contract.SlotThreadHeaderAction, slot.Spec{Cardinality: slot.Cardinality{Kind: slot.Overflow, N: 3}}},
+		{contract.SlotMessageAction, slot.Spec{Cardinality: slot.Cardinality{Kind: slot.Overflow, N: 4}}},
+		{contract.SlotToolRenderer, slot.Spec{Cardinality: slot.Cardinality{Kind: slot.PerKey}}},
 		{contract.SlotSettingsPage, slot.Spec{Groups: []string{
 			contract.GroupSettingsApp, contract.GroupSettingsExtensions, contract.GroupSettingsSystem,
 		}}},
@@ -57,12 +64,29 @@ func (a *App) initShell() {
 	if a.usageMod != nil {
 		a.usageMod.Contribute(a.slots)
 	}
+	if a.models != nil {
+		a.models.Contribute(a.slots)
+	}
+	if a.integrations != nil {
+		a.integrations.Contribute(a.slots)
+	}
 
+	a.loadShortcuts()
+	a.shortcutDrafts = map[string]string{}
+	for _, spec := range shortcutSpecs() {
+		a.shortcutDrafts[spec.ID] = a.shortcuts[spec.ID]
+	}
 	a.registerAppRoutePages()
 	a.registerAppSettingsPages()
+	a.registerShortcutPage()
 	a.registerSidebarContributions()
 	a.registerDockContributions()
+	a.registerSurfaceContributions()
+	a.registerDebugPanels()
 	a.syncPluginPanels()
+	// The static registry is final here; plugin contributions may still come
+	// and go through the dynamic path.
+	a.slots.Freeze()
 
 	a.frame = &shell.Shell{
 		State:     a.shellState,
@@ -91,8 +115,9 @@ func (a *App) initShell() {
 func (a *App) slotContext() slot.Context {
 	path := a.router.Path()
 	values := map[string]string{
-		"settings.open": boolString(strings.HasPrefix(path, "/settings")),
-		"dock.surface":  boolString(a.onChatRoute()),
+		"settings.open":      boolString(strings.HasPrefix(path, "/settings")),
+		"dock.surface":       boolString(a.onChatRoute()),
+		contract.CtxDevBuild: boolString(mygo.IsDev()),
 	}
 	if a.chatThreadID != "" {
 		values[contract.CtxThreadActive] = "true"

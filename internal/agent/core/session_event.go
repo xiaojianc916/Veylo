@@ -135,6 +135,10 @@ type ToolFinishedData struct {
 	Status   string       `json:"status"` // ok | error | denied | cancelled | interrupted
 	Executed ExecutedFlag `json:"executed"`
 	Result   *MessageData `json:"result,omitempty"`
+	// Display is the optional UI schema a tool returns for a rich card. It is
+	// data, never executed, and the timeline renders it through a registered
+	// renderer.
+	Display json.RawMessage `json:"display,omitempty"`
 }
 
 // ExecutedFlag says whether a call could have had a side effect.

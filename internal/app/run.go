@@ -10,6 +10,7 @@ import (
 
 	"veylo/internal/base/logx"
 	"veylo/internal/base/paths"
+	"veylo/internal/locales"
 	"veylo/internal/platform"
 )
 
@@ -64,7 +65,7 @@ func Run(ctx context.Context, opts RunOptions) int {
 	mygo.App.WhenReady(func() {
 		setMenu(a)
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:             "Veylo",
+			Title:             locales.WbAppName(),
 			Width:             1280,
 			Height:            820,
 			MinWidth:          960,
@@ -78,6 +79,13 @@ func Run(ctx context.Context, opts RunOptions) int {
 			Content:         ui.View(a.View()),
 		})
 		a.AttachWindow(win)
+	})
+
+	// A language change rebuilds the native menu and title: they are not part
+	// of the immediate-mode view tree.
+	mygo.App.OnLocaleChanged(func(string) {
+		setMenu(a)
+		a.SetWindowTitle(locales.WbAppName())
 	})
 
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {

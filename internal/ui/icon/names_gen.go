@@ -71,6 +71,9 @@ const (
 	StarFilled    Name = "star-filled"
 	LogIn         Name = "log-in"
 	CalendarCheck Name = "calendar-check"
+	Paperclip     Name = "paperclip"
+	Slash         Name = "slash"
+	AtSign        Name = "at-sign"
 )
 
 // assets maps each name to the file it is parsed from: lucide/ holds the
@@ -143,6 +146,9 @@ var assets = map[Name]string{
 	StarFilled:    "lucide-derived/star-filled.svg",
 	LogIn:         "lucide/log-in.svg",
 	CalendarCheck: "lucide/calendar-check.svg",
+	Paperclip:     "lucide/paperclip.svg",
+	Slash:         "lucide/slash.svg",
+	AtSign:        "lucide/at-sign.svg",
 }
 
 // order is the declaration order Names returns.
@@ -214,4 +220,7 @@ var order = []Name{
 	StarFilled,
 	LogIn,
 	CalendarCheck,
+	Paperclip,
+	Slash,
+	AtSign,
 }

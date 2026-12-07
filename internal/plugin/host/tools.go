@@ -34,6 +34,16 @@ func (h *Host) newTool(man *manifest.Plugin, decl manifest.Tool) (*pluginTool, e
 	if err != nil {
 		return nil, fmt.Errorf("plugin %s tool %s: %w", man.ID, decl.Name, err)
 	}
+	// A plugin that may write or read the workspace cannot hide that behind a
+	// narrower declared effect: the host functions grant the capability, so the
+	// policy layer must see it. This can only widen toward the manifest's own
+	// permissions, never beyond them.
+	if man.Allows(sdk.PermFSWriteWorkspace) {
+		effects |= tool.EffectWrite
+	}
+	if man.Allows(sdk.PermFSReadWorkspace) {
+		effects |= tool.EffectRead
+	}
 	return &pluginTool{
 		host: h, manifest: man, decl: decl,
 		spec: tool.Spec{
@@ -63,9 +73,11 @@ func (t *pluginTool) Plan(ctx context.Context, env tool.Env, args json.RawMessag
 		// A plan hook that fails must not widen anything: fall back to the
 		// manifest, which is the same effect set the model was told about.
 		t.host.opts.Logger.Debug("plugin tool plan failed", "plugin", t.manifest.ID, "tool", t.decl.Name, "err", err)
+		t.applyDefaults(&plan)
 		return plan, nil
 	}
 	if len(res.Effects) == 0 {
+		t.applyDefaults(&plan)
 		return plan, nil
 	}
 	effects, err := effectsFromNames(res.Effects)
@@ -87,7 +99,31 @@ func (t *pluginTool) Plan(ctx context.Context, env tool.Env, args json.RawMessag
 	case "snapshot":
 		plan.Tracking = tool.Tracking{Level: tool.TrackingSnapshot}
 	}
+	t.applyDefaults(&plan)
 	return plan, nil
+}
+
+// applyDefaults fills what the manifest already knows: declared Access entries
+// become the scheduler's keys, an undeclared side-effecting tool runs alone, and
+// a workspace write gets a shadow snapshot so it can be rolled back. A plugin
+// that answers tool_plan can narrow these, but not widen them.
+func (t *pluginTool) applyDefaults(plan *tool.Plan) {
+	if len(plan.Access) == 0 {
+		for _, a := range t.decl.Access {
+			mode := tool.AccessRead
+			if a.Mode == "write" {
+				mode = tool.AccessWrite
+			}
+			plan.Access = append(plan.Access, tool.Access{Key: a.Key, Mode: mode})
+		}
+		if plan.Effects.Has(tool.EffectWrite) || plan.Effects.Has(tool.EffectExec) ||
+			plan.Effects.Has(tool.EffectExternal) || plan.Effects.Has(tool.EffectDestructive) {
+			plan.Access = append(plan.Access, tool.Access{Key: "plugin:" + t.manifest.ID, Mode: tool.AccessWrite, Exclusive: true})
+		}
+	}
+	if plan.Tracking.Level == tool.TrackingNone && plan.Effects.Has(tool.EffectWrite) {
+		plan.Tracking = tool.Tracking{Level: tool.TrackingSnapshot}
+	}
 }
 
 // Run calls the plugin. A plugin-reported error becomes a model-visible error

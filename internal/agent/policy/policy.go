@@ -10,6 +10,7 @@ package policy
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"veylo/internal/agent/tool"
@@ -166,6 +167,7 @@ func Decide(in Input) Verdict {
 		if !filepath.IsAbs(abs) && in.Bounds.WorkspaceRoot != "" {
 			abs = filepath.Join(in.Bounds.WorkspaceRoot, abs)
 		}
+		abs = resolvePath(abs)
 		if outsideRoots(abs, in.Bounds.WorkspaceRoot, in.Bounds.Authorized) {
 			final = stricter(final, Verdict{Decision: Ask, Source: "boundary", Reason: "path is outside the workspace"})
 			continue
@@ -337,15 +339,32 @@ func allExecTargetsReadOnly(targets []tool.Target) bool {
 	return commands > 0
 }
 
+// resolvePath follows symlinks as far as the path exists, so a link inside the
+// workspace cannot smuggle a write outside it. A path that does not exist yet
+// resolves its nearest existing parent and keeps the rest, which is what a
+// create is about to do.
+func resolvePath(abs string) string {
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved
+	}
+	parent := filepath.Dir(abs)
+	if parent == abs {
+		return abs
+	}
+	return filepath.Join(resolvePath(parent), filepath.Base(abs))
+}
+
 func outsideRoots(abs, root string, authorized []string) bool {
 	if root == "" {
 		return false
 	}
+	root = resolvePath(root)
+	abs = resolvePath(abs)
 	if inside(abs, root) {
 		return false
 	}
 	for _, a := range authorized {
-		if a != "" && inside(abs, a) {
+		if a != "" && inside(abs, resolvePath(a)) {
 			return false
 		}
 	}
@@ -353,6 +372,12 @@ func outsideRoots(abs, root string, authorized []string) bool {
 }
 
 func inside(abs, root string) bool {
+	if runtime.GOOS == "windows" {
+		// Windows paths compare case-insensitively and accept either
+		// separator, so D:\Repo and d:/repo are the same root.
+		abs = strings.ToLower(filepath.Clean(strings.ReplaceAll(abs, "/", "\\")))
+		root = strings.ToLower(filepath.Clean(strings.ReplaceAll(root, "/", "\\")))
+	}
 	rel, err := filepath.Rel(root, abs)
 	if err != nil {
 		return false

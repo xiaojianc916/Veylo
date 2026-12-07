@@ -5349,3 +5349,473 @@ func WsDockPickDiff() string { return In(i18n.Locale()).WsDockPickDiff() }
 func (msgs Messages) WsDockPickDiff() string {
 	return Catalog.Format(msgs.locale, "wsDockPickDiff", nil)
 }
+
+// PrefGroupSecurity says "Permissions"
+// in the language the app shows.
+func PrefGroupSecurity() string { return In(i18n.Locale()).PrefGroupSecurity() }
+
+// PrefGroupSecurity says "Permissions"
+// in the language of msgs.
+func (msgs Messages) PrefGroupSecurity() string {
+	return Catalog.Format(msgs.locale, "prefGroupSecurity", nil)
+}
+
+// PrefRulesTitle says "Permission rules"
+// in the language the app shows.
+func PrefRulesTitle() string { return In(i18n.Locale()).PrefRulesTitle() }
+
+// PrefRulesTitle says "Permission rules"
+// in the language of msgs.
+func (msgs Messages) PrefRulesTitle() string {
+	return Catalog.Format(msgs.locale, "prefRulesTitle", nil)
+}
+
+// PrefRulesDesc says "Rules such as shell(git status) with allow, ask or deny. Workspace files may only add deny or ask rules."
+// in the language the app shows.
+func PrefRulesDesc() string { return In(i18n.Locale()).PrefRulesDesc() }
+
+// PrefRulesDesc says "Rules such as shell(git status) with allow, ask or deny. Workspace files may only add deny or ask rules."
+// in the language of msgs.
+func (msgs Messages) PrefRulesDesc() string {
+	return Catalog.Format(msgs.locale, "prefRulesDesc", nil)
+}
+
+// PrefHooksTitle says "Command hooks"
+// in the language the app shows.
+func PrefHooksTitle() string { return In(i18n.Locale()).PrefHooksTitle() }
+
+// PrefHooksTitle says "Command hooks"
+// in the language of msgs.
+func (msgs Messages) PrefHooksTitle() string {
+	return Catalog.Format(msgs.locale, "prefHooksTitle", nil)
+}
+
+// PrefHooksDesc says "Executables that read one JSON request on stdin and write one JSON response on stdout. Only user hooks may block on f…"
+// in the language the app shows.
+func PrefHooksDesc() string { return In(i18n.Locale()).PrefHooksDesc() }
+
+// PrefHooksDesc says "Executables that read one JSON request on stdin and write one JSON response on stdout. Only user hooks may block on f…"
+// in the language of msgs.
+func (msgs Messages) PrefHooksDesc() string {
+	return Catalog.Format(msgs.locale, "prefHooksDesc", nil)
+}
+
+// PrefHooksDisabledTitle says "Hook disabled"
+// in the language the app shows.
+func PrefHooksDisabledTitle() string { return In(i18n.Locale()).PrefHooksDisabledTitle() }
+
+// PrefHooksDisabledTitle says "Hook disabled"
+// in the language of msgs.
+func (msgs Messages) PrefHooksDisabledTitle() string {
+	return Catalog.Format(msgs.locale, "prefHooksDisabledTitle", nil)
+}
+
+// PrefHooksDisabledBody says "{id} failed repeatedly and was disabled."
+// in the language the app shows.
+func PrefHooksDisabledBody(id string) string { return In(i18n.Locale()).PrefHooksDisabledBody(id) }
+
+// PrefHooksDisabledBody says "{id} failed repeatedly and was disabled."
+// in the language of msgs.
+func (msgs Messages) PrefHooksDisabledBody(id string) string {
+	return Catalog.Format(msgs.locale, "prefHooksDisabledBody", map[string]any{"id": id})
+}
+
+// WbForkThread says "Fork conversation"
+// in the language the app shows.
+func WbForkThread() string { return In(i18n.Locale()).WbForkThread() }
+
+// WbForkThread says "Fork conversation"
+// in the language of msgs.
+func (msgs Messages) WbForkThread() string {
+	return Catalog.Format(msgs.locale, "wbForkThread", nil)
+}
+
+// WbCopyMessage says "Copy message"
+// in the language the app shows.
+func WbCopyMessage() string { return In(i18n.Locale()).WbCopyMessage() }
+
+// WbCopyMessage says "Copy message"
+// in the language of msgs.
+func (msgs Messages) WbCopyMessage() string {
+	return Catalog.Format(msgs.locale, "wbCopyMessage", nil)
+}
+
+// IntegFieldURL says "Endpoint URL"
+// in the language the app shows.
+func IntegFieldURL() string { return In(i18n.Locale()).IntegFieldURL() }
+
+// IntegFieldURL says "Endpoint URL"
+// in the language of msgs.
+func (msgs Messages) IntegFieldURL() string {
+	return Catalog.Format(msgs.locale, "integFieldURL", nil)
+}
+
+// IntegFieldURLHelp says "For a remote Streamable HTTP server, instead of a command."
+// in the language the app shows.
+func IntegFieldURLHelp() string { return In(i18n.Locale()).IntegFieldURLHelp() }
+
+// IntegFieldURLHelp says "For a remote Streamable HTTP server, instead of a command."
+// in the language of msgs.
+func (msgs Messages) IntegFieldURLHelp() string {
+	return Catalog.Format(msgs.locale, "integFieldURLHelp", nil)
+}
+
+// IntegTrusted says "Trust server"
+// in the language the app shows.
+func IntegTrusted() string { return In(i18n.Locale()).IntegTrusted() }
+
+// IntegTrusted says "Trust server"
+// in the language of msgs.
+func (msgs Messages) IntegTrusted() string {
+	return Catalog.Format(msgs.locale, "integTrusted", nil)
+}
+
+// IntegTrustedHelp says "Adopt the server’s read-only and destructive annotations."
+// in the language the app shows.
+func IntegTrustedHelp() string { return In(i18n.Locale()).IntegTrustedHelp() }
+
+// IntegTrustedHelp says "Adopt the server’s read-only and destructive annotations."
+// in the language of msgs.
+func (msgs Messages) IntegTrustedHelp() string {
+	return Catalog.Format(msgs.locale, "integTrustedHelp", nil)
+}
+
+// ConvInterruptedTitle says "The last run was interrupted"
+// in the language the app shows.
+func ConvInterruptedTitle() string { return In(i18n.Locale()).ConvInterruptedTitle() }
+
+// ConvInterruptedTitle says "The last run was interrupted"
+// in the language of msgs.
+func (msgs Messages) ConvInterruptedTitle() string {
+	return Catalog.Format(msgs.locale, "convInterruptedTitle", nil)
+}
+
+// ConvInterruptedBody says "Check the current state before continuing. Approvals from before the restart are not reused."
+// in the language the app shows.
+func ConvInterruptedBody() string { return In(i18n.Locale()).ConvInterruptedBody() }
+
+// ConvInterruptedBody says "Check the current state before continuing. Approvals from before the restart are not reused."
+// in the language of msgs.
+func (msgs Messages) ConvInterruptedBody() string {
+	return Catalog.Format(msgs.locale, "convInterruptedBody", nil)
+}
+
+// ConvContinue says "Continue"
+// in the language the app shows.
+func ConvContinue() string { return In(i18n.Locale()).ConvContinue() }
+
+// ConvContinue says "Continue"
+// in the language of msgs.
+func (msgs Messages) ConvContinue() string {
+	return Catalog.Format(msgs.locale, "convContinue", nil)
+}
+
+// ConvToolInterrupted says "Interrupted"
+// in the language the app shows.
+func ConvToolInterrupted() string { return In(i18n.Locale()).ConvToolInterrupted() }
+
+// ConvToolInterrupted says "Interrupted"
+// in the language of msgs.
+func (msgs Messages) ConvToolInterrupted() string {
+	return Catalog.Format(msgs.locale, "convToolInterrupted", nil)
+}
+
+// ConvInteractionExpired says "This request expired when the app closed; your answer starts a new turn."
+// in the language the app shows.
+func ConvInteractionExpired() string { return In(i18n.Locale()).ConvInteractionExpired() }
+
+// ConvInteractionExpired says "This request expired when the app closed; your answer starts a new turn."
+// in the language of msgs.
+func (msgs Messages) ConvInteractionExpired() string {
+	return Catalog.Format(msgs.locale, "convInteractionExpired", nil)
+}
+
+// ConvAlwaysAllow says "Always allow"
+// in the language the app shows.
+func ConvAlwaysAllow() string { return In(i18n.Locale()).ConvAlwaysAllow() }
+
+// ConvAlwaysAllow says "Always allow"
+// in the language of msgs.
+func (msgs Messages) ConvAlwaysAllow() string {
+	return Catalog.Format(msgs.locale, "convAlwaysAllow", nil)
+}
+
+// ConvDenyStop says "Deny and stop"
+// in the language the app shows.
+func ConvDenyStop() string { return In(i18n.Locale()).ConvDenyStop() }
+
+// ConvDenyStop says "Deny and stop"
+// in the language of msgs.
+func (msgs Messages) ConvDenyStop() string {
+	return Catalog.Format(msgs.locale, "convDenyStop", nil)
+}
+
+// ConvShowAllLines says "Show all {count} lines"
+// in the language the app shows.
+func ConvShowAllLines(count string) string { return In(i18n.Locale()).ConvShowAllLines(count) }
+
+// ConvShowAllLines says "Show all {count} lines"
+// in the language of msgs.
+func (msgs Messages) ConvShowAllLines(count string) string {
+	return Catalog.Format(msgs.locale, "convShowAllLines", map[string]any{"count": count})
+}
+
+// WbMenuFile says "File"
+// in the language the app shows.
+func WbMenuFile() string { return In(i18n.Locale()).WbMenuFile() }
+
+// WbMenuFile says "File"
+// in the language of msgs.
+func (msgs Messages) WbMenuFile() string {
+	return Catalog.Format(msgs.locale, "wbMenuFile", nil)
+}
+
+// WbMenuView says "View"
+// in the language the app shows.
+func WbMenuView() string { return In(i18n.Locale()).WbMenuView() }
+
+// WbMenuView says "View"
+// in the language of msgs.
+func (msgs Messages) WbMenuView() string {
+	return Catalog.Format(msgs.locale, "wbMenuView", nil)
+}
+
+// WbCommandPalette says "Command Palette…"
+// in the language the app shows.
+func WbCommandPalette() string { return In(i18n.Locale()).WbCommandPalette() }
+
+// WbCommandPalette says "Command Palette…"
+// in the language of msgs.
+func (msgs Messages) WbCommandPalette() string {
+	return Catalog.Format(msgs.locale, "wbCommandPalette", nil)
+}
+
+// WbNewThread says "New Thread"
+// in the language the app shows.
+func WbNewThread() string { return In(i18n.Locale()).WbNewThread() }
+
+// WbNewThread says "New Thread"
+// in the language of msgs.
+func (msgs Messages) WbNewThread() string {
+	return Catalog.Format(msgs.locale, "wbNewThread", nil)
+}
+
+// PrefLightThemeTitle says "Light theme"
+// in the language the app shows.
+func PrefLightThemeTitle() string { return In(i18n.Locale()).PrefLightThemeTitle() }
+
+// PrefLightThemeTitle says "Light theme"
+// in the language of msgs.
+func (msgs Messages) PrefLightThemeTitle() string {
+	return Catalog.Format(msgs.locale, "prefLightThemeTitle", nil)
+}
+
+// PrefLightThemeDesc says "Used when the interface is light."
+// in the language the app shows.
+func PrefLightThemeDesc() string { return In(i18n.Locale()).PrefLightThemeDesc() }
+
+// PrefLightThemeDesc says "Used when the interface is light."
+// in the language of msgs.
+func (msgs Messages) PrefLightThemeDesc() string {
+	return Catalog.Format(msgs.locale, "prefLightThemeDesc", nil)
+}
+
+// PrefDarkThemeTitle says "Dark theme"
+// in the language the app shows.
+func PrefDarkThemeTitle() string { return In(i18n.Locale()).PrefDarkThemeTitle() }
+
+// PrefDarkThemeTitle says "Dark theme"
+// in the language of msgs.
+func (msgs Messages) PrefDarkThemeTitle() string {
+	return Catalog.Format(msgs.locale, "prefDarkThemeTitle", nil)
+}
+
+// PrefDarkThemeDesc says "Used when the interface is dark."
+// in the language the app shows.
+func PrefDarkThemeDesc() string { return In(i18n.Locale()).PrefDarkThemeDesc() }
+
+// PrefDarkThemeDesc says "Used when the interface is dark."
+// in the language of msgs.
+func (msgs Messages) PrefDarkThemeDesc() string {
+	return Catalog.Format(msgs.locale, "prefDarkThemeDesc", nil)
+}
+
+// PrefPageShortcutsTitle says "Shortcuts"
+// in the language the app shows.
+func PrefPageShortcutsTitle() string { return In(i18n.Locale()).PrefPageShortcutsTitle() }
+
+// PrefPageShortcutsTitle says "Shortcuts"
+// in the language of msgs.
+func (msgs Messages) PrefPageShortcutsTitle() string {
+	return Catalog.Format(msgs.locale, "prefPageShortcutsTitle", nil)
+}
+
+// PrefPageShortcutsDesc says "Rebind commands; conflicts are shown here."
+// in the language the app shows.
+func PrefPageShortcutsDesc() string { return In(i18n.Locale()).PrefPageShortcutsDesc() }
+
+// PrefPageShortcutsDesc says "Rebind commands; conflicts are shown here."
+// in the language of msgs.
+func (msgs Messages) PrefPageShortcutsDesc() string {
+	return Catalog.Format(msgs.locale, "prefPageShortcutsDesc", nil)
+}
+
+// PrefShortcutsTitle says "Keyboard shortcuts"
+// in the language the app shows.
+func PrefShortcutsTitle() string { return In(i18n.Locale()).PrefShortcutsTitle() }
+
+// PrefShortcutsTitle says "Keyboard shortcuts"
+// in the language of msgs.
+func (msgs Messages) PrefShortcutsTitle() string {
+	return Catalog.Format(msgs.locale, "prefShortcutsTitle", nil)
+}
+
+// PrefShortcutsDesc says "One binding per command, such as CmdOrCtrl+K. A duplicate is marked in red."
+// in the language the app shows.
+func PrefShortcutsDesc() string { return In(i18n.Locale()).PrefShortcutsDesc() }
+
+// PrefShortcutsDesc says "One binding per command, such as CmdOrCtrl+K. A duplicate is marked in red."
+// in the language of msgs.
+func (msgs Messages) PrefShortcutsDesc() string {
+	return Catalog.Format(msgs.locale, "prefShortcutsDesc", nil)
+}
+
+// PrefShortcutConflict says "Duplicate binding"
+// in the language the app shows.
+func PrefShortcutConflict() string { return In(i18n.Locale()).PrefShortcutConflict() }
+
+// PrefShortcutConflict says "Duplicate binding"
+// in the language of msgs.
+func (msgs Messages) PrefShortcutConflict() string {
+	return Catalog.Format(msgs.locale, "prefShortcutConflict", nil)
+}
+
+// WbCmdPaletteLabel says "Command palette"
+// in the language the app shows.
+func WbCmdPaletteLabel() string { return In(i18n.Locale()).WbCmdPaletteLabel() }
+
+// WbCmdPaletteLabel says "Command palette"
+// in the language of msgs.
+func (msgs Messages) WbCmdPaletteLabel() string {
+	return Catalog.Format(msgs.locale, "wbCmdPaletteLabel", nil)
+}
+
+// WbCmdSidebarLabel says "Toggle sidebar"
+// in the language the app shows.
+func WbCmdSidebarLabel() string { return In(i18n.Locale()).WbCmdSidebarLabel() }
+
+// WbCmdSidebarLabel says "Toggle sidebar"
+// in the language of msgs.
+func (msgs Messages) WbCmdSidebarLabel() string {
+	return Catalog.Format(msgs.locale, "wbCmdSidebarLabel", nil)
+}
+
+// WbCmdTerminalLabel says "Open terminal"
+// in the language the app shows.
+func WbCmdTerminalLabel() string { return In(i18n.Locale()).WbCmdTerminalLabel() }
+
+// WbCmdTerminalLabel says "Open terminal"
+// in the language of msgs.
+func (msgs Messages) WbCmdTerminalLabel() string {
+	return Catalog.Format(msgs.locale, "wbCmdTerminalLabel", nil)
+}
+
+// WbNavAudit says "Audit log"
+// in the language the app shows.
+func WbNavAudit() string { return In(i18n.Locale()).WbNavAudit() }
+
+// WbNavAudit says "Audit log"
+// in the language of msgs.
+func (msgs Messages) WbNavAudit() string {
+	return Catalog.Format(msgs.locale, "wbNavAudit", nil)
+}
+
+// WbAuditDesc says "Approvals, decisions and their sources for the open conversation."
+// in the language the app shows.
+func WbAuditDesc() string { return In(i18n.Locale()).WbAuditDesc() }
+
+// WbAuditDesc says "Approvals, decisions and their sources for the open conversation."
+// in the language of msgs.
+func (msgs Messages) WbAuditDesc() string {
+	return Catalog.Format(msgs.locale, "wbAuditDesc", nil)
+}
+
+// WbAuditEmpty says "No decisions yet"
+// in the language the app shows.
+func WbAuditEmpty() string { return In(i18n.Locale()).WbAuditEmpty() }
+
+// WbAuditEmpty says "No decisions yet"
+// in the language of msgs.
+func (msgs Messages) WbAuditEmpty() string {
+	return Catalog.Format(msgs.locale, "wbAuditEmpty", nil)
+}
+
+// WbAuditEmptyHint says "Send a message that uses a tool and the decisions will appear here."
+// in the language the app shows.
+func WbAuditEmptyHint() string { return In(i18n.Locale()).WbAuditEmptyHint() }
+
+// WbAuditEmptyHint says "Send a message that uses a tool and the decisions will appear here."
+// in the language of msgs.
+func (msgs Messages) WbAuditEmptyHint() string {
+	return Catalog.Format(msgs.locale, "wbAuditEmptyHint", nil)
+}
+
+// WbEventsTitle says "Session events"
+// in the language the app shows.
+func WbEventsTitle() string { return In(i18n.Locale()).WbEventsTitle() }
+
+// WbEventsTitle says "Session events"
+// in the language of msgs.
+func (msgs Messages) WbEventsTitle() string {
+	return Catalog.Format(msgs.locale, "wbEventsTitle", nil)
+}
+
+// WbCmdDiagnostics says "Export diagnostics"
+// in the language the app shows.
+func WbCmdDiagnostics() string { return In(i18n.Locale()).WbCmdDiagnostics() }
+
+// WbCmdDiagnostics says "Export diagnostics"
+// in the language of msgs.
+func (msgs Messages) WbCmdDiagnostics() string {
+	return Catalog.Format(msgs.locale, "wbCmdDiagnostics", nil)
+}
+
+// WbCmdDiagnosticsDetail says "Logs, redacted settings and version"
+// in the language the app shows.
+func WbCmdDiagnosticsDetail() string { return In(i18n.Locale()).WbCmdDiagnosticsDetail() }
+
+// WbCmdDiagnosticsDetail says "Logs, redacted settings and version"
+// in the language of msgs.
+func (msgs Messages) WbCmdDiagnosticsDetail() string {
+	return Catalog.Format(msgs.locale, "wbCmdDiagnosticsDetail", nil)
+}
+
+// WbDiagExported says "Diagnostics written to {path}"
+// in the language the app shows.
+func WbDiagExported(path string) string { return In(i18n.Locale()).WbDiagExported(path) }
+
+// WbDiagExported says "Diagnostics written to {path}"
+// in the language of msgs.
+func (msgs Messages) WbDiagExported(path string) string {
+	return Catalog.Format(msgs.locale, "wbDiagExported", map[string]any{"path": path})
+}
+
+// IntegPendingConsent says "Awaiting consent"
+// in the language the app shows.
+func IntegPendingConsent() string { return In(i18n.Locale()).IntegPendingConsent() }
+
+// IntegPendingConsent says "Awaiting consent"
+// in the language of msgs.
+func (msgs Messages) IntegPendingConsent() string {
+	return Catalog.Format(msgs.locale, "integPendingConsent", nil)
+}
+
+// IntegConsentHint says "Connect this server and show its tools."
+// in the language the app shows.
+func IntegConsentHint() string { return In(i18n.Locale()).IntegConsentHint() }
+
+// IntegConsentHint says "Connect this server and show its tools."
+// in the language of msgs.
+func (msgs Messages) IntegConsentHint() string {
+	return Catalog.Format(msgs.locale, "integConsentHint", nil)
+}

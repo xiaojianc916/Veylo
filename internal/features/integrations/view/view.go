@@ -80,8 +80,11 @@ type MCPServer struct {
 	ID          string
 	Name        string
 	Command     string
+	URL         string
 	Args        []string
 	Env         map[string]string
+	Trusted     bool
+	Consented   bool
 	Enabled     bool
 	Connected   bool
 	Tools       int
@@ -95,8 +98,10 @@ type MCPForm struct {
 	ID      string
 	Name    string
 	Command string
+	URL     string
 	Args    string
 	Env     string
+	Trusted bool
 	Enabled bool
 }
 
@@ -131,6 +136,7 @@ type Model struct {
 	OnMCPEdit          func(id string)
 	OnMCPToggle        func(id string, enabled bool)
 	OnMCPDelete        func(id string)
+	OnMCPConsent       func(id string)
 	OnMCPSave          func(form MCPForm)
 	OnMCPCancel        func()
 	OnRefresh          func()
@@ -457,6 +463,15 @@ func (m *Model) mcpRow(c *ui.Context, server MCPServer) {
 			})
 		},
 		Control: func() {
+			if !server.Consented {
+				approve := comp.Button(c, comp.ButtonProps{
+					Label: locales.IntegApprove(), Icon: icon.Check, Variant: comp.Primary, Size: comp.SizeSM,
+				})
+				if approve.Clicked() && m.OnMCPConsent != nil {
+					m.OnMCPConsent(server.ID)
+				}
+				return
+			}
 			on := server.Enabled
 			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableServerNamed(server.Name)})
 			if sw.Changed() && m.OnMCPToggle != nil {
@@ -531,9 +546,13 @@ func (m *Model) mcpForm(c *ui.Context) {
 			Build: func() {
 				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Name, Placeholder: "github", A11yName: locales.IntegServerNameLabel()})
 			}})
-		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldCommand(), Required: true,
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldCommand(),
 			Build: func() {
 				comp.Input(c, comp.InputProps{Value: &m.MCPForm.Command, Placeholder: "npx", A11yName: locales.IntegLaunchCommandLabel()})
+			}})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldURL(), Help: locales.IntegFieldURLHelp(),
+			Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.URL, Placeholder: "https://mcp.example.com/mcp", A11yName: locales.IntegFieldURL()})
 			}})
 		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldArgs(), Help: locales.IntegArgsHelp(),
 			Build: func() {
@@ -548,6 +567,10 @@ func (m *Model) mcpForm(c *ui.Context) {
 		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
 			comp.Switch(c, comp.SwitchProps{On: &m.MCPForm.Enabled, A11yName: locales.IntegEnable()})
 			comp.Text(c, comp.TextProps{Text: locales.IntegEnable(), Style: t.Text.Body, Color: t.Color.Fg.Default})
+		})
+		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
+			comp.Switch(c, comp.SwitchProps{On: &m.MCPForm.Trusted, A11yName: locales.IntegTrusted()})
+			comp.Text(c, comp.TextProps{Text: locales.IntegTrusted(), Style: t.Text.Body, Color: t.Color.Fg.Default})
 		})
 		ui.Row(c).Gap(t.Space.Px6).Children(func() {
 			cancel := comp.Button(c, comp.ButtonProps{Label: locales.IntegCancel(), Variant: comp.Ghost})
@@ -797,6 +820,9 @@ func splitPlugins(plugins []Plugin) (official, runtime []Plugin) {
 }
 
 func mcpStatus(server MCPServer) (string, comp.Role) {
+	if !server.Consented {
+		return locales.IntegPendingConsent(), comp.RoleWarning
+	}
 	switch {
 	case !server.Enabled:
 		return locales.IntegStatusDisabled(), comp.RoleNeutral

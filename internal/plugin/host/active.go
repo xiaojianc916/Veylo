@@ -295,6 +295,9 @@ func (h *Host) recordFailure(id string, err error) {
 		_ = h.kv.setEnabled(id, false)
 		h.deactivate(id)
 		h.refreshContributions()
+		if h.deps.Notify != nil {
+			h.deps.Notify("Plugin disabled", fmt.Sprintf("%s: %v", id, err))
+		}
 	}
 }
 
@@ -380,37 +383,33 @@ func (h *Host) PanelAction(ctx context.Context, pluginID string, req sdk.PanelAc
 	return res, err
 }
 
-// DispatchEvent forwards a public agent event to every active plugin that
-// subscribes to it. It never blocks the publisher: the job goes to the
-// background mailbox and the agent's event is dropped for a slow plugin.
+// DispatchEvent forwards a public agent event to every active plugin. It never
+// blocks the publisher: the job goes to the background mailbox. A full mailbox
+// evicts its oldest event and the next delivered event carries the count, so a
+// plugin can re-query instead of silently missing the change.
 func (h *Host) DispatchEvent(name string, payload json.RawMessage) {
 	h.mu.RLock()
 	ids := make([]string, 0, len(h.plugins))
 	for _, id := range h.order {
 		e := h.plugins[id]
-		if !e.enabled || len(e.needsConsent) > 0 {
+		if !e.enabled || len(e.needsConsent) > 0 || e.worker == nil {
 			continue
 		}
-		for _, hook := range e.hooks {
-			if hook.event == name {
-				ids = append(ids, id)
-				break
-			}
-		}
+		ids = append(ids, id)
 	}
 	h.mu.RUnlock()
 	for _, id := range ids {
-		h.mu.RLock()
+		h.mu.Lock()
 		e, ok := h.plugins[id]
-		var w *worker
-		if ok {
-			w = e.worker
-		}
-		h.mu.RUnlock()
-		if !ok || w == nil {
+		if !ok || e.worker == nil {
+			h.mu.Unlock()
 			continue
 		}
-		req := sdk.EventRequest{Name: name, Payload: payload}
+		w := e.worker
+		lagged := e.dropped
+		h.mu.Unlock()
+
+		req := sdk.EventRequest{Name: name, Payload: payload, Lagged: lagged}
 		j := &job{
 			ctx: context.Background(),
 			run: func(ctx context.Context, inst *wasm.Instance) error {
@@ -419,12 +418,35 @@ func (h *Host) DispatchEvent(name string, payload json.RawMessage) {
 			},
 			done: make(chan error, 1),
 		}
+		delivered, evicted := false, false
 		select {
 		case w.low <- j:
+			delivered = true
 		default:
-			// The plugin is behind; dropping the event is the documented
-			// behavior for a slow extension.
+			// Drop the oldest queued event to make room for the newest.
+			select {
+			case <-w.low:
+				evicted = true
+			default:
+			}
+			select {
+			case w.low <- j:
+				delivered = true
+			default:
+			}
 		}
+		h.mu.Lock()
+		if e, ok := h.plugins[id]; ok {
+			switch {
+			case delivered && evicted:
+				e.dropped = 1
+			case delivered:
+				e.dropped = 0
+			default:
+				e.dropped++
+			}
+		}
+		h.mu.Unlock()
 	}
 }
 

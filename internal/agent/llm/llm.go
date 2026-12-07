@@ -10,7 +10,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -107,10 +109,11 @@ type Provider interface {
 }
 
 type APIError struct {
-	Status    int
-	Code      string
-	Message   string
-	Retryable bool
+	Status     int
+	Code       string
+	Message    string
+	Retryable  bool
+	RetryDelay time.Duration
 }
 
 func (e *APIError) Error() string {
@@ -118,6 +121,49 @@ func (e *APIError) Error() string {
 		return fmt.Sprintf("%s: %s (HTTP %d)", e.Code, e.Message, e.Status)
 	}
 	return fmt.Sprintf("%s (HTTP %d)", e.Message, e.Status)
+}
+
+// RetryAfter reports the provider's own requested delay, when it sent one.
+func (e *APIError) RetryAfter() time.Duration { return e.RetryDelay }
+
+// ParseRetryAfter reads the Retry-After header in either of its forms: delay
+// seconds or an HTTP date. Invalid values return zero.
+func ParseRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0
+	}
+	if seconds, err := strconv.Atoi(value); err == nil {
+		if seconds <= 0 {
+			return 0
+		}
+		return time.Duration(seconds) * time.Second
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		if d := at.Sub(now); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+// IsContextOverflow reports that the request exceeded the model's window, so
+// the caller can compact and retry once instead of failing the turn.
+func IsContextOverflow(err error) bool {
+	var api *APIError
+	if !errors.As(err, &api) {
+		return false
+	}
+	text := strings.ToLower(api.Message + " " + api.Code)
+	for _, needle := range []string{
+		"context length", "context window", "too many tokens", "maximum context",
+		"prompt is too long", "input is too long", "reduce the length",
+	} {
+		if strings.Contains(text, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 // Retryable reports whether the error is worth retrying. Network errors and
@@ -272,6 +318,12 @@ func Retry(ctx context.Context, p RetryPolicy, fn func(ctx context.Context) erro
 			delay := p.BaseDelay << attempt
 			if p.RetryAfter > 0 {
 				delay = p.RetryAfter
+			}
+			// A provider that says when to come back wins over our backoff.
+			if a, ok := err.(interface{ RetryAfter() time.Duration }); ok {
+				if d := a.RetryAfter(); d > 0 {
+					delay = d
+				}
 			}
 			t := time.NewTimer(delay)
 			select {

@@ -37,7 +37,7 @@ const validManifest = `{
   "engines": { "veylo": ">=2.0", "api": 1 },
   "main": "plugin.wasm",
   "activation": ["onTool:search_prs"],
-  "permissions": ["net:api.github.com", "agent:tools", "storage", "ui:panel"],
+  "permissions": ["net:api.github.com", "agent:tools", "agent:hooks", "storage", "ui:panel", "ui:commands"],
   "contributes": {
     "tools": [{
       "name": "search_prs",
@@ -79,7 +79,7 @@ func TestLoadValidManifest(t *testing.T) {
 	if p.Contributes.Commands[0].Title != "打开" {
 		t.Fatalf("localized command = %q", p.Contributes.Commands[0].Title)
 	}
-	if len(p.Perms) != 4 || !p.Perms[0].AllowsHost("api.github.com") {
+	if len(p.Perms) != 6 || !p.Perms[0].AllowsHost("api.github.com") {
 		t.Fatalf("permissions = %+v", p.Perms)
 	}
 	if p.AllowsHost("evil.example.com") {

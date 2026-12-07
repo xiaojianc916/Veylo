@@ -383,7 +383,31 @@ func (m *Manager) refresh(name string) error {
 	s.status.UpdatedAt = time.Now()
 	s.mu.Unlock()
 	m.changed()
+	// Supervise the live connection: a server that dies later is dropped and
+	// restarted with backoff, so the next tool call reconnects instead of
+	// hanging on a dead pipe.
+	go m.watch(s, c)
 	return nil
+}
+
+// watch waits for the connection to end and restarts the server.
+func (m *Manager) watch(s *server, c *Client) {
+	select {
+	case <-m.ctx.Done():
+		return
+	case <-c.closed:
+		return
+	case err := <-c.readErr:
+		s.mu.Lock()
+		still := s.client == c
+		s.mu.Unlock()
+		if !still {
+			return
+		}
+		m.dropConnection(s, err)
+		m.opts.Logger.Warn("mcp server disconnected", "server", s.cfg.Name, "err", err)
+		m.ensureAsync(s.cfg.Name)
+	}
 }
 
 func (m *Manager) dropConnection(s *server, err error) {

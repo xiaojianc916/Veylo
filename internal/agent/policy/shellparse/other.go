@@ -1,6 +1,7 @@
 package shellparse
 
 import (
+	"runtime"
 	"strings"
 
 	"veylo/internal/agent/tool"
@@ -23,7 +24,7 @@ func analyzePowerShell(script string) Result {
 	}
 	parts := splitCommands(script, ";|&\n")
 	for _, part := range parts {
-		argv := splitFields(part)
+		argv := normalizeArgv(splitFields(part))
 		if len(argv) == 0 {
 			continue
 		}
@@ -144,7 +145,7 @@ func analyzeCmd(script string) Result {
 			r.Reasons = append(r.Reasons, "cmd metacharacter "+marker+" makes the command dynamic")
 		}
 	}
-	argv := splitFields(script)
+	argv := normalizeArgv(splitFields(script))
 	if len(argv) > 0 {
 		readOnly := isReadOnlyCmd(argv[0])
 		r.Commands = append(r.Commands, Command{
@@ -165,4 +166,29 @@ func isReadOnlyCmd(name string) bool {
 		return true
 	}
 	return false
+}
+
+// normalizeArgv applies Windows process-name rules: the extension is optional
+// and the comparison is case-insensitive, so shell(Get-ChildItem *) matches
+// Get-ChildItem.exe typed either way. Other dialects are untouched.
+func normalizeArgv(argv []string) []string {
+	if runtime.GOOS != "windows" || len(argv) == 0 {
+		return argv
+	}
+	out := append([]string(nil), argv...)
+	name := strings.ToLower(out[0])
+	for _, suffix := range []string{".exe", ".cmd", ".bat", ".com"} {
+		if strings.HasSuffix(name, suffix) && len(name) > len(suffix) {
+			name = name[:len(name)-len(suffix)]
+			break
+		}
+	}
+	out[0] = name
+	// A drive path or UNC name compares with either separator.
+	for i := 1; i < len(out); i++ {
+		if strings.ContainsAny(out[i], "/\\") && !strings.HasPrefix(out[i], "-") {
+			out[i] = strings.ReplaceAll(out[i], "\\", "/")
+		}
+	}
+	return out
 }

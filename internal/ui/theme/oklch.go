@@ -175,27 +175,40 @@ func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 	if measure(fg) >= ratio {
 		return fg, false
 	}
-	target := ui.RGB(0, 0, 0)
-	if relativeLuminance(bg) < 0.5 {
-		target = ui.RGB(255, 255, 255)
-	}
-	base := srgbToOklch(opaque)
-	end := srgbToOklch(target)
-	best := fg
-	for step := 1; step <= 20; step++ {
-		t := float64(step) / 20
-		cand := oklchToColor(oklch{
-			L: base.L + (end.L-base.L)*t,
-			C: base.C * (1 - t),
-			H: base.H,
-		})
-		if measure(ui.Color{R: cand.R, G: cand.G, B: cand.B, A: fg.A}) >= ratio {
-			return ui.Color{R: cand.R, G: cand.G, B: cand.B, A: fg.A}, true
+	// Try both ends of the lightness axis: a light foreground on a mid-tone
+	// fill needs to go darker, not lighter, so picking the end by the
+	// background alone can leave a token unrepaired.
+	try := func(target ui.Color) (ui.Color, bool) {
+		base := srgbToOklch(opaque)
+		end := srgbToOklch(target)
+		for step := 1; step <= 20; step++ {
+			t := float64(step) / 20
+			cand := oklchToColor(oklch{
+				L: base.L + (end.L-base.L)*t,
+				C: base.C * (1 - t),
+				H: base.H,
+			})
+			color := ui.Color{R: cand.R, G: cand.G, B: cand.B, A: fg.A}
+			if measure(color) >= ratio {
+				return color, true
+			}
 		}
-		best = cand
+		return ui.Color{}, false
 	}
-	best.A = fg.A
-	return best, true
+	if color, ok := try(ui.RGB(255, 255, 255)); ok {
+		return color, true
+	}
+	if color, ok := try(ui.RGB(0, 0, 0)); ok {
+		return color, true
+	}
+	// Neither endpoint reaches the ratio: return the closer one so a theme is
+	// still usable and reported as a warning.
+	light, _ := try(ui.RGB(255, 255, 255))
+	dark, _ := try(ui.RGB(0, 0, 0))
+	if measure(light) >= measure(dark) {
+		return light, true
+	}
+	return dark, true
 }
 
 // mix blends a over b by t, keeping b's alpha.

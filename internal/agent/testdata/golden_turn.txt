@@ -1,5 +1,5 @@
 message.user text=write a file
-turn.started model=fake mode=auto toolset=945d67eb5d45fbcd
+turn.started model=fake mode=auto toolset=0fa740936eee8353
 message.assistant text=calling the tool calls=write({"content":"hello","path":"out.txt"})
 tool.decided name=write mode=auto decision=allow source=mode
 tool.started name=write

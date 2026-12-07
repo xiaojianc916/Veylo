@@ -102,7 +102,7 @@ Ship it.
 	waitIntegrations(t, a, "mcp")
 	a.router.Push("/settings/mcp")
 	tt.Frame()
-	for _, want := range []string{"MCP", "github", "未连接", "添加服务器"} {
+	for _, want := range []string{"MCP", "github", "等待确认", "添加服务器"} {
 		if !tt.HasText(want) {
 			t.Errorf("mcp missing %q in %q", want, tt.Texts())
 		}

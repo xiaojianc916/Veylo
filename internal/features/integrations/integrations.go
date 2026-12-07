@@ -14,6 +14,7 @@ import (
 
 	"veylo/internal/base/db"
 	"veylo/internal/kit/errs"
+	"veylo/internal/workbench"
 )
 
 //go:embed migrations/*.sql
@@ -114,6 +115,12 @@ func New(deps Deps) *Module { return &Module{deps: deps} }
 func (m *Module) Name() string { return "integrations" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
+
+// Contribute adds this module's interface. Extension management is a route and
+// a set of settings pages, which the app registers because the pages are mostly
+// hand-written; the composer's skill commands are contributed by the app's
+// slash provider, which reads the module's catalog.
+func (m *Module) Contribute(*workbench.Registry) {}
 
 func (m *Module) Start(context.Context) error { return nil }
 

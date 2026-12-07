@@ -240,6 +240,41 @@ type Env struct {
 		WasModified(path string) bool
 	}
 	Spawner Spawner
+	// Tools searches the deferred part of this turn's tool set, so the model
+	// can load a tool's schema on demand instead of seeing every schema up
+	// front. Nil hides tool search.
+	Tools ToolSearch
+	// Shell runs a child process through the host's process supervisor, which
+	// owns the process tree, the non-interactive environment, credential
+	// stripping and Windows output decoding. Nil falls back to os/exec, which
+	// the builtin uses only in tests.
+	Shell ShellRunner
+}
+
+// ShellResult is one child process's outcome.
+type ShellResult struct {
+	Stdout    string
+	Stderr    string
+	Code      int
+	Truncated bool
+}
+
+// ShellRunner starts a program and waits for it.
+type ShellRunner interface {
+	Run(ctx context.Context, path string, args []string, dir string, env map[string]string, timeout time.Duration) (ShellResult, error)
+}
+
+// DeferredTool is what tool_search returns: enough to decide and to call.
+type DeferredTool struct {
+	Model       string          `json:"name"`
+	Canonical   ID              `json:"canonical"`
+	Description string          `json:"description"`
+	Schema      json.RawMessage `json:"schema"`
+}
+
+// ToolSearch is implemented by the resolved tool set.
+type ToolSearch interface {
+	Search(query string, limit int) []DeferredTool
 }
 
 // Tool is what every source implements: builtin, plugin, MCP and the task

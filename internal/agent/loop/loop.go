@@ -30,10 +30,14 @@ type Deps struct {
 	Provider llm.Provider
 	Model    llm.ModelInfo
 	ToolSet  *tool.ToolSet
-	Exec     *exec.Executor
-	Hooks    *hook.Set
-	Rules    policy.RuleStore
-	Bounds   policy.Boundaries
+	// Resolve returns the tool set for the turn about to start. It is how MCP
+	// and plugin tool-list changes apply at the next turn boundary without
+	// reopening the session; nil keeps ToolSet.
+	Resolve func() *tool.ToolSet
+	Exec    *exec.Executor
+	Hooks   *hook.Set
+	Rules   policy.RuleStore
+	Bounds  policy.Boundaries
 	// System and Static feed the prompt.
 	System string
 	Static []string
@@ -43,6 +47,11 @@ type Deps struct {
 	Source prompt.StaticSource
 	// SkillLoader loads skill bodies for the skill tool at call time.
 	SkillLoader tool.SkillLoader
+	// ReadStates detects a file changed between a read and a write (TOCTOU).
+	// Nil disables the check.
+	ReadStates *tool.ReadState
+	// Shell runs child processes; nil makes the shell tool use os/exec.
+	Shell tool.ShellRunner
 	// MemoryDir is the user-level memory root the memory tool reads and writes.
 	MemoryDir string
 	// Spawner creates child sessions for the task tool.
@@ -89,7 +98,13 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 	usage := core.TokenUsage{}
 	modelName := e.deps.Model.ID
+	if in.Model != "" {
+		// A model switch set on the session takes effect at this turn boundary.
+		modelName = in.Model
+	}
 	history := s.Snapshot().History
+	compactedOnce := false
+	repeats := map[string]int{}
 
 	for step := 0; ; step++ {
 		if step >= e.deps.MaxSteps {
@@ -107,7 +122,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			history = s.Snapshot().History
 		}
 
-		history = e.compactIfNeeded(ctx, s, history, in.Turn, step)
+		history = e.compactIfNeeded(ctx, s, history, in.Turn, step, false)
 		static := e.deps.Static
 		if e.deps.Source != nil {
 			static = append(append([]string(nil), static...), e.deps.Source.Static(in.Workspace)...)
@@ -117,16 +132,41 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				static = append(append([]string(nil), static...), listing)
 			}
 		}
+		toolSet := e.deps.ToolSet
+		if e.deps.Resolve != nil {
+			if current := e.deps.Resolve(); current != nil {
+				toolSet = current
+			}
+		}
 		assembled := prompt.Assemble(prompt.Input{
-			System: e.deps.System, Tools: e.toolDefs(), Static: static,
+			System: e.deps.System, Tools: e.toolDefs(toolSet), Static: static,
 			History: history, Dynamic: e.dynamicReminders(s),
 		})
 
-		message, used, err := e.stream(ctx, s, step, assembled)
+		message, used, err := e.stream(ctx, s, step, assembled, modelName)
 		if err != nil {
 			usage = usage.Add(used)
+			// A partial answer is preserved even when the turn fails or is
+			// cancelled: losing what the model already said makes "continue"
+			// impossible.
+			if len(message.Parts) > 0 {
+				message.Truncated = true
+				if aerr := s.Append(ctx, core.SessionEvent{
+					Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
+					Payload: must(core.MessageData{Message: message}),
+				}); aerr != nil {
+					return session.TurnResult{}, aerr
+				}
+			}
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
+			}
+			// Overflow: compact once and retry the same step.
+			if llm.IsContextOverflow(err) && !compactedOnce {
+				compactedOnce = true
+				history = e.compactIfNeeded(ctx, s, history, in.Turn, step, true)
+				step--
+				continue
 			}
 			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage, Model: modelName}, nil
 		}
@@ -141,6 +181,22 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 
 		calls := callsOf(message)
 		if len(calls) == 0 {
+			if e.deps.Hooks != nil {
+				res := e.deps.Hooks.StopRun(ctx, hook.Input{Session: s.ID(), Turn: in.Turn})
+				if res.Context != "" {
+					e.remind(ctx, s, in.Turn, step, res.Context)
+					history = s.Snapshot().History
+				}
+				if res.Continue {
+					reason := res.Reason
+					if reason == "" {
+						reason = "Continue: there is more work to do."
+					}
+					e.remind(ctx, s, in.Turn, step, reason)
+					history = s.Snapshot().History
+					continue
+				}
+			}
 			return session.TurnResult{Status: "completed", Usage: usage, Model: modelName}, nil
 		}
 
@@ -148,9 +204,19 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		if err != nil {
 			return session.TurnResult{}, err
 		}
+		// Three identical calls in a row usually mean the model is stuck; a
+		// reminder is injected rather than stopping a turn that may be right.
+		repeat := ""
+		for _, call := range calls {
+			key := call.Name + "\x00" + string(call.Args)
+			repeats[key]++
+			if repeats[key] == 3 {
+				repeat = call.Name
+			}
+		}
 		e.deps.Exec.Run(ctx, exec.Request{
 			Session: s.ID(), Turn: in.Turn, Step: step,
-			Mode: mode, ToolSet: e.deps.ToolSet, Bounds: e.deps.Bounds,
+			Mode: mode, ToolSet: toolSet, Bounds: e.deps.Bounds,
 			Rules: rules, Headless: false,
 			Env: tool.Env{
 				Session:       s.ID(),
@@ -159,15 +225,25 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				Skills:        e.deps.SkillLoader,
 				Spawner:       e.deps.Spawner,
 				Interact:      e.toolInteractor(s, in.Turn, step),
+				ReadStates:    e.deps.ReadStates,
+				Tools:         toolSet,
+				Shell:         e.deps.Shell,
 			},
 		}, calls)
+		if repeat != "" {
+			_ = e.remind(ctx, s, in.Turn, step, fmt.Sprintf(
+				"You have called %s three times with the same arguments. Check the result before calling it again.", repeat))
+		}
 		history = s.Snapshot().History
 	}
 }
 
-func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt) (core.Message, core.TokenUsage, error) {
+func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt, model string) (core.Message, core.TokenUsage, error) {
+	if model == "" {
+		model = e.deps.Model.ID
+	}
 	req := llm.Request{
-		Model:       e.deps.Model.ID,
+		Model:       model,
 		System:      assembled.System,
 		Messages:    assembled.Messages,
 		Tools:       toSchemas(assembled.Tools),
@@ -178,7 +254,7 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		req.Reasoning = e.deps.Reasoning()
 	}
 	var stream llm.Stream
-	err := llm.Retry(ctx, llm.RetryPolicy{MaxAttempts: 3, BaseDelay: 500 * time.Millisecond}, func(ctx context.Context) error {
+	err := llm.Retry(ctx, llm.RetryPolicy{MaxAttempts: 4, BaseDelay: 500 * time.Millisecond}, func(ctx context.Context) error {
 		var err error
 		stream, err = e.deps.Provider.Stream(ctx, req)
 		return err
@@ -304,13 +380,17 @@ func (r *recordedInteractor) Request(ctx context.Context, in core.Interaction) (
 	return resp, err
 }
 
-func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int) []core.Message {
+func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int, force bool) []core.Message {
 	window := e.deps.Model.ContextWindow
 	if window <= 0 {
 		return history
 	}
 	used := prompt.Estimate(history)
-	switch prompt.Decide(used, window) {
+	action := prompt.Decide(used, window)
+	if force {
+		action = prompt.ActionSummary
+	}
+	switch action {
 	case prompt.ActionMicro:
 		out, changed := prompt.Microcompact(history, e.deps.KeepResults)
 		if changed > 0 {
@@ -324,7 +404,22 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		if e.deps.Summarize == nil {
 			return history
 		}
-		summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), e.deps.Summarize)
+		// PreCompact hooks may name facts the summary must keep. They cannot
+		// block compaction, so a failure is just a diagnostic.
+		summarize := e.deps.Summarize
+		if e.deps.Hooks != nil {
+			if res := e.deps.Hooks.Run(ctx, hook.PreCompact, hook.Input{Session: s.ID(), Turn: turn}); strings.TrimSpace(res.Context) != "" {
+				notes := res.Context
+				summarize = func(ctx context.Context, old []core.Message) (string, error) {
+					text, err := e.deps.Summarize(ctx, old)
+					if err != nil {
+						return text, err
+					}
+					return text + "\n\nFacts to preserve:\n" + notes, nil
+				}
+			}
+		}
+		summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), summarize)
 		if err == nil && summary.Text != "" {
 			_ = s.Append(ctx, core.SessionEvent{
 				Type: core.TypeCompactBoundary, Turn: turn, Step: step,
@@ -336,18 +431,31 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 	return history
 }
 
-func (e *Engine) toolDefs() []prompt.ToolDef {
-	if e.deps.ToolSet == nil {
+func (e *Engine) toolDefs(set *tool.ToolSet) []prompt.ToolDef {
+	if set == nil {
 		return nil
 	}
-	out := make([]prompt.ToolDef, 0, len(e.deps.ToolSet.Entries))
-	for _, entry := range e.deps.ToolSet.Entries {
+	out := make([]prompt.ToolDef, 0, len(set.Entries))
+	for _, entry := range set.Entries {
 		out = append(out, prompt.ToolDef{
 			Name: entry.Model, Description: entry.Spec.Description,
 			Parameters: entry.Spec.Schema, Deferred: entry.Deferred,
 		})
 	}
 	return out
+}
+
+// remind appends a model-visible note that is not user-authored, so a hook's
+// instruction never masquerades as something the user typed.
+func (e *Engine) remind(ctx context.Context, s *session.Actor, turn core.TurnID, step int, text string) error {
+	msg := core.Message{
+		ID: string(core.NewCallID()), Role: core.RoleUser,
+		Parts: []core.Part{{Kind: core.PartText, Text: text}},
+	}
+	return s.Append(ctx, core.SessionEvent{
+		Type: core.TypeMessageReminder, Turn: turn, Step: step,
+		Payload: must(core.MessageData{Message: msg}),
+	})
 }
 
 func (e *Engine) rules(ctx context.Context, s *session.Actor) ([]policy.Rule, error) {

@@ -21,9 +21,11 @@ type Thread struct {
 	// Headless means approvals are answered by the headless policy.
 	Headless bool
 	// RunState is idle, running or interrupted.
-	RunState  string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	RunState string
+	// LastOpenedAt is when the user last opened the thread; zero means never.
+	LastOpenedAt time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // Validate checks the invariants a thread must hold.

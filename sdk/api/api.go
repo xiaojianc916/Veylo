@@ -359,6 +359,9 @@ type PanelResult struct {
 type EventRequest struct {
 	Name    string          `json:"name"`
 	Payload json.RawMessage `json:"payload,omitempty"`
+	// Lagged is how many earlier events this plugin's queue dropped. It is
+	// sent with the next delivered event, so the plugin knows to re-query.
+	Lagged int `json:"lagged,omitempty"`
 }
 
 // LogRequest is the argument of the log host function.

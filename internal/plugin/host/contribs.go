@@ -25,6 +25,9 @@ func (h *Host) refreshContributions() {
 		if !e.enabled || len(e.needsConsent) > 0 || e.man.Main == "" {
 			continue
 		}
+		if !e.man.Allows(sdk.PermAgentTools) && len(e.man.Contributes.Tools) > 0 {
+			continue
+		}
 		live[id] = e.man
 		for _, t := range e.man.Contributes.Tools {
 			wanted[ToolID(e.man.ID, t.Name)] = true
@@ -86,6 +89,9 @@ func (h *Host) Commands() []Command {
 		if !e.enabled || len(e.needsConsent) > 0 {
 			continue
 		}
+		if !e.man.Allows(sdk.PermUICommands) {
+			continue
+		}
 		for _, cmd := range e.man.Contributes.Commands {
 			out = append(out, Command{PluginID: id, ID: cmd.ID, Title: cmd.Title})
 		}
@@ -103,6 +109,9 @@ func (h *Host) Panels() []Panel {
 	for _, id := range h.order {
 		e := h.plugins[id]
 		if !e.enabled || len(e.needsConsent) > 0 {
+			continue
+		}
+		if !e.man.Allows(sdk.PermUIPanel) {
 			continue
 		}
 		for _, s := range e.man.Contributes.Slots {
@@ -128,6 +137,9 @@ func (h *Host) Hooks() []hook.Hook {
 	for _, id := range h.order {
 		e := h.plugins[id]
 		if !e.enabled || len(e.needsConsent) > 0 {
+			continue
+		}
+		if !e.man.Allows(sdk.PermAgentHooks) {
 			continue
 		}
 		for _, spec := range e.hooks {

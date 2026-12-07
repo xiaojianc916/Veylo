@@ -103,6 +103,15 @@ func (t *Tracker) Before(ctx context.Context, session core.SessionID, turn core.
 			if err != nil {
 				return err
 			}
+			// A pre-image outlives the turn, so it needs an owner reference;
+			// otherwise GC would reclaim the bytes a rollback needs.
+			if img.Existed {
+				if refs, ok := t.deps.Blobs.(interface {
+					Ref(ctx context.Context, hash, owner string) error
+				}); ok && img.Hash != "" {
+					_ = refs.Ref(ctx, img.Hash, string(session))
+				}
+			}
 			pre = append(pre, img)
 		}
 		t.record(session, Entry{Turn: turn, Call: call.ID, Level: tool.TrackingExact, Pre: pre, Effects: plan.Effects, At: t.now()})

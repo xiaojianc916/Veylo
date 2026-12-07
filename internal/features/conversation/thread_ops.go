@@ -77,6 +77,9 @@ func (m *Module) Fork(ctx context.Context, id contract.ThreadID, atSeq uint64, t
 		_, _ = m.deps.DB.Write().ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, string(newID))
 		return "", err
 	}
+	if err := NewRuleStore(m.deps.DB).copySessionRules(ctx, string(id), string(newID)); err != nil {
+		return "", err
+	}
 	if m.deps.Bus != nil {
 		// A fork is a new thread; consumers refresh their lists.
 		bus.Publish(m.deps.Bus, contract.ThreadCreated{Thread: newID, At: m.deps.Time()})

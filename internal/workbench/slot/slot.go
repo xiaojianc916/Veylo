@@ -328,3 +328,20 @@ func contains(list []string, want string) bool {
 func ContextFrom(thread contract.ThreadID, workspace contract.WorkspaceID, values map[string]string) Context {
 	return Context{Thread: thread, Workspace: workspace, Values: values}
 }
+
+// TakeKeyed selects the highest-priority contribution for a PerKey slot: an
+// exact key wins, and a contribution keyed "*" is the fallback. The plan's
+// per-tool renderer slot uses this so a tool with no renderer gets the default.
+func TakeKeyed(list []Contribution, key string) []Contribution {
+	for _, c := range list {
+		if c.Key == key {
+			return []Contribution{c}
+		}
+	}
+	for _, c := range list {
+		if c.Key == "*" {
+			return []Contribution{c}
+		}
+	}
+	return nil
+}

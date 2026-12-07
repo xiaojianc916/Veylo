@@ -408,11 +408,144 @@ Deviations from the plan, and why:
 
 ## What to do next, in order
 
-1. Finish the locale migration for `bundled/workbuddy` with its own embedded
-   catalog (plan 3.11), then wire the coverage check into CI as a gate.
-2. Adopt `workbench/shell` and its slot regions in the app, add the component
-   and move plugin panels and settings pages onto the
-   slot table (`shell.dock.panel`, `settings.page`) instead of the app-owned
-   dock and the hardcoded settings pages.
-3. Remaining extension work: a Rust (or JS) PDK and a matching example, and a
-   schema dialog for MCP elicitation.
+1. Split `App` into the plan's composition root (`wire.go`, `lifecycle.go`) and
+   declare the `Module` interface; move per-feature view state next to its
+   feature.
+2. OpenAI Responses adapter, provider registry for bundled providers, OpenAI
+   reasoning opaque, and canonical tool-ID persistence.
+3. Event inspector, diagnostics export, queryable audit page; then blob owner
+   refs and scheduled GC.
+4. Plugin panel `onChange` with debounce, MCP first-connect consent and remote
+   OAuth, and WorkBuddy moving onto slot contributions.
+5. The remaining design-system work (Combobox, state matrices, toolbar
+   overflow, word-level diff), the V1–V9 ADR conclusions and a performance
+   harness; staticcheck and the shell corpus in CI.
+
+## Review pass 2026-12-08 — wiring the mechanisms that existed as packages
+
+A full audit of the plan against the tree found that several planned mechanisms
+existed as tested packages but were not connected to the running app, and that
+some claimed-complete items were only partial. This pass fixed the wiring and
+the gaps below.
+
+Done in this pass:
+
+- **Permission rules are real.** `features/conversation/migrations/0004`
+  creates `permission_rules`; `conversation.RuleStore` persists session rules,
+  copies them to forks, deletes them with the thread, and lists user rules. The
+  app composes it with the user's and workspace's `agent.rules` setting
+  (`features/preferences/security.go`, restricted and tighten-only), so
+  "Always allow" now survives the turn and the approval card offers it, plus
+  "Deny and stop".
+- **Command hooks and hook events.** `agent/hook/command.go` implements
+  executable hooks (JSON on stdin/stdout, per-hook timeout capped at 60s) over an
+  injected runner; the app supplies a `base/proc` runner and loads user and
+  workspace hooks from the restricted `agent.hooks` setting (workspace hooks
+  only when trusted, and they can never block). `SessionStart`,
+  `UserPromptSubmit`, `PreCompact` and `Stop` are now invoked (loop and runtime),
+  and repeated failures notify the user before the hook is disabled.
+- **Change tracking and rewind.** `change.Tracker` is constructed per session,
+  wired to the executor and `base/blob` (now opened with its migrations), and
+  emits `change.recorded`. `session.Actor.PlanRestore/Rewind` restore exact
+  pre-images or the shadow snapshot and emit `change.restored`; the read-state
+  table (SHA-256) makes the pre-write TOCTOU check effective.
+- **Workspace scope.** A session now uses its thread's bound workspace, not the
+  current default, and resolves user→workspace settings with the workspace's
+  real trust state. `.veylo/mcp.json` contributes servers only in a trusted
+  workspace.
+- **Turn semantics.** Retry-After is parsed by both adapters and honoured; the
+  retry budget is three retries; context-overflow detection forces one summary
+  compaction and retries the step; a partial answer is persisted when a turn is
+  cancelled or its stream breaks; three identical tool calls inject a reminder.
+  `SetModel` now changes the request model at the next turn boundary.
+- **Persistence.** `EventLog.Append` group-commits overlapping appends in one
+  transaction (≤ 20ms window, caller still waits for durability); snapshots are
+  written when an append crosses every 500-event boundary and when an actor
+  closes; unknown event types and payload versions are skipped with a log line
+  instead of being interpreted (`core/upcast.go`).
+- **Idle sessions** close after ten minutes without subscribers or a running
+  turn; the conversation module treats a closed cached actor as a cache miss and
+  reopens from the snapshot.
+- **Shell execution** goes through a host runner backed by `base/proc` (process
+  tree, closed stdin, credential stripping, Windows decoding), prefers pwsh 7,
+  falls back to Windows PowerShell, and uses bash for a POSIX dialect when
+  available. Command argv is normalised on Windows (case, `.exe/.cmd/.bat`,
+  separators) and workspace boundaries resolve symlinks and compare
+  case-insensitively.
+- **Protected paths** now include `.git`, `.veylo/settings.json`, `~/.ssh` and
+  shell start-up files, and are passed to the policy.
+- **Tool system.** Builtin tool search loads deferred tools; large tool sets are
+  deferred automatically; plugin tools derive Access/Tracking from the manifest;
+  MCP tools are serial per server and local servers get snapshot tracking;
+  plugin `Display` is persisted in `tool.finished` and rendered through the
+  `conv.tool.renderer` slot; the reserved plugin slug rule is enforced.
+- **Slots.** All 13 slots from plan 4.8 are declared. The composer toolbar,
+  header actions, message actions and tool renderers are consumed; the composer
+  has slash commands (`/`), mentions (`@`) and an attachment picker fed by data
+  slots, with slash results from builtins, plugin commands, MCP prompts and
+  skills. The static slot registry freezes after assembly.
+- **Plugin host.** Contribution permissions (`agent:tools`, `agent:hooks`,
+  `ui:panel`, `ui:commands`) are enforced at manifest validation and at
+  registration; public agent events are forwarded to every active plugin with a
+  drop-oldest bounded queue and a `lagged` count; three failures notify; uninstall
+  removes plugin data; reload replaces stale tool adapters; panel renders have a
+  5s deadline, a coalesced trailing invalidation, a 300ms progress threshold and
+  a retry after the first error, and validation notices are no longer erased.
+- **MCP.** Servers may be remote URLs; trust is a per-server flag; annotations
+  map exactly (read-only → Read, destructive → Destructive); crashed connections
+  are dropped and restarted with backoff. Tool-list changes reach the next turn
+  because the runtime re-resolves the tool set per turn.
+- **Recovery UI.** A resumed thread with `turn.status=interrupted` shows a banner
+  with Continue; interrupted tool calls read "interrupted"; expired question and
+  plan cards stay answerable and their answers start a new turn.
+- **Timeline.** Text is split into paragraph groups and fenced code blocks;
+  streaming uses `markdown.Stream` only for the trailing block; code over 40
+  lines folds; tool output shows the last 20 lines with a full-output action.
+- **Design system.** The accent is repaired after following the system accent;
+  contrast repair can move a foreground toward either end of the lightness axis
+  (the success role was previously unrepaired); PageTitle follows text scale; a
+  built-in-theme contrast test enforces plan 4.3 across appearance and
+  high-contrast; the gallery has its high-contrast pass.
+- **i18n.** Relative time and dates go through mygo's CLDR formatters; the native
+  menu and window title rebuild on `OnLocaleChanged`; JSON settings values are
+  shown instead of an empty editor.
+- **Settings.** Light and dark theme IDs are settings, plugin themes load into
+  the registry, and a shortcuts page reads/writes per-command bindings with
+  duplicate detection; the global key handler and menu use those bindings.
+- **Observability.** The `/settings/audit` page lists tool decisions,
+  interactions and change records from the open session; the dev-only dock
+  "Session events" panel shows the raw event ring; "Export diagnostics" (palette)
+  writes a redacted JSON bundle of version, resolved settings and recent events.
+
+Still missing or partial (verified, not claims):
+
+- OpenAI Responses adapter, a bundled/provider registry for providers beyond the
+  two adapters, and OpenAI reasoning `Opaque` capture.
+- Canonical tool ID persistence in call payloads and the full tool-set mapping
+  event (only the digest is recorded).
+- App god object: `App` still owns feature view state; `wire.go`/`lifecycle.go`
+  do not exist and start order is still inline. The module interface is not
+  declared.
+- Event upcast has no historical versions yet (the hook exists and unknown/newer
+  payloads are skipped).
+- Blob refs are recorded for tool artifacts (owner = session), change
+  pre-images and plugin artifacts; deleting a thread unrefs its owner and the
+  app sweeps unreferenced blobs older than a day hourly.
+- Bundle extensions (WorkBuddy) still use their app-private page interface
+  instead of slot contributions.
+- Plugin panel `onChange` is implemented (150ms debounce, one call in flight and
+  one latest pending); form typing without it stays local to the host.
+- MCP first-connect consent is implemented (a saved server connects only after
+  "Approve"); remote OAuth and true lazy start (connection on first use rather
+  than at startup) are still missing.
+- Command hooks/`shortcuts` cover the global actions; the app still builds the
+  palette from its own item list instead of the `workbench/command` registry,
+  and not every action is a registered command.
+- The dev event inspector shows the session event stream but not each model
+  request; the audit page lists decisions and interactions but has no filters.
+- `Combobox`, full component state matrices, gallery breadth, toolbar overflow,
+  and word-level diff tokens are still short of plan 4.6/4.11.
+- Projection reducer table tests, a shell-command corpus, real-wasm permission/
+  trap fixtures, staticcheck in CI, a performance harness, and the §8 V1–V9
+  ADR conclusions.
+- `go.work` is not used; `sdk/` is wired with a `replace`.

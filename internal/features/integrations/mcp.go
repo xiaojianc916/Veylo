@@ -33,12 +33,20 @@ const (
 // MCPServer is one configured Model Context Protocol server. The management
 // surface edits the configuration; the runtime owns the connection.
 type MCPServer struct {
-	ID        string
-	Name      string
-	Command   string
-	Args      []string
-	Env       map[string]string
-	Enabled   bool
+	ID      string
+	Name    string
+	Command string
+	Args    []string
+	Env     map[string]string
+	// URL names a Streamable HTTP endpoint; Command is empty then.
+	URL     string
+	Enabled bool
+	// Trusted lets the server's annotations narrow its effects. Until the user
+	// trusts it they are ignored.
+	Trusted bool
+	// Consented records that the user accepted the server's first connection.
+	// A saved but unconsented server is visible and editable, never connected.
+	Consented bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -46,7 +54,7 @@ type MCPServer struct {
 // ListMCPServers returns every configured server sorted by name.
 func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
-		`SELECT id, name, command, args, env, enabled, created_at, updated_at
+		`SELECT id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at
 		 FROM integration_mcp_servers ORDER BY name`)
 	if err != nil {
 		return nil, db.Classify(err)
@@ -65,7 +73,7 @@ func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 
 func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
-		`SELECT id, name, command, args, env, enabled, created_at, updated_at
+		`SELECT id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at
 		 FROM integration_mcp_servers WHERE id = ?`, serverID)
 	server, err := scanMCPServer(row)
 	if err != nil {
@@ -126,20 +134,22 @@ func (m *Module) DeleteMCPServer(ctx context.Context, serverID string) error {
 func (m *Module) insertMCPServer(ctx context.Context, server MCPServer) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`INSERT INTO integration_mcp_servers
-		 (id, name, command, args, env, enabled, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		 (id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		server.ID, server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
-		boolInt(server.Enabled), server.CreatedAt.Unix(), server.UpdatedAt.Unix())
+		server.URL, boolInt(server.Trusted), boolInt(server.Consented), boolInt(server.Enabled),
+		server.CreatedAt.Unix(), server.UpdatedAt.Unix())
 	return db.Classify(err)
 }
 
 func (m *Module) updateMCPServer(ctx context.Context, server MCPServer) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE integration_mcp_servers
-		 SET name = ?, command = ?, args = ?, env = ?, enabled = ?, updated_at = ?
+		 SET name = ?, command = ?, args = ?, env = ?, url = ?, trusted = ?, consented = ?, enabled = ?, updated_at = ?
 		 WHERE id = ?`,
 		server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
-		boolInt(server.Enabled), server.UpdatedAt.Unix(), server.ID)
+		server.URL, boolInt(server.Trusted), boolInt(server.Consented), boolInt(server.Enabled),
+		server.UpdatedAt.Unix(), server.ID)
 	return db.Classify(err)
 }
 
@@ -148,14 +158,16 @@ type scanner interface{ Scan(dest ...any) error }
 func scanMCPServer(s scanner) (MCPServer, error) {
 	var server MCPServer
 	var args, env string
-	var enabled int
+	var trusted, consented, enabled int
 	var created, updated int64
 	if err := s.Scan(&server.ID, &server.Name, &server.Command, &args, &env,
-		&enabled, &created, &updated); err != nil {
+		&server.URL, &trusted, &consented, &enabled, &created, &updated); err != nil {
 		return MCPServer{}, err
 	}
 	server.Args = decodeArgs(args)
 	server.Env = decodeEnv(env)
+	server.Trusted = trusted != 0
+	server.Consented = consented != 0
 	server.Enabled = enabled != 0
 	server.CreatedAt = time.Unix(created, 0)
 	server.UpdatedAt = time.Unix(updated, 0)
@@ -166,8 +178,11 @@ func validateMCP(server MCPServer) error {
 	if !validServerName(server.Name) {
 		return &ValidationError{Code: ErrServerName}
 	}
-	if strings.TrimSpace(server.Command) == "" {
+	if strings.TrimSpace(server.Command) == "" && strings.TrimSpace(server.URL) == "" {
 		return &ValidationError{Code: ErrServerCommand}
+	}
+	if server.URL != "" && !(strings.HasPrefix(server.URL, "http://") || strings.HasPrefix(server.URL, "https://")) {
+		return &ValidationError{Code: ErrServerCommand, Arg: "url"}
 	}
 	for key := range server.Env {
 		if strings.TrimSpace(key) == "" || strings.ContainsAny(key, "= \t") {
@@ -235,4 +250,36 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// SetMCPTrusted records whether a server's annotations may narrow effects. The
+// runtime re-reads the configuration through the same notification path.
+func (m *Module) SetMCPTrusted(ctx context.Context, serverID string, trusted bool) error {
+	server, err := m.GetMCPServer(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	server.Trusted = trusted
+	server.UpdatedAt = time.Now()
+	if err := m.updateMCPServer(ctx, server); err != nil {
+		return err
+	}
+	m.notifyServers(ctx)
+	return nil
+}
+
+// SetMCPConsent records the first-connection consent. Until it is set, the
+// server is configured and visible but never connects.
+func (m *Module) SetMCPConsent(ctx context.Context, serverID string, consented bool) error {
+	server, err := m.GetMCPServer(ctx, serverID)
+	if err != nil {
+		return err
+	}
+	server.Consented = consented
+	server.UpdatedAt = time.Now()
+	if err := m.updateMCPServer(ctx, server); err != nil {
+		return err
+	}
+	m.notifyServers(ctx)
+	return nil
 }

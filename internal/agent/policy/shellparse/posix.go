@@ -84,6 +84,7 @@ func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 		}
 		return
 	}
+	argv = normalizeArgv(argv)
 	if dangerous := dangerousArgs(argv); dangerous != "" {
 		dynamic = true
 		r.Reasons = append(r.Reasons, dangerous)

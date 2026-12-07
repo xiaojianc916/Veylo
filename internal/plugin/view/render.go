@@ -24,6 +24,10 @@ type noActions struct{}
 
 func (noActions) Click(uischema.Node) {}
 
+// ReadOnly returns Actions that ignore every click, for a snapshot or a tool
+// card whose controls are not wired to a plugin.
+func ReadOnly() Actions { return noActions{} }
+
 // Render draws a declarative tree with the design system. An unknown node type
 // (which validation already replaced) draws as a warning label; a nil form uses
 // each node's defaults.
@@ -84,15 +88,21 @@ func renderNode(c *ui.Context, n uischema.Node, form *Form, act Actions) ui.Elem
 		return btn
 	case uischema.Input:
 		return labeled(c, n, func() {
-			comp.Input(c, comp.InputProps{
+			e := comp.Input(c, comp.InputProps{
 				Value: form.Text(n), Placeholder: n.Placeholder, A11yName: labelOf(n),
 			})
+			if e.Changed() && n.OnChange {
+				notifyChange(act, n)
+			}
 		})
 	case uischema.Textarea:
 		return labeled(c, n, func() {
-			comp.TextArea(c, comp.TextAreaProps{
+			e := comp.TextArea(c, comp.TextAreaProps{
 				Value: form.Text(n), Placeholder: n.Placeholder, A11yName: labelOf(n),
 			})
+			if e.Changed() && n.OnChange {
+				notifyChange(act, n)
+			}
 		})
 	case uischema.Select:
 		options := make([]comp.Option[string], 0, len(n.Options))
@@ -101,13 +111,20 @@ func renderNode(c *ui.Context, n uischema.Node, form *Form, act Actions) ui.Elem
 		}
 		selected := form.Text(n)
 		return labeled(c, n, func() {
-			comp.Select(c, comp.SelectProps[string]{
+			e := comp.Select(c, comp.SelectProps[string]{
 				Selected: selected, Options: options, Placeholder: n.Placeholder,
 				A11yName: labelOf(n),
 			})
+			if e.Changed() && n.OnChange {
+				notifyChange(act, n)
+			}
 		})
 	case uischema.Checkbox:
-		return comp.Checkbox(c, comp.CheckboxProps{Checked: form.Checked(n), Label: n.Label})
+		e := comp.Checkbox(c, comp.CheckboxProps{Checked: form.Checked(n), Label: n.Label})
+		if e.Changed() && n.OnChange {
+			notifyChange(act, n)
+		}
+		return e
 	case uischema.Table:
 		return renderTable(c, n)
 	case uischema.List:
@@ -219,4 +236,16 @@ func badgeTone(level string) comp.Role {
 		return comp.RoleAccent
 	}
 	return comp.RoleNeutral
+}
+
+// ChangeActions is implemented by a host that wants onChange notifications.
+// The form value has already been updated when it is called.
+type ChangeActions interface {
+	Change(node uischema.Node)
+}
+
+func notifyChange(act Actions, n uischema.Node) {
+	if ch, ok := act.(ChangeActions); ok {
+		ch.Change(n)
+	}
 }

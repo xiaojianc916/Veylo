@@ -20,6 +20,7 @@ import (
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
 	"veylo/internal/agent/tools"
+	"veylo/internal/base/blob"
 	"veylo/internal/base/bus"
 	"veylo/internal/base/db"
 	"veylo/internal/base/setting"
@@ -37,6 +38,7 @@ import (
 	"veylo/internal/plugin/grant"
 	pluginhost "veylo/internal/plugin/host"
 	"veylo/internal/ui/theme"
+	"veylo/internal/workbench/slot"
 )
 
 // chatBroker bridges agent interactions to the UI. exec blocks in Request
@@ -107,6 +109,7 @@ func (a *App) initChat() {
 	migrations := append(conversation.Migrations(), models.Migrations()...)
 	migrations = append(migrations, usage.Migrations()...)
 	migrations = append(migrations, setting.Migrations()...)
+	migrations = append(migrations, blob.Migrations()...)
 	migrations = append(migrations, workspace.Migrations()...)
 	migrations = append(migrations, automation.Migrations()...)
 	migrations = append(migrations, integrations.Migrations()...)
@@ -126,6 +129,7 @@ func (a *App) initChat() {
 		return
 	}
 	a.convDB = convDB
+	a.blobs = blob.New(layoutPaths(a.paths.Dir), convDB.DB)
 	a.convBus = bus.New()
 	a.convBroker = newChatBroker()
 	a.settingsReg = setting.NewRegistry()
@@ -154,7 +158,7 @@ func (a *App) initChat() {
 	}
 	a.reloadModels()
 	a.conv = conversation.New(conversation.Deps{
-		DB: a.convDB.DB, Bus: a.convBus,
+		DB: a.convDB.DB, Bus: a.convBus, Blobs: a.blobs,
 		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
 			return a.openChatSession(ctx, id)
 		},
@@ -229,10 +233,56 @@ func (a *App) newChatView() chatview.Model {
 		OnAdd:         a.ChooseWorkspace,
 		OnWorkspace:   a.ChooseWorkspace,
 		OnToggleDock:  a.toggleDock,
+		OnContinue: func() {
+			a.sendChat("The previous run was interrupted. Check the current state before continuing.")
+		},
 		OnLink: func(url string) {
 			_ = mygo.Shell.OpenExternal(url)
 		},
+		Slot:     a.renderSlot,
+		Toolbar:  a.composerToolbar,
+		Slash:    a.slashCommands,
+		Mentions: a.mentionCandidates,
+		OnAttachment: func() (contract.Attachment, bool) {
+			return a.chooseAttachment()
+		},
 	}
+}
+
+// renderSlot draws a slot with extra per-row context values (message id, tool
+// name) merged over the frame's own context keys.
+func (a *App) renderSlot(c *ui.Context, id contract.SlotID, extra map[string]string) []ui.Element {
+	ctx := a.slotContext()
+	if len(extra) > 0 {
+		values := make(map[string]string, len(ctx.Values)+len(extra))
+		for k, v := range ctx.Values {
+			values[k] = v
+		}
+		for k, v := range extra {
+			values[k] = v
+		}
+		ctx.Values = values
+	}
+	list := a.slots.Contributions(id, ctx)
+	if id == contract.SlotToolRenderer {
+		key := ctx.Values["tool.display"]
+		if key == "" {
+			key = ctx.Values["tool.name"]
+		}
+		list = slot.TakeKeyed(list, key)
+	}
+	out := make([]ui.Element, 0, len(list))
+	for _, contrib := range list {
+		if contrib.Render != nil {
+			out = append(out, contrib.Render(c, ctx))
+		}
+	}
+	return out
+}
+
+// composerToolbar renders the trailing group of the composer toolbar.
+func (a *App) composerToolbar(c *ui.Context) []ui.Element {
+	return a.renderSlot(c, contract.SlotComposerToolbar, nil)
 }
 
 // toggleDock opens or closes the auxiliary panel beside the conversation. The
@@ -251,11 +301,16 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		return nil, err
 	}
 	interactor := conversation.NewInteractor(a.convBroker)
-	if thread, err := a.conv.Thread(ctx, contract.ThreadID(id)); err == nil && thread.Headless {
+	thread, threadErr := a.conv.Thread(ctx, contract.ThreadID(id))
+	if threadErr == nil && thread.Headless {
 		// Automation and tests have nobody to answer approvals: the headless
 		// policy denies instead of blocking a turn.
 		interactor = conversation.NewInteractor(nil)
 	}
+	// The session runs in the thread's bound workspace, not whatever happens
+	// to be the default now. Its trust state decides whether the workspace's
+	// own settings, hooks and MCP servers apply.
+	scope := a.workspaceScope(ctx, thread)
 	// The effort is read per model call, so the composer's rail applies to the
 	// next step without reopening the session.
 	var reasoning func() string
@@ -267,30 +322,38 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	cfg := agent.Config{
 		Provider:  provider,
 		Model:     modelInfo,
-		System:    a.agentSystemPrompt(),
+		System:    a.agentSystemPrompt(scope),
 		Reasoning: reasoning,
 		Bounds: policy.Boundaries{
-			WorkspaceRoot: a.defaultWorkspace(),
+			WorkspaceRoot: scope.Root,
+			Protected:     protectedPaths(scope.Root),
 			// User memory is app data the agent owns; treat it as an
 			// authorized root so writing a note is not an outside-workspace
 			// boundary prompt.
 			Authorized: []string{filepath.Join(a.paths.Dir, "memory")},
 		},
-		MaxSteps: a.agentMaxSteps(),
+		MaxSteps: a.agentMaxSteps(scope),
 	}
+	changes, rewinder := a.changeTrackerDeps(scope.Root)
 	deps := agent.Deps{
 		Log:        conversation.NewEventLog(a.convDB.DB),
 		Snapshots:  conversation.NewSnapshots(a.convDB.DB),
 		Drafts:     conversation.NewDrafts(a.convDB.DB),
+		Blobs:      agentBlobs{a.blobs},
+		Changes:    changes,
+		Rewinder:   rewinder,
+		Shell:      procShell{},
+		Rules:      sessionRules{a: a},
 		Tools:      a.chatTools,
 		Interact:   interactor,
 		Summarize:  a.summarizeHistory,
 		Diagnostic: a.agentDiagnostic,
+		Logf:       a.logger.Warn,
 		Spawner:    childSpawner{a: a, interact: interactor},
 		// The integrations module owns skill bodies, project instructions and
 		// the memory index; user memory lives under the data directory.
 		MemoryDir: filepath.Join(a.paths.Dir, "memory"),
-		Hooks:     a.pluginHooks(),
+		Hooks:     a.hooksFor(scope, threadErr == nil && thread.Headless),
 	}
 	if a.integrations != nil {
 		cfg.Skills = a.integrations
@@ -419,8 +482,8 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 	in := theme.Inputs{
 		SystemDark: c.Theme().Dark,
 		Prefs:      c.Preferences(),
-		LightID:    theme.DefaultThemeID,
-		DarkID:     theme.DefaultThemeID,
+		LightID:    a.prefString(preferences.KeyLightTheme, theme.DefaultThemeID),
+		DarkID:     a.prefString(preferences.KeyDarkTheme, theme.DefaultThemeID),
 	}
 	mode, contrast, follow := a.appearancePrefs()
 	switch mode {
@@ -553,6 +616,7 @@ func (a *App) ensureChatThread(id string) {
 			a.chatView.Thread = contract.ThreadID(id)
 			a.chatView.List = &ui.ListState{FollowEnd: true}
 			a.chatView.Projection = sess.Snapshot()
+			a.chatView.Interrupted = a.chatView.Projection.TurnStatus == "interrupted" && !a.chatView.Projection.Running
 			a.chatView.Busy = a.chatView.Projection.Running
 			a.chatView.Draft = &a.chatDraft
 			a.attachChatSubscription(sess)
@@ -580,6 +644,7 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 			snap := sess.Snapshot()
 			a.uiPost(func() {
 				a.chatView.Projection = snap
+				a.chatView.Interrupted = snap.TurnStatus == "interrupted" && !snap.Running
 				a.chatView.Busy = snap.Running
 				if live != nil {
 					a.chatLive = live
@@ -690,6 +755,7 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.chatView.Title = a.chatTitle(string(id))
 	a.chatView.List = &ui.ListState{FollowEnd: true}
 	a.chatView.Projection = sess.Snapshot()
+	a.chatView.Interrupted = a.chatView.Projection.TurnStatus == "interrupted" && !a.chatView.Projection.Running
 	a.chatView.Busy = a.chatView.Projection.Running
 	a.chatView.Draft = &a.chatDraft
 	a.attachChatSubscription(sess)
@@ -712,8 +778,21 @@ func (a *App) stopChat() {
 }
 
 func (a *App) respondChat(id core.InteractionID, resp core.Response) {
-	if a.convBroker != nil {
-		a.convBroker.Respond(id, resp)
+	if a.convBroker != nil && a.convBroker.Respond(id, resp) {
+		a.invalidate()
+		return
+	}
+	// No waiter: this is a card that expired with the previous process. The
+	// answer becomes a new turn so the model can act on it.
+	if a.chatSession != nil && a.chatView.Thread != "" {
+		go func() {
+			if err := a.chatSession.Respond(context.Background(), id, resp); err != nil {
+				a.uiPost(func() {
+					a.chatErr = err.Error()
+					a.invalidate()
+				})
+			}
+		}()
 	}
 	a.invalidate()
 }
@@ -928,19 +1007,39 @@ func (a *App) modelError(err error) error {
 	return err
 }
 
-func (a *App) agentSystemPrompt() string {
+// workspaceScope resolves the settings scope a session runs in: the thread's
+// bound workspace when it has one, otherwise the current default. The workspace
+// module supplies the canonical root and trust state, so an untrusted folder
+// contributes only tightening values.
+func (a *App) workspaceScope(ctx context.Context, thread conversation.Thread) setting.Workspace {
+	root := string(thread.Workspace)
+	if root == "" {
+		root = a.defaultWorkspace()
+	}
+	if root == "" {
+		return setting.Workspace{}
+	}
+	if a.wsMod != nil {
+		if w, err := a.wsMod.Open(ctx, root); err == nil {
+			return setting.Workspace{Root: w.Root, Trusted: w.Trusted}
+		}
+	}
+	return setting.Workspace{Root: root}
+}
+
+func (a *App) agentSystemPrompt(scope setting.Workspace) string {
 	text := chatSystemPrompt
 	if a.settingsStore == nil {
 		return text
 	}
 	ctx := context.Background()
-	if value, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeySystemPrompt); err == nil && strings.TrimSpace(value) != "" {
+	if value, err := setting.GetString(ctx, a.settingsStore, scope, preferences.KeySystemPrompt); err == nil && strings.TrimSpace(value) != "" {
 		text += "\n\n" + strings.TrimSpace(value)
 	}
-	if value, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyMemoryNotes); err == nil && strings.TrimSpace(value) != "" {
+	if value, err := setting.GetString(ctx, a.settingsStore, scope, preferences.KeyMemoryNotes); err == nil && strings.TrimSpace(value) != "" {
 		text += "\n\nLong-term memory:\n" + strings.TrimSpace(value)
 	}
-	if tone, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaTone); err == nil {
+	if tone, err := setting.GetString(ctx, a.settingsStore, scope, preferences.KeyPersonaTone); err == nil {
 		switch tone {
 		case preferences.ToneConcise:
 			text += "\n\nAnswer tone: concise."
@@ -948,7 +1047,7 @@ func (a *App) agentSystemPrompt() string {
 			text += "\n\nAnswer tone: detailed."
 		}
 	}
-	if language, err := setting.GetString(ctx, a.settingsStore, setting.Workspace{}, preferences.KeyPersonaLanguage); err == nil {
+	if language, err := setting.GetString(ctx, a.settingsStore, scope, preferences.KeyPersonaLanguage); err == nil {
 		switch language {
 		case preferences.LangChinese:
 			text += "\nAnswer in Simplified Chinese."
@@ -959,9 +1058,9 @@ func (a *App) agentSystemPrompt() string {
 	return text
 }
 
-func (a *App) agentMaxSteps() int {
+func (a *App) agentMaxSteps(scope setting.Workspace) int {
 	if a.settingsStore != nil {
-		if value, err := setting.GetInt(context.Background(), a.settingsStore, setting.Workspace{}, preferences.KeyMaxSteps); err == nil && value > 0 {
+		if value, err := setting.GetInt(context.Background(), a.settingsStore, scope, preferences.KeyMaxSteps); err == nil && value > 0 {
 			return value
 		}
 	}
@@ -999,8 +1098,7 @@ func (a *App) modelOptions() []chatview.ModelOption {
 }
 
 // modelLabel is the name the composer and picker show: the profile name
-// without the provider prefix ("WorkBuddy · DeepSeek-V4.1-Flash" reads
-// "DeepSeek-V4.1-Flash").
+// without the provider prefix ("Provider · Model" reads "Model").
 func modelLabel(name string) string {
 	name = strings.TrimSpace(name)
 	if i := strings.LastIndex(name, " · "); i >= 0 {

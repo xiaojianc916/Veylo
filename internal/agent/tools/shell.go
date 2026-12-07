@@ -76,47 +76,76 @@ func (shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan too
 	m, _ := decodeArgs(call.Args)
 	command := stringArg(m, "command")
 	dialect, _ := shellparse.ParseDialect(plan.Dialect)
+	path, args := shellCommand(dialect, command)
 
-	var cmd *exec.Cmd
-	switch {
-	case dialect == shellparse.PowerShell && runtime.GOOS == "windows":
-		cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", command)
-	case dialect == shellparse.Cmd && runtime.GOOS == "windows":
-		cmd = exec.CommandContext(ctx, "cmd", "/c", command)
-	default:
-		cmd = exec.CommandContext(ctx, "sh", "-c", command)
-	}
-	cmd.Dir = env.WorkspaceRoot
-	cmd.Env = childEnv()
-	stdout := &capped{max: 64 << 10}
-	stderr := &capped{max: 16 << 10}
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return tool.ErrorResult("Cancelled."), nil
-		}
-		var exit *exec.ExitError
-		if !errors.As(err, &exit) {
+	// The host runner is the production path: it kills the whole process tree,
+	// strips this app's credentials and decodes Windows output. The fallback is
+	// for tests that build an Env without a host.
+	var res tool.ShellResult
+	if env.Shell != nil {
+		out, err := env.Shell.Run(ctx, path, args, env.WorkspaceRoot, nil, shellTool{}.Spec().Timeout)
+		if err != nil {
+			if ctx.Err() != nil {
+				return tool.ErrorResult("Cancelled."), nil
+			}
 			return tool.ErrorResult(fmt.Sprintf("Cannot run the command: %v", err)), nil
 		}
+		res = out
+	} else {
+		cmd := exec.CommandContext(ctx, path, args...)
+		cmd.Dir = env.WorkspaceRoot
+		cmd.Env = childEnv()
+		stdout := &capped{max: 64 << 10}
+		stderr := &capped{max: 16 << 10}
+		cmd.Stdout = stdout
+		cmd.Stderr = stderr
+		if err := cmd.Run(); err != nil {
+			if ctx.Err() != nil {
+				return tool.ErrorResult("Cancelled."), nil
+			}
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) {
+				return tool.ErrorResult(fmt.Sprintf("Cannot run the command: %v", err)), nil
+			}
+		}
+		res.Stdout, res.Stderr, res.Truncated = stdout.String(), stderr.String(), stdout.Truncated()
+		if cmd.ProcessState != nil {
+			res.Code = cmd.ProcessState.ExitCode()
+		}
 	}
-	code := 0
-	if cmd.ProcessState != nil {
-		code = cmd.ProcessState.ExitCode()
+	text := res.Stdout
+	if res.Stderr != "" {
+		text += "\n[stderr]\n" + res.Stderr
 	}
-	text := stdout.String()
-	if s := stderr.String(); s != "" {
-		text += "\n[stderr]\n" + s
-	}
-	if stdout.Truncated() {
+	if res.Truncated {
 		text += "\n[output truncated]"
 	}
-	text = fmt.Sprintf("[exit %d]\n%s", code, text)
-	if code != 0 {
+	text = fmt.Sprintf("[exit %d]\n%s", res.Code, text)
+	if res.Code != 0 {
 		return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: text}}, IsError: true}, nil
 	}
 	return tool.TextResult(text), nil
+}
+
+// shellCommand picks the interpreter. Windows prefers pwsh 7 and falls back to
+// Windows PowerShell 5.1; a posix dialect uses bash when it is installed, which
+// is what a Git Bash workspace expects.
+func shellCommand(dialect shellparse.Dialect, command string) (string, []string) {
+	switch {
+	case dialect == shellparse.PowerShell && runtime.GOOS == "windows":
+		path := "powershell"
+		if found, err := exec.LookPath("pwsh"); err == nil {
+			path = found
+		}
+		return path, []string{"-NoProfile", "-NonInteractive", "-Command", command}
+	case dialect == shellparse.Cmd && runtime.GOOS == "windows":
+		return "cmd", []string{"/c", command}
+	}
+	path := "sh"
+	if found, err := exec.LookPath("bash"); err == nil {
+		path = found
+	}
+	return path, []string{"-c", command}
 }
 
 // childEnv removes this app's credentials from the child environment.

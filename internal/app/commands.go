@@ -10,20 +10,10 @@ import (
 
 // commandPalette builds the command palette and its static/plugin commands.
 func (a *App) commandPalette(c *ui.Context) {
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd, ui.KeyK) {
-		a.palette.Open = true
-	}
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Alt, ui.KeyB) {
-		a.sidebarOpen = !a.sidebarOpen
-	}
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Alt, ui.KeyC) {
-		a.router.Push("/chat")
-	}
-	if !c.FocusTakesText() && (c.Shortcut(ui.Cmd, ui.KeyBackquote) || c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)) {
-		a.router.Push("/terminal")
-	}
-	if !c.FocusTakesText() && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyB) {
-		a.toggleDock()
+	for _, spec := range shortcutSpecs() {
+		if a.shortcut(c, spec.ID) {
+			spec.Run(a)
+		}
 	}
 	items := a.commandItems()
 	if id, chosen := command.Palette(c, &a.palette, items); chosen {
@@ -45,6 +35,7 @@ func (a *App) commandItems() []command.Item {
 		{ID: "terminal", Title: locales.WbTerminal(), Detail: locales.WbCmdTerminalDetail(), Keywords: "shell terminal"},
 		{ID: "folder", Title: locales.WbCmdOpenData(), Keywords: "storage database"},
 		{ID: "plugins-folder", Title: locales.WbCmdOpenPlugins(), Keywords: "extensions folder"},
+		{ID: "diagnostics", Title: locales.WbCmdDiagnostics(), Detail: locales.WbCmdDiagnosticsDetail(), Keywords: "export logs support"},
 		{ID: "choose-workspace", Title: locales.WbCmdChooseWorkspace(), Keywords: "folder cwd project"},
 		{ID: "toggle-dock", Title: locales.WbCmdToggleDock(), Detail: locales.WbCmdToggleDockDetail(), Keywords: "dock panel side auxiliary"},
 	}
@@ -92,6 +83,8 @@ func (a *App) runCommand(id string) {
 		a.OpenDataFolder()
 	case "plugins-folder":
 		a.OpenPluginsFolder()
+	case "diagnostics":
+		a.ExportDiagnostics()
 	case "choose-workspace":
 		a.ChooseWorkspace()
 	case "toggle-dock":

@@ -131,6 +131,9 @@ type Options struct {
 	// MaxFailures disables a hook after that many consecutive failures. Zero
 	// means 5.
 	MaxFailures int
+	// OnDisabled is called once when repeated failures disable a hook, so the
+	// user learns why their check stopped running.
+	OnDisabled func(hookID string)
 }
 
 type Diagnostic struct {
@@ -259,7 +262,13 @@ func (s *Set) Run(ctx context.Context, event Event, in Input) Result {
 	var res Result
 	appended := 0
 	for _, h := range s.For(event) {
-		hookCtx, hookCancel := context.WithTimeout(budgetCtx, s.opts.Timeout)
+		limit := s.opts.Timeout
+		if o, ok := h.(interface{ TimeoutOverride() time.Duration }); ok {
+			if custom := o.TimeoutOverride(); custom > 0 {
+				limit = custom
+			}
+		}
+		hookCtx, hookCancel := context.WithTimeout(budgetCtx, limit)
 		out, err := h.Invoke(hookCtx, in)
 		hookCancel()
 		if err != nil {
@@ -361,13 +370,18 @@ func stricter(a, b Decision) Decision {
 }
 
 // recordFailure counts consecutive failures and disables a hook after the
-// limit.
+// limit. The callback fires once, on the transition, never on every failure.
 func (s *Set) recordFailure(h Hook) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.failures[h.ID()]++
-	if s.failures[h.ID()] >= s.opts.MaxFailures {
+	disabled := false
+	if s.failures[h.ID()] >= s.opts.MaxFailures && !s.disabled[h.ID()] {
 		s.disabled[h.ID()] = true
+		disabled = true
+	}
+	s.mu.Unlock()
+	if disabled && s.opts.OnDisabled != nil {
+		s.opts.OnDisabled(h.ID())
 	}
 }
 

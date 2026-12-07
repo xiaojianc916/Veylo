@@ -6,8 +6,12 @@ package app
 // commands).
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,12 +20,13 @@ import (
 
 	"github.com/egoist/mygo/ui/command"
 	"veylo/internal/agent/core"
-	"veylo/internal/agent/hook"
 	"veylo/internal/base/db"
+	"veylo/internal/base/secret"
 	"veylo/internal/base/setting"
 
 	"veylo/internal/contract"
 	"veylo/internal/features/integrations"
+	"veylo/internal/kit/errs"
 	"veylo/internal/locales"
 	"veylo/internal/plugin/grant"
 	pluginhost "veylo/internal/plugin/host"
@@ -54,6 +59,8 @@ func (a *App) initPlugins(database *db.Handle) {
 		Settings:         a.pluginSettingValues,
 		Sessions:         pluginSessions{a: a},
 		Notify:           a.notify,
+		Secrets:          a.pluginSecret,
+		PutBlob:          a.pluginBlob,
 		Emit:             a.pluginEmitted,
 		Workspace:        a.defaultWorkspace,
 		OnChanged:        a.pluginsChanged,
@@ -64,6 +71,7 @@ func (a *App) initPlugins(database *db.Handle) {
 		return
 	}
 	a.plugins = host
+	a.syncPluginThemes()
 	a.pluginView = view.New(view.Options{
 		Host:      host,
 		Post:      func(fn func()) { a.uiPost(fn) },
@@ -171,6 +179,7 @@ func (a *App) pluginsChanged() {
 		a.integrations.SetExtraRoots(a.pluginResourceRoots(), a.pluginAgentRoots())
 	}
 	a.syncPluginPanels()
+	a.syncPluginThemes()
 	a.dispatch(func() {
 		a.intLoaded = map[string]bool{}
 		a.invalidate()
@@ -288,13 +297,18 @@ func (a *App) syncMCPServers() {
 		servers, err := a.integrations.ListMCPServers(context.Background())
 		if err == nil {
 			for _, server := range servers {
+				if !server.Consented {
+					continue // configured but not yet accepted: never connect
+				}
 				list = append(list, mcp.Config{
 					Name: server.Name, Command: server.Command, Args: server.Args,
-					Env: server.Env, Enabled: server.Enabled, Source: "user",
+					Env: server.Env, URL: server.URL, Enabled: server.Enabled,
+					Trusted: server.Trusted, Source: "user",
 				})
 			}
 		}
 	}
+	list = append(list, a.workspaceMCPServers()...)
 	if a.plugins != nil {
 		for _, server := range a.plugins.MCPServers() {
 			list = append(list, mcp.Config{
@@ -326,21 +340,6 @@ func (a *App) mcpPrompts() []mcp.Prompt {
 		return nil
 	}
 	return a.mcp.Prompts()
-}
-
-// pluginHooks returns the hook set a session runs: the user's hooks plus the
-// enabled plugins'. Plugin hooks can only tighten.
-func (a *App) pluginHooks() *hook.Set {
-	set := hook.NewSet(hook.Options{Timeout: 10 * time.Second})
-	if a.plugins == nil {
-		return set
-	}
-	for _, h := range a.plugins.Hooks() {
-		if err := set.Add(h); err != nil {
-			a.logger.Warn("plugin hook rejected", "hook", h.ID(), "err", err)
-		}
-	}
-	return set
 }
 
 // dispatchPluginEvents forwards the public agent events of one batch to the
@@ -522,4 +521,67 @@ func pluginMessageText(msg core.Message) string {
 		}
 	}
 	return b.String()
+}
+
+// pluginSecret reads a plugin's own secret namespace. A missing key is not an
+// error: the plugin can prompt for it.
+func (a *App) pluginSecret(pluginID, key string) (string, bool, error) {
+	if a.secrets == nil {
+		return "", false, nil
+	}
+	value, err := a.secrets.Get(secret.Ref{Owner: "plugin/" + pluginID, Name: key})
+	if errors.Is(err, errs.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return string(value), true, nil
+}
+
+// pluginBlob stores a tool artifact in the CAS and returns its reference.
+func (a *App) pluginBlob(data []byte, name, mime string) (core.ArtifactRef, error) {
+	if a.blobs == nil {
+		return core.ArtifactRef{}, errs.Newf(errs.ErrUnsupported, "no blob store")
+	}
+	ref, err := a.blobs.Put(context.Background(), bytes.NewReader(data))
+	if err != nil {
+		return core.ArtifactRef{}, err
+	}
+	// Plugin artifacts have no per-session owner; the stable owner keeps GC
+	// from reclaiming bytes a plugin result still references.
+	_ = a.blobs.Ref(context.Background(), ref.Hash, "plugin")
+	return core.ArtifactRef{Hash: ref.Hash, Size: ref.Size, Name: name, MIME: mime}, nil
+}
+
+// workspaceMCPServers reads <workspace>/.veylo/mcp.json. An untrusted folder's
+// file is configuration the user has not reviewed, so it contributes nothing.
+func (a *App) workspaceMCPServers() []mcp.Config {
+	root := a.defaultWorkspace()
+	if root == "" || !a.scopeForRoot(root).Trusted {
+		return nil
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".veylo", "mcp.json"))
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		Servers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+			URL     string            `json:"url"`
+		} `json:"mcpServers"`
+	}
+	if json.Unmarshal(data, &doc) != nil {
+		return nil
+	}
+	var out []mcp.Config
+	for name, spec := range doc.Servers {
+		out = append(out, mcp.Config{
+			Name: name, Command: spec.Command, Args: spec.Args, Env: spec.Env,
+			URL: spec.URL, Enabled: true, Source: "workspace",
+		})
+	}
+	return out
 }

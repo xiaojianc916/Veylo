@@ -81,6 +81,9 @@ type ToolResult struct {
 	CallID  CallID
 	Content []Part
 	IsError bool
+	// Display is the tool's optional rich card schema, persisted with the
+	// result so replay and the timeline do not depend on the live tool.
+	Display json.RawMessage
 }
 
 type Message struct {

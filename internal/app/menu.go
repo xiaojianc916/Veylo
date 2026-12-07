@@ -1,6 +1,10 @@
 package app
 
-import "github.com/egoist/mygo"
+import (
+	"github.com/egoist/mygo"
+
+	"veylo/internal/locales"
+)
 
 // setMenu installs the native menu as a projection of the app's existing
 // commands, not a second implementation.
@@ -10,16 +14,16 @@ func setMenu(a *App) {
 	settings := func(*mygo.MenuItem, *mygo.Window) { a.OpenSettings() }
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
-		{Label: "File", Submenu: []*mygo.MenuItem{
-			{Label: "New Thread", Accelerator: "CmdOrCtrl+N", Click: newThread},
-			{Label: "Settings…", Accelerator: "CmdOrCtrl+,", Click: settings},
+		{Label: locales.WbMenuFile(), Submenu: []*mygo.MenuItem{
+			{Label: locales.WbNewThread(), Accelerator: a.accelerator("new", "CmdOrCtrl+N"), Click: newThread},
+			{Label: locales.WbSettings() + "…", Accelerator: a.accelerator("settings", "CmdOrCtrl+,"), Click: settings},
 			mygo.Separator(),
 			{Role: mygo.RoleClose},
 			{Role: mygo.RoleQuit},
 		}},
 		{Role: mygo.RoleEditMenu},
-		{Label: "View", Submenu: []*mygo.MenuItem{
-			{Label: "Command Palette…", Accelerator: "CmdOrCtrl+K", Click: palette},
+		{Label: locales.WbMenuView(), Submenu: []*mygo.MenuItem{
+			{Label: locales.WbCommandPalette(), Accelerator: a.accelerator("palette", "CmdOrCtrl+K"), Click: palette},
 		}},
 	}))
 }

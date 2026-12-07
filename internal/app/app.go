@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
+	"veylo/internal/base/blob"
 	"veylo/internal/base/bus"
 	"veylo/internal/base/db"
 	"veylo/internal/base/logx"
@@ -80,7 +80,12 @@ type App struct {
 	paths  platform.Paths
 	logger *slog.Logger
 
-	secrets *secret.Store
+	secrets        *secret.Store
+	blobs          *blob.Store
+	composer       composerData
+	pluginThemes   installedThemes
+	shortcuts      map[string]string
+	shortcutDrafts map[string]string
 
 	conv          *conversation.Module
 	convDB        *db.Handle
@@ -281,6 +286,13 @@ func (a *App) AttachWindow(win *mygo.Window) {
 	a.setTitle()
 }
 
+// SetWindowTitle updates the native window title after a language change.
+func (a *App) SetWindowTitle(title string) {
+	if a.win != nil && title != "" {
+		a.win.SetTitle(title)
+	}
+}
+
 func (a *App) StartBackground(ctx context.Context) {
 	var cancel context.CancelFunc
 	ctx, cancel = context.WithCancel(ctx)
@@ -290,6 +302,22 @@ func (a *App) StartBackground(ctx context.Context) {
 		_ = module.Start(ctx)
 	}
 	a.startPlugins(ctx)
+	// Reclaim blobs nothing references once they are a day old. The delay keeps
+	// a put that is about to be referenced out of the sweep.
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if a.blobs != nil {
+					_, _ = a.blobs.GC(ctx, time.Now().Add(-24*time.Hour))
+				}
+			}
+		}
+	}()
 }
 
 // Close stops background work and closes the database.
@@ -495,18 +523,26 @@ func relativeTime(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
+	// CLDR picks the words ("just now", "yesterday") and the plural forms;
+	// the app only chooses the unit.
+	locale := i18n.Locale()
 	d := time.Since(t)
+	opts := i18n.RelativeTimeOptions{Auto: true}
 	switch {
 	case d < time.Minute:
-		return locales.WbJustNow()
+		return i18n.FormatRelativeTime(locale, -d.Seconds(), i18n.RelativeSecond, opts)
 	case d < time.Hour:
-		return locales.WbMinutesAgo(fmt.Sprint(int(d.Minutes())))
+		return i18n.FormatRelativeTime(locale, -d.Minutes(), i18n.RelativeMinute, opts)
 	case d < 24*time.Hour:
-		return locales.WbHoursAgo(fmt.Sprint(int(d.Hours())))
+		return i18n.FormatRelativeTime(locale, -d.Hours(), i18n.RelativeHour, opts)
 	case d < 7*24*time.Hour:
-		return locales.WbDaysAgo(fmt.Sprint(int(d.Hours() / 24)))
+		return i18n.FormatRelativeTime(locale, -d.Hours()/24, i18n.RelativeDay, opts)
+	case d < 30*24*time.Hour:
+		return i18n.FormatRelativeTime(locale, -d.Hours()/24/7, i18n.RelativeWeek, opts)
+	case d < 365*24*time.Hour:
+		return i18n.FormatRelativeTime(locale, -d.Hours()/24/30, i18n.RelativeMonth, opts)
 	default:
-		return i18n.FormatDate(i18n.Locale(), t, i18n.DateOptions{Skeleton: "MMMd"})
+		return i18n.FormatRelativeTime(locale, -d.Hours()/24/365, i18n.RelativeYear, opts)
 	}
 }
 

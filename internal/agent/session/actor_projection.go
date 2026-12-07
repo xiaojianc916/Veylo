@@ -32,6 +32,9 @@ type Projection struct {
 	Summary       string
 	// Todos is the task list the model last wrote with the todo tool.
 	Todos []core.TodoItem
+	// ToolStatus is the terminal status of each tool call, so the timeline can
+	// tell "interrupted" from "failed" without guessing from IsError.
+	ToolStatus map[core.CallID]string
 }
 
 // projState is the reducer's mutable accumulator.
@@ -105,6 +108,7 @@ func (p *projState) reduce(e core.SessionEvent) {
 					CallID:  data.Call,
 					Content: data.Result.Message.Parts,
 					IsError: data.Status == "error",
+					Display: data.Display,
 				}
 				p.results[data.Call] = res
 			}
@@ -121,6 +125,14 @@ func (p *projState) reduce(e core.SessionEvent) {
 	case core.TypeInteractionResolved:
 		var data core.InteractionResolvedData
 		if json.Unmarshal(e.Payload, &data) == nil {
+			if data.By == "expired" {
+				if in, ok := p.pending[data.ID]; ok &&
+					(in.Kind == core.InteractionQuestion || in.Kind == core.InteractionPlanReview) {
+					in.Expired = true
+					p.pending[data.ID] = in
+					break
+				}
+			}
 			delete(p.pending, data.ID)
 			for i, id := range p.order {
 				if id == data.ID {
@@ -190,11 +202,16 @@ func (p *projState) snapshot() Projection {
 			pending = append(pending, it)
 		}
 	}
+	statuses := make(map[core.CallID]string, len(p.status))
+	for id, s := range p.status {
+		statuses[id] = s
+	}
 	return Projection{
 		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
 		Model: p.model, Mode: p.mode, Running: p.running,
 		TurnStatus: p.turn, TurnReason: p.reason,
 		CompactedUpto: p.boundary, Summary: p.summary,
-		Todos: append([]core.TodoItem(nil), p.todos...),
+		Todos:      append([]core.TodoItem(nil), p.todos...),
+		ToolStatus: statuses,
 	}
 }

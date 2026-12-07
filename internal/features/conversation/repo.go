@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"veylo/internal/agent/core"
@@ -16,7 +17,7 @@ import (
 
 func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
-		`SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
+		`SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, last_opened_at, created_at, updated_at
 		 FROM threads WHERE id = ?`, string(id))
 	t, err := scanThread(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -27,7 +28,7 @@ func (m *Module) Thread(ctx context.Context, id contract.ThreadID) (Thread, erro
 
 // ListThreads returns threads newest first.
 func (m *Module) ListThreads(ctx context.Context, includeArchived bool) ([]Thread, error) {
-	query := `SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at
+	query := `SELECT id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, last_opened_at, created_at, updated_at
 	          FROM threads`
 	if !includeArchived {
 		query += ` WHERE archived = 0`
@@ -70,15 +71,22 @@ func (m *Module) Delete(ctx context.Context, id contract.ThreadID) error {
 		delete(m.sessions, id)
 	}
 	m.mu.Unlock()
-	return m.deps.DB.Tx(ctx, func(tx *sql.Tx) error {
+	err := m.deps.DB.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM session_events WHERE session = ?`, string(id)); err != nil {
 			return err
 		}
 		_, _ = tx.ExecContext(ctx, `DELETE FROM session_snapshots WHERE session = ?`, string(id))
 		_, _ = tx.ExecContext(ctx, `DELETE FROM session_drafts WHERE session = ?`, string(id))
+		if err := NewRuleStore(m.deps.DB).deleteSessionRules(ctx, tx, string(id)); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, string(id))
 		return err
 	})
+	if err == nil && m.deps.Blobs != nil {
+		_ = m.deps.Blobs.UnrefOwner(ctx, string(id))
+	}
+	return err
 }
 
 type scanner interface{ Scan(dest ...any) error }
@@ -86,10 +94,10 @@ type scanner interface{ Scan(dest ...any) error }
 func scanThread(s scanner) (Thread, error) {
 	var t Thread
 	var id, workspace string
-	var created, updated int64
+	var created, updated, lastOpened int64
 	var pinned, archived, unread, headless int
 	if err := s.Scan(&id, &t.Title, &workspace, &t.Folder, &pinned, &archived, &unread,
-		&t.Mode, &headless, &t.RunState, &created, &updated); err != nil {
+		&t.Mode, &headless, &t.RunState, &lastOpened, &created, &updated); err != nil {
 		return Thread{}, err
 	}
 	t.ID = contract.ThreadID(id)
@@ -98,36 +106,95 @@ func scanThread(s scanner) (Thread, error) {
 	t.Archived = archived != 0
 	t.Unread = unread != 0
 	t.Headless = headless != 0
+	if lastOpened > 0 {
+		t.LastOpenedAt = time.Unix(lastOpened, 0)
+	}
 	t.CreatedAt = time.Unix(created, 0)
 	t.UpdatedAt = time.Unix(updated, 0)
 	return t, nil
 }
 
-// EventLog implements store.EventLog over SQLite.
-type EventLog struct{ db *db.DB }
+// EventLog implements store.EventLog over SQLite. Appends are grouped: calls
+// that arrive within a few milliseconds share one transaction, which is what
+// keeps synchronous=FULL affordable while still committing tool.started before
+// the tool runs.
+type EventLog struct {
+	db *db.DB
+
+	mu       sync.Mutex
+	queue    []*appendBatch
+	flushing bool
+}
+
+type appendBatch struct {
+	session core.SessionID
+	events  []core.SessionEvent
+	done    chan error
+}
+
+// groupWindow is the longest an append waits for company. The plan caps a
+// group at 20ms; a smaller window keeps interactive turns snappy.
+const groupWindow = 8 * time.Millisecond
 
 func NewEventLog(d *db.DB) *EventLog { return &EventLog{db: d} }
 
 var _ store.EventLog = (*EventLog)(nil)
 
-// Append writes events in one transaction.
+// Append writes events, waiting for their commit. Events from different calls
+// that overlap are written in one transaction, but a caller never returns
+// before its own rows are durable.
 func (l *EventLog) Append(ctx context.Context, sessionID core.SessionID, events []core.SessionEvent) error {
 	if len(events) == 0 {
 		return nil
 	}
-	return l.db.Tx(ctx, func(tx *sql.Tx) error {
-		for _, e := range events {
-			_, err := tx.ExecContext(ctx,
-				`INSERT INTO session_events (session, seq, type, v, turn, step, at, payload)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-				string(e.Session), int64(e.Seq), string(e.Type), int(e.V), string(e.Turn), e.Step,
-				e.At.Format(time.RFC3339Nano), string(e.Payload))
-			if err != nil {
-				return db.Classify(err)
+	batch := &appendBatch{session: sessionID, events: events, done: make(chan error, 1)}
+	l.mu.Lock()
+	l.queue = append(l.queue, batch)
+	if !l.flushing {
+		l.flushing = true
+		if len(l.queue) >= 64 {
+			go l.flush()
+		} else {
+			time.AfterFunc(groupWindow, l.flush)
+		}
+	}
+	l.mu.Unlock()
+	select {
+	case err := <-batch.done:
+		return err
+	case <-ctx.Done():
+		// The write is already queued; report the caller's cancellation but let
+		// the batch finish so a later reader sees a consistent log.
+		return ctx.Err()
+	}
+}
+
+func (l *EventLog) flush() {
+	l.mu.Lock()
+	batches := l.queue
+	l.queue = nil
+	l.flushing = false
+	l.mu.Unlock()
+	if len(batches) == 0 {
+		return
+	}
+	err := l.db.Tx(context.Background(), func(tx *sql.Tx) error {
+		for _, b := range batches {
+			for _, e := range b.events {
+				if _, err := tx.ExecContext(context.Background(),
+					`INSERT INTO session_events (session, seq, type, v, turn, step, at, payload)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+					string(e.Session), int64(e.Seq), string(e.Type), int(e.V), string(e.Turn), e.Step,
+					e.At.Format(time.RFC3339Nano), string(e.Payload)); err != nil {
+					return db.Classify(err)
+				}
 			}
 		}
 		return nil
 	})
+	for _, b := range batches {
+		b.done <- err
+	}
 }
 
 // Read returns events after afterSeq.

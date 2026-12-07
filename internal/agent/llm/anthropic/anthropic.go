@@ -113,7 +113,8 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<10))
 		return nil, &llm.APIError{
 			Status: resp.StatusCode, Message: strings.TrimSpace(string(data)),
-			Retryable: resp.StatusCode == 429 || resp.StatusCode == 529 || resp.StatusCode >= 500,
+			Retryable:  resp.StatusCode == 429 || resp.StatusCode == 529 || resp.StatusCode >= 500,
+			RetryDelay: llm.ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now()),
 		}
 	}
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body), model: req.Model}, nil

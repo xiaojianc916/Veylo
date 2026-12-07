@@ -46,6 +46,11 @@ func Migrations() []db.Migration {
 type Deps struct {
 	DB  *db.DB
 	Bus *bus.Bus
+	// Blobs, when set, drops this session's blob references on delete so GC can
+	// reclaim its artifacts and pre-images.
+	Blobs interface {
+		UnrefOwner(ctx context.Context, owner string) error
+	}
 	// Open is wired by the composition root to the agent runtime.
 	Open SessionOpener
 	// Time is the clock; nil uses the wall clock.
@@ -65,6 +70,14 @@ type Session interface {
 	Seq() uint64
 	Cancel(reason string)
 	Snapshot() session.Projection
+	// Recent returns the newest events for the dev inspector and audit view.
+	Recent(limit int) []core.SessionEvent
+	// Respond answers an interaction, including one that expired across a
+	// restart (the answer starts a new turn).
+	Respond(ctx context.Context, id core.InteractionID, resp core.Response) error
+	// Rewind restores the files a turn changed; PlanRestore previews it.
+	Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error)
+	PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error)
 	Close()
 }
 
@@ -206,6 +219,55 @@ func (m *Module) Session(ctx context.Context, id contract.ThreadID) (Session, er
 	return m.open(ctx, id)
 }
 
+// AppendEvent writes an event through the session actor, which assigns the
+// sequence. Modules that must record a fact they observed (the change tracker,
+// for instance) go through here instead of the event log, keeping one writer.
+func (m *Module) AppendEvent(ctx context.Context, id contract.ThreadID, events ...core.SessionEvent) error {
+	sess, err := m.open(ctx, id)
+	if err != nil {
+		return err
+	}
+	return sess.Append(ctx, events...)
+}
+
+// Recent reads the newest events of an open thread.
+func (m *Module) Recent(ctx context.Context, id contract.ThreadID, limit int) ([]core.SessionEvent, error) {
+	sess, err := m.open(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return sess.Recent(limit), nil
+}
+
+// Respond routes an answer to its session, including a re-answer of an expired
+// question.
+func (m *Module) Respond(ctx context.Context, id contract.ThreadID, interaction core.InteractionID, resp core.Response) error {
+	sess, err := m.open(ctx, id)
+	if err != nil {
+		return err
+	}
+	return sess.Respond(ctx, interaction, resp)
+}
+
+// PlanRestore previews rolling back a turn: exact files, best-effort snapshot,
+// conflicts and irreversible effects. It changes nothing.
+func (m *Module) PlanRestore(ctx context.Context, id contract.ThreadID, turn core.TurnID) (session.RestorePlan, error) {
+	sess, err := m.open(ctx, id)
+	if err != nil {
+		return session.RestorePlan{}, err
+	}
+	return sess.PlanRestore(ctx, turn)
+}
+
+// Rewind restores a turn's files and records change.restored.
+func (m *Module) Rewind(ctx context.Context, id contract.ThreadID, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error) {
+	sess, err := m.open(ctx, id)
+	if err != nil {
+		return session.RestoreResult{}, err
+	}
+	return sess.Rewind(ctx, turn, keep)
+}
+
 // CloseSession drops a cached session and closes it, so the next Open picks up
 // a new model configuration. The event log keeps the conversation.
 func (m *Module) CloseSession(id contract.ThreadID) {
@@ -228,8 +290,14 @@ func (m *Module) CloseSession(id contract.ThreadID) {
 func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error) {
 	m.mu.Lock()
 	if sess, ok := m.sessions[id]; ok {
-		m.mu.Unlock()
-		return sess, nil
+		if actor, idle := sess.(interface{ Closed() bool }); !idle || !actor.Closed() {
+			m.mu.Unlock()
+			m.touchOpened(ctx, id)
+			return sess, nil
+		}
+		// An idle-closed actor is a cache miss: drop it and reopen from the
+		// snapshot and the log tail.
+		delete(m.sessions, id)
 	}
 	m.mu.Unlock()
 	if m.deps.Open == nil {
@@ -243,7 +311,18 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 	m.sessions[id] = sess
 	m.mu.Unlock()
 	m.watchTurnEvents(id, sess)
+	m.touchOpened(ctx, id)
 	return sess, nil
+}
+
+// touchOpened records when the user last opened a thread. It is best effort:
+// a failed timestamp must never block opening a conversation, and the WHERE
+// clause keeps repeated opens within the same few seconds from writing.
+func (m *Module) touchOpened(ctx context.Context, id contract.ThreadID) {
+	now := m.deps.Time().Unix()
+	_, _ = m.deps.DB.Write().ExecContext(ctx,
+		`UPDATE threads SET last_opened_at = ? WHERE id = ? AND last_opened_at < ?`,
+		now, string(id), now-5)
 }
 
 // SetThreadMode switches a thread's permission posture. The next turn reads

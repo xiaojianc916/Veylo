@@ -52,6 +52,8 @@ func (a *Actor) Subscribe(opts SubOptions) *Subscription {
 	}
 	a.subs[sub] = struct{}{}
 	a.mu.Unlock()
+	// A reader is watching: do not reclaim the actor while it does.
+	a.cancelIdle()
 	return sub
 }
 
@@ -130,6 +132,7 @@ func (s *Subscription) Close() {
 	delete(s.actor.subs, s)
 	s.actor.mu.Unlock()
 	s.signal()
+	s.actor.armIdle()
 }
 
 func lastSeq(events []core.SessionEvent, fallback uint64) uint64 {
