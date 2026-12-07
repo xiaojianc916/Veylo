@@ -132,10 +132,11 @@ unless the caller asks for side threads. They are deleted with their parent.
 `view.go: conversation`, `timeline`, `messageRow`, `composerDock`.
 
 - Header: 40 DIP, laptop glyph + title menu (pin, rename, fork, export, copy
-  id, archive, delete), right-side dock toggle, aligned to the reading column.
+  id, archive, delete), right-side dock toggle, both on the card's own gutter.
 - Timeline: `ui.List` with stable row keys, `FollowEnd`, full-width scroll
   container (a wheel over either gutter scrolls), 1152 DIP reading column,
-  56 DIP turn top and 20 DIP row gap.
+  56 DIP turn top, 20 DIP flow gap, and ZCode's 4 DIP gap between consecutive
+  tool/reasoning rows.
 - User message: right-aligned, 576 DIP max, 12×16 padding, 12 radius with a
   4 DIP top-right corner, sunken surface with a hairline border, 14 px prose.
 - Assistant message: Markdown at 14 px / 1.75 (streamed while live, final view
@@ -143,8 +144,10 @@ unless the caller asks for side threads. They are deleted with their parent.
   panel), compact tool rows, error parts.
 - Tool row: 16 px kind glyph, kind + target + status, chevron, and a 240 DIP
   expandable drawer with the tool output.
-- Composer dock: approval card above the input, queue depth, composer with a
-  16 DIP shell, and a toolbar with plus, posture, plan/goal, steer, model and
+- Composer dock: a floating card over the transcript, 12 DIP above the last
+  message at the end and with a soft lift shadow; the transcript scrolls
+  behind it and the 16 DIP strip below the card is masked. The shell is
+  16 DIP with a toolbar for plus, posture, plan/goal, steer, model and
   send/stop.
 - Scroll: a round “Jump to latest” control floats above the composer when the
   list is not at the end.

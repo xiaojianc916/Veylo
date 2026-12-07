@@ -5,7 +5,6 @@ import (
 
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/theme"
-	"veylo/internal/ui/token"
 )
 
 type PromptInputProps struct {
@@ -28,9 +27,9 @@ func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 	card := ui.Column(c).FillWidth().Radius(16).
 		Background(t.Color.Bg.Input).
 		Border(t.Border.Default, t.Color.Fg.Default.Alpha(0.09))
-	if t.Appearance == token.Light {
-		card = elevation(card, t.Elevation.Raised)
-	}
+	// The composer floats over the transcript in a conversation, and sits on
+	// the draft page; the soft lift works for both in either appearance.
+	card = elevation(card, t.Elevation.Raised)
 	minHeight := p.MinHeight
 	if minHeight <= 0 {
 		minHeight = 65

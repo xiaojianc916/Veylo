@@ -33,17 +33,26 @@ const (
 	ContentWidth float32 = 1152
 	// DraftWidth is ZCode's max-w-2xl column on the new-chat page.
 	DraftWidth float32 = 672
-	// TurnTopGap is ZCode's pt-14 above a turn's first row. The list gap adds
-	// the 20 DIP between rows, so two turns stand 76 DIP apart, as ZCode's
-	// pb-5 + pt-14 do.
+	// TurnTopGap is ZCode's pt-14 above a turn's first row. The 20 DIP flow
+	// gap above the user row is added on top, so two turns stand 76 DIP
+	// apart, as ZCode's pb-5 + pt-14 do.
 	TurnTopGap float32 = 56
 	// RowGap is ZCode's gap-5 between the rows of a turn.
 	RowGap float32 = 20
+	// WorkGap is ZCode's gap-1 between consecutive tool and reasoning rows,
+	// which sit in one work-items group inside the turn.
+	WorkGap float32 = 4
 	// UserBubbleWidth is ZCode's max-w-xl user bubble.
 	UserBubbleWidth float32 = 576
 	// FoldHeight caps an expanded reasoning or tool result, as ZCode's
 	// max-h-60 does. The content scrolls inside it.
 	FoldHeight float32 = 240
+	// DockGap is the transparent gap between the transcript viewport and the
+	// floating composer, as ZCode's dock margin.
+	DockGap float32 = 12
+	// DockHeightFallback is the idle dock height used until the first layout
+	// measures the real one.
+	DockHeightFallback float32 = 133
 )
 
 type ModelOption struct {
@@ -70,6 +79,10 @@ type Model struct {
 	// Expanded keeps each reasoning or tool fold open by block key; the
 	// pointer values are what ui.CollapsibleBase writes.
 	Expanded map[string]*bool
+	// DockHeight is the last measured height of the floating composer dock,
+	// in DIPs. The view writes it after laying the dock out, so the next frame
+	// can reserve exactly that much room below the transcript.
+	DockHeight float32
 	// ModelName is the header's model badge; Mode is the composer's permission
 	// posture and ModelBand its reasoning level.
 	ModelName string
@@ -145,31 +158,68 @@ func (m *Model) Home(c *ui.Context) {
 	})
 }
 
-// Conversation renders an open conversation inside the card's own ground.
+// Conversation renders an open conversation inside the card's own ground. The
+// composer is a floating dock over the transcript: the transcript fills the
+// card and scrolls behind it, and its content padding keeps the last message
+// above the dock at the end. There is no reserved band between the two.
 func (m *Model) Conversation(c *ui.Context) {
-	ui.Column(c).Fill().Children(func() {
-		m.header(c)
-		if m.Notice != "" {
-			m.strip(c, func() {
-				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
+	ui.Box(c).Fill().Children(func() {
+		ui.Column(c).Fill().Children(func() {
+			m.header(c)
+			if m.Notice != "" {
+				m.strip(c, func() {
+					pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
+				})
+			}
+			m.pendingInteractions(c)
+			ui.Box(c).Grow(1).FillWidth().Children(func() {
+				if m.Empty != "" && len(m.Projection.Messages) == 0 && !m.Busy {
+					ui.Box(c).Fill().PaddingBottom(m.dockHeight() + DockGap).Children(func() {
+						pattern.EmptyState(c, pattern.EmptyStateProps{
+							Icon: icon.Message, Title: m.Empty,
+							Description: locales.ConvTypeToStart(),
+						})
+					})
+				} else {
+					m.timeline(c)
+				}
 			})
-		}
-		m.pendingInteractions(c)
-		if m.Empty != "" && len(m.Projection.Messages) == 0 && !m.Busy {
-			pattern.EmptyState(c, pattern.EmptyStateProps{
-				Icon: icon.Message, Title: m.Empty,
-				Description: locales.ConvTypeToStart(),
-			})
-		} else {
-			m.timeline(c)
-		}
+		})
+		m.dock(c)
+	})
+}
+
+// dock floats the error banner and the composer at the bottom of the card.
+// Its height is measured after layout and used next frame as the transcript's
+// bottom content padding, so the last message can scroll clear of it while the
+// transcript itself continues behind the floating card.
+func (m *Model) dock(c *ui.Context) {
+	t := theme.T(c)
+	dock := ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).FillWidth()
+	dock.Children(func() {
 		if m.Error != "" {
 			m.strip(c, func() {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: m.Error, Tone: comp.RoleDanger})
 			})
 		}
+		// The card floats with a 16 DIP bottom gutter; mask that strip so the
+		// transcript cannot peek out under the composer.
+		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(t.Space.Px16).
+			Background(t.Color.Bg.Canvas)
 		m.composer(c, false)
 	})
+	if b := dock.Bounds(); b.H > 0 {
+		m.DockHeight = b.H
+	}
+}
+
+// dockHeight is the measured dock, or the idle estimate before the first
+// layout has run.
+func (m *Model) dockHeight() float32 {
+	if m.DockHeight > 0 {
+		return m.DockHeight
+	}
+	return DockHeightFallback
 }
 
 // strip centers a full-width piece of chrome, such as a banner, on the same
@@ -184,40 +234,35 @@ func (m *Model) strip(c *ui.Context, fn func()) {
 
 // header is the thread title bar: one 40 DIP strip on the card's own ground,
 // with the icon, title and actions menu at the start and the auxiliary-panel
-// toggle at the end. It shares the transcript's reading column, so the title
-// and the messages have one left edge.
+// toggle at the end. It keeps the card's own gutter rather than the reading
+// column, so the title and panel control stay at the card's edges.
 func (m *Model) header(c *ui.Context) {
 	t := theme.T(c)
-	ui.Row(c).FillWidth().Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
-			Padding(0, t.Space.Px24).Children(func() {
-			row := ui.Row(c).Height(HeaderHeight).FillWidth().
-				Gap(t.Space.Px6).AlignItems(ui.Center)
-			row.Children(func() {
-				m.titleCluster(c)
-				ui.Spacer(c)
-				if m.Busy {
-					stop := comp.IconButton(c, comp.IconButtonProps{
-						Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
-					})
-					if stop.Clicked() && m.OnStop != nil {
-						m.OnStop()
-					}
-				}
-				if m.OnToggleDock != nil {
-					toggle := comp.IconButton(c, comp.IconButtonProps{
-						Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
-						A11yName: locales.ConvToggleDock(),
-					})
-					if m.DockOpen {
-						toggle = toggle.Background(t.Color.State.SelectedInactive)
-					}
-					if toggle.Clicked() {
-						m.OnToggleDock()
-					}
-				}
+	row := ui.Row(c).Height(HeaderHeight).FillWidth().Padding(0, t.Space.Px20).
+		Gap(t.Space.Px6).AlignItems(ui.Center)
+	row.Children(func() {
+		m.titleCluster(c)
+		ui.Spacer(c)
+		if m.Busy {
+			stop := comp.IconButton(c, comp.IconButtonProps{
+				Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
 			})
-		})
+			if stop.Clicked() && m.OnStop != nil {
+				m.OnStop()
+			}
+		}
+		if m.OnToggleDock != nil {
+			toggle := comp.IconButton(c, comp.IconButtonProps{
+				Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
+				A11yName: locales.ConvToggleDock(),
+			})
+			if m.DockOpen {
+				toggle = toggle.Background(t.Color.State.SelectedInactive)
+			}
+			if toggle.Clicked() {
+				m.OnToggleDock()
+			}
+		}
 	})
 }
 
@@ -287,13 +332,13 @@ func (m *Model) titleMenuRow(c *ui.Context, name icon.Name, label string, action
 
 // composer draws the input card. ZCode's composer dock is slightly wider than
 // the transcript's text column, so the shell keeps an 8 DIP gutter while the
-// turns keep 24.
+// turns keep 24. The dock itself provides the gap above it.
 func (m *Model) composer(c *ui.Context, large bool) {
 	t := theme.T(c)
 	if m.Draft == nil {
 		m.Draft = new(string)
 	}
-	ui.Row(c).FillWidth().Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16).Children(func() {
+	ui.Row(c).FillWidth().Padding(0, t.Space.Px8, t.Space.Px16).Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
 			m.composerCard(c, large)
 		})
@@ -726,7 +771,7 @@ func (m *Model) timeline(c *ui.Context) {
 	// either gutter scrolls the transcript, as it does in ZCode. Each row
 	// centers its own content on ContentWidth.
 	ui.Box(c).Grow(1).FillWidth().Children(func() {
-		ui.List(c, ls, len(blocks)).Fill().Gap(RowGap).Padding(0, 0, RowGap, 0).
+		ui.List(c, ls, len(blocks)).Fill().Gap(WorkGap).Padding(0, 0, m.dockHeight()+DockGap, 0).
 			Rows(func(row ui.ListRow) {
 				m.blockRow(row.Context, blocks[row.Index])
 			})
@@ -743,7 +788,7 @@ func (m *Model) timeline(c *ui.Context) {
 // does.
 func (m *Model) jumpToLatest(c *ui.Context, ls *ui.ListState) {
 	t := theme.T(c)
-	ui.Row(c).Absolute().Left(0).Right(0).Bottom(t.Space.Px12).Justify(ui.Center).Children(func() {
+	ui.Row(c).Absolute().Left(0).Right(0).Bottom(m.dockHeight() + DockGap + t.Space.Px4).Justify(ui.Center).Children(func() {
 		b := ui.ButtonBase(c).Size(t.Size.ControlMD, t.Size.ControlMD).Radius(t.Radius.Pill).
 			Center().Label(locales.ConvJumpToLatest())
 		b.Background(t.Color.Bg.Input).Border(t.Border.Default, t.Color.Border.Default)
@@ -779,6 +824,7 @@ type block struct {
 	text       string
 	streaming  bool
 	first      bool
+	gap        float32
 	toolCall   *core.ToolCall
 	toolResult *core.ToolResult
 }
@@ -795,8 +841,27 @@ type toolSummary struct {
 // blocks flattens messages into rows: a long answer becomes several rows so
 // virtualization works, and each tool call gets its own foldable row. A user
 // row carries first so the turn's top gap lands once, above the bubble.
+//
+// ZCode nests consecutive reasoning and tool rows in one work-items group with
+// gap-1, while text and user rows are flow items with gap-5. The flat list has
+// one gap, so each row records the gap it wants above it; blockRow turns the
+// difference into top padding.
 func (m *Model) blocks() []block {
 	var out []block
+	prevWork := false
+	add := func(b block) {
+		work := b.kind == "tool" || b.kind == "reasoning"
+		switch {
+		case len(out) == 0:
+			b.gap = 0
+		case prevWork && work:
+			b.gap = WorkGap
+		default:
+			b.gap = RowGap
+		}
+		out = append(out, b)
+		prevWork = work
+	}
 	msgs := m.Projection.Messages
 	for mi, msg := range msgs {
 		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant {
@@ -811,19 +876,19 @@ func (m *Model) blocks() []block {
 					continue
 				}
 				streaming := m.Busy && mi == len(msgs)-1 && pi == lastTextPart(msg)
-				out = append(out, block{kind: "text", key: key, msg: msg, text: part.Text, streaming: streaming, first: first})
+				add(block{kind: "text", key: key, msg: msg, text: part.Text, streaming: streaming, first: first})
 				first = false
 			case core.PartReasoning:
 				if part.Text == "" {
 					continue
 				}
-				out = append(out, block{kind: "reasoning", key: key, msg: msg, text: part.Text, first: first})
+				add(block{kind: "reasoning", key: key, msg: msg, text: part.Text, first: first})
 				first = false
 			case core.PartToolCall:
 				if part.Call == nil {
 					continue
 				}
-				out = append(out, block{
+				add(block{
 					kind: "tool", key: key, msg: msg, first: first,
 					toolCall: part.Call, toolResult: findResult(msg, part.Call.ID),
 				})
@@ -833,15 +898,15 @@ func (m *Model) blocks() []block {
 	}
 	if m.Busy {
 		if live := m.liveReasoning(); live != "" {
-			out = append(out, block{kind: "reasoning", key: "live-reasoning", text: live, streaming: true})
+			add(block{kind: "reasoning", key: "live-reasoning", text: live, streaming: true})
 		}
 		if m.Live != nil && trimSpace(m.Live.Text) != "" {
-			out = append(out, block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
+			add(block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
 		} else {
 			// Before the first token the transcript is otherwise unchanged, so
 			// the turn has to announce itself; a silent wait reads as a
 			// dropped request, especially while retries back off.
-			out = append(out, block{kind: "busy", key: "busy"})
+			add(block{kind: "busy", key: "busy"})
 		}
 	}
 	return out
@@ -908,6 +973,11 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 	if b.first {
 		top = TurnTopGap
 	}
+	// The list's gap is the tight work-items gap; a flow item adds the rest
+	// of ZCode's 20 DIP above itself.
+	if b.gap > WorkGap {
+		top += b.gap - WorkGap
+	}
 	ui.Row(c).FillWidth().Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
 			Padding(top, t.Space.Px24, 0, t.Space.Px24).Children(func() {
@@ -957,7 +1027,7 @@ func (m *Model) reasoningRow(c *ui.Context, b block) {
 	t := theme.T(c)
 	parts := ui.CollapsibleBase(c, m.fold(b.key))
 	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
-		Padding(t.Space.Px2, 0).Label(locales.ConvReasoning())
+		Label(locales.ConvReasoning())
 	trigger.Children(func() {
 		comp.Icon(c, comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
 		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
@@ -991,7 +1061,7 @@ func (m *Model) toolRow(c *ui.Context, b block) {
 	info := describeTool(b.toolCall)
 	parts := ui.CollapsibleBase(c, m.fold(b.key))
 	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
-		Padding(t.Space.Px2, 0).MaxWidthPercent(100).Label(info.label)
+		MaxWidthPercent(100).Label(info.label)
 	trigger.Children(func() {
 		comp.Icon(c, comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
 		comp.Text(c, comp.TextProps{Text: info.label, Style: t.Text.Body, Color: t.Color.Fg.Subtle})
