@@ -66,6 +66,9 @@ func TestSessionChatTransformsAndTidies(t *testing.T) {
 	out, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	text := string(out)
+	if got := strings.Count(text, "\n\n"); got != 3 {
+		t.Fatalf("SSE event separators not preserved: %d blank separators in %q", got, text)
+	}
 	if !sawGzip || !sawIDs || !sawAgent {
 		t.Fatalf("gzip=%v ids=%v agent=%v", sawGzip, sawIDs, sawAgent)
 	}

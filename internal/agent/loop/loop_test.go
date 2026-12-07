@@ -156,6 +156,24 @@ func TestPlainReply(t *testing.T) {
 	}
 }
 
+func TestEmptyReplyFailsTurn(t *testing.T) {
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream { return &fakeStream{} },
+	}}
+	a, _ := setupTurn(t, p, nil, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "hi", Mode: "auto"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, a)
+	snap := a.Snapshot()
+	if snap.TurnStatus != "failed" || !strings.Contains(snap.TurnReason, "empty response") {
+		t.Fatalf("turn outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
+	}
+	if len(snap.Messages) != 1 {
+		t.Fatalf("messages = %+v", snap.Messages)
+	}
+}
+
 func TestToolCallLoop(t *testing.T) {
 	ran := false
 	read := tool.Func{

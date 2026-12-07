@@ -1521,7 +1521,10 @@ func repaired(res *http.Response, names map[string]string, scope string, store *
 		reader := newLineReader(src)
 		for {
 			line, err := reader.next()
-			if line != "" {
+			// Blank lines are SSE event boundaries: dropping them merges every
+			// chunk into one unparseable event downstream, and the turn ends
+			// with an empty answer. Copy every line, changed or not.
+			if line != "" || err == nil {
 				if _, werr := pw.Write([]byte(tidyLine(line, names, tap) + "\n")); werr != nil {
 					src.Close()
 					tap.end()

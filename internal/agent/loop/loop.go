@@ -124,6 +124,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 
 		message, used, err := e.stream(ctx, s, step, assembled)
 		if err != nil {
+			usage = usage.Add(used)
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
 			}
@@ -238,6 +239,12 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 	for _, call := range calls.Complete() {
 		cp := call
 		message.Parts = append(message.Parts, core.Part{Kind: core.PartToolCall, Call: &cp})
+	}
+	// An empty stream is not a successful turn: without this the conversation
+	// records a completed reply with no content, and the user sees nothing at
+	// all — no text and no error — as if the message was never sent.
+	if len(message.Parts) == 0 {
+		return core.Message{}, usage, errors.New("the model returned an empty response")
 	}
 	return message, usage, nil
 }
