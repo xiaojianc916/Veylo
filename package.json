@@ -1,6 +1,16 @@
 {
   "dependencies": {},
   "devDependencies": {
-    "mygo-cli": "^1.0.0-beta.4"
-  }
+    "mygo-cli": "0.11.1"
+  },
+  "scripts": {
+    "dev": "mygo dev",
+    "build": "mygo build",
+    "generate": "mygo generate",
+    "vet": "mygo vet",
+    "i18n": "mygo i18n check",
+    "doctor": "mygo doctor"
+  },
+  "name": "veylo",
+  "private": true
 }
