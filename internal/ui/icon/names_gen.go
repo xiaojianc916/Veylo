@@ -37,6 +37,7 @@ const (
 	Circle        Name = "circle"
 	PlusSquare    Name = "plus-square"
 	Laptop        Name = "laptop"
+	LaptopMinimal Name = "laptop-minimal"
 	Brain         Name = "brain"
 	Wand          Name = "wand"
 	Package       Name = "package"
@@ -108,6 +109,7 @@ var assets = map[Name]string{
 	Circle:        "lucide/circle.svg",
 	PlusSquare:    "lucide/square-plus.svg",
 	Laptop:        "lucide/laptop.svg",
+	LaptopMinimal: "lucide/laptop-minimal.svg",
 	Brain:         "lucide/brain.svg",
 	Wand:          "lucide/wand-sparkles.svg",
 	Package:       "lucide/package.svg",
@@ -178,6 +180,7 @@ var order = []Name{
 	Circle,
 	PlusSquare,
 	Laptop,
+	LaptopMinimal,
 	Brain,
 	Wand,
 	Package,

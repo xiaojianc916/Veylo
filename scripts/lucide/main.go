@@ -71,6 +71,7 @@ var entries = []entry{
 	{"circle", "circle", false},
 	{"plus-square", "square-plus", false},
 	{"laptop", "laptop", false},
+	{"laptop-minimal", "laptop-minimal", false},
 	{"brain", "brain", false},
 	{"wand", "wand-sparkles", false},
 	{"package", "package", false},

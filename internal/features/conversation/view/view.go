@@ -47,9 +47,9 @@ const (
 	// FoldHeight caps an expanded reasoning or tool result, as ZCode's
 	// max-h-60 does. The content scrolls inside it.
 	FoldHeight float32 = 240
-	// DockGap is the transparent gap between the transcript viewport and the
-	// floating composer, as ZCode's dock margin.
-	DockGap float32 = 12
+	// DockGap is the transparent gap between the transcript's last row and the
+	// floating composer: enough air that a reply does not run into the input.
+	DockGap float32 = 48
 	// DockHeightFallback is the idle dock height used until the first layout
 	// measures the real one.
 	DockHeightFallback float32 = 133
@@ -274,7 +274,7 @@ func (m *Model) titleCluster(c *ui.Context) {
 	t := theme.T(c)
 	cluster := ui.Row(c).Height(HeaderControl).Gap(t.Space.Px2).AlignItems(ui.Center)
 	cluster.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: icon.MessageSquare, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+		comp.Icon(c, comp.IconProps{Name: icon.LaptopMinimal, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
 		label := ui.ButtonBase(c).Height(HeaderLabel).Radius(t.Space.Px6).
 			Padding(0, t.Space.Px6).AlignItems(ui.Center).Label(m.Title)
 		if label.Hovered() {
@@ -996,8 +996,7 @@ func (m *Model) blockBody(c *ui.Context, b block) {
 				bubble := ui.Column(c).MaxWidth(UserBubbleWidth).
 					Padding(t.Space.Px12, t.Space.Px16).
 					Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card).
-					Background(t.Color.Bg.Sunken).
-					Border(t.Border.Default, t.Color.Border.Default)
+					Background(t.Color.Bg.Sunken)
 				bubble.Children(func() {
 					comp.Text(c, comp.TextProps{
 						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
