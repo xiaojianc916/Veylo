@@ -60,7 +60,6 @@ func Run(ctx context.Context, opts RunOptions) int {
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	a.StartBackground(runCtx)
 
 	mygo.App.WhenReady(func() {
 		setMenu(a)
@@ -79,6 +78,10 @@ func Run(ctx context.Context, opts RunOptions) int {
 			Content:         ui.View(a.View()),
 		})
 		a.AttachWindow(win)
+		// Modules start after the first frame exists, per plan 3.5 step 9;
+		// nothing on the first screen waits for a database scan or a network
+		// handshake.
+		a.StartBackground(runCtx)
 	})
 
 	// A language change rebuilds the native menu and title: they are not part

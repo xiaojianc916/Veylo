@@ -621,5 +621,6 @@
   "wbCmdDiagnosticsDetail": "Logs, redacted settings and version",
   "wbDiagExported": "Diagnostics written to {path}",
   "integPendingConsent": "Awaiting consent",
-  "integConsentHint": "Connect this server and show its tools."
+  "integConsentHint": "Connect this server and show its tools.",
+  "dsNoMatches": "No matches"
 }

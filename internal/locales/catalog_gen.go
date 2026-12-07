@@ -5819,3 +5819,13 @@ func IntegConsentHint() string { return In(i18n.Locale()).IntegConsentHint() }
 func (msgs Messages) IntegConsentHint() string {
 	return Catalog.Format(msgs.locale, "integConsentHint", nil)
 }
+
+// DsNoMatches says "No matches"
+// in the language the app shows.
+func DsNoMatches() string { return In(i18n.Locale()).DsNoMatches() }
+
+// DsNoMatches says "No matches"
+// in the language of msgs.
+func (msgs Messages) DsNoMatches() string {
+	return Catalog.Format(msgs.locale, "dsNoMatches", nil)
+}

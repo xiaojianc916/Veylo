@@ -14,6 +14,9 @@ type SubOptions struct {
 	// LatestOnly skips event replay entirely; Next returns the current
 	// projection and live state once, for indicators that only need "now".
 	LatestOnly bool
+	// Internal marks a subscriber the app owns for bookkeeping (usage, recovery
+	// watchers). It receives events but does not keep an idle session alive.
+	Internal bool
 }
 
 // Batch is one delivery: persistent events in order, and the latest merged
@@ -32,13 +35,15 @@ type Subscription struct {
 	latestOnly bool
 	lastLive   uint64
 	closed     bool
+	internal   bool
 	notify     chan struct{}
 }
 
 func (a *Actor) Subscribe(opts SubOptions) *Subscription {
 	sub := &Subscription{
 		actor: a, cursor: opts.From, latestOnly: opts.LatestOnly,
-		notify: make(chan struct{}, 1),
+		internal: opts.Internal,
+		notify:   make(chan struct{}, 1),
 	}
 	if opts.LatestOnly {
 		sub.cursor = 0
@@ -52,8 +57,11 @@ func (a *Actor) Subscribe(opts SubOptions) *Subscription {
 	}
 	a.subs[sub] = struct{}{}
 	a.mu.Unlock()
-	// A reader is watching: do not reclaim the actor while it does.
-	a.cancelIdle()
+	// A reader is watching: do not reclaim the actor while it does. An
+	// internal watcher is not a reader.
+	if !sub.internal {
+		a.cancelIdle()
+	}
 	return sub
 }
 

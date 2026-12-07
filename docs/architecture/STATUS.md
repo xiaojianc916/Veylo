@@ -411,15 +411,16 @@ Deviations from the plan, and why:
 1. Split `App` into the plan's composition root (`wire.go`, `lifecycle.go`) and
    declare the `Module` interface; move per-feature view state next to its
    feature.
-2. OpenAI Responses adapter, provider registry for bundled providers, OpenAI
-   reasoning opaque, and canonical tool-ID persistence.
+2. Chat-completions reasoning as `Opaque`, the full tool-set mapping event, and
+   the command-registry migration.
 3. Event inspector, diagnostics export, queryable audit page; then blob owner
    refs and scheduled GC.
 4. Plugin panel `onChange` with debounce, MCP first-connect consent and remote
    OAuth, and WorkBuddy moving onto slot contributions.
-5. The remaining design-system work (Combobox, state matrices, toolbar
-   overflow, word-level diff), the V1–V9 ADR conclusions and a performance
-   harness; staticcheck and the shell corpus in CI.
+5. Remaining component state matrices, toolbar overflow and word-level diff;
+   staticcheck and the shell corpus in CI. The V1–V9 conclusions are recorded
+   in `docs/adr/0019-validation.md`, and `agent/session` now has open/append
+   benchmarks for V6.
 
 ## Review pass 2026-12-08 — wiring the mechanisms that existed as packages
 
@@ -463,9 +464,10 @@ Done in this pass:
   written when an append crosses every 500-event boundary and when an actor
   closes; unknown event types and payload versions are skipped with a log line
   instead of being interpreted (`core/upcast.go`).
-- **Idle sessions** close after ten minutes without subscribers or a running
-  turn; the conversation module treats a closed cached actor as a cache miss and
-  reopens from the snapshot.
+- **Idle sessions** close after ten minutes without an external subscriber or a
+  running turn; the usage/recovery watchers are marked internal so they do not
+  keep a session resident. The conversation module treats a closed cached actor
+  as a cache miss and reopens from the snapshot.
 - **Shell execution** goes through a host runner backed by `base/proc` (process
   tree, closed stdin, credential stripping, Windows decoding), prefers pwsh 7,
   falls back to Windows PowerShell, and uses bash for a POSIX dialect when
@@ -512,6 +514,22 @@ Done in this pass:
 - **Settings.** Light and dark theme IDs are settings, plugin themes load into
   the registry, and a shortcuts page reads/writes per-command bindings with
   duplicate detection; the global key handler and menu use those bindings.
+- **Model layer.** The OpenAI Responses API has its own adapter (SSE text,
+  function calls, reasoning items replayed as `Opaque`, usage and failures);
+  profiles can select `openai-responses`. Provider construction moved to a
+  family registry (`models.RegisterProvider`) with built-in chat, Responses and
+  Anthropic factories, so a bundled extension registers its own family instead
+  of the factory hardcoding it.
+- **Module contract and lifecycle.** `workbench.Module` is declared and every
+  feature implements it (including an empty `Contribute` for automation). The
+  app keeps one ordered module list: `Contribute` runs before the registry
+  freezes, `Start` runs after the first frame with a 2s per-module budget, and
+  `Close` stops modules in reverse under 5s after cancelling open turns.
+  `wire.go` states the construction order and `lifecycle.go` owns start/stop and
+  the blob sweep; `App` no longer starts modules in its constructor.
+- **Bundled extensions.** WorkBuddy's proxy page is a `settings.page`
+  contribution with `Source: Bundled`; the app no longer has a proxy page case
+  or a bundled-specific page switch for it.
 - **Observability.** The `/settings/audit` page lists tool decisions,
   interactions and change records from the open session; the dev-only dock
   "Session events" panel shows the raw event ring; "Export diagnostics" (palette)
@@ -519,33 +537,33 @@ Done in this pass:
 
 Still missing or partial (verified, not claims):
 
-- OpenAI Responses adapter, a bundled/provider registry for providers beyond the
-  two adapters, and OpenAI reasoning `Opaque` capture.
-- Canonical tool ID persistence in call payloads and the full tool-set mapping
-  event (only the digest is recorded).
-- App god object: `App` still owns feature view state; `wire.go`/`lifecycle.go`
-  do not exist and start order is still inline. The module interface is not
-  declared.
+- Chat-completions reasoning is still captured as text only; only the Responses
+  adapter persists reasoning items as `Opaque`.
+- The full tool-set mapping event is still only a digest; canonical IDs are
+  persisted on each tool call in the assistant message.
+- App god object: the module contract, wire order and lifecycle now live in
+  `workbench.Module`, `wire.go` and `lifecycle.go`, but `App` still owns the
+  feature view state (chat/workspace/automation models) that plan 3.6 puts in
+  each feature's `state.go`.
 - Event upcast has no historical versions yet (the hook exists and unknown/newer
   payloads are skipped).
 - Blob refs are recorded for tool artifacts (owner = session), change
   pre-images and plugin artifacts; deleting a thread unrefs its owner and the
   app sweeps unreferenced blobs older than a day hourly.
-- Bundle extensions (WorkBuddy) still use their app-private page interface
-  instead of slot contributions.
 - Plugin panel `onChange` is implemented (150ms debounce, one call in flight and
   one latest pending); form typing without it stays local to the host.
 - MCP first-connect consent is implemented (a saved server connects only after
-  "Approve"); remote OAuth and true lazy start (connection on first use rather
-  than at startup) are still missing.
-- Command hooks/`shortcuts` cover the global actions; the app still builds the
-  palette from its own item list instead of the `workbench/command` registry,
-  and not every action is a registered command.
+  "Approve"); remote OAuth is missing and connections still start (in the
+  background) at startup rather than on first use.
+- The palette and native menu now project `workbench/command` entries; the
+  rebindable shortcut table is still a separate list that invokes the same
+  actions, rather than accelerators registered on the commands.
 - The dev event inspector shows the session event stream but not each model
   request; the audit page lists decisions and interactions but has no filters.
-- `Combobox`, full component state matrices, gallery breadth, toolbar overflow,
-  and word-level diff tokens are still short of plan 4.6/4.11.
+- Some components still lack the full state matrix, the gallery does not show
+  every pattern, `Toolbar` has no overflow menu, and word-level diff tokens are
+  unused.
 - Projection reducer table tests, a shell-command corpus, real-wasm permission/
-  trap fixtures, staticcheck in CI, a performance harness, and the §8 V1–V9
-  ADR conclusions.
+  trap fixtures and staticcheck in CI. V1–V9 are recorded in ADR 0019 (V2/V9
+  pass; V1/V5/V6 partial; V3/V4/V7/V8 unmeasured).
 - `go.work` is not used; `sdk/` is wired with a `replace`.

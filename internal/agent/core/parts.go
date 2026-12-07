@@ -73,7 +73,11 @@ type Part struct {
 type ToolCall struct {
 	ID   CallID
 	Name string // the model-facing name, frozen for the turn
-	Args json.RawMessage
+	// Canonical is the source-qualified tool ID (builtin/fs/read,
+	// mcp/<server>/<tool>). Replay and recovery use it instead of today's
+	// registry, so a renamed or removed tool cannot change history.
+	Canonical string
+	Args      json.RawMessage
 }
 
 // ToolResult is what the model sees for a call.

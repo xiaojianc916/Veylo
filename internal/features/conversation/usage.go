@@ -28,7 +28,7 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 	m.mu.Unlock()
 
 	from := sess.Seq()
-	sub := sess.Subscribe(session.SubOptions{From: from})
+	sub := sess.Subscribe(session.SubOptions{From: from, Internal: true})
 	if sub == nil {
 		return
 	}

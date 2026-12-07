@@ -146,16 +146,12 @@ func (a *App) initChat() {
 		a.logger.Warn("register preferences", "err", err)
 	}
 	a.settingsReg.Freeze()
-	if err := a.prefs.Start(context.Background()); err != nil {
-		a.logger.Warn("start preferences module", "err", err)
-	}
+	a.modules = append(a.modules, a.prefs)
 	a.reloadAppearance()
 	a.models = models.New(models.Deps{
 		DB: convDB.DB, Secrets: a.secrets, Bus: a.convBus,
 	})
-	if err := a.models.Start(context.Background()); err != nil {
-		a.logger.Warn("start models module", "err", err)
-	}
+	a.modules = append(a.modules, a.models)
 	a.reloadModels()
 	a.conv = conversation.New(conversation.Deps{
 		DB: a.convDB.DB, Bus: a.convBus, Blobs: a.blobs,
@@ -165,9 +161,7 @@ func (a *App) initChat() {
 		Sidebar:  a.sidebarModel,
 		SideChat: a.sideChatModel,
 	})
-	if err := a.conv.Start(context.Background()); err != nil {
-		a.logger.Warn("start conversation module", "err", err)
-	}
+	a.modules = append(a.modules, a.conv)
 	a.usageMod = usage.New(usage.Deps{
 		DB: convDB.DB, Bus: a.convBus,
 		Turns:     a.conv,
@@ -178,20 +172,17 @@ func (a *App) initChat() {
 			a.invalidate()
 		},
 	})
-	if err := a.usageMod.Start(context.Background()); err != nil {
-		a.logger.Warn("start usage module", "err", err)
-	}
+	a.modules = append(a.modules, a.usageMod)
 	a.wsMod = workspace.New(workspace.Deps{
 		DB: convDB.DB, Bus: a.convBus,
 		Dock: func() *workspaceview.Model { return &a.wsView },
 	})
+	a.modules = append(a.modules, a.wsMod)
 	a.autom = automation.New(automation.Deps{
 		DB: convDB.DB, Threads: a.conv, AutoRun: true,
 		OnChanged: func() { a.uiPost(a.reloadAutomations) },
 	})
-	if err := a.autom.Start(context.Background()); err != nil {
-		a.logger.Warn("start automation module", "err", err)
-	}
+	a.modules = append(a.modules, a.autom)
 	a.integrations = integrations.New(integrations.Deps{
 		DB:               convDB.DB,
 		UserDir:          a.paths.Dir,
@@ -201,9 +192,7 @@ func (a *App) initChat() {
 		ExtraAgentRoots:  a.pluginAgentRoots(),
 		OnServersChanged: func([]integrations.MCPServer) { a.syncMCPServers() },
 	})
-	if err := a.integrations.Start(context.Background()); err != nil {
-		a.logger.Warn("start integrations module", "err", err)
-	}
+	a.modules = append(a.modules, a.integrations)
 	a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
 	a.refreshUsageNew()
 	a.initChatView()
@@ -676,6 +665,9 @@ func (a *App) closeChatSubscription() {
 
 // sendChat starts a thread on first send from the home page, then submits.
 func (a *App) sendChat(text string) {
+	if a.shuttingDown {
+		return
+	}
 	if a.conv == nil {
 		a.chatErr = a.chatError()
 		a.invalidate()

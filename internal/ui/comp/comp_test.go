@@ -134,3 +134,24 @@ func TestPatternsRender(t *testing.T) {
 		}
 	}
 }
+
+func TestComboboxRendersValueAndSuggestionsOnFocus(t *testing.T) {
+	_, _ = inTheme(t)
+	value := "ap"
+	tt := ui.NewTester(func(c *ui.Context) {
+		comp.Combobox(c, comp.ComboboxProps{
+			Value: &value, Placeholder: "Pick a fruit", A11yName: "Fruit",
+			Options: []comp.Option[string]{
+				{Value: "apple", Label: "apple"}, {Value: "apricot", Label: "apricot"},
+				{Value: "banana", Label: "banana"},
+			},
+		})
+	}, 260, 160)
+	if !tt.HasText("Fruit") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	// The menu is closed until the input has focus; a fresh tester has none.
+	if tt.HasText("banana") {
+		t.Fatalf("suggestions shown without focus: %q", tt.Texts())
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"veylo/internal/locales"
 	"veylo/internal/ui/gallery"
 	"veylo/internal/ui/pattern"
+	"veylo/internal/workbench"
 	"veylo/internal/workbench/shell"
 	"veylo/internal/workbench/slot"
 )
@@ -49,29 +50,21 @@ func (a *App) initShell() {
 		}
 	}
 
-	// Modules contribute their own regions: conversation owns the thread
-	// sidebar and the side-chat pane, workspace owns the file/review/terminal
-	// panes, preferences owns its settings pages.
-	if a.conv != nil {
-		a.conv.Contribute(a.slots)
+	// Modules contribute their own regions in construction order: conversation
+	// owns the thread sidebar and side-chat pane, workspace the file/review/
+	// terminal panes, models the composer picker, preferences its settings
+	// pages, and the bundled extensions theirs through the same contract.
+	for _, module := range a.modules {
+		module.Contribute(a.slots)
 	}
-	if a.wsMod != nil {
-		a.wsMod.Contribute(a.slots)
-	}
-	if a.prefs != nil {
-		a.prefs.Contribute(a.slots)
-	}
-	if a.usageMod != nil {
-		a.usageMod.Contribute(a.slots)
-	}
-	if a.models != nil {
-		a.models.Contribute(a.slots)
-	}
-	if a.integrations != nil {
-		a.integrations.Contribute(a.slots)
+	for _, module := range a.bundledMods {
+		if contributor, ok := module.(interface{ Contribute(*workbench.Registry) }); ok {
+			contributor.Contribute(a.slots)
+		}
 	}
 
 	a.loadShortcuts()
+	a.initCommands()
 	a.shortcutDrafts = map[string]string{}
 	for _, spec := range shortcutSpecs() {
 		a.shortcutDrafts[spec.ID] = a.shortcuts[spec.ID]
@@ -280,9 +273,6 @@ func (a *App) registerAppSettingsPages() {
 		if !a.renderIntegrationsPage(c, "subagents") {
 			a.missingPage(c, "subagents")
 		}
-	})
-	add("proxy", locales.WbNavProxy(), "component", contract.GroupSettingsExtensions, 60, func(c *ui.Context) {
-		a.renderBundledSection(c, "proxy")
 	})
 	add("usage", locales.WbNavUsage(), "chart", contract.GroupSettingsSystem, 10, a.usageSettingsPage)
 	add("archived", locales.WbArchived(), "archive", contract.GroupSettingsSystem, 20, a.archivedPage)

@@ -47,6 +47,8 @@ import (
 	"veylo/internal/plugin/mcp"
 	"veylo/internal/plugin/view"
 	"veylo/internal/ui/theme"
+	"veylo/internal/workbench"
+	wcommand "veylo/internal/workbench/command"
 	"veylo/internal/workbench/dispatch"
 	"veylo/internal/workbench/route"
 	"veylo/internal/workbench/settingsui"
@@ -86,6 +88,12 @@ type App struct {
 	pluginThemes   installedThemes
 	shortcuts      map[string]string
 	shortcutDrafts map[string]string
+
+	// modules are the feature modules in construction order; Start runs forward
+	// and Stop reverse, per the module contract.
+	modules      []workbench.Module
+	cmdReg       *wcommand.Registry
+	shuttingDown bool
 
 	conv          *conversation.Module
 	convDB        *db.Handle
@@ -256,11 +264,9 @@ func New(opts Options) (*App, error) {
 	// Changed can be read.
 	a.sidebarSelected = -1
 	a.sidebarList.Selected = &a.sidebarSelected
-	a.palette = command.State{Label: "Commands"}
+	a.palette = command.State{Label: locales.WbCommandPalette()}
 
-	a.initChat()
-	a.initBundled()
-	a.initShell()
+	a.wire()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
 	a.homeMode = contract.ModeAsk
 	if saved := contract.Mode(a.prefString("default_mode", "")); saved.Valid() {
@@ -290,69 +296,6 @@ func (a *App) AttachWindow(win *mygo.Window) {
 func (a *App) SetWindowTitle(title string) {
 	if a.win != nil && title != "" {
 		a.win.SetTitle(title)
-	}
-}
-
-func (a *App) StartBackground(ctx context.Context) {
-	var cancel context.CancelFunc
-	ctx, cancel = context.WithCancel(ctx)
-	a.closing = cancel
-	a.recoverChildren(ctx)
-	for _, module := range a.bundledMods {
-		_ = module.Start(ctx)
-	}
-	a.startPlugins(ctx)
-	// Reclaim blobs nothing references once they are a day old. The delay keeps
-	// a put that is about to be referenced out of the sweep.
-	go func() {
-		ticker := time.NewTicker(time.Hour)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if a.blobs != nil {
-					_, _ = a.blobs.GC(ctx, time.Now().Add(-24*time.Hour))
-				}
-			}
-		}
-	}()
-}
-
-// Close stops background work and closes the database.
-func (a *App) Close() {
-	if a.closing != nil {
-		a.closing()
-	}
-	for i := len(a.bundledMods) - 1; i >= 0; i-- {
-		_ = a.bundledMods[i].Stop(context.Background())
-	}
-	a.closePlugins()
-	a.closeChatSubscription()
-	if a.autom != nil {
-		_ = a.autom.Stop(context.Background())
-	}
-	if a.prefs != nil {
-		_ = a.prefs.Stop(context.Background())
-	}
-	if a.usageMod != nil {
-		_ = a.usageMod.Stop(context.Background())
-	}
-	if a.models != nil {
-		_ = a.models.Stop(context.Background())
-	}
-	if a.conv != nil {
-		_ = a.conv.Stop(context.Background())
-	}
-	if a.convBus != nil {
-		a.convBus.Close()
-	}
-	if a.convDB != nil {
-		_ = a.convDB.Close()
-	}
-	if a.uiDispatch != nil {
-		a.uiDispatch.Stop()
 	}
 }
 

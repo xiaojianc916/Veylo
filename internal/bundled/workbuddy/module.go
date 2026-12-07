@@ -3,7 +3,11 @@ package workbuddy
 import (
 	"context"
 
+	"github.com/egoist/mygo/ui"
+
 	"veylo/internal/base/db"
+	"veylo/internal/contract"
+	"veylo/internal/workbench"
 )
 
 // Module is the bundled WorkBuddy extension: the service, its settings page
@@ -24,6 +28,24 @@ func NewModule(deps Deps, uiDeps UIDeps) *Module {
 }
 
 func (m *Module) Name() string { return "workbuddy" }
+
+// Contribute registers the settings page through the same slot table a plugin
+// or a feature uses; the app does not know the extension beyond its contract.
+func (m *Module) Contribute(r *workbench.Registry) {
+	if m.UI == nil {
+		return
+	}
+	_ = r.Add(workbench.Contribution{
+		ID: "workbuddy.settings.proxy", Slot: contract.SlotSettingsPage, Key: "proxy",
+		Title: m.UI.Title(), Icon: "component",
+		Group: contract.GroupSettingsExtensions, Rank: 60,
+		Source: workbench.Bundled,
+		Render: func(c *ui.Context, _ workbench.SlotContext) ui.Element {
+			m.UI.Page(c, "proxy")
+			return ui.Element{}
+		},
+	})
+}
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 

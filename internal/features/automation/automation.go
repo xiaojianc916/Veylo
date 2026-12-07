@@ -11,6 +11,7 @@ import (
 
 	"veylo/internal/base/db"
 	"veylo/internal/contract"
+	"veylo/internal/workbench"
 )
 
 //go:embed migrations/*.sql
@@ -90,6 +91,10 @@ func (m *Module) Name() string { return "automation" }
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
 // Start schedules due jobs when AutoRun is set.
+// Contribute adds no interface: automations are a route the app registers,
+// and the scheduler is headless. It exists to satisfy the module contract.
+func (m *Module) Contribute(*workbench.Registry) {}
+
 func (m *Module) Start(ctx context.Context) error {
 	if err := m.normalizeNextRuns(ctx); err != nil {
 		return err

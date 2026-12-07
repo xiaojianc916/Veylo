@@ -54,6 +54,9 @@ type loginView struct {
 
 // Page renders the reverse-proxy settings page. It reports false for any other
 // section, so the host can keep looking.
+// Title is the page title the settings navigation shows.
+func (u *UI) Title() string { return u.text("wbProxyTitle") }
+
 func (u *UI) Page(c *ui.Context, section string) bool {
 	if section != "proxy" {
 		return false

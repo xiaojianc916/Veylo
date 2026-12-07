@@ -182,6 +182,7 @@ func (m *Model) form(c *ui.Context) {
 				Selected: &selected,
 				Options: []comp.Option[string]{
 					{Value: "openai-chat", Label: "OpenAI-compatible"},
+					{Value: "openai-responses", Label: "OpenAI Responses"},
 					{Value: "anthropic", Label: "Anthropic"},
 				},
 				A11yName: locales.ModelType(),

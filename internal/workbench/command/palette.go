@@ -16,7 +16,14 @@ func (r *Registry) PaletteItems(ctx slot.Context) []icommand.Item {
 	cmds := r.Available(ctx)
 	out := make([]icommand.Item, 0, len(cmds))
 	for _, c := range cmds {
-		item := icommand.Item{ID: c.ID, Title: c.Title, Detail: c.Category, Keywords: c.Category}
+		detail, keywords := c.Detail, c.Keywords
+		if detail == "" {
+			detail = c.Category
+		}
+		if keywords == "" {
+			keywords = c.Category
+		}
+		item := icommand.Item{ID: c.ID, Title: c.Title, Detail: detail, Keywords: keywords}
 		if len(c.Keys) > 0 {
 			if mods, key, ok := parseAccelerator(c.Keys[0]); ok {
 				item.Shortcut = icommand.Shortcut{Mods: mods, Key: key}

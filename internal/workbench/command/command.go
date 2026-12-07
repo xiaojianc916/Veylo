@@ -20,8 +20,11 @@ import (
 
 type Command struct {
 	// ID is globally unique: <owner>.<name>, such as conversation.new.
-	ID       string
-	Title    string
+	ID    string
+	Title string
+	// Detail and Keywords feed the palette's second line and search.
+	Detail   string
+	Keywords string
 	Category string
 	Icon     icon.Name
 	// When is the same expression language slots use.

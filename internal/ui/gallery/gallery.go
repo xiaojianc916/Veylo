@@ -119,6 +119,11 @@ func (g *Gallery) sections(c *ui.Context) {
 		Selected: &choice,
 		Options:  []comp.Option[string]{{Value: "one", Label: "One"}, {Value: "two", Label: "Two"}},
 	})
+	combo := "One"
+	comp.Combobox(c, comp.ComboboxProps{
+		Value: &combo, Placeholder: "Combobox", A11yName: "Combobox",
+		Options: []comp.Option[string]{{Value: "one", Label: "One"}, {Value: "two", Label: "Two"}},
+	})
 
 	g.header(c, "Containers")
 	comp.Card(c, comp.CardProps{Build: func() {

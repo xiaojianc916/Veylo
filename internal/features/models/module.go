@@ -55,10 +55,18 @@ type Module struct {
 	// limiters are the per-profile request budgets shared by every session.
 	limMu    sync.Mutex
 	limiters map[string]*llm.Limiter
+
+	// factories are the registered adapter families. The built-ins are
+	// resolved by providerFactory; a bundled extension adds its own here.
+	factoryMu sync.Mutex
+	factories map[string]ProviderFactory
 }
 
 func New(deps Deps) *Module {
-	return &Module{deps: deps, limiters: map[string]*llm.Limiter{}}
+	return &Module{
+		deps: deps, limiters: map[string]*llm.Limiter{},
+		factories: map[string]ProviderFactory{},
+	}
 }
 
 func (m *Module) Name() string { return "models" }

@@ -171,6 +171,16 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage, Model: modelName}, nil
 		}
 		usage = usage.Add(used)
+		// Freeze each call's canonical ID into the persisted message, so replay
+		// does not depend on what the registry looks like later.
+		for i := range message.Parts {
+			part := &message.Parts[i]
+			if part.Kind == core.PartToolCall && part.Call != nil && part.Call.Canonical == "" {
+				if entry, ok := toolSet.Lookup(part.Call.Name); ok {
+					part.Call.Canonical = string(entry.Canonical)
+				}
+			}
+		}
 		if err := s.Append(ctx, core.SessionEvent{
 			Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
 			Payload: must(core.MessageData{Message: message}),

@@ -662,7 +662,7 @@ func (a *Actor) armIdle() {
 		a.idleTimer.Stop()
 		a.idleTimer = nil
 	}
-	if !a.running && len(a.subs) == 0 && !a.closed {
+	if !a.running && !a.hasExternalSubsLocked() && !a.closed {
 		a.idleTimer = time.AfterFunc(timeout, a.idleClose)
 	}
 	a.mu.Unlock()
@@ -679,9 +679,20 @@ func (a *Actor) cancelIdle() {
 
 // idleClose closes an actor nobody is using. It rechecks under the lock so a
 // subscriber that arrived first wins.
+// hasExternalSubsLocked reports a subscriber that means someone is watching.
+// Internal watchers (usage, recovery) do not count.
+func (a *Actor) hasExternalSubsLocked() bool {
+	for sub := range a.subs {
+		if !sub.internal {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *Actor) idleClose() {
 	a.mu.Lock()
-	if a.running || len(a.subs) > 0 || a.closed {
+	if a.running || a.hasExternalSubsLocked() || a.closed {
 		a.mu.Unlock()
 		return
 	}

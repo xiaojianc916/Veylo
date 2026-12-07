@@ -24,6 +24,9 @@ func newTestApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
+	// The window is not part of a headless test; start what the first frame
+	// would have started.
+	a.StartBackground(context.Background())
 	return a
 }
 

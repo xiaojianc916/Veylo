@@ -104,9 +104,12 @@ func (p Profile) Info() llm.ModelInfo {
 			Currency: p.Pricing.Currency,
 		},
 	}
-	if p.Family == "anthropic" {
+	switch p.Family {
+	case "anthropic":
 		info.Family = "anthropic"
-	} else {
+	case "openai-responses":
+		info.Family = "openai-responses"
+	default:
 		info.Family = "openai-chat"
 	}
 	return info

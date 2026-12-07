@@ -51,6 +51,10 @@ func (m *Module) apiKey(p Profile) (string, error) {
 	return string(value), nil
 }
 
+// ProviderFactory builds one adapter for a profile. A bundled extension
+// registers its own family here instead of the app hardcoding every provider.
+type ProviderFactory func(p Profile, apiKey string, info llm.ModelInfo) (llm.Provider, error)
+
 func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.ModelInfo, error) {
 	if p.Model == "" {
 		return nil, llm.ModelInfo{}, &ConfigError{Code: ErrMissingModel, Profile: p.Name}
@@ -59,23 +63,80 @@ func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.Mode
 	if info.ContextWindow <= 0 {
 		info.ContextWindow = 128000
 	}
-	httpClient := &http.Client{Timeout: 10 * time.Minute}
-	if p.Family == "anthropic" {
-		base := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
-		if base == "" {
-			base = "https://api.anthropic.com"
+	if factory := m.providerFactory(p.Family); factory != nil {
+		provider, err := factory(p, apiKey, info)
+		if err != nil {
+			return nil, llm.ModelInfo{}, err
 		}
-		return m.limited(p, anthropic.New(anthropic.Config{
-			BaseURL: base, APIKey: apiKey, Models: []llm.ModelInfo{info}, HTTP: httpClient,
-		})), info, nil
+		return m.limited(p, provider), info, nil
 	}
+	return nil, llm.ModelInfo{}, &ConfigError{Code: ConfigCode("unknown_provider"), Profile: p.Family}
+}
+
+// RegisterProvider adds an adapter family at composition time. Registering a
+// family twice is a configuration error, not a silent override.
+func (m *Module) RegisterProvider(family string, factory ProviderFactory) error {
+	if strings.TrimSpace(family) == "" || factory == nil {
+		return fmt.Errorf("models: provider family and factory are required")
+	}
+	m.factoryMu.Lock()
+	defer m.factoryMu.Unlock()
+	if _, exists := m.factories[family]; exists {
+		return fmt.Errorf("models: provider family %q is already registered", family)
+	}
+	m.factories[family] = factory
+	return nil
+}
+
+func (m *Module) providerFactory(family string) ProviderFactory {
+	m.factoryMu.Lock()
+	factory := m.factories[family]
+	m.factoryMu.Unlock()
+	if factory != nil {
+		return factory
+	}
+	switch family {
+	case "", "openai-chat":
+		return openAIChatFactory
+	case "anthropic":
+		return anthropicFactory
+	case "openai-responses":
+		return openAIResponsesFactory
+	}
+	return nil
+}
+
+func openAIChatFactory(p Profile, apiKey string, info llm.ModelInfo) (llm.Provider, error) {
 	base := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
 	if base == "" {
 		base = "https://api.openai.com/v1"
 	}
-	return m.limited(p, openai.New(openai.Config{
-		BaseURL: base, APIKey: apiKey, Models: []llm.ModelInfo{info}, HTTP: httpClient,
-	})), info, nil
+	return openai.New(openai.Config{
+		BaseURL: base, APIKey: apiKey, Models: []llm.ModelInfo{info},
+		HTTP: &http.Client{Timeout: 10 * time.Minute},
+	}), nil
+}
+
+func openAIResponsesFactory(p Profile, apiKey string, info llm.ModelInfo) (llm.Provider, error) {
+	base := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
+	if base == "" {
+		base = "https://api.openai.com/v1"
+	}
+	return openai.NewResponses(openai.Config{
+		BaseURL: base, APIKey: apiKey, Models: []llm.ModelInfo{info},
+		HTTP: &http.Client{Timeout: 10 * time.Minute},
+	}), nil
+}
+
+func anthropicFactory(p Profile, apiKey string, info llm.ModelInfo) (llm.Provider, error) {
+	base := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
+	if base == "" {
+		base = "https://api.anthropic.com"
+	}
+	return anthropic.New(anthropic.Config{
+		BaseURL: base, APIKey: apiKey, Models: []llm.ModelInfo{info},
+		HTTP: &http.Client{Timeout: 10 * time.Minute},
+	}), nil
 }
 
 // limited wraps a provider with the profile's shared budget: request rate,

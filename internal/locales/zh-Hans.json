@@ -576,5 +576,6 @@
   "wbCmdDiagnosticsDetail": "日志、脱敏设置与版本",
   "wbDiagExported": "诊断包已写入 {path}",
   "integPendingConsent": "等待确认",
-  "integConsentHint": "连接服务器并显示其工具。"
+  "integConsentHint": "连接服务器并显示其工具。",
+  "dsNoMatches": "没有匹配项"
 }
