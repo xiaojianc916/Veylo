@@ -239,6 +239,10 @@ func TestFollowSystemAccent(t *testing.T) {
 	if hex(withAccent.Tokens.Color.Accent.Solid) == hex(plain.Tokens.Color.Accent.Solid) {
 		t.Fatal("accent did not follow the system color")
 	}
+	if hex(withAccent.Tokens.Color.Selection) != hex(plain.Tokens.Color.Selection) {
+		t.Fatalf("selection followed the system accent: %s, want %s",
+			hex(withAccent.Tokens.Color.Selection), hex(plain.Tokens.Color.Selection))
+	}
 }
 
 func TestEnforceContrastRepairsLowText(t *testing.T) {

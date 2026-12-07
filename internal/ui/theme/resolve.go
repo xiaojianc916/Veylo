@@ -200,10 +200,10 @@ func followAccent(s *token.Set, in Inputs) {
 	seed := srgbToOklch(in.Prefs.Accent)
 	scale := makeScale(seed, s.Appearance == token.Dark, 0.16)
 	s.Color.Accent = roleFromScale(scale, s.Appearance)
-	// Links and selection follow the accent so the interface does not mix two
-	// accent hues.
+	// Links and selected rows follow the accent so the interface does not mix
+	// two accent hues. Text selection does not: it is product ink shared with
+	// Poietica, a fixed slate that reads the same under every desktop accent.
 	s.Color.Fg.Link = s.Color.Accent.Fg
-	s.Color.Selection = s.Color.Accent.Subtle
 	s.Color.State.Selected = s.Color.Accent.Subtle
 }
 
