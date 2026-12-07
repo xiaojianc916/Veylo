@@ -21,11 +21,11 @@ type PromptInputProps struct {
 }
 
 // PromptInput is the composer card from the product's conversation kit: one
-// 18 DIP frame, a borderless editor, and a 32 DIP submit control. It owns the
+// 16 DIP frame, a borderless editor, and a 32 DIP submit control. It owns the
 // component-layer metrics that do not belong in the theme.
 func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 	t := theme.T(c)
-	card := ui.Column(c).FillWidth().Radius(18).
+	card := ui.Column(c).FillWidth().Radius(16).
 		Background(t.Color.Bg.Input).
 		Border(t.Border.Default, t.Color.Fg.Default.Alpha(0.09))
 	if t.Appearance == token.Light {

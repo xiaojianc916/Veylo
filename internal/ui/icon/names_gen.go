@@ -50,6 +50,7 @@ const (
 	ShieldAlert   Name = "shield-alert"
 	Shield        Name = "shield"
 	Up            Name = "up"
+	Down          Name = "down"
 	Filter        Name = "filter"
 	More          Name = "more"
 	Terminal      Name = "terminal"
@@ -120,6 +121,7 @@ var assets = map[Name]string{
 	ShieldAlert:   "lucide/shield-alert.svg",
 	Shield:        "lucide/shield.svg",
 	Up:            "lucide/arrow-up.svg",
+	Down:          "lucide/arrow-down.svg",
 	Filter:        "lucide/filter.svg",
 	More:          "lucide/ellipsis.svg",
 	Terminal:      "lucide/terminal.svg",
@@ -189,6 +191,7 @@ var order = []Name{
 	ShieldAlert,
 	Shield,
 	Up,
+	Down,
 	Filter,
 	More,
 	Terminal,

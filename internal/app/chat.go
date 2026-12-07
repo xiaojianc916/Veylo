@@ -215,7 +215,7 @@ func (a *App) initChatView() {
 // chatThread, which knows which thread is open.
 func (a *App) newChatView() chatview.Model {
 	return chatview.Model{
-		Draft: &a.chatDraft, Expanded: map[string]bool{}, Drafts: chatview.NewInteractionDrafts(),
+		Draft: &a.chatDraft, Expanded: map[string]*bool{}, Drafts: chatview.NewInteractionDrafts(),
 		List:   &ui.ListState{FollowEnd: true},
 		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
 		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,

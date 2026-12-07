@@ -61,11 +61,11 @@ Source: `conversation-kit/src/styles/surface.css`,
 | Source | Rewrite |
 | --- | --- |
 | conversation header: 40 high, title menu left with laptop glyph + chevron, panel control right | `conversationHeader` |
-| 768 px prose column, 24 px gutter, 20 px stack | `contentWidth = 768`, list padding/gap |
-| user bubble: max 32 rem, 10×14 padding, 12 radius, sunken surface | `messageRow` |
-| tool activity: 16 px inline rows, action glyph, quiet text, expandable drawer | `toolRow`, `toolGroupSummary`, action-specific icons |
+| ZCode max-w-6xl reading column, 24 px gutter, pt-14/pb-5 turn stack | `ContentWidth = 1152`, `TurnTopGap` / `RowGap` |
+| user bubble: max 36 rem, 12×16 padding, 12 radius (4 top-right), surface + hairline | `messageRow` |
+| tool activity: 16 px inline rows, kind + target + status, expandable 240 DIP drawer | `toolRow`, `reasoningRow` |
 | turn seal: “已完成，用时…” | seal row at the first assistant message of the last turn |
-| composer: 18 radius, hairline frame, Veylo lift shadow, 14 px editor, 32 px circular submit | `composerBox`, `pSendButton` |
+| composer: 16 radius, hairline frame, Veylo lift shadow, 14 px editor, 32 px circular submit | `composerBox`, `pSendButton` |
 | toolbar: ＋ / posture / plan chip / spacer / model / send | composer toolbar |
 | posture pill: glyph + short name; 请求批准 / 帮我批准 / 完全访问 (orange) | `pPostureChip` |
 | model pill: circular-arrows glyph + model name, popover of profiles | `pModelChip` |

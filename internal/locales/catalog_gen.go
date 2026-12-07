@@ -434,11 +434,11 @@ func (msgs Messages) ConvJumpToLatest() string {
 	return Catalog.Format(msgs.locale, "convJumpToLatest", nil)
 }
 
-// ConvReasoning says "Reasoning"
+// ConvReasoning says "Thought"
 // in the language the app shows.
 func ConvReasoning() string { return In(i18n.Locale()).ConvReasoning() }
 
-// ConvReasoning says "Reasoning"
+// ConvReasoning says "Thought"
 // in the language of msgs.
 func (msgs Messages) ConvReasoning() string {
 	return Catalog.Format(msgs.locale, "convReasoning", nil)
@@ -454,14 +454,204 @@ func (msgs Messages) ConvModelEffort() string {
 	return Catalog.Format(msgs.locale, "convModelEffort", nil)
 }
 
-// ConvThinking says "Thinking…"
+// ConvThinking says "Working"
 // in the language the app shows.
 func ConvThinking() string { return In(i18n.Locale()).ConvThinking() }
 
-// ConvThinking says "Thinking…"
+// ConvThinking says "Working"
 // in the language of msgs.
 func (msgs Messages) ConvThinking() string {
 	return Catalog.Format(msgs.locale, "convThinking", nil)
+}
+
+// ConvToolPending says "Pending"
+// in the language the app shows.
+func ConvToolPending() string { return In(i18n.Locale()).ConvToolPending() }
+
+// ConvToolPending says "Pending"
+// in the language of msgs.
+func (msgs Messages) ConvToolPending() string {
+	return Catalog.Format(msgs.locale, "convToolPending", nil)
+}
+
+// ConvToolRunning says "Running"
+// in the language the app shows.
+func ConvToolRunning() string { return In(i18n.Locale()).ConvToolRunning() }
+
+// ConvToolRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) ConvToolRunning() string {
+	return Catalog.Format(msgs.locale, "convToolRunning", nil)
+}
+
+// ConvToolDone says "Completed"
+// in the language the app shows.
+func ConvToolDone() string { return In(i18n.Locale()).ConvToolDone() }
+
+// ConvToolDone says "Completed"
+// in the language of msgs.
+func (msgs Messages) ConvToolDone() string {
+	return Catalog.Format(msgs.locale, "convToolDone", nil)
+}
+
+// ConvToolFailed says "Failed"
+// in the language the app shows.
+func ConvToolFailed() string { return In(i18n.Locale()).ConvToolFailed() }
+
+// ConvToolFailed says "Failed"
+// in the language of msgs.
+func (msgs Messages) ConvToolFailed() string {
+	return Catalog.Format(msgs.locale, "convToolFailed", nil)
+}
+
+// ConvToolWaiting says "Waiting for output…"
+// in the language the app shows.
+func ConvToolWaiting() string { return In(i18n.Locale()).ConvToolWaiting() }
+
+// ConvToolWaiting says "Waiting for output…"
+// in the language of msgs.
+func (msgs Messages) ConvToolWaiting() string {
+	return Catalog.Format(msgs.locale, "convToolWaiting", nil)
+}
+
+// ConvToolNoOutput says "No output."
+// in the language the app shows.
+func ConvToolNoOutput() string { return In(i18n.Locale()).ConvToolNoOutput() }
+
+// ConvToolNoOutput says "No output."
+// in the language of msgs.
+func (msgs Messages) ConvToolNoOutput() string {
+	return Catalog.Format(msgs.locale, "convToolNoOutput", nil)
+}
+
+// ConvToolRead says "Read"
+// in the language the app shows.
+func ConvToolRead() string { return In(i18n.Locale()).ConvToolRead() }
+
+// ConvToolRead says "Read"
+// in the language of msgs.
+func (msgs Messages) ConvToolRead() string {
+	return Catalog.Format(msgs.locale, "convToolRead", nil)
+}
+
+// ConvToolWrite says "Write"
+// in the language the app shows.
+func ConvToolWrite() string { return In(i18n.Locale()).ConvToolWrite() }
+
+// ConvToolWrite says "Write"
+// in the language of msgs.
+func (msgs Messages) ConvToolWrite() string {
+	return Catalog.Format(msgs.locale, "convToolWrite", nil)
+}
+
+// ConvToolEdit says "Edit"
+// in the language the app shows.
+func ConvToolEdit() string { return In(i18n.Locale()).ConvToolEdit() }
+
+// ConvToolEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) ConvToolEdit() string {
+	return Catalog.Format(msgs.locale, "convToolEdit", nil)
+}
+
+// ConvToolShell says "Terminal"
+// in the language the app shows.
+func ConvToolShell() string { return In(i18n.Locale()).ConvToolShell() }
+
+// ConvToolShell says "Terminal"
+// in the language of msgs.
+func (msgs Messages) ConvToolShell() string {
+	return Catalog.Format(msgs.locale, "convToolShell", nil)
+}
+
+// ConvToolGlob says "Find files"
+// in the language the app shows.
+func ConvToolGlob() string { return In(i18n.Locale()).ConvToolGlob() }
+
+// ConvToolGlob says "Find files"
+// in the language of msgs.
+func (msgs Messages) ConvToolGlob() string {
+	return Catalog.Format(msgs.locale, "convToolGlob", nil)
+}
+
+// ConvToolGrep says "Search"
+// in the language the app shows.
+func ConvToolGrep() string { return In(i18n.Locale()).ConvToolGrep() }
+
+// ConvToolGrep says "Search"
+// in the language of msgs.
+func (msgs Messages) ConvToolGrep() string {
+	return Catalog.Format(msgs.locale, "convToolGrep", nil)
+}
+
+// ConvToolFetch says "Fetch"
+// in the language the app shows.
+func ConvToolFetch() string { return In(i18n.Locale()).ConvToolFetch() }
+
+// ConvToolFetch says "Fetch"
+// in the language of msgs.
+func (msgs Messages) ConvToolFetch() string {
+	return Catalog.Format(msgs.locale, "convToolFetch", nil)
+}
+
+// ConvToolSkill says "Skill"
+// in the language the app shows.
+func ConvToolSkill() string { return In(i18n.Locale()).ConvToolSkill() }
+
+// ConvToolSkill says "Skill"
+// in the language of msgs.
+func (msgs Messages) ConvToolSkill() string {
+	return Catalog.Format(msgs.locale, "convToolSkill", nil)
+}
+
+// ConvToolMemory says "Memory"
+// in the language the app shows.
+func ConvToolMemory() string { return In(i18n.Locale()).ConvToolMemory() }
+
+// ConvToolMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) ConvToolMemory() string {
+	return Catalog.Format(msgs.locale, "convToolMemory", nil)
+}
+
+// ConvToolTask says "Subagent"
+// in the language the app shows.
+func ConvToolTask() string { return In(i18n.Locale()).ConvToolTask() }
+
+// ConvToolTask says "Subagent"
+// in the language of msgs.
+func (msgs Messages) ConvToolTask() string {
+	return Catalog.Format(msgs.locale, "convToolTask", nil)
+}
+
+// ConvToolAsk says "Ask"
+// in the language the app shows.
+func ConvToolAsk() string { return In(i18n.Locale()).ConvToolAsk() }
+
+// ConvToolAsk says "Ask"
+// in the language of msgs.
+func (msgs Messages) ConvToolAsk() string {
+	return Catalog.Format(msgs.locale, "convToolAsk", nil)
+}
+
+// ConvToolPlan says "Plan"
+// in the language the app shows.
+func ConvToolPlan() string { return In(i18n.Locale()).ConvToolPlan() }
+
+// ConvToolPlan says "Plan"
+// in the language of msgs.
+func (msgs Messages) ConvToolPlan() string {
+	return Catalog.Format(msgs.locale, "convToolPlan", nil)
+}
+
+// ConvToolTodo says "Todos"
+// in the language the app shows.
+func ConvToolTodo() string { return In(i18n.Locale()).ConvToolTodo() }
+
+// ConvToolTodo says "Todos"
+// in the language of msgs.
+func (msgs Messages) ConvToolTodo() string {
+	return Catalog.Format(msgs.locale, "convToolTodo", nil)
 }
 
 // ConvFailed says "Failed"

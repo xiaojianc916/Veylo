@@ -84,6 +84,7 @@ var entries = []entry{
 	{"shield-alert", "shield-alert", false},
 	{"shield", "shield", false},
 	{"up", "arrow-up", false},
+	{"down", "arrow-down", false},
 	{"filter", "filter", false},
 	{"more", "ellipsis", false},
 	{"terminal", "terminal", false},

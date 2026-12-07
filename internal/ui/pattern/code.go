@@ -31,11 +31,12 @@ func MarkdownView(c *ui.Context, p MarkdownProps) ui.Element {
 }
 
 // markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
-// tables match the rest of the interface.
+// tables match the rest of the interface. The reading scale follows ZCode:
+// 14 DIP at 1.75 line height, with 18/16/14 DIP headings.
 func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
 	th := &markdown.Theme{
-		FontSize:       t.Text.Prose.Size,
-		LineHeight:     t.Text.Prose.LineHeight,
+		FontSize:       t.Text.Body.Size,
+		LineHeight:     1.75,
 		CodeFont:       t.Fonts.Code,
 		CodeLineHeight: 1.5,
 		Text:           t.Color.Fg.Default,
@@ -48,16 +49,16 @@ func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
 		CodeBackground: t.Syntax.InlineBackground,
 		CodeSize:       0.875,
 		InlineCodeSize: 0.9,
-		BlockSpacing:   0.7,
-		ItemSpacing:    0.25,
+		BlockSpacing:   0.9,
+		ItemSpacing:    0.3,
 		ListIndent:     1.6,
 		Headings: [6]markdown.HeadingStyle{
-			{Size: 1.5, Weight: 600, Top: 1.2, Bottom: 0.6},
-			{Size: 1.3, Weight: 600, Top: 1.1, Bottom: 0.5},
-			{Size: 1.15, Weight: 600, Top: 1.0, Bottom: 0.5},
-			{Size: 1, Weight: 600, Top: 0.9, Bottom: 0.4},
-			{Size: 1, Weight: 600, Top: 0.9, Bottom: 0.4},
-			{Size: 1, Weight: 600, Top: 0.9, Bottom: 0.4},
+			{Size: 1.2857, Weight: 600, Top: 1.7, Bottom: 1.1},
+			{Size: 1.1429, Weight: 600, Top: 1.7, Bottom: 1.1},
+			{Size: 1, Weight: 600, Top: 1.7, Bottom: 1.1},
+			{Size: 1, Weight: 600, Top: 1.7, Bottom: 1.1},
+			{Size: 1, Weight: 500, Top: 1.7, Bottom: 1.1},
+			{Size: 1, Weight: 400, Top: 1.7, Bottom: 1.1},
 		},
 		QuoteBar:            t.Color.Border.Default,
 		QuoteText:           t.Color.Fg.Muted,

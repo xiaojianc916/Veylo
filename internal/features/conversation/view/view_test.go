@@ -3,6 +3,8 @@ package view_test
 import (
 	"encoding/json"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/i18n"
 	"testing"
@@ -61,7 +63,7 @@ func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
 		Busy: false,
 	}
 	tt := ui.NewTester(m.Conversation, 900, 700)
-	for _, want := range []string{"Test thread", "hello there", "reading the file", "read", "完成", "all done"} {
+	for _, want := range []string{"Test thread", "hello there", "reading the file", "读取", "已执行", "all done"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
@@ -98,6 +100,38 @@ func TestInteractionCardAnswers(t *testing.T) {
 	}
 	if len(answer.Decisions) != 1 || !answer.Decisions[0].Allow {
 		t.Fatalf("decisions = %+v", answer.Decisions)
+	}
+}
+
+// TestTimelineScrollsFromEitherGutter is the layout contract behind the
+// timeline: the scroll container spans the whole card, so a wheel in either
+// side gutter moves the transcript, not only in the centered reading column.
+func TestTimelineScrollsFromEitherGutter(t *testing.T) {
+	draft := ""
+	m := &view.Model{Draft: &draft, List: &ui.ListState{FollowEnd: true}}
+	for i := 0; i < 40; i++ {
+		n := strconv.Itoa(i)
+		m.Projection.Messages = append(m.Projection.Messages,
+			core.Message{Role: core.RoleUser, ID: "u" + n, Parts: []core.Part{{Kind: core.PartText, Text: "question " + n}}},
+			core.Message{Role: core.RoleAssistant, ID: "a" + n, Parts: []core.Part{{Kind: core.PartText, Text: strings.Repeat("answer ", 20)}}},
+		)
+	}
+	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt.Frame()
+	if !m.List.AtEnd() {
+		t.Fatal("list did not start at its end")
+	}
+	tt.Scroll(40, 300, 0, -240)
+	tt.Frame()
+	if m.List.AtEnd() {
+		t.Fatal("the left gutter did not scroll the timeline")
+	}
+	m.List.ScrollToEnd()
+	tt.Frame()
+	tt.Scroll(860, 300, 0, -240)
+	tt.Frame()
+	if m.List.AtEnd() {
+		t.Fatal("the right gutter did not scroll the timeline")
 	}
 }
 
@@ -202,12 +236,12 @@ func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
 	draft := ""
 	m := &view.Model{Title: "T", Draft: &draft, Busy: true}
 	tt := ui.NewTester(m.Conversation, 900, 700)
-	if !tt.HasText("正在思考…") {
+	if !tt.HasText("工作中") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	m.Live = &session.LiveState{Text: "partial"}
 	tt.Frame()
-	if tt.HasText("正在思考…") || !tt.HasText("partial") {
+	if tt.HasText("工作中") || !tt.HasText("partial") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }

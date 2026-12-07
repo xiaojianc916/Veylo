@@ -114,9 +114,9 @@ unless the caller asks for side threads. They are deleted with their parent.
 `view.go: home`.
 
 - Full-height column on the content card.
-- Centered column, maximum 816 DIP (768 px prose + 24 px gutters each side).
+- Centered column, maximum 720 DIP (672 px draft + 24 px gutters each side).
 - 128 DIP Emotion-Ball mascot, two white eyes, fixed blue in both themes.
-- Composer card: 18 radius, hairline frame, two lift shadows, 14 px
+- Composer card: 16 radius, hairline frame, two lift shadows, 14 px
   editor with 1.625 line height, min 2 / max 10 lines, 32 DIP circular send.
 - Toolbar: plus, approval posture, optional goal chip, spacer, model chip,
   send.
@@ -132,19 +132,22 @@ unless the caller asks for side threads. They are deleted with their parent.
 `view.go: conversation`, `timeline`, `messageRow`, `composerDock`.
 
 - Header: 40 DIP, laptop glyph + title menu (pin, rename, fork, export, copy
-  id, archive, delete), right-side dock toggle.
-- Timeline: `ui.List` with stable message keys, `FollowEnd`, `Smooth` follow
-  animation, 768 DIP prose column, 20 DIP row gap.
-- User message: right-aligned, 512 DIP max, 10×14 padding, 12 radius, sunken
-  surface, 16 px prose.
-- Assistant message: reasoning disclosure, Markdown (streamed while live,
-  final view after), tool rows, error parts, turn seal (“已完成，用时…”),
-  footer with model, time, usage, copy and fork.
-- Tool row: 16 px action glyph, quiet summary, duration and status, expandable
-  drawer with request/result JSON.
-- Composer dock: approval card above the input, queue depth, composer, and a
-  toolbar with plus, posture, plan/goal, steer, model and send/stop.
-- Scroll: “Jump to latest” appears when the list is not at the end.
+  id, archive, delete), right-side dock toggle, aligned to the reading column.
+- Timeline: `ui.List` with stable row keys, `FollowEnd`, full-width scroll
+  container (a wheel over either gutter scrolls), 1152 DIP reading column,
+  56 DIP turn top and 20 DIP row gap.
+- User message: right-aligned, 576 DIP max, 12×16 padding, 12 radius with a
+  4 DIP top-right corner, sunken surface with a hairline border, 14 px prose.
+- Assistant message: Markdown at 14 px / 1.75 (streamed while live, final view
+  after), folded reasoning rows (思考 + the last streaming line, 240 DIP
+  panel), compact tool rows, error parts.
+- Tool row: 16 px kind glyph, kind + target + status, chevron, and a 240 DIP
+  expandable drawer with the tool output.
+- Composer dock: approval card above the input, queue depth, composer with a
+  16 DIP shell, and a toolbar with plus, posture, plan/goal, steer, model and
+  send/stop.
+- Scroll: a round “Jump to latest” control floats above the composer when the
+  list is not at the end.
 - Plan dock: the waiting `submit_plan` tool shows 计划待批准, plan path,
   collapsible prose, and 否决 / 修改… / 批准. Approving leaves plan mode and
   resumes the run.

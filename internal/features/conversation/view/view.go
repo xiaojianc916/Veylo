@@ -27,9 +27,23 @@ const (
 	HeaderHeight  float32 = 40
 	HeaderControl float32 = 32
 	HeaderLabel   float32 = 28
-	// ContentWidth is the reading column: prose, tool cards and the composer
-	// all cap here, so nothing on the card reads as a second column.
-	ContentWidth float32 = 768
+	// ContentWidth is ZCode's max-w-6xl reading column. The scroll container
+	// spans the whole card; only the content column caps here, so a wheel
+	// anywhere over the transcript scrolls it.
+	ContentWidth float32 = 1152
+	// DraftWidth is ZCode's max-w-2xl column on the new-chat page.
+	DraftWidth float32 = 672
+	// TurnTopGap is ZCode's pt-14 above a turn's first row. The list gap adds
+	// the 20 DIP between rows, so two turns stand 76 DIP apart, as ZCode's
+	// pb-5 + pt-14 do.
+	TurnTopGap float32 = 56
+	// RowGap is ZCode's gap-5 between the rows of a turn.
+	RowGap float32 = 20
+	// UserBubbleWidth is ZCode's max-w-xl user bubble.
+	UserBubbleWidth float32 = 576
+	// FoldHeight caps an expanded reasoning or tool result, as ZCode's
+	// max-h-60 does. The content scrolls inside it.
+	FoldHeight float32 = 240
 )
 
 type ModelOption struct {
@@ -52,8 +66,10 @@ type Model struct {
 	// List is the timeline's scroll/anchor state. It is a pointer so each
 	// conversation (and the home draft) owns its own; a shared value let a stale
 	// layout node see a nil state (crash in layoutList).
-	List     *ui.ListState
-	Expanded map[string]bool
+	List *ui.ListState
+	// Expanded keeps each reasoning or tool fold open by block key; the
+	// pointer values are what ui.CollapsibleBase writes.
+	Expanded map[string]*bool
 	// ModelName is the header's model badge; Mode is the composer's permission
 	// posture and ModelBand its reasoning level.
 	ModelName string
@@ -113,7 +129,7 @@ type Model struct {
 func (m *Model) Home(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth+48).Padding(0, t.Space.Px24).
+		ui.Column(c).WidthPercent(100).MaxWidth(DraftWidth+48).Padding(0, t.Space.Px24).
 			Gap(10).Children(func() {
 			if m.Error != "" {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotStart(), Text: m.Error, Tone: comp.RoleDanger})
@@ -131,11 +147,10 @@ func (m *Model) Home(c *ui.Context) {
 
 // Conversation renders an open conversation inside the card's own ground.
 func (m *Model) Conversation(c *ui.Context) {
-	t := theme.T(c)
 	ui.Column(c).Fill().Children(func() {
 		m.header(c)
 		if m.Notice != "" {
-			ui.Row(c).Padding(t.Space.Px8, t.Space.Px16).Children(func() {
+			m.strip(c, func() {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
 			})
 		}
@@ -149,7 +164,7 @@ func (m *Model) Conversation(c *ui.Context) {
 			m.timeline(c)
 		}
 		if m.Error != "" {
-			ui.Row(c).Padding(t.Space.Px8, t.Space.Px16).Children(func() {
+			m.strip(c, func() {
 				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: m.Error, Tone: comp.RoleDanger})
 			})
 		}
@@ -157,36 +172,52 @@ func (m *Model) Conversation(c *ui.Context) {
 	})
 }
 
+// strip centers a full-width piece of chrome, such as a banner, on the same
+// reading column as the transcript.
+func (m *Model) strip(c *ui.Context, fn func()) {
+	t := theme.T(c)
+	ui.Row(c).FillWidth().Padding(t.Space.Px8, 0).Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
+			Padding(0, t.Space.Px24).Children(fn)
+	})
+}
+
 // header is the thread title bar: one 40 DIP strip on the card's own ground,
 // with the icon, title and actions menu at the start and the auxiliary-panel
-// toggle at the end.
+// toggle at the end. It shares the transcript's reading column, so the title
+// and the messages have one left edge.
 func (m *Model) header(c *ui.Context) {
 	t := theme.T(c)
-	row := ui.Row(c).Height(HeaderHeight).FillWidth().Padding(0, t.Space.Px20).
-		Gap(t.Space.Px6).AlignItems(ui.Center)
-	row.Children(func() {
-		m.titleCluster(c)
-		ui.Spacer(c)
-		if m.Busy {
-			stop := comp.IconButton(c, comp.IconButtonProps{
-				Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
+	ui.Row(c).FillWidth().Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
+			Padding(0, t.Space.Px24).Children(func() {
+			row := ui.Row(c).Height(HeaderHeight).FillWidth().
+				Gap(t.Space.Px6).AlignItems(ui.Center)
+			row.Children(func() {
+				m.titleCluster(c)
+				ui.Spacer(c)
+				if m.Busy {
+					stop := comp.IconButton(c, comp.IconButtonProps{
+						Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
+					})
+					if stop.Clicked() && m.OnStop != nil {
+						m.OnStop()
+					}
+				}
+				if m.OnToggleDock != nil {
+					toggle := comp.IconButton(c, comp.IconButtonProps{
+						Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
+						A11yName: locales.ConvToggleDock(),
+					})
+					if m.DockOpen {
+						toggle = toggle.Background(t.Color.State.SelectedInactive)
+					}
+					if toggle.Clicked() {
+						m.OnToggleDock()
+					}
+				}
 			})
-			if stop.Clicked() && m.OnStop != nil {
-				m.OnStop()
-			}
-		}
-		if m.OnToggleDock != nil {
-			toggle := comp.IconButton(c, comp.IconButtonProps{
-				Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
-				A11yName: locales.ConvToggleDock(),
-			})
-			if m.DockOpen {
-				toggle = toggle.Background(t.Color.State.SelectedInactive)
-			}
-			if toggle.Clicked() {
-				m.OnToggleDock()
-			}
-		}
+		})
 	})
 }
 
@@ -254,14 +285,15 @@ func (m *Model) titleMenuRow(c *ui.Context, name icon.Name, label string, action
 	}
 }
 
-// composer draws the input card. It sits in the card's own gutter, centred on
-// the reading column, so prose, tool cards and the field share one edge.
+// composer draws the input card. ZCode's composer dock is slightly wider than
+// the transcript's text column, so the shell keeps an 8 DIP gutter while the
+// turns keep 24.
 func (m *Model) composer(c *ui.Context, large bool) {
 	t := theme.T(c)
 	if m.Draft == nil {
 		m.Draft = new(string)
 	}
-	ui.Row(c).FillWidth().Padding(t.Space.Px8, t.Space.Px24, t.Space.Px24).Children(func() {
+	ui.Row(c).FillWidth().Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16).Children(func() {
 		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
 			m.composerCard(c, large)
 		})
@@ -378,9 +410,9 @@ func (m *Model) shelf(c *ui.Context) {
 	if label == "" {
 		label = m.Workspace
 	}
-	ui.Row(c).FillWidth().Background(t.Color.Bg.Shelf).Radius(0, 0, 18, 18).
-		Margin(-18, 0, 0, 0).ZIndex(-1).
-		Padding(22, 10, 4, 10).MinHeight(58).Gap(6).
+	ui.Row(c).FillWidth().Background(t.Color.Bg.Shelf).Radius(0, 0, 16, 16).
+		Margin(-16, 0, 0, 0).ZIndex(-1).
+		Padding(20, 10, 4, 10).MinHeight(58).Gap(6).
 		AlignItems(ui.Center).Children(func() {
 		project := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
 			AlignItems(ui.Center).Label(locales.ConvProject())
@@ -677,55 +709,100 @@ func (m *Model) send(c *ui.Context) {
 }
 
 func (m *Model) timeline(c *ui.Context) {
-	t := theme.T(c)
 	blocks := m.blocks()
-	// The transcript is the reading column, not the card: a message wider
-	// than the composer would sit on a second, invisible edge.
-	ui.Column(c).Grow(1).Padding(t.Space.Px16, t.Space.Px24).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Grow(1).Children(func() {
-			ls := m.List
-			if ls == nil {
-				ls = &ui.ListState{FollowEnd: true}
-			}
-			ui.List(c, ls, len(blocks)).Fill().Gap(t.Space.Px16).Justify(ui.End).
-				Rows(func(row ui.ListRow) {
-					m.blockRow(row.Context, blocks[row.Index])
-				})
-		})
-	})
-	if ls := m.List; ls != nil && !ls.AtEnd() {
-		comp.Button(c, comp.ButtonProps{Label: locales.ConvJumpToLatest(), Variant: comp.Ghost, Size: comp.SizeSM}).OnClick(func() {
-			if ls := m.List; ls != nil {
-				ls.ScrollToEnd()
-			}
-		})
+	ls := m.List
+	if ls == nil {
+		ls = &ui.ListState{FollowEnd: true}
 	}
+	// Keys keep a row's place and state as parts stream in; the blocks are
+	// rebuilt every frame, so the key must come from the projection.
+	ls.Key = func(i int) any {
+		if i < 0 || i >= len(blocks) {
+			return i
+		}
+		return blocks[i].key
+	}
+	// The list owns the whole card, not just the reading column: a wheel over
+	// either gutter scrolls the transcript, as it does in ZCode. Each row
+	// centers its own content on ContentWidth.
+	ui.Box(c).Grow(1).FillWidth().Children(func() {
+		ui.List(c, ls, len(blocks)).Fill().Gap(RowGap).Padding(0, 0, RowGap, 0).
+			Rows(func(row ui.ListRow) {
+				m.blockRow(row.Context, blocks[row.Index])
+			})
+		// Visible is (0, -1) until the list has laid out once; until then
+		// AtEnd is still its zero value and would flash the control.
+		if _, last := ls.Visible(); last >= 0 && !ls.AtEnd() {
+			m.jumpToLatest(c, ls)
+		}
+	})
+}
+
+// jumpToLatest floats the round back-to-bottom control over the bottom of the
+// transcript, just above the composer, as ZCode's ConversationBackToBottomButton
+// does.
+func (m *Model) jumpToLatest(c *ui.Context, ls *ui.ListState) {
+	t := theme.T(c)
+	ui.Row(c).Absolute().Left(0).Right(0).Bottom(t.Space.Px12).Justify(ui.Center).Children(func() {
+		b := ui.ButtonBase(c).Size(t.Size.ControlMD, t.Size.ControlMD).Radius(t.Radius.Pill).
+			Center().Label(locales.ConvJumpToLatest())
+		b.Background(t.Color.Bg.Input).Border(t.Border.Default, t.Color.Border.Default)
+		b.Shadow(0, 2, 6, 0, t.Color.Scrim.Alpha(0.18))
+		if b.Hovered() {
+			b.Background(t.Color.Bg.Raised)
+		}
+		b.Children(func() {
+			comp.Icon(c, comp.IconProps{Name: icon.Down, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+		})
+		b.OnClick(func() { ls.ScrollToEnd() })
+	})
+}
+
+// fold returns the persisted open state of one collapsible row. Rows are built
+// from list callbacks, so the pointer must stay stable across frames.
+func (m *Model) fold(key string) *bool {
+	if m.Expanded == nil {
+		m.Expanded = map[string]*bool{}
+	}
+	open, ok := m.Expanded[key]
+	if !ok {
+		open = new(bool)
+		m.Expanded[key] = open
+	}
+	return open
 }
 
 type block struct {
-	kind        string
-	key         string
-	msg         core.Message
-	text        string
-	streaming   bool
-	toolCall    *core.ToolCall
-	toolResult  *core.ToolResult
-	interaction *core.Interaction
+	kind       string
+	key        string
+	msg        core.Message
+	text       string
+	streaming  bool
+	first      bool
+	toolCall   *core.ToolCall
+	toolResult *core.ToolResult
+}
+
+// toolSummary is the one-line description ZCode shows for a tool call: the
+// tool's kind, its target and an icon. It is derived from the call's JSON
+// arguments, never from the result, so it is stable while the tool runs.
+type toolSummary struct {
+	label  string
+	detail string
+	icon   icon.Name
 }
 
 // blocks flattens messages into rows: a long answer becomes several rows so
-// virtualization works, and tool calls get their own cards.
+// virtualization works, and each tool call gets its own foldable row. A user
+// row carries first so the turn's top gap lands once, above the bubble.
 func (m *Model) blocks() []block {
 	var out []block
 	msgs := m.Projection.Messages
 	for mi, msg := range msgs {
-		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant && msg.Role != core.RoleSystem {
-			continue
+		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant {
+			continue // system reminders are implementation detail
 		}
-		if msg.Role == core.RoleSystem {
-			continue // reminders are implementation detail
-		}
-		sawText := false
+		first := msg.Role == core.RoleUser
 		for pi, part := range msg.Parts {
 			key := msg.ID + "/" + itoa(pi)
 			switch part.Kind {
@@ -734,30 +811,30 @@ func (m *Model) blocks() []block {
 					continue
 				}
 				streaming := m.Busy && mi == len(msgs)-1 && pi == lastTextPart(msg)
-				out = append(out, block{kind: "text", key: key, msg: msg, text: part.Text, streaming: streaming})
-				sawText = true
+				out = append(out, block{kind: "text", key: key, msg: msg, text: part.Text, streaming: streaming, first: first})
+				first = false
 			case core.PartReasoning:
 				if part.Text == "" {
 					continue
 				}
-				out = append(out, block{kind: "reasoning", key: key, msg: msg, text: part.Text})
+				out = append(out, block{kind: "reasoning", key: key, msg: msg, text: part.Text, first: first})
+				first = false
 			case core.PartToolCall:
 				if part.Call == nil {
 					continue
 				}
-				out = append(out, block{kind: "tool", key: key, msg: msg, toolCall: part.Call, toolResult: findResult(msg, part.Call.ID)})
-			}
-		}
-		if !sawText && msg.Role == core.RoleAssistant {
-			for _, part := range msg.Parts {
-				if part.Kind == core.PartToolCall {
-					// A tool-only assistant message is already represented.
-					sawText = true
-				}
+				out = append(out, block{
+					kind: "tool", key: key, msg: msg, first: first,
+					toolCall: part.Call, toolResult: findResult(msg, part.Call.ID),
+				})
+				first = false
 			}
 		}
 	}
 	if m.Busy {
+		if live := m.liveReasoning(); live != "" {
+			out = append(out, block{kind: "reasoning", key: "live-reasoning", text: live, streaming: true})
+		}
 		if m.Live != nil && trimSpace(m.Live.Text) != "" {
 			out = append(out, block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
 		} else {
@@ -768,6 +845,39 @@ func (m *Model) blocks() []block {
 		}
 	}
 	return out
+}
+
+// liveReasoning returns the reasoning of the step still streaming. LiveState
+// is per turn and accumulates across its steps, so the reasoning already
+// committed after this turn's user message is cut from the front; the
+// remainder is what the summary line shows.
+func (m *Model) liveReasoning() string {
+	if m.Live == nil || m.Live.Reasoning == "" {
+		return ""
+	}
+	msgs := m.Projection.Messages
+	turnStart := 0
+	for i, msg := range msgs {
+		if msg.Role == core.RoleUser {
+			turnStart = i + 1
+		}
+	}
+	var committed strings.Builder
+	for _, msg := range msgs[turnStart:] {
+		for _, p := range msg.Parts {
+			if p.Kind == core.PartReasoning {
+				committed.WriteString(p.Text)
+			}
+		}
+	}
+	live := m.Live.Reasoning
+	if prefix := committed.String(); prefix != "" {
+		if !strings.HasPrefix(live, prefix) {
+			return ""
+		}
+		live = live[len(prefix):]
+	}
+	return live
 }
 
 func lastTextPart(m core.Message) int {
@@ -789,72 +899,229 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 	return nil
 }
 
+// blockRow lays a row across the whole scroll viewport and centers its
+// content on the reading column. Keeping the row full width is what makes a
+// wheel over either gutter scroll the transcript.
 func (m *Model) blockRow(c *ui.Context, b block) {
+	t := theme.T(c)
+	var top float32
+	if b.first {
+		top = TurnTopGap
+	}
+	ui.Row(c).FillWidth().Children(func() {
+		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
+			Padding(top, t.Space.Px24, 0, t.Space.Px24).Children(func() {
+			m.blockBody(c, b)
+		})
+	})
+}
+
+func (m *Model) blockBody(c *ui.Context, b block) {
 	t := theme.T(c)
 	switch b.kind {
 	case "text":
 		if b.msg.Role == core.RoleUser {
 			ui.Row(c).FillWidth().Children(func() {
 				ui.Spacer(c)
-				ui.Column(c).MaxWidth(560).Padding(t.Space.Px8, t.Space.Px12).
-					Radius(t.Radius.Card).Background(t.Color.Bg.Sunken).Children(func() {
-					comp.Text(c, comp.TextProps{Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true})
+				bubble := ui.Column(c).MaxWidth(UserBubbleWidth).
+					Padding(t.Space.Px12, t.Space.Px16).
+					Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card).
+					Background(t.Color.Bg.Sunken).
+					Border(t.Border.Default, t.Color.Border.Default)
+				bubble.Children(func() {
+					comp.Text(c, comp.TextProps{
+						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
+					})
 				})
 			})
 			return
 		}
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
-			pattern.MarkdownView(c, pattern.MarkdownProps{
-				Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
-			})
+		pattern.MarkdownView(c, pattern.MarkdownProps{
+			Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
 		})
 	case "busy":
-		ui.Row(c).WidthPercent(100).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconSM})
-			comp.Text(c, comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Muted})
+		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
+			comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconMD})
+			comp.Text(c, comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		})
 	case "reasoning":
-		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-		comp.Text(c, comp.TextProps{
-			Text: b.text, Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 6,
-		})
+		m.reasoningRow(c, b)
 	case "tool":
-		m.toolCard(c, b)
+		m.toolRow(c, b)
 	}
 }
 
-func (m *Model) toolCard(c *ui.Context, b block) {
+// reasoningRow is ZCode's folded thought: a brain, the label, the last line
+// while it streams, and a chevron that turns as the panel opens.
+func (m *Model) reasoningRow(c *ui.Context, b block) {
 	t := theme.T(c)
-	card := ui.Column(c).FillWidth().Gap(t.Space.Px4).Padding(t.Space.Px8).
-		Radius(t.Radius.Card).Background(t.Color.Bg.Sunken).
-		Border(t.Border.Default, t.Color.Border.Subtle)
-	card.Children(func() {
-		head := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
-		head.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Terminal, Size: t.Size.IconSM})
-			comp.Text(c, comp.TextProps{Text: b.toolCall.Name, Style: t.Text.Label, Color: t.Color.Fg.Default}).Grow(1)
-			switch {
-			case b.toolResult == nil:
-				comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconSM})
-			case b.toolResult.IsError:
-				comp.Badge(c, comp.BadgeProps{Label: locales.ConvFailed(), Tone: comp.RoleDanger})
-			default:
-				comp.Badge(c, comp.BadgeProps{Label: locales.ConvDone(), Tone: comp.RoleSuccess})
+	parts := ui.CollapsibleBase(c, m.fold(b.key))
+	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
+		Padding(t.Space.Px2, 0).Label(locales.ConvReasoning())
+	trigger.Children(func() {
+		comp.Icon(c, comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
+		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		if b.streaming {
+			if line := lastLine(b.text); line != "" {
+				comp.Text(c, comp.TextProps{Text: line, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
+					MaxLines(1).Grow(1)
 			}
-			comp.Icon(c, comp.IconProps{Name: icon.Chevron, Size: t.Size.IconSM})
+		}
+		comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Rotate(90 * parts.Progress())
+	})
+	if panel := parts.Panel(func() {
+		ui.Column(c).MarginLeft(t.Space.Px8).PaddingLeft(t.Space.Px12).
+			BorderWidth(0, 0, 0, t.Border.Default).BorderColor(t.Color.Border.Default).Children(func() {
+			ui.Scroll(c).MaxHeight(FoldHeight).Children(func() {
+				comp.Text(c, comp.TextProps{
+					Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Subtle, Selectable: true,
+				})
+			})
 		})
-		if b.toolResult != nil {
-			text := resultText(b.toolResult)
-			limit := 10
+	}); panel.Valid() {
+		panel.PaddingTop(t.Space.Px12)
+	}
+}
+
+// toolRow is ZCode's compact tool summary. The details, including a failed
+// result, are one click away in a bordered panel that scrolls at 240 DIP.
+func (m *Model) toolRow(c *ui.Context, b block) {
+	t := theme.T(c)
+	info := describeTool(b.toolCall)
+	parts := ui.CollapsibleBase(c, m.fold(b.key))
+	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
+		Padding(t.Space.Px2, 0).MaxWidthPercent(100).Label(info.label)
+	trigger.Children(func() {
+		comp.Icon(c, comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
+		comp.Text(c, comp.TextProps{Text: info.label, Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		if info.detail != "" {
+			comp.Text(c, comp.TextProps{Text: info.detail, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
+				MaxLines(1)
+		}
+		comp.Text(c, comp.TextProps{
+			Text: m.toolStatus(b), Style: t.Text.Body, Color: m.toolStatusColor(c, b),
+		})
+		comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Rotate(90 * parts.Progress())
+	})
+	if panel := parts.Panel(func() {
+		m.toolDetail(c, b)
+	}); panel.Valid() {
+		panel.PaddingTop(t.Space.Px8)
+	}
+}
+
+func (m *Model) toolStatus(b block) string {
+	switch {
+	case b.toolResult == nil && m.Busy:
+		return locales.ConvToolRunning()
+	case b.toolResult == nil:
+		return locales.ConvToolPending()
+	case b.toolResult.IsError:
+		return locales.ConvToolFailed()
+	default:
+		return locales.ConvToolDone()
+	}
+}
+
+func (m *Model) toolStatusColor(c *ui.Context, b block) ui.Color {
+	t := theme.T(c)
+	if b.toolResult != nil && b.toolResult.IsError {
+		return t.Color.Danger.Fg
+	}
+	return t.Color.Fg.Subtle
+}
+
+// toolDetail is the folded body: the tool's output, or why there is none.
+func (m *Model) toolDetail(c *ui.Context, b block) {
+	t := theme.T(c)
+	box := ui.Column(c).FillWidth().Padding(t.Space.Px12).Gap(t.Space.Px8).
+		Radius(t.Radius.Card).Border(t.Border.Default, t.Color.Border.Default).
+		Background(t.Color.Bg.Surface)
+	box.Children(func() {
+		switch {
+		case b.toolResult == nil:
+			comp.Text(c, comp.TextProps{Text: locales.ConvToolWaiting(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		case trimSpace(resultText(b.toolResult)) == "":
+			comp.Text(c, comp.TextProps{Text: locales.ConvToolNoOutput(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		default:
 			color := t.Color.Fg.Muted
 			if b.toolResult.IsError {
 				color = t.Color.Danger.Fg
 			}
-			comp.Text(c, comp.TextProps{
-				Text: text, Style: t.Text.Code, Color: color, MaxLines: limit,
+			ui.Scroll(c).MaxHeight(FoldHeight).Children(func() {
+				comp.Text(c, comp.TextProps{
+					Text: resultText(b.toolResult), Style: t.Text.Code, Color: color, Selectable: true,
+				})
 			})
 		}
 	})
+}
+
+// describeTool maps a call's arguments to the summary ZCode shows. Unknown
+// tools fall back to their model-facing name and compact arguments.
+func describeTool(call *core.ToolCall) toolSummary {
+	if call == nil {
+		return toolSummary{icon: icon.Component}
+	}
+	args := map[string]any{}
+	_ = json.Unmarshal(call.Args, &args)
+	str := func(key string) string {
+		v, _ := args[key].(string)
+		return v
+	}
+	firstLine := func(s string) string {
+		if i := strings.IndexByte(s, '\n'); i >= 0 {
+			s = s[:i]
+		}
+		return trimSpace(s)
+	}
+	switch call.Name {
+	case "read":
+		return toolSummary{locales.ConvToolRead(), str("path"), icon.File}
+	case "write":
+		return toolSummary{locales.ConvToolWrite(), str("path"), icon.File}
+	case "edit":
+		return toolSummary{locales.ConvToolEdit(), str("path"), icon.Pencil}
+	case "shell":
+		return toolSummary{locales.ConvToolShell(), firstLine(str("command")), icon.Terminal}
+	case "glob":
+		return toolSummary{locales.ConvToolGlob(), str("pattern"), icon.Search}
+	case "grep":
+		detail := str("pattern")
+		if path := str("path"); path != "" {
+			detail += " · " + path
+		}
+		return toolSummary{locales.ConvToolGrep(), detail, icon.Search}
+	case "fetch":
+		return toolSummary{locales.ConvToolFetch(), str("url"), icon.Globe}
+	case "skill":
+		return toolSummary{locales.ConvToolSkill(), str("name"), icon.Sparkles}
+	case "memory":
+		return toolSummary{locales.ConvToolMemory(), trimSpace(str("action") + " " + str("name")), icon.Brain}
+	case "task":
+		return toolSummary{locales.ConvToolTask(), firstLine(str("prompt")), icon.Fork}
+	case "ask":
+		return toolSummary{locales.ConvToolAsk(), firstLine(str("question")), icon.Help}
+	case "plan":
+		return toolSummary{locales.ConvToolPlan(), firstLine(str("plan")), icon.ListCollapse}
+	case "todo":
+		return toolSummary{locales.ConvToolTodo(), "", icon.Check}
+	}
+	detail := strings.ReplaceAll(trimSpace(string(call.Args)), "\n", " ")
+	return toolSummary{call.Name, detail, icon.Component}
+}
+
+// lastLine is the streaming summary of a thought: the latest non-empty line.
+func lastLine(s string) string {
+	lines := strings.Split(s, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if line := trimSpace(lines[i]); line != "" {
+			return line
+		}
+	}
+	return ""
 }
 
 // pendingInteractions draws interaction cards above the composer, where their
@@ -864,11 +1131,12 @@ func (m *Model) pendingInteractions(c *ui.Context) {
 		return
 	}
 	t := theme.T(c)
-	col := ui.Column(c).FillWidth().Padding(t.Space.Px8, t.Space.Px16).Gap(t.Space.Px6)
-	col.Children(func() {
-		for i := range m.Projection.Pending {
-			InteractionCard(c, m.Projection.Pending[i], m.OnRespond, m.Drafts)
-		}
+	m.strip(c, func() {
+		ui.Column(c).FillWidth().Gap(t.Space.Px6).Children(func() {
+			for i := range m.Projection.Pending {
+				InteractionCard(c, m.Projection.Pending[i], m.OnRespond, m.Drafts)
+			}
+		})
 	})
 }
 

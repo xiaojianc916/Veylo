@@ -284,12 +284,12 @@ look:
   destructive, selection, scrollbars, radii and shadows. `veyloTheme` maps
   them onto MyGo's `ui.Theme`; components use the palette directly where MyGo
   has no matching semantic slot.
-- **Typography**: Segoe UI/Inter at 14 px for controls, 16 px / 1.625 for chat
-  prose, 12 px sidebar rows, 11 px captions. Markdown uses the same 16 px body
+- **Typography**: Segoe UI/Inter at 14 px for controls, 14 px / 1.75 for chat
+  prose, 12 px sidebar rows, 11 px captions. Markdown uses the same 14 px body
   and Veylo's link/code-block colors.
 - **Components**: 32 DIP controls, 28 DIP chips and icon buttons, 8/12/16 DIP
   radii, 1 px hairline frames, Veylo's sidebar accent selection, 32 DIP
-  thread rows, 768 px content column, 512 px user bubbles, and the blue
+  thread rows, 1152 px content column, 576 px user bubbles, and the blue
   Emotion-Ball mascot on the entry page.
 - **Navigation and copy**: 新建对话 / 插件 / 自动化 in a 280 DIP sidebar;
   the workspace and code review pages stay reachable from the terminal page's
