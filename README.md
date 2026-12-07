@@ -52,20 +52,39 @@ JavaScript，P5 将迁到 WASM + MCP）。
 
 ## 运行
 
-需要 **Go 1.27.3+**（`go.mod` 会自动下载 toolchain）和 Bun/Node 仅在开发
-MyGo CLI 时需要。
+需要 **Go 1.27.3+**（`go.mod` 会自动下载 toolchain）；Bun/Node 只在用 npm 包装的
+CLI 时需要。
+
+两种方式运行同一条 CLI，版本各自固定：
+
+| 方式 | 版本来源 | 命令 |
+| --- | --- | --- |
+| Go 工具链 | `go.mod` 的 `tool github.com/egoist/mygo/cmd/mygo`（v0.11.1） | `go tool mygo <cmd>` |
+| Bun / npm | `package.json` 的 `devDependencies.mygo-cli`（0.11.1） | `bun run <cmd>` 或 `./node_modules/.bin/mygo` |
+
+两处版本必须与 `github.com/egoist/mygo` 保持一致（当前 v0.11.1）。CLI 的 1.0.0-beta
+线面向 1.0 的 Native UI 模型，`mygo generate` 会生成依赖 `i18n.Say` 的新版 catalog，
+与本仓库 0.11.1 的 `i18n` 包不兼容，所以 `package.json` 与 `go.mod` 都钉在 0.11.1；
+升级 MyGo 时三者一起升。
 
 ```bash
-go run ./cmd/veylo
-# 或使用 MyGo CLI（开发模式；main 见 mygo.json）
-go tool mygo dev
+bun install            # 安装 mygo-cli 与对应平台的原生二进制
+bun run doctor         # 检查 go / bun / WebView2 / NSIS / signtool / gh
+bun run dev            # = mygo dev：编译并启动 Veylo Dev，改 Go 代码自动重建重启
+bun run build          # = mygo build：正式产物（build/windows-amd64）
+bun run generate       # = mygo generate：重写 internal/locales/catalog_gen.go
+bun run i18n           # = mygo i18n check：校验 en / zh-Hans 文案目录
+bun run vet            # = mygo vet：Go vet + Native UI 生命周期检查
 ```
 
-构建（产物统一放 `build/`，不要落在仓库根目录）：
+`go run ./cmd/veylo` 仍可直接跑，不经过 CLI。构建产物统一放 `build/`，不要落在
+仓库根目录：
 
 ```bash
-go tool mygo build                              # 正式产物：build/
-go build -o build/veylo.exe ./cmd/veylo  # 快速单文件构建
+go tool mygo dev                        # 与 bun run dev 等价
+go tool mygo build                      # 与 bun run build 等价
+go tool mygo build -skip-installer      # 跳过 NSIS 安装包，快 13s 左右
+go build -o build/veylo.exe ./cmd/veylo # 快速单文件构建
 ```
 
 数据目录默认 `%APPDATA%\Veylo`；设置 `VEYLO_DATA_DIR` 可隔离开发/测试实例。
@@ -114,6 +133,15 @@ assets/themes               内置主题 JSON
 ```bash
 go vet ./...
 go test ./... -count=1
+```
+
+CI（`.github/workflows/ci.yml`）另外要求 catalog 是最新的，因此本地提交前跑：
+
+```bash
+go tool mygo generate
+git diff --exit-code -- internal/locales/catalog_gen.go
+go tool mygo i18n check
+go run ./scripts/archcheck -strict
 ```
 
 测试覆盖：Agent 事件轨迹与崩溃注入、工具 Plan/Run、权限决策、四阶段执行、上下文压缩、
