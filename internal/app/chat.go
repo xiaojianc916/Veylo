@@ -39,7 +39,6 @@ import (
 	"veylo/internal/plugin/grant"
 	pluginhost "veylo/internal/plugin/host"
 	"veylo/internal/ui/theme"
-	"veylo/internal/workbench/slot"
 )
 
 // chatBroker bridges agent interactions to the UI. exec blocks in Request
@@ -260,7 +259,7 @@ func (a *App) renderSlot(c *ui.Context, id contract.SlotID, extra map[string]str
 		if key == "" {
 			key = ctx.Values["tool.name"]
 		}
-		list = slot.TakeKeyed(list, key)
+		list = a.slots.PickKeyed(id, list, key)
 	}
 	out := make([]ui.Element, 0, len(list))
 	for _, contrib := range list {

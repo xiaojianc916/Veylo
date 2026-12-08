@@ -125,6 +125,9 @@ type Registry struct {
 	diags  []Diagnostic
 	// report receives render timings over the dev threshold; nil disables it.
 	report func(id string, d time.Duration)
+	// prefs is the user's pick for an exclusive slot, keyed "slot" or
+	// "slot/key" and mapped to a contribution ID (plan 4.8 rule 3).
+	prefs map[string]string
 }
 
 func New() *Registry {
@@ -376,4 +379,58 @@ func TakeKeyed(list []Contribution, key string) []Contribution {
 		}
 	}
 	return nil
+}
+
+// SetPreferences replaces the user's picks for exclusive slots. A key is a slot
+// ID for a One slot, or "slotID/key" for a PerKey slot; the value is the
+// contribution ID that should win. Unknown IDs simply fall back to the
+// deterministic order, so a stale preference never hides a working slot.
+func (r *Registry) SetPreferences(prefs map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.prefs = map[string]string{}
+	for k, v := range prefs {
+		if k != "" && v != "" {
+			r.prefs[k] = v
+		}
+	}
+}
+
+func (r *Registry) preferred(key string) string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.prefs[key]
+}
+
+// preferredFirst moves the chosen contribution to the front. A preference for
+// an ID that is not present leaves the list alone.
+func preferredFirst(list []Contribution, id string) []Contribution {
+	if id == "" {
+		return list
+	}
+	for i, c := range list {
+		if c.ID != id {
+			continue
+		}
+		out := make([]Contribution, 0, len(list))
+		out = append(out, c)
+		out = append(out, list[:i]...)
+		out = append(out, list[i+1:]...)
+		return out
+	}
+	return list
+}
+
+// PickKeyed is TakeKeyed with the user's preference applied: an explicit pick
+// for this slot and key wins, then the deterministic per-key order.
+func (r *Registry) PickKeyed(slotID contract.SlotID, list []Contribution, key string) []Contribution {
+	chosen := r.preferred(string(slotID) + "/" + key)
+	return TakeKeyed(preferredFirst(list, chosen), key)
+}
+
+// Pick applies a One slot's cardinality with the user's preference.
+func (r *Registry) Pick(slotID contract.SlotID, list []Contribution) []Contribution {
+	chosen := r.preferred(string(slotID))
+	shown, _ := Take(Cardinality{Kind: One}, preferredFirst(list, chosen))
+	return shown
 }

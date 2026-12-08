@@ -37,6 +37,7 @@ func (a *App) initShell() {
 			a.logger.Warn("slot render over budget", "slot", id, "duration", d)
 		})
 	}
+	a.reloadSlotPreferences()
 	a.shellState = &shell.State{SidebarOpen: true, ExpandedGroups: map[string]bool{}}
 	for _, decl := range []struct {
 		id   contract.SlotID

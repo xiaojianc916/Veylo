@@ -334,6 +334,8 @@
   "prefNotifySystemDesc": "允许 Veylo 发送通知。",
   "prefShowArchivedTitle": "在侧栏显示已归档对话",
   "prefShowArchivedDesc": "默认隐藏已归档的会话。",
+  "prefSlotPrefsTitle": "独占插槽选择",
+  "prefSlotPrefsDesc": "以插槽（或 slot/key）为键、贡献 ID 为值的 JSON 映射，选定优先展示的贡献；无效 ID 会回退到内置顺序。",
   "prefGroupInterface": "界面",
   "prefMaxStepsTitle": "安全轮次上限",
   "prefMaxStepsDesc": "一个 Turn 最多的模型调用次数；默认 100。",

@@ -197,3 +197,33 @@ func TestSlowRenderContributionIsReported(t *testing.T) {
 		t.Fatalf("reported = %q", reported)
 	}
 }
+
+// TestExclusiveSlotPreference checks plan 4.8 rule 3: the user's pick wins for
+// a PerKey slot, and an unknown ID falls back to the deterministic order.
+func TestExclusiveSlotPreference(t *testing.T) {
+	reg := slot.New()
+	list := []slot.Contribution{
+		{ID: "builtin.read", Key: "read", Source: slot.Builtin},
+		{ID: "plugin.x.read", Key: "read", Source: slot.Plugin},
+	}
+	if got := reg.PickKeyed(contract.SlotToolRenderer, list, "read"); len(got) != 1 || got[0].ID != "builtin.read" {
+		t.Fatalf("default pick = %v", ids(got))
+	}
+	reg.SetPreferences(map[string]string{
+		string(contract.SlotToolRenderer) + "/read": "plugin.x.read",
+	})
+	if got := reg.PickKeyed(contract.SlotToolRenderer, list, "read"); len(got) != 1 || got[0].ID != "plugin.x.read" {
+		t.Fatalf("preferred pick = %v", ids(got))
+	}
+	reg.SetPreferences(map[string]string{
+		string(contract.SlotToolRenderer) + "/read": "gone.renderer",
+	})
+	if got := reg.PickKeyed(contract.SlotToolRenderer, list, "read"); len(got) != 1 || got[0].ID != "builtin.read" {
+		t.Fatalf("stale preference pick = %v", ids(got))
+	}
+	one := []slot.Contribution{{ID: "a.one"}, {ID: "b.two"}}
+	reg.SetPreferences(map[string]string{string(contract.SlotSettingsPage): "b.two"})
+	if got := reg.Pick(contract.SlotSettingsPage, one); len(got) != 1 || got[0].ID != "b.two" {
+		t.Fatalf("One pick = %v", ids(got))
+	}
+}

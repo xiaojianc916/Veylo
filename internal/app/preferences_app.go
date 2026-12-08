@@ -37,6 +37,8 @@ func (a *App) preferencesChanged(key string) {
 		a.homeWorkspace = a.prefState.Workspace
 	case key == preferences.KeyShowArchived:
 		a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
+	case key == preferences.KeySlotPrefs:
+		a.reloadSlotPreferences()
 	}
 	a.invalidate()
 }
@@ -75,3 +77,31 @@ func (a *App) prefString(key, def string) string {
 
 // renderSettingsPage draws a feature-owned settings page and reports false for
 // a section no feature claims.
+
+// reloadSlotPreferences applies the user's exclusive-slot picks (plan 4.8 rule
+// 3). A malformed value is ignored: the deterministic order still applies.
+func (a *App) reloadSlotPreferences() {
+	if a.slots == nil {
+		return
+	}
+	prefs := map[string]string{}
+	if a.settingsStore != nil {
+		if v, err := a.settingsStore.Effective(context.Background(), setting.Workspace{}, preferences.KeySlotPrefs); err == nil {
+			switch m := v.(type) {
+			case map[string]any:
+				for k, raw := range m {
+					if s, ok := raw.(string); ok && s != "" {
+						prefs[k] = s
+					}
+				}
+			case map[string]string:
+				for k, s := range m {
+					if s != "" {
+						prefs[k] = s
+					}
+				}
+			}
+		}
+	}
+	a.slots.SetPreferences(prefs)
+}

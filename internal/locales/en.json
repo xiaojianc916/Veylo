@@ -379,6 +379,8 @@
   "prefNotifySystemDesc": "Allow Veylo to send notifications.",
   "prefShowArchivedTitle": "Show archived conversations in the sidebar",
   "prefShowArchivedDesc": "Archived conversations are hidden by default.",
+  "prefSlotPrefsTitle": "Exclusive slot choices",
+  "prefSlotPrefsDesc": "A JSON map from a slot (or slot/key) to the contribution ID that should win. Unknown IDs fall back to the built-in order.",
   "prefGroupInterface": "Interface",
   "prefMaxStepsTitle": "Safety turn limit",
   "prefMaxStepsDesc": "The most model calls one turn may make; the default is 100.",

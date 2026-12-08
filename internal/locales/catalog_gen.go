@@ -3388,6 +3388,26 @@ func (msgs Messages) PrefShowArchivedDesc() string {
 	return Catalog.Format(msgs.locale, "prefShowArchivedDesc", nil)
 }
 
+// PrefSlotPrefsTitle says "Exclusive slot choices"
+// in the language the app shows.
+func PrefSlotPrefsTitle() string { return In(i18n.Locale()).PrefSlotPrefsTitle() }
+
+// PrefSlotPrefsTitle says "Exclusive slot choices"
+// in the language of msgs.
+func (msgs Messages) PrefSlotPrefsTitle() string {
+	return Catalog.Format(msgs.locale, "prefSlotPrefsTitle", nil)
+}
+
+// PrefSlotPrefsDesc says "A JSON map from a slot (or slot/key) to the contribution ID that should win. Unknown IDs fall back to the built-in or…"
+// in the language the app shows.
+func PrefSlotPrefsDesc() string { return In(i18n.Locale()).PrefSlotPrefsDesc() }
+
+// PrefSlotPrefsDesc says "A JSON map from a slot (or slot/key) to the contribution ID that should win. Unknown IDs fall back to the built-in or…"
+// in the language of msgs.
+func (msgs Messages) PrefSlotPrefsDesc() string {
+	return Catalog.Format(msgs.locale, "prefSlotPrefsDesc", nil)
+}
+
 // PrefGroupInterface says "Interface"
 // in the language the app shows.
 func PrefGroupInterface() string { return In(i18n.Locale()).PrefGroupInterface() }

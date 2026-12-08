@@ -473,7 +473,11 @@ Done in this pass:
   instead of being interpreted (`core/upcast.go`). Blob refs are recorded for
   tool artifacts (owner = session), change pre-images and plugin artifacts;
   deleting a thread unrefs its owner, and the app sweeps unreferenced blobs
-  older than a day hourly.
+  older than a day hourly. Event payload versions are handled by `core.Upcast`:
+  a v0 payload is read as v1, a newer-than-this-build payload is skipped with a
+  warning instead of guessed at, and the switch is where a future v1→v2
+  migration goes. This greenfield build ships no historical version because
+  there are no old logs to migrate; `core/upcast_test.go` covers the mechanism.
 - **Idle sessions** close after ten minutes without an external subscriber or a
   running turn; the usage/recovery watchers are marked internal so they do not
   keep a session resident. The conversation module treats a closed cached actor
@@ -504,6 +508,10 @@ Done in this pass:
   build flag; the composer's focus state comes from the editor, not a guess.
   In a dev build a render contribution that spends over 2ms on the UI thread is
   reported once, since a render must be a pure view (plan 4.8 rule 5).
+  Exclusive slots honor a user preference: the `advanced.slot_preferences`
+  setting maps a slot (or `slot/key`) to a contribution ID, and `Pick`/
+  `PickKeyed` put that contribution first while a stale ID falls back to the
+  deterministic group/rank/source/ID order (plan 4.8 rule 3).
 - **Plugin host.** Contribution permissions (`agent:tools`, `agent:hooks`,
   `ui:panel`, `ui:commands`) are enforced at manifest validation and at
   registration; public agent events are forwarded to every active plugin with a
@@ -596,14 +604,9 @@ Gaps after this pass (verified, not claims):
 
 - Chat Completions has no opaque reasoning channel, so it keeps reasoning as
   text; the Responses and Anthropic adapters persist their opaque blocks.
-- Event upcast has no historical versions yet (the hook exists and unknown/newer
-  payloads are skipped with a log line).
 - The PowerShell AST helper process (plan 5.11's preferred parser) is not
   built; PowerShell uses the conservative tokenizer fallback, which is safe but
   less precise for pipelines and script blocks. POSIX uses the real AST.
-- Exclusive slots have no user-configurable priority yet (plan 4.8 rule 3): the
-  ordering is group, rank, source, ID, and the current exclusive slots are
-  keyed or unique enough that no conflict exists in the shipped contributions.
 - Hover and pressed states cannot be shown statically in the gallery; they are
   exercised by the component tests and visible when interacting with it.
 - V4 (Linux keychain) and V8 (a 2,000-command corpus) remain unmeasured; V1,

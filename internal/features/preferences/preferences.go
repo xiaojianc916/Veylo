@@ -35,6 +35,7 @@ const (
 	KeyNotifyDone    = "notifications.on_complete"
 	KeyNotifySystem  = "notifications.system"
 	KeyShowArchived  = "advanced.show_archived"
+	KeySlotPrefs     = "advanced.slot_preferences"
 	KeyShortcuts     = "general.shortcuts"
 
 	KeyMaxSteps        = "agent.max_steps"
@@ -225,6 +226,11 @@ func (m *Module) Register() error {
 		{
 			Key: KeyShowArchived, Kind: setting.KindBool, Default: false,
 			Title: locales.PrefShowArchivedTitle(), Description: locales.PrefShowArchivedDesc(),
+			Page: PageAdvanced, Group: locales.PrefGroupInterface(),
+		},
+		{
+			Key: KeySlotPrefs, Kind: setting.KindJSON, Default: map[string]any{},
+			Title: locales.PrefSlotPrefsTitle(), Description: locales.PrefSlotPrefsDesc(),
 			Page: PageAdvanced, Group: locales.PrefGroupInterface(),
 		},
 		{
