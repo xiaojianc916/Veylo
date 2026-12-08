@@ -16,7 +16,11 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-type shellTool struct{}
+type shellTool struct {
+	// ps is the resident PowerShell AST helper; nil falls back to the
+	// conservative tokenizer (plan 5.11).
+	ps shellparse.PowerShellParser
+}
 
 func (shellTool) Spec() tool.Spec {
 	return tool.Spec{
@@ -45,14 +49,14 @@ func dialectFor(m map[string]any) shellparse.Dialect {
 	return shellparse.POSIX
 }
 
-func (shellTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (tool.Plan, error) {
+func (t shellTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage) (tool.Plan, error) {
 	m, err := decodeArgs(args)
 	if err != nil {
 		return tool.Plan{}, err
 	}
 	command := stringArg(m, "command")
 	dialect := dialectFor(m)
-	analysis := shellparse.Analyze(dialect, command)
+	analysis := shellparse.AnalyzeContext(ctx, dialect, command, t.ps)
 	effects := tool.EffectExec
 	if len(analysis.Writes) > 0 {
 		effects |= tool.EffectWrite

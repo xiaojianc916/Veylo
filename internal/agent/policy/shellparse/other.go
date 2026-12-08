@@ -7,8 +7,8 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// analyzePowerShell is conservative: anything that can hide code is marked
-// Dynamic until a real PowerShell AST parser is verified on every platform.
+// analyzePowerShell is the fallback: when the AST helper is unavailable or
+// cannot parse the script, anything that can hide code is marked Dynamic.
 func analyzePowerShell(script string) Result {
 	var r Result
 	lower := strings.ToLower(script)
@@ -58,6 +58,26 @@ func normalizePSCommand(name string) string {
 		return "Move-Item"
 	case "echo", "write":
 		return "Write-Output"
+	case "?":
+		return "Where-Object"
+	case "%":
+		return "ForEach-Object"
+	case "select":
+		return "Select-Object"
+	case "sort":
+		return "Sort-Object"
+	case "measure":
+		return "Measure-Object"
+	case "group":
+		return "Group-Object"
+	case "compare":
+		return "Compare-Object"
+	case "sls":
+		return "Select-String"
+	case "ft":
+		return "Format-Table"
+	case "fl":
+		return "Format-List"
 	}
 	return name
 }

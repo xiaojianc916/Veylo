@@ -17,6 +17,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 	"veylo/internal/agent/llm"
+	"veylo/internal/agent/policy/shellparse"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
 	"veylo/internal/base/blob"
@@ -96,6 +97,7 @@ type App struct {
 	convBus     *bus.Bus
 	convBroker  *chatBroker
 	chatTools   *tool.Registry
+	shellPS     *shellparse.PowerShellHelper
 	uiTheme     *theme.Resolver
 	uiDispatch  *dispatch.Dispatcher
 	chat        conversation.State

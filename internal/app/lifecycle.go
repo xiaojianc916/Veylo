@@ -79,6 +79,9 @@ func (a *App) Close() {
 		a.closing()
 	}
 	a.closeChatSubscription()
+	if a.shellPS != nil {
+		_ = a.shellPS.Close()
+	}
 	a.stopModules()
 	for i := len(a.bundledMods) - 1; i >= 0; i-- {
 		_ = a.bundledMods[i].Stop(context.Background())

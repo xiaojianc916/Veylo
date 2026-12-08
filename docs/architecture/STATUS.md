@@ -490,7 +490,11 @@ Done in this pass:
   case-insensitively. The read-only whitelist also covers `true`, `test`,
   `uname`, `id`, `command -v/-V` and `git shortlog`; the generated V8 matrix
   (ADR 0019) classifies 99.5% of read-only cases without an approval and never
-  calls a write read-only.
+  calls a write read-only. PowerShell plans go through a resident pwsh AST
+  helper (started on the first PowerShell plan, reused after; ≈6ms per parse
+  locally, ≈1.9s including its first start) and fall back to the conservative
+  tokenizer when pwsh is missing or the script does not parse; cmd remains
+  tokenized.
 - **Protected paths** now include `.git`, `.veylo/settings.json`, `~/.ssh` and
   shell start-up files, and are passed to the policy.
 - **Tool system.** Builtin tool search loads deferred tools; large tool sets are
@@ -611,16 +615,16 @@ Gaps after this pass (verified, not claims):
 
 - Chat Completions has no opaque reasoning channel, so it keeps reasoning as
   text; the Responses and Anthropic adapters persist their opaque blocks.
-- The PowerShell AST helper process (plan 5.11's preferred parser) is not
-  built; PowerShell uses the conservative tokenizer fallback, which is safe but
-  less precise for pipelines and script blocks. POSIX uses the real AST.
 - Hover and pressed states cannot be shown statically in the gallery; they are
   exercised by the component tests and visible when interacting with it.
 - V4 (Linux keychain) remains unmeasured; V1, V3, V5, V6, V7 and V8 are
   partially measured (ADR 0019). V8 now has a generated 2,390-case command
   matrix (99.5% read-only recall, no write called read-only); it is not a
-  sample of real user commands. V3 and V7 have real benchmarks; the window's
-  GPU commit and p95 under a compositor are not measured.
+  sample of real user commands. V5's AST helper is measured on this Windows
+  host (reused parse ≈6ms; first start ≈1.9s) but not on macOS/Linux, and
+  cmd.exe still has only the conservative tokenizer. V3 and V7 have real
+  benchmarks; the window's GPU commit and p95 under a compositor are not
+  measured.
 - End-to-end window automation exists (`e2e/automation_test.go`, build tag
   `e2e`): it launches the real app with MyGo's automation plugin, types into the
   composer and opens settings through the accessibility tree, and passes on
@@ -650,8 +654,9 @@ Checked against plan v2 section by section, not against earlier claims:
 - §5 agent: the pure package DAG, Runtime facade, session actor, event model and
   subscriptions, turn loop (retry/overflow/steer/step limit/error code), model
   families and opaque replay, tool contract/naming/freeze, four-phase executor,
-  policy (interactive modes, rules per dialect, hard boundaries), shell parser
-  corpus, hooks, interactions, recovery, rollback levels, context assembly and
+  policy (interactive modes, rules per dialect, hard boundaries), the shell
+  parser corpus with its resident PowerShell AST helper, hooks, interactions,
+  recovery, rollback levels, context assembly and
   configurable compaction, subagents (mode intersection, depth 1), memory and
   skills are implemented and tested.
 - §6 plugins/MCP: manifest/grant/wazero/host/ABI, declarative panels, MCP
@@ -670,6 +675,7 @@ Checked against plan v2 section by section, not against earlier claims:
   plugin runtime, plugin-drawn native UI, or themeable layout tokens.
 
 The items under "Gaps after this pass" are the only ones not evidenced above;
-each is bound by an external API, an unavailable OS, or release infrastructure,
-except the PowerShell AST helper, whose conservative fallback is the plan's
-documented degradation path.
+each is bound by an external API, an unavailable OS, release infrastructure, or
+a platform not present here. The PowerShell AST helper is implemented and
+verified on Windows, with the conservative tokenizer as its documented
+fallback.

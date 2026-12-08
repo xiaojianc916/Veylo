@@ -17,6 +17,7 @@ import (
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/policy/shellparse"
 	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
@@ -93,7 +94,10 @@ func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 // here disables the chat surface without breaking the rest of the app.
 func (a *App) initChat() {
 	toolsReg := tool.NewRegistry()
-	if err := tools.Register(toolsReg); err != nil {
+	// One resident PowerShell parser for the whole app; it starts on the first
+	// PowerShell plan and every later call reuses it (plan 5.11).
+	a.shellPS = shellparse.NewPowerShellHelper()
+	if err := tools.RegisterWith(toolsReg, tools.Options{PowerShell: a.shellPS}); err != nil {
 		a.logger.Warn("register chat tools", "err", err)
 		return
 	}

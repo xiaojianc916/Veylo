@@ -14,11 +14,22 @@ import (
 	"strings"
 	"time"
 
+	"veylo/internal/agent/policy/shellparse"
 	"veylo/internal/agent/tool"
 )
 
-func Register(reg *tool.Registry) error {
-	for _, t := range Builtins() {
+// Options carries the optional ports a builtin needs. The composition root
+// supplies the resident PowerShell parser; a zero Options keeps the pure
+// tokenizer fallback.
+type Options struct {
+	PowerShell shellparse.PowerShellParser
+}
+
+func Register(reg *tool.Registry) error { return RegisterWith(reg, Options{}) }
+
+// RegisterWith registers the builtins with the given ports.
+func RegisterWith(reg *tool.Registry, o Options) error {
+	for _, t := range builtins(o) {
 		if err := reg.Add(t); err != nil {
 			return err
 		}
@@ -26,9 +37,11 @@ func Register(reg *tool.Registry) error {
 	return nil
 }
 
-func Builtins() []tool.Tool {
+func Builtins() []tool.Tool { return builtins(Options{}) }
+
+func builtins(o Options) []tool.Tool {
 	return []tool.Tool{
-		readTool{}, writeTool{}, editTool{}, shellTool{}, globTool{}, grepTool{},
+		readTool{}, writeTool{}, editTool{}, shellTool{ps: o.PowerShell}, globTool{}, grepTool{},
 		fetchTool{}, skillTool{}, memoryTool{}, taskTool{}, askTool{}, planTool{}, todoTool{},
 		toolSearchTool{},
 	}

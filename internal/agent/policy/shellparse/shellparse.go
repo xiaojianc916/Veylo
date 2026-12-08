@@ -1,9 +1,11 @@
 // Package shellparse analyses shell commands before permission is decided.
 //
 // POSIX scripts use a real grammar (mvdan.cc/sh), so compound commands yield
-// their simple commands; PowerShell and cmd use conservative tokenizers that
-// mark anything they cannot reason about as Dynamic. It is not a sandbox: it
-// lets permission rules match structured argv and the UI explain what will run.
+// their simple commands. PowerShell prefers its own parser through a resident
+// helper (plan 5.11) and falls back to a conservative tokenizer when the helper
+// is unavailable or rejects the script; cmd is tokenized conservatively. It is
+// not a sandbox: it lets permission rules match structured argv and the UI
+// explain what will run.
 package shellparse
 
 import (
