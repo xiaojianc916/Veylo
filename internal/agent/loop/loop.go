@@ -142,6 +142,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				toolSet = current
 			}
 		}
+		toolSet = modeTools(toolSet, mode)
 		assembled := prompt.Assemble(prompt.Input{
 			System: e.deps.System, Tools: e.toolDefs(toolSet), Static: static,
 			History: history, Dynamic: e.dynamicReminders(s),
@@ -455,6 +456,27 @@ func (e *Engine) toolDefs(set *tool.ToolSet) []prompt.ToolDef {
 		})
 	}
 	return out
+}
+
+// modeTools applies the mode's tool visibility. Plan mode hides tools that can
+// only write, so the model is not offered an edit the policy would deny on
+// every call; tools that can be read-only (shell) stay, because only their
+// plan knows which command is being run.
+func modeTools(set *tool.ToolSet, mode policy.Mode) *tool.ToolSet {
+	if set == nil || mode != policy.ModePlan {
+		return set
+	}
+	entries := make([]tool.Entry, 0, len(set.Entries))
+	for _, e := range set.Entries {
+		if e.Spec.MaxEffects.Has(tool.EffectWrite) && !e.Spec.MaxEffects.Has(tool.EffectExec) {
+			continue
+		}
+		entries = append(entries, e)
+	}
+	if len(entries) == len(set.Entries) {
+		return set
+	}
+	return tool.NewToolSet(entries)
 }
 
 // remind appends a model-visible note that is not user-authored, so a hook's

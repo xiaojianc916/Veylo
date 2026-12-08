@@ -476,7 +476,10 @@ Done in this pass:
   deferred automatically; plugin tools derive Access/Tracking from the manifest;
   MCP tools are serial per server and local servers get snapshot tracking;
   plugin `Display` is persisted in `tool.finished` and rendered through the
-  `conv.tool.renderer` slot; the reserved plugin slug rule is enforced.
+  `conv.tool.renderer` slot; the reserved plugin slug rule is enforced. Plan
+  mode hides tools whose static ceiling is write-only (edit/write/memory)
+  instead of offering them and denying every call; shell stays because a
+  read-only command is allowed there.
 - **Slots.** All 13 slots from plan 4.8 are declared. The composer toolbar,
   header actions, message actions and tool renderers are consumed; the composer
   has slash commands (`/`), mentions (`@`) and an attachment picker fed by data

@@ -251,6 +251,12 @@ func (a *App) AttachWindow(win *mygo.Window) {
 	a.uiDispatch = dispatch.New(dispatch.Options{
 		Main:       func(fn func()) { mygo.RunOnMain(fn) },
 		Invalidate: win.Invalidate,
+		// Plan 3.6: a posted function must be an assignment. Dev builds report
+		// one that runs over a millisecond before a frame is rebuilt.
+		Dev: mygo.IsDev(),
+		Warn: func(d time.Duration) {
+			a.logger.Warn("dispatch: slow UI function", "duration", d)
+		},
 	})
 	a.setTitle()
 }
