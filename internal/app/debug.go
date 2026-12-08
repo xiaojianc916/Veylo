@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,27 +22,72 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
+// auditCategory is one filter chip on the audit page.
+type auditCategory struct {
+	Key   string
+	Label string
+}
+
+// auditCategories is the chip set; a function so no package-level mutable
+// table exists.
+func auditCategories() []auditCategory {
+	return []auditCategory{
+		{Key: "all", Label: locales.WbAuditAll()},
+		{Key: "decisions", Label: locales.WbAuditDecisions()},
+		{Key: "interactions", Label: locales.WbAuditInteractions()},
+		{Key: "changes", Label: locales.WbAuditChanges()},
+	}
+}
+
+// auditMatch reports whether an event belongs to a category. "all" keeps the
+// decision, interaction and change facts the page is for.
+func auditMatch(e core.SessionEvent, category string) bool {
+	switch category {
+	case "decisions":
+		return e.Type == core.TypeToolDecided || e.Type == core.TypeToolFinished
+	case "interactions":
+		return e.Type == core.TypeInteractionRequested || e.Type == core.TypeInteractionResolved
+	case "changes":
+		return e.Type == core.TypeChangeRecorded || e.Type == core.TypeChangeRestored
+	}
+	switch e.Type {
+	case core.TypeToolDecided, core.TypeInteractionRequested, core.TypeInteractionResolved,
+		core.TypeToolFinished, core.TypeChangeRecorded, core.TypeChangeRestored:
+		return true
+	}
+	return false
+}
+
 // auditPage lists the durable decisions of the open conversation: every
 // tool.decided with its mode, source and reason, plus interactions and their
 // resolutions. It reads the session's ring, so it shows recent history without
-// a second query path.
+// a second query path, and the chips filter it by fact category.
 func (a *App) auditPage(c *ui.Context) {
 	events := a.recentEvents(500)
+	root := ui.Column(c).WidthPercent(100).MaxWidth(820).Margin(0, ui.Auto).
+		Padding(28, 32, 56, 32).Gap(16)
+	filter := ui.Local(root, "audit-filter", func() string { return "all" })
 	var rows []core.SessionEvent
 	for _, e := range events {
-		switch e.Type {
-		case core.TypeToolDecided, core.TypeInteractionRequested, core.TypeInteractionResolved,
-			core.TypeToolFinished, core.TypeChangeRecorded:
+		if auditMatch(e, *filter) {
 			rows = append(rows, e)
 		}
 	}
 	scroll := ui.Scroll(c).Fill()
 	scroll.Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(820).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).Gap(16).Children(func() {
+		root.Children(func() {
 			ui.Column(c).Gap(4).Children(func() {
 				comp.Text(c, comp.TextProps{Text: locales.WbNavAudit(), Style: theme.T(c).Text.PageTitle, Color: theme.T(c).Color.Fg.Default})
 				comp.Text(c, comp.TextProps{Text: locales.WbAuditDesc(), Style: theme.T(c).Text.Caption, Color: theme.T(c).Color.Fg.Subtle})
+			})
+			ui.Row(c).Gap(theme.T(c).Space.Px6).Children(func() {
+				for _, category := range auditCategories() {
+					category := category
+					chip := comp.Chip(c, comp.ChipProps{Label: category.Label, Selected: *filter == category.Key})
+					if chip.Clicked() {
+						*filter = category.Key
+					}
+				}
 			})
 			if len(rows) == 0 {
 				pattern.EmptyState(c, pattern.EmptyStateProps{
@@ -74,13 +120,28 @@ func auditRow(c *ui.Context, e core.SessionEvent) {
 	})
 }
 
-// eventInspector is the dev-only dock panel. It shows the raw event stream of
-// the open conversation; model requests are not captured yet.
+// eventInspector is the dev-only dock panel. It shows each provider call of
+// the session plus the raw event stream of the open conversation.
 func (a *App) eventInspector(c *ui.Context) {
 	t := theme.T(c)
+	requests := a.modelTrace.snapshot()
+	if len(requests) > 10 {
+		requests = requests[len(requests)-10:]
+	}
 	events := a.recentEvents(200)
 	col := ui.Column(c).FillWidth().Gap(t.Space.Px4)
 	col.Children(func() {
+		comp.Text(c, comp.TextProps{Text: locales.WbModelRequests(), Style: t.Text.Title, Color: t.Color.Fg.Default})
+		if len(requests) == 0 {
+			comp.Text(c, comp.TextProps{Text: locales.WbModelRequestsEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		}
+		for _, r := range requests {
+			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
+				comp.Text(c, comp.TextProps{Text: r.At.Local().Format("15:04:05"), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
+				comp.Badge(c, comp.BadgeProps{Label: r.Model, Tone: comp.RoleNeutral})
+				comp.Text(c, comp.TextProps{Text: requestMeta(r), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+			})
+		}
 		comp.Text(c, comp.TextProps{Text: locales.WbEventsTitle(), Style: t.Text.Title, Color: t.Color.Fg.Default})
 		if len(events) == 0 {
 			comp.Text(c, comp.TextProps{Text: locales.WbAuditEmptyHint(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
@@ -99,6 +160,25 @@ func (a *App) eventInspector(c *ui.Context) {
 			}
 		})
 	})
+}
+
+// requestMeta is one line of counts, timing and outcome for the inspector.
+func requestMeta(r modelRequest) string {
+	parts := []string{fmt.Sprintf("%d msgs", r.Messages)}
+	if r.Tools > 0 {
+		parts = append(parts, fmt.Sprintf("%d tools", r.Tools))
+	}
+	parts = append(parts, r.Elapsed.Round(time.Millisecond).String())
+	if r.UsageIn > 0 || r.UsageOut > 0 {
+		parts = append(parts, fmt.Sprintf("%d→%d tok", r.UsageIn, r.UsageOut))
+	}
+	if !r.Done && r.Err == "" {
+		parts = append(parts, "running")
+	}
+	if r.Err != "" {
+		parts = append(parts, r.Err)
+	}
+	return strings.Join(parts, " · ")
 }
 
 func itoaSeq(seq uint64) string {

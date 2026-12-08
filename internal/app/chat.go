@@ -452,7 +452,11 @@ func (a *App) agentDiagnostic(message string) {
 // models module. The override exists for tests that must not need credentials.
 func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	if a.chatProviderOverride != nil {
-		return a.chatProviderOverride()
+		provider, info, err := a.chatProviderOverride()
+		if err != nil {
+			return nil, info, err
+		}
+		return tracedProvider{inner: provider, trace: &a.modelTrace}, info, nil
 	}
 	if a.models == nil {
 		return nil, llm.ModelInfo{}, errors.New(locales.WbNoModelModule())
@@ -465,7 +469,7 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	if err != nil {
 		return nil, llm.ModelInfo{}, a.modelError(err)
 	}
-	return provider, info, nil
+	return tracedProvider{inner: provider, trace: &a.modelTrace}, info, nil
 }
 
 func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {

@@ -103,6 +103,8 @@ type App struct {
 	chatSub     *session.Subscription
 	chatCancel  context.CancelFunc
 	chatLive    *session.LiveState
+	// modelTrace is the dev inspector's in-memory record of provider calls.
+	modelTrace modelTrace
 
 	// The auxiliary dock beside the conversation card.
 	dockAsk       string

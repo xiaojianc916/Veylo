@@ -551,8 +551,10 @@ Done in this pass:
   or a bundled-specific page switch for it.
 - **Observability.** The `/settings/audit` page lists tool decisions,
   interactions and change records from the open session; the dev-only dock
-  "Session events" panel shows the raw event ring; "Export diagnostics" (palette)
-  writes a redacted JSON bundle of version, resolved settings and recent events.
+  "Session events" panel shows a provider-call trace (a `tracedProvider` wraps
+  every Stream call with model, counts, duration, usage and outcome) above the
+  raw event ring; "Export diagnostics" (palette) writes a redacted JSON bundle
+  of version, resolved settings and recent events.
 
 Still missing or partial (verified, not claims):
 
@@ -587,8 +589,10 @@ Still missing or partial (verified, not claims):
   is a user setting), and the registry recomputes the accelerator and conflict
   tables. The palette hint, the menu accelerator and the key handler therefore
   read the same binding.
-- The dev event inspector shows the session event stream but not each model
-  request; the audit page lists decisions and interactions but has no filters.
+- The dev event inspector shows the newest provider calls (model, message and
+  tool counts, duration, usage, outcome or error) above the session event
+  stream; the audit page filters its durable facts by category (decisions,
+  interactions, changes) with the same event-ring read.
 - Component states improved (chip pressed/focus, tabs focus, list/menu rows
   focus, text area focus/hover/invalid), but the full matrix is not yet
   demonstrated for every component and the gallery does not show every pattern.

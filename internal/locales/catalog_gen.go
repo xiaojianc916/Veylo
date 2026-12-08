@@ -5760,6 +5760,46 @@ func (msgs Messages) WbAuditEmptyHint() string {
 	return Catalog.Format(msgs.locale, "wbAuditEmptyHint", nil)
 }
 
+// WbAuditAll says "All"
+// in the language the app shows.
+func WbAuditAll() string { return In(i18n.Locale()).WbAuditAll() }
+
+// WbAuditAll says "All"
+// in the language of msgs.
+func (msgs Messages) WbAuditAll() string {
+	return Catalog.Format(msgs.locale, "wbAuditAll", nil)
+}
+
+// WbAuditDecisions says "Decisions"
+// in the language the app shows.
+func WbAuditDecisions() string { return In(i18n.Locale()).WbAuditDecisions() }
+
+// WbAuditDecisions says "Decisions"
+// in the language of msgs.
+func (msgs Messages) WbAuditDecisions() string {
+	return Catalog.Format(msgs.locale, "wbAuditDecisions", nil)
+}
+
+// WbAuditInteractions says "Interactions"
+// in the language the app shows.
+func WbAuditInteractions() string { return In(i18n.Locale()).WbAuditInteractions() }
+
+// WbAuditInteractions says "Interactions"
+// in the language of msgs.
+func (msgs Messages) WbAuditInteractions() string {
+	return Catalog.Format(msgs.locale, "wbAuditInteractions", nil)
+}
+
+// WbAuditChanges says "Changes"
+// in the language the app shows.
+func WbAuditChanges() string { return In(i18n.Locale()).WbAuditChanges() }
+
+// WbAuditChanges says "Changes"
+// in the language of msgs.
+func (msgs Messages) WbAuditChanges() string {
+	return Catalog.Format(msgs.locale, "wbAuditChanges", nil)
+}
+
 // WbEventsTitle says "Session events"
 // in the language the app shows.
 func WbEventsTitle() string { return In(i18n.Locale()).WbEventsTitle() }
@@ -5768,6 +5808,26 @@ func WbEventsTitle() string { return In(i18n.Locale()).WbEventsTitle() }
 // in the language of msgs.
 func (msgs Messages) WbEventsTitle() string {
 	return Catalog.Format(msgs.locale, "wbEventsTitle", nil)
+}
+
+// WbModelRequests says "Model requests"
+// in the language the app shows.
+func WbModelRequests() string { return In(i18n.Locale()).WbModelRequests() }
+
+// WbModelRequests says "Model requests"
+// in the language of msgs.
+func (msgs Messages) WbModelRequests() string {
+	return Catalog.Format(msgs.locale, "wbModelRequests", nil)
+}
+
+// WbModelRequestsEmpty says "No provider calls yet in this session."
+// in the language the app shows.
+func WbModelRequestsEmpty() string { return In(i18n.Locale()).WbModelRequestsEmpty() }
+
+// WbModelRequestsEmpty says "No provider calls yet in this session."
+// in the language of msgs.
+func (msgs Messages) WbModelRequestsEmpty() string {
+	return Catalog.Format(msgs.locale, "wbModelRequestsEmpty", nil)
 }
 
 // WbCmdDiagnostics says "Export diagnostics"
