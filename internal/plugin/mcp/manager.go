@@ -71,6 +71,9 @@ type Options struct {
 	// RetryBase and RetryMax bound the restart backoff.
 	RetryBase time.Duration
 	RetryMax  time.Duration
+	// Lazy defers connecting enabled servers until Wake is called. The app
+	// uses it so no MCP process starts before the user actually needs one.
+	Lazy bool
 }
 
 type Manager struct {
@@ -96,6 +99,12 @@ type server struct {
 	status   Status
 	failures int
 	toolIDs  []tool.ID
+	// looping says a connect loop is running; two loops for one server would
+	// race each other on the same process.
+	looping bool
+	// gen changes whenever the server is stopped or reconfigured, so an
+	// in-flight connect loop knows its work is stale.
+	gen uint64
 }
 
 // New returns a manager; call Start to connect enabled servers.
@@ -114,13 +123,25 @@ func New(o Options) *Manager {
 }
 
 // Start connects every enabled server in the background and keeps retrying the
-// ones that fail. It never blocks the caller.
+// ones that fail. It never blocks the caller. A lazy manager does nothing here:
+// Wake is the start trigger.
 func (m *Manager) Start() {
+	if m.opts.Lazy {
+		return
+	}
+	m.Wake()
+}
+
+// Wake starts every enabled server that is not connected yet. The app calls it
+// on first use (a chat turn or the MCP management page), so a lazy manager pays
+// for no MCP process until one is needed. It is safe to call repeatedly.
+func (m *Manager) Wake() {
 	m.mu.Lock()
-	names := append([]string(nil), m.order...)
-	m.mu.Unlock()
-	for _, name := range names {
-		m.ensureAsync(name)
+	defer m.mu.Unlock()
+	for _, name := range m.order {
+		if s := m.servers[name]; s.cfg.Enabled {
+			m.launchLocked(s)
+		}
 	}
 }
 
@@ -150,8 +171,8 @@ func (m *Manager) SetServers(list []Config) {
 			s := &server{cfg: cfg, status: Status{Name: cfg.Name, Source: cfg.Source, UpdatedAt: time.Now()}}
 			m.servers[cfg.Name] = s
 			m.order = append(m.order, cfg.Name)
-			if cfg.Enabled {
-				go m.connectLoop(s)
+			if cfg.Enabled && !m.opts.Lazy {
+				m.launchLocked(s)
 			}
 			continue
 		}
@@ -159,8 +180,8 @@ func (m *Manager) SetServers(list []Config) {
 			m.stopLocked(existing)
 			existing.cfg = cfg
 			existing.status.Source = cfg.Source
-			if cfg.Enabled {
-				go m.connectLoop(existing)
+			if cfg.Enabled && !m.opts.Lazy {
+				m.launchLocked(existing)
 			}
 		}
 	}
@@ -317,11 +338,21 @@ func (m *Manager) requestHandler(name string) func(context.Context, string, json
 	}
 }
 
-func (m *Manager) connectLoop(s *server) {
+func (m *Manager) connectLoop(s *server, gen uint64) {
 	backoff := m.opts.RetryBase
 	for {
+		if !m.alive(s, gen) {
+			return
+		}
 		err := m.connect(m.ctx, s)
 		if err == nil {
+			// The server may have been removed or reconfigured while the
+			// connect was in flight; do not leave its tools behind.
+			if !m.alive(s, gen) {
+				m.mu.Lock()
+				m.discardLocked(s)
+				m.mu.Unlock()
+			}
 			return
 		}
 		select {
@@ -336,14 +367,45 @@ func (m *Manager) connectLoop(s *server) {
 	}
 }
 
+// alive reports whether a connect loop may still act for this server.
+func (m *Manager) alive(s *server, gen uint64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gen == gen
+}
+
 func (m *Manager) ensureAsync(name string) {
 	m.mu.Lock()
 	s, ok := m.servers[name]
-	m.mu.Unlock()
 	if !ok || !s.cfg.Enabled {
+		m.mu.Unlock()
 		return
 	}
-	go m.connectLoop(s)
+	m.launchLocked(s)
+	m.mu.Unlock()
+}
+
+// launchLocked starts one connect loop for a server unless it is already
+// connected or a loop is running. The manager lock must be held.
+func (m *Manager) launchLocked(s *server) {
+	s.mu.Lock()
+	if s.looping || s.client != nil {
+		s.mu.Unlock()
+		return
+	}
+	s.looping = true
+	gen := s.gen
+	s.mu.Unlock()
+	go func() {
+		defer func() {
+			s.mu.Lock()
+			s.looping = false
+			s.mu.Unlock()
+		}()
+		m.connectLoop(s, gen)
+	}()
 }
 
 // ensureConnected returns a live client, connecting or restarting as needed.
@@ -450,6 +512,15 @@ func (m *Manager) recordFailure(s *server, err error) {
 // held.
 func (m *Manager) stopLocked(s *server) {
 	s.mu.Lock()
+	s.gen++
+	s.mu.Unlock()
+	m.discardLocked(s)
+}
+
+// discardLocked closes a server and removes its tools without changing the
+// generation, so a stale loop's cleanup cannot invalidate its replacement.
+func (m *Manager) discardLocked(s *server) {
+	s.mu.Lock()
 	c := s.client
 	s.client = nil
 	s.status.Connected = false
@@ -551,17 +622,9 @@ type Prompt struct {
 }
 
 func (m *Manager) ExpandPrompt(ctx context.Context, serverName, prompt string, args map[string]string) (string, error) {
-	m.mu.Lock()
-	s, ok := m.servers[serverName]
-	m.mu.Unlock()
-	if !ok {
-		return "", fmt.Errorf("mcp: no server %q", serverName)
-	}
-	s.mu.Lock()
-	c := s.client
-	s.mu.Unlock()
-	if c == nil {
-		return "", fmt.Errorf("mcp %s: not connected", serverName)
+	c, err := m.ensureConnected(ctx, serverName)
+	if err != nil {
+		return "", err
 	}
 	blocks, err := c.GetPrompt(ctx, prompt, args)
 	if err != nil {

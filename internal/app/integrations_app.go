@@ -118,6 +118,9 @@ func (a *App) loadIntegrations(section, workspace string) (func(), error) {
 		out := convertSkills(skills)
 		return func() { a.intView.Skills = out }, nil
 	case "mcp":
+		// Opening the MCP page is a use: connect the lazy servers so the page
+		// reports real health instead of "not connected".
+		a.wakeMCP()
 		servers, err := a.integrations.ListMCPServers(context.Background())
 		if err != nil {
 			return nil, err

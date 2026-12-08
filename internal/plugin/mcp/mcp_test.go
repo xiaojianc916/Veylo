@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/tool"
@@ -360,5 +361,40 @@ func TestRequestHandlerPingAndUnknown(t *testing.T) {
 	}
 	if _, err := handler(context.Background(), "unknown/method", nil); err == nil {
 		t.Fatal("unknown request must be refused")
+	}
+}
+
+// TestLazyStartWaitsForWake proves a lazy manager starts no process before the
+// first use, then Wake connects the server and registers its tools.
+func TestLazyStartWaitsForWake(t *testing.T) {
+	registry := tool.NewRegistry()
+	m := New(Options{Tools: registry, Lazy: true})
+	t.Cleanup(m.Close)
+	cfg := helperConfig(t)
+	cfg.Enabled = true
+	m.SetServers([]Config{cfg})
+	m.Start() // lazy: no-op
+
+	time.Sleep(300 * time.Millisecond)
+	if status := m.Statuses()["fake"]; status.Connected || status.Tools != 0 {
+		t.Fatalf("connected before Wake: %+v", status)
+	}
+	if ids := registry.IDs(); len(ids) != 0 {
+		t.Fatalf("tools registered before Wake: %v", ids)
+	}
+
+	m.Wake()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if m.Statuses()["fake"].Connected {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if status := m.Statuses()["fake"]; !status.Connected || status.Error != "" {
+		t.Fatalf("not connected after Wake: %+v", status)
+	}
+	if _, ok := registry.Get(ToolID("fake", "echo")); !ok {
+		t.Fatalf("tools missing after Wake: %v", registry.IDs())
 	}
 }

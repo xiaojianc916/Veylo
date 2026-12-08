@@ -679,6 +679,9 @@ func (a *App) sendChat(text string) {
 		a.chatView.List.FollowEnd = true
 	}
 	a.chatErr = ""
+	// The first turn is the first use of MCP: connect servers now, in the
+	// background, so their tools join the next turn's frozen tool set.
+	a.wakeMCP()
 	if a.chatView.Thread == "" {
 		go a.startAndSend(text)
 		return

@@ -84,11 +84,12 @@ func (a *App) initPlugins(database *db.Handle) {
 	}
 
 	// MCP servers come from the management store and from plugin manifests;
-	// the manager starts them in the background and reports health.
+	// the manager connects them lazily on first use and reports health.
 	a.mcp = mcp.New(mcp.Options{
 		Tools:     a.chatTools,
 		Logger:    a.logger,
 		Workspace: a.defaultWorkspace,
+		Lazy:      true,
 		OnChanged: func() {
 			a.dispatch(func() {
 				a.intLoaded = map[string]bool{}
@@ -286,6 +287,15 @@ func (s mcpStatus) Status() map[string]integrations.MCPStatus {
 		}
 	}
 	return out
+}
+
+// wakeMCP starts the lazy MCP servers on first use. The manager is created in
+// lazy mode, so nothing starts at launch; the first chat turn or the MCP
+// management page connects them.
+func (a *App) wakeMCP() {
+	if a.mcp != nil {
+		a.mcp.Wake()
+	}
 }
 
 // syncMCPServers reconciles the manager with the configured servers plus the

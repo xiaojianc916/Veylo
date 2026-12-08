@@ -495,7 +495,10 @@ Done in this pass:
 - **MCP.** Servers may be remote URLs; trust is a per-server flag; annotations
   map exactly (read-only → Read, destructive → Destructive); crashed connections
   are dropped and restarted with backoff. Tool-list changes reach the next turn
-  because the runtime re-resolves the tool set per turn.
+  because the runtime re-resolves the tool set per turn. Connections are lazy
+  (plan 6.7): nothing starts at launch; the first chat turn or the MCP page
+  wakes the enabled servers, so their tools join the following turn's frozen
+  set.
 - **MCP remote OAuth.** A remote server may declare `oauth` (token URL, client
   id, scopes, optional secret); `plugin/mcp` fetches a bearer token with
   `client_credentials` or `refresh_token`, caches it until shortly before
@@ -562,9 +565,11 @@ Still missing or partial (verified, not claims):
   app sweeps unreferenced blobs older than a day hourly.
 - Plugin panel `onChange` is implemented (150ms debounce, one call in flight and
   one latest pending); form typing without it stays local to the host.
-- MCP first-connect consent is implemented (a saved server connects only after
-  "Approve") and remote OAuth is implemented; connections still start (in the
-  background) at startup rather than on first use.
+- MCP first-connect consent and remote OAuth are implemented, and the manager
+  now starts lazily: no server process runs at launch; the first chat turn or
+  the MCP page connects them, and `Wake` is idempotent. A connect loop whose
+  server is removed or reconfigured is invalidated, so it cannot leave a stale
+  client or stale tools behind.
 - The palette and native menu now project `workbench/command` entries; the
   rebindable shortcut table is still a separate list that invokes the same
   actions, rather than accelerators registered on the commands.
