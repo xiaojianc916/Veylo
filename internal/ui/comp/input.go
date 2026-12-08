@@ -57,6 +57,8 @@ type TextAreaProps struct {
 	Disabled    bool
 	MinHeight   float32
 	A11yName    string
+	// Invalid marks the field as failing validation.
+	Invalid bool
 	// Bare removes the field frame so a surrounding card owns the border, as
 	// the composer does.
 	Bare bool
@@ -78,11 +80,25 @@ func TextArea(c *ui.Context, p TextAreaProps) ui.Element {
 			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
 			PlaceholderColor(t.Color.Fg.Subtle).Background(ui.Transparent)
 	} else {
+		st := StateOf(e)
+		border := t.Color.Border.Default
+		switch {
+		case p.Invalid:
+			border = t.Color.Danger.Border
+		case st.Focused:
+			border = t.Color.Border.Focus
+		case st.Hovered:
+			border = t.Color.Border.Strong
+		}
+		width := t.Border.Default
+		if st.Focused {
+			width = t.Border.Strong
+		}
 		e = e.MinHeight(min).Padding(t.Space.Px8, t.Space.Px12).Radius(t.Radius.Control).
 			FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
 			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
 			PlaceholderColor(t.Color.Fg.Disabled).Background(t.Color.Bg.Input).
-			Border(t.Border.Default, t.Color.Border.Default)
+			Border(width, border)
 	}
 	if p.A11yName != "" {
 		e = e.Label(p.A11yName)

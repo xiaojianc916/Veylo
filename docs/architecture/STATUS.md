@@ -559,9 +559,10 @@ Still missing or partial (verified, not claims):
   actions, rather than accelerators registered on the commands.
 - The dev event inspector shows the session event stream but not each model
   request; the audit page lists decisions and interactions but has no filters.
-- Some components still lack the full state matrix and the gallery does not
-  show every pattern. `Toolbar` now has an overflow menu and `DiffView` marks
-  changed words with the word-level diff tokens.
+- Component states improved (chip pressed/focus, tabs focus, list/menu rows
+  focus, text area focus/hover/invalid), but the full matrix is not yet
+  demonstrated for every component and the gallery does not show every pattern.
+  `Toolbar` has an overflow menu and `DiffView` marks changed words.
 - V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
   unmeasured). Projection reducer table tests, a shell-command corpus
   (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;

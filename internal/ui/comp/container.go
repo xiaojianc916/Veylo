@@ -91,6 +91,8 @@ func ListRow(c *ui.Context, p ListRowProps) ui.Element {
 		bg = t.Color.Accent.Subtle
 	case st.Pressed:
 		bg = t.Color.State.Pressed
+	case st.Focused:
+		bg = t.Color.State.SelectedInactive
 	case st.Hovered:
 		bg = t.Color.State.Hover
 	}
@@ -145,8 +147,11 @@ func Tabs(c *ui.Context, p TabsProps) ui.Element {
 			} else {
 				tab.TextColor(t.Color.Fg.Muted)
 			}
-			if tab.Hovered() {
+			switch {
+			case tab.Hovered():
 				tab.Background(t.Color.State.Hover)
+			case tab.FocusVisible():
+				tab.Background(t.Color.State.SelectedInactive)
 			}
 			tab.Children(func() {
 				styleText(ui.Text(c, label), t.Text.BodyStrong)

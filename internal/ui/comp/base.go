@@ -165,6 +165,11 @@ func Chip(c *ui.Context, p ChipProps) ui.Element {
 		e = e.Background(t.Color.Bg.Sunken).TextColor(t.Color.Fg.Disabled)
 	case p.Selected:
 		e = e.Background(t.Color.Accent.Subtle).TextColor(t.Color.Accent.Fg)
+	case st.Pressed:
+		e = e.Background(t.Color.State.Pressed).TextColor(t.Color.Fg.Default)
+	case st.Focused:
+		e = e.Background(t.Color.State.Hover).TextColor(t.Color.Fg.Default).
+			Border(t.Border.Default, t.Color.Border.Focus)
 	case st.Hovered:
 		e = e.Background(t.Color.State.Hover).TextColor(t.Color.Fg.Default)
 	default:

@@ -51,8 +51,13 @@ func MenuRow(c *ui.Context, row ui.Element, p MenuRowProps) bool {
 	}
 	row.Height(MenuRowHeight).FillWidth().Radius(t.Space.Px6).
 		Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center)
-	if row.Hovered() && !p.Disabled {
-		row.Background(t.Color.State.Hover)
+	if !p.Disabled {
+		switch {
+		case row.Hovered():
+			row.Background(t.Color.State.Hover)
+		case row.FocusVisible():
+			row.Background(t.Color.State.SelectedInactive)
+		}
 	}
 	row.TextColor(t.Color.Fg.Default)
 	row.Children(p.Build)
