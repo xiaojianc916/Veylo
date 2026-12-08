@@ -15,6 +15,7 @@ func (a *App) reloadAppearance() {
 			a.appearMode, a.appearContrast, a.appearFollow = m, c, f
 		}
 	}
+	a.uiZoom = float32(a.prefFloat(preferences.KeyZoom, 1))
 	a.appearLoaded = true
 }
 
@@ -37,6 +38,20 @@ func (a *App) prefBool(key string, def bool) bool {
 		if v, err := setting.GetBool(context.Background(), a.settingsStore, setting.Workspace{}, key); err == nil {
 			return v
 		}
+	}
+	return def
+}
+
+func (a *App) prefFloat(key string, def float64) float64 {
+	if a.settingsStore == nil {
+		return def
+	}
+	value, err := a.settingsStore.Effective(context.Background(), setting.Workspace{}, key)
+	if err != nil {
+		return def
+	}
+	if f, ok := value.(float64); ok {
+		return f
 	}
 	return def
 }

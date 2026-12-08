@@ -5839,3 +5839,23 @@ func DsMore() string { return In(i18n.Locale()).DsMore() }
 func (msgs Messages) DsMore() string {
 	return Catalog.Format(msgs.locale, "dsMore", nil)
 }
+
+// PrefZoomTitle says "Interface zoom"
+// in the language the app shows.
+func PrefZoomTitle() string { return In(i18n.Locale()).PrefZoomTitle() }
+
+// PrefZoomTitle says "Interface zoom"
+// in the language of msgs.
+func (msgs Messages) PrefZoomTitle() string {
+	return Catalog.Format(msgs.locale, "prefZoomTitle", nil)
+}
+
+// PrefZoomDesc says "Scales the whole interface, 0.8 to 1.5; text scale is separate."
+// in the language the app shows.
+func PrefZoomDesc() string { return In(i18n.Locale()).PrefZoomDesc() }
+
+// PrefZoomDesc says "Scales the whole interface, 0.8 to 1.5; text scale is separate."
+// in the language of msgs.
+func (msgs Messages) PrefZoomDesc() string {
+	return Catalog.Format(msgs.locale, "prefZoomDesc", nil)
+}

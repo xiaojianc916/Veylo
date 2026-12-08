@@ -623,5 +623,7 @@
   "integPendingConsent": "Awaiting consent",
   "integConsentHint": "Connect this server and show its tools.",
   "dsNoMatches": "No matches",
-  "dsMore": "More actions"
+  "dsMore": "More actions",
+  "prefZoomTitle": "Interface zoom",
+  "prefZoomDesc": "Scales the whole interface, 0.8 to 1.5; text scale is separate."
 }

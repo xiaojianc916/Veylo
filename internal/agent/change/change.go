@@ -33,7 +33,10 @@ type Options struct {
 	ShadowDir     string
 	// MaxFiles degrades snapshot tracking to detection above this count.
 	MaxFiles int
-	Clock    interface{ Now() time.Time }
+	// MaxSnapshotTime degrades a workspace whose snapshot takes longer than
+	// this. Zero means 1.5s, the plan's measurement threshold.
+	MaxSnapshotTime time.Duration
+	Clock           interface{ Now() time.Time }
 }
 
 // PreImage is one file before a call.
@@ -76,6 +79,9 @@ type Tracker struct {
 func New(deps Deps) *Tracker {
 	if deps.MaxFiles <= 0 {
 		deps.MaxFiles = 50_000
+	}
+	if deps.MaxSnapshotTime <= 0 {
+		deps.MaxSnapshotTime = 1500 * time.Millisecond
 	}
 	return &Tracker{
 		deps: deps, entries: map[core.TurnID][]Entry{},
@@ -388,6 +394,7 @@ func (t *Tracker) snapshotWorkspace(ctx context.Context, turn core.TurnID) (stri
 
 	t.gitMu.Lock()
 	defer t.gitMu.Unlock()
+	start := time.Now()
 	root := t.deps.WorkspaceRoot
 	if root == "" || t.deps.ShadowDir == "" {
 		return "", errs.Newf(errs.ErrUnsupported, "change: no shadow directory")
@@ -408,6 +415,10 @@ func (t *Tracker) snapshotWorkspace(ctx context.Context, turn core.TurnID) (stri
 	msg := "snapshot " + t.now().Format(time.RFC3339Nano)
 	if _, err := t.git(ctx, "-c", "user.name=Veylo", "-c", "user.email=veylo@localhost", "commit", "-q", "-m", msg, "--allow-empty"); err != nil {
 		return "", err
+	}
+	if elapsed := time.Since(start); elapsed > t.deps.MaxSnapshotTime {
+		return "", errs.Newf(errs.ErrUnsupported,
+			"change: snapshot took %s, over the %s budget", elapsed, t.deps.MaxSnapshotTime)
 	}
 	rev, err := t.git(ctx, "rev-parse", "HEAD")
 	if err != nil {

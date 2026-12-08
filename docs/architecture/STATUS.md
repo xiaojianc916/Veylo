@@ -501,7 +501,9 @@ Done in this pass:
 - **Timeline.** Text is split into paragraph groups and fenced code blocks;
   streaming uses `markdown.Stream` only for the trailing block; code over 40
   lines folds; tool output shows the last 20 lines with a full-output action.
-- **Design system.** The accent is repaired after following the system accent;
+- **Design system.** User interface zoom is a setting applied with
+  `c.SetZoom`; text scale stays a separate token transform. The accent is
+  repaired after following the system accent;
   contrast repair can move a foreground toward either end of the lightness axis
   (the success role was previously unrepaired); PageTitle follows text scale; a
   built-in-theme contrast test enforces plan 4.3 across appearance and
@@ -535,8 +537,8 @@ Done in this pass:
 
 Still missing or partial (verified, not claims):
 
-- Chat-completions reasoning is still captured as text only; only the Responses
-  adapter persists reasoning items as `Opaque`.
+- Chat Completions has no opaque reasoning channel, so it keeps reasoning as
+  text; the Responses adapter persists its reasoning items as `Opaque`.
 - `turn.started` records the full model-name → canonical-ID mapping when the
   tool-set digest changes (not every turn); each assistant tool call also
   carries its canonical ID.
@@ -563,7 +565,8 @@ Still missing or partial (verified, not claims):
   focus, text area focus/hover/invalid), but the full matrix is not yet
   demonstrated for every component and the gallery does not show every pattern.
   `Toolbar` has an overflow menu and `DiffView` marks changed words.
-- V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
+- Shadow snapshots degrade when a snapshot takes over 1.5s, as well as over the
+  file count. V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
   unmeasured). Projection reducer table tests, a shell-command corpus
   (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;
   staticcheck v0.8.2 is a CI gate and the tree is clean under it.

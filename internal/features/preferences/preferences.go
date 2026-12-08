@@ -14,6 +14,7 @@ import (
 	"veylo/internal/base/db"
 	"veylo/internal/base/setting"
 	"veylo/internal/contract"
+	"veylo/internal/kit/errs"
 	"veylo/internal/locales"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
@@ -27,6 +28,7 @@ const (
 	KeyDarkTheme    = "appearance.dark_theme"
 	KeyContrast     = "appearance.contrast"
 	KeyFollowAccent = "appearance.follow_accent"
+	KeyZoom         = "appearance.zoom"
 
 	KeyWorkspace     = "general.default_workspace"
 	KeyConfirmDelete = "general.confirm_delete"
@@ -174,6 +176,18 @@ func (m *Module) Register() error {
 				"system": locales.PrefOptionSystem(), "on": locales.PrefOptionOn(), "off": locales.PrefOptionOff(),
 			},
 			Title: locales.PrefContrastTitle(), Description: locales.PrefContrastDesc(),
+			Page: PageAppearance, Group: locales.PrefGroupTheme(),
+		},
+		{
+			Key: KeyZoom, Kind: setting.KindFloat, Default: 1.0,
+			Validate: func(v any) error {
+				f, ok := v.(float64)
+				if !ok || f < 0.8 || f > 1.5 {
+					return errs.Newf(errs.ErrInvalid, "zoom must be between 0.8 and 1.5")
+				}
+				return nil
+			},
+			Title: locales.PrefZoomTitle(), Description: locales.PrefZoomDesc(),
 			Page: PageAppearance, Group: locales.PrefGroupTheme(),
 		},
 		{

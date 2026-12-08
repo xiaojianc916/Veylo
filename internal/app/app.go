@@ -88,6 +88,7 @@ type App struct {
 	pluginThemes   installedThemes
 	shortcuts      map[string]string
 	shortcutDrafts map[string]string
+	uiZoom         float32
 
 	// modules are the feature modules in construction order; Start runs forward
 	// and Stop reverse, per the module contract.

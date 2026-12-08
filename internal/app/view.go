@@ -22,6 +22,11 @@ import (
 // from a slot. The app only drains queued UI work before the frame and applies
 // deferred navigation after it.
 func (a *App) view(c *ui.Context) {
+	// The user's interface zoom scales every frame; text scale is a separate
+	// token transform, as plan 4.4 requires.
+	if a.uiZoom > 0 {
+		c.SetZoom(a.uiZoom)
+	}
 	a.drainPendingChat()
 	a.syncRoute()
 	a.syncShellState()
