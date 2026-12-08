@@ -3,7 +3,6 @@ package tool
 import (
 	"crypto/sha256"
 	"encoding/base32"
-	"sort"
 	"strings"
 )
 
@@ -83,12 +82,6 @@ func slug(pluginID string) string {
 // reservedPluginSlug reports whether a plugin may use slug as its short name.
 // "mcp" would collide with the MCP prefix and a builtin name would shadow a
 // builtin tool.
-func reservedPluginSlug(slug string, builtinNames map[string]bool) bool {
-	return slug == "mcp" || builtinNames[slug]
-}
-
-// matchGlob matches a whole canonical ID against a pattern where * is any run
-// of characters.
 func matchGlob(pattern, value string) bool {
 	if pattern == "" || pattern == "*" {
 		return true
@@ -114,8 +107,3 @@ func matchGlob(pattern, value string) bool {
 	return prev[len(value)]
 }
 
-func sortedIDs(ids []ID) []ID {
-	out := append([]ID(nil), ids...)
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
-}

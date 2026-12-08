@@ -134,17 +134,6 @@ func (p *Page) Body(c *ui.Context) {
 	})
 }
 
-func statCard(c *ui.Context, label, value string) {
-	t := theme.T(c)
-	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
-		Padding(t.Space.Px16).Gap(t.Space.Px2).Border(t.Border.Default, t.Color.Border.Default).
-		MinWidth(160)
-	card.Children(func() {
-		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-		comp.Text(c, comp.TextProps{Text: value, Style: t.Text.Heading, Color: t.Color.Fg.Default})
-	})
-}
-
 func stat(c *ui.Context, label, value string) {
 	t := theme.T(c)
 	ui.Column(c).Gap(t.Space.Px2).Children(func() {

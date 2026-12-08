@@ -660,11 +660,7 @@ func (s *Service) clearRest(id string) {
 func (s *Service) chatModels() []Model {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Model, 0, len(s.modelsCache))
-	for _, m := range s.modelsCache {
-		out = append(out, m)
-	}
-	return out
+	return append([]Model(nil), s.modelsCache...)
 }
 
 func (s *Service) catalogueAccount() *Credentials {

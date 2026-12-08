@@ -253,6 +253,35 @@ func TestTrapIsReportedAndIsolated(t *testing.T) {
 	}
 }
 
+func TestPanicTrapsOnlyTheCall(t *testing.T) {
+	bin := buildFixture(t)
+	rt := newTestRuntime(t, 5*time.Second)
+	inst, err := rt.Instantiate(context.Background(), "fixture.panic", bin, newFakeHost())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = inst.Call(context.Background(), sdk.FnToolCall, sdk.ToolCallRequest{Name: "panic"})
+	if err == nil {
+		t.Fatal("a panic must surface as an error")
+	}
+	inst.Close()
+	// A fresh instance works, so the crash did not poison the runtime.
+	again, err := rt.Instantiate(context.Background(), "fixture.panic2", bin, newFakeHost())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	var echo sdk.ToolCallResult
+	if err := again.Invoke(context.Background(), sdk.FnToolCall, sdk.ToolCallRequest{
+		Name: "echo", Args: json.RawMessage(`{"text":"after trap"}`),
+	}, &echo); err != nil {
+		t.Fatal(err)
+	}
+	if echo.Text != "after trap" {
+		t.Fatalf("echo = %q", echo.Text)
+	}
+}
+
 func TestRejectsNonPluginModule(t *testing.T) {
 	rt := newTestRuntime(t, time.Second)
 	if _, err := rt.Instantiate(context.Background(), "bad", []byte("not wasm"), newFakeHost()); err == nil {

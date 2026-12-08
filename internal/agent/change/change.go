@@ -427,10 +427,10 @@ func (t *Tracker) ensureRepo(root string) error {
 	if _, err := os.Stat(filepath.Join(t.deps.ShadowDir, "HEAD")); err == nil {
 		return nil
 	}
-	if _, err := t.git(nil, "init", "-q"); err != nil {
+	if _, err := t.git(context.TODO(), "init", "-q"); err != nil {
 		return err
 	}
-	_, err := t.git(nil, "config", "core.worktree", root)
+	_, err := t.git(context.TODO(), "config", "core.worktree", root)
 	return err
 }
 

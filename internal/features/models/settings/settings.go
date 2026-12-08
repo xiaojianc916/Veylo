@@ -130,41 +130,6 @@ func (m *Model) profileRow(c *ui.Context, profile models.Profile) {
 	})
 }
 
-func (m *Model) profileCard(c *ui.Context, profile models.Profile) {
-	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px12, Build: func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Sparkles, Size: t.Size.IconMD})
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-					comp.Text(c, comp.TextProps{Text: profile.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
-					if profile.ID == m.ActiveID {
-						comp.Badge(c, comp.BadgeProps{Label: locales.ModelDefault(), Tone: comp.RoleSuccess})
-					}
-					comp.Badge(c, comp.BadgeProps{Label: profile.Family, Tone: comp.RoleNeutral})
-				})
-				comp.Text(c, comp.TextProps{Text: profile.BaseURL + " · " + profile.Model,
-					Style: t.Text.Caption, Color: t.Color.Fg.Muted, MaxLines: 1})
-			})
-			if profile.ID != m.ActiveID {
-				if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelSetDefault(), Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnSetMain != nil {
-					m.OnSetMain(profile.ID)
-				}
-			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelEdit(), Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && m.OnEdit != nil {
-				m.OnEdit(profile.ID)
-			}
-			if btn := comp.Button(c, comp.ButtonProps{Label: locales.ModelDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() && m.OnDelete != nil {
-				m.OnDelete(profile.ID)
-			}
-		})
-		comp.Text(c, comp.TextProps{
-			Text:  locales.ModelMeta(profile.ContextWindow, profile.MaxOutput, profile.Temperature, keyState(profile.SecretRef)),
-			Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-		})
-	}})
-}
-
 func (m *Model) form(c *ui.Context) {
 	t := theme.T(c)
 	ui.Column(c).Padding(t.Space.Px16).Gap(t.Space.Px12).Children(func() {

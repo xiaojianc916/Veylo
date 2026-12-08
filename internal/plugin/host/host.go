@@ -185,7 +185,6 @@ type entry struct {
 	failures     int
 	needsConsent []string
 	worker       *worker
-	tools        []tool.ID
 	hooks        []hookSpec
 	// dropped counts events evicted from this plugin's mailbox; the next
 	// delivered event reports it as Lagged.

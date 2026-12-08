@@ -18,8 +18,6 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-const contentWidth = 768
-
 // view is the window's root: the shell draws the frame and every region comes
 // from a slot. The app only drains queued UI work before the frame and applies
 // deferred navigation after it.

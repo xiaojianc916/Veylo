@@ -75,34 +75,6 @@ func shellIconButton(c *ui.Context, iconName, label string, size float32, active
 	return b
 }
 
-func shellInput(c *ui.Context, value *string, placeholder, label string) ui.Element {
-	t := theme.T(c)
-	e := ui.TextInputBase(c, value).Height(t.Size.ControlMD).Radius(t.Radius.Control).
-		Padding(0, t.Space.Px8).FontSize(t.Text.Body.Size)
-	e.Background(t.Color.Bg.Input)
-	border := t.Color.Border.Default
-	if e.Focused() {
-		border = t.Color.Border.Focus
-	} else if e.Hovered() {
-		border = t.Color.Border.Strong
-	}
-	e.Border(t.Border.Default, border)
-	e.Placeholder(placeholder)
-	if label != "" {
-		e.Label(label)
-	}
-	return e
-}
-
-func shellCard(c *ui.Context, padding float32, fn func()) ui.Element {
-	t := theme.T(c)
-	card := ui.Column(c).Background(t.Color.Bg.Surface).Radius(t.Radius.Card).
-		Padding(padding).Border(t.Border.Default, t.Color.Border.Subtle).
-		Gap(t.Space.Px8)
-	card.Children(fn)
-	return card
-}
-
 func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick func()) ui.Element {
 	t := theme.T(c)
 	b := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
@@ -125,6 +97,3 @@ func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick fun
 	return b
 }
 
-func shellDivider(c *ui.Context) ui.Color {
-	return theme.T(c).Color.Border.Subtle
-}

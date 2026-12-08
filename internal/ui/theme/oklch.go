@@ -212,17 +212,6 @@ func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 }
 
 // mix blends a over b by t, keeping b's alpha.
-func mix(a, b ui.Color, t float64) ui.Color {
-	return ui.RGBA(
-		uint8(math.Round(float64(a.R)*(1-t)+float64(b.R)*t)),
-		uint8(math.Round(float64(a.G)*(1-t)+float64(b.G)*t)),
-		uint8(math.Round(float64(a.B)*(1-t)+float64(b.B)*t)),
-		float32(b.A)/255,
-	)
-}
-
-// over composites a translucent fg over an opaque bg, producing an opaque
-// color. It is how reduce-transparency turns overlays into fills.
 func over(fg, bg ui.Color) ui.Color {
 	a := float64(fg.A) / 255
 	return ui.RGB(

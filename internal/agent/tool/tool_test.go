@@ -44,8 +44,7 @@ func TestModelNameSanitizesAndCaps(t *testing.T) {
 }
 
 type fakeTool struct {
-	id    tool.ID
-	model string
+	id tool.ID
 }
 
 func (f fakeTool) Spec() tool.Spec {

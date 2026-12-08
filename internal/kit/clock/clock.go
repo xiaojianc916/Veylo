@@ -102,7 +102,6 @@ type fakeTimer struct {
 	clock *Fake
 	due   time.Time
 	ch    chan time.Time
-	armed bool
 }
 
 func (t *fakeTimer) C() <-chan time.Time { return t.ch }

@@ -187,7 +187,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}); err != nil {
 			return session.TurnResult{}, err
 		}
-		history = s.Snapshot().History
 
 		calls := callsOf(message)
 		if len(calls) == 0 {
@@ -195,7 +194,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				res := e.deps.Hooks.StopRun(ctx, hook.Input{Session: s.ID(), Turn: in.Turn})
 				if res.Context != "" {
 					e.remind(ctx, s, in.Turn, step, res.Context)
-					history = s.Snapshot().History
 				}
 				if res.Continue {
 					reason := res.Reason

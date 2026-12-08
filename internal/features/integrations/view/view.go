@@ -346,58 +346,6 @@ func (m *Model) skillRow(c *ui.Context, skill Skill) {
 	}
 }
 
-func (m *Model) skillCard(c *ui.Context, skill Skill) {
-	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px12, Build: func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Package, Size: t.Size.IconMD})
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-					comp.Text(c, comp.TextProps{Text: skill.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
-					comp.Badge(c, comp.BadgeProps{Label: sourceLabel(skill.Source), Tone: comp.RoleAccent})
-				})
-				if skill.Description != "" {
-					comp.Text(c, comp.TextProps{Text: skill.Description, Style: t.Text.Caption,
-						Color: t.Color.Fg.Muted, MaxLines: 2})
-				}
-			})
-			on := skill.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableSkillNamed(skill.Name)})
-			if sw.Changed() && m.OnSkillToggle != nil {
-				m.OnSkillToggle(skill.Path, on)
-			}
-			label := locales.IntegView()
-			if m.SelectedSkill == skill.Path {
-				label = locales.IntegCollapse()
-			}
-			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
-			if btn.Clicked() {
-				if m.SelectedSkill == skill.Path {
-					m.SelectedSkill = ""
-				} else {
-					m.SelectedSkill = skill.Path
-				}
-			}
-		})
-		comp.Text(c, comp.TextProps{Text: skill.Path, Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-			MaxLines: 1, Selectable: true})
-		if len(skill.Tools) > 0 {
-			ui.Row(c).Gap(t.Space.Px4).Wrap().Children(func() {
-				for _, tool := range skill.Tools {
-					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
-				}
-			})
-		}
-		if m.SelectedSkill == skill.Path && skill.Content != "" {
-			comp.Divider(c, comp.DividerProps{})
-			ui.Text(c, truncate(skill.Content, 6000)).Font("Consolas").FontSize(t.Text.Code.Size).
-				LineHeight(t.Text.Code.LineHeight).TextColor(t.Color.Fg.Default).
-				Selectable().Padding(t.Space.Px8).Background(t.Color.Bg.Sunken).
-				Radius(t.Radius.Control)
-		}
-	}})
-}
-
 func (m *Model) MCPPage(c *ui.Context) {
 	m.page(c, "MCP", locales.IntegMCPPageDesc(),
 		func() {
@@ -487,50 +435,6 @@ func (m *Model) mcpRow(c *ui.Context, server MCPServer) {
 			}
 		},
 	})
-}
-
-func (m *Model) mcpCard(c *ui.Context, server MCPServer) {
-	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px12, Build: func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Plug, Size: t.Size.IconMD})
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-					comp.Text(c, comp.TextProps{Text: server.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
-					status, tone := mcpStatus(server)
-					comp.Badge(c, comp.BadgeProps{Label: status, Tone: tone, Dot: true})
-				})
-				comp.Text(c, comp.TextProps{Text: commandLine(server), Style: t.Text.Code,
-					Color: t.Color.Fg.Muted, MaxLines: 1})
-			})
-			on := server.Enabled
-			sw := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: locales.IntegEnableServerNamed(server.Name)})
-			if sw.Changed() && m.OnMCPToggle != nil {
-				m.OnMCPToggle(server.ID, on)
-			}
-			edit := comp.Button(c, comp.ButtonProps{Label: locales.IntegEdit(), Icon: icon.Pencil, Variant: comp.Ghost, Size: comp.SizeSM})
-			if edit.Clicked() && m.OnMCPEdit != nil {
-				m.OnMCPEdit(server.ID)
-			}
-			del := comp.Button(c, comp.ButtonProps{Label: locales.IntegDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM})
-			if del.Clicked() && m.OnMCPDelete != nil {
-				m.OnMCPDelete(server.ID)
-			}
-		})
-		if server.StatusError != "" {
-			comp.Text(c, comp.TextProps{Text: server.StatusError, Style: t.Text.Caption,
-				Color: t.Color.Danger.Fg, MaxLines: 3})
-		}
-		if len(server.Env) > 0 {
-			keys := make([]string, 0, len(server.Env))
-			for key := range server.Env {
-				keys = append(keys, key)
-			}
-			sort.Strings(keys)
-			comp.Text(c, comp.TextProps{Text: locales.IntegEnvVars(strings.Join(keys, ", ")),
-				Style: t.Text.Caption, Color: t.Color.Fg.Subtle, MaxLines: 1})
-		}
-	}})
 }
 
 func (m *Model) mcpForm(c *ui.Context) {
@@ -686,79 +590,6 @@ func (m *Model) agentRow(c *ui.Context, agent Agent) {
 	}
 }
 
-func (m *Model) agentCard(c *ui.Context, agent Agent) {
-	t := theme.T(c)
-	comp.Card(c, comp.CardProps{Padding: t.Space.Px12, Build: func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Cpu, Size: t.Size.IconMD})
-			ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-				ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-					comp.Text(c, comp.TextProps{Text: agent.Name, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
-					comp.Badge(c, comp.BadgeProps{Label: sourceLabel(agent.Source), Tone: comp.RoleAccent})
-					if agent.ReadOnly {
-						comp.Badge(c, comp.BadgeProps{Label: locales.IntegReadOnly(), Tone: comp.RoleNeutral})
-					}
-					if agent.Background {
-						comp.Badge(c, comp.BadgeProps{Label: locales.IntegBackground(), Tone: comp.RoleInfo})
-					}
-				})
-				if agent.Description != "" {
-					comp.Text(c, comp.TextProps{Text: agent.Description, Style: t.Text.Caption,
-						Color: t.Color.Fg.Muted, MaxLines: 2})
-				}
-			})
-			label := locales.IntegViewPrompt()
-			if m.SelectedAgent == agent.Name {
-				label = locales.IntegCollapse()
-			}
-			btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.File, Variant: comp.Ghost, Size: comp.SizeSM})
-			if btn.Clicked() {
-				if m.SelectedAgent == agent.Name {
-					m.SelectedAgent = ""
-				} else {
-					m.SelectedAgent = agent.Name
-				}
-			}
-		})
-		facts := []string{}
-		if agent.Model != "" {
-			facts = append(facts, locales.IntegModelFact(agent.Model))
-		}
-		if agent.Mode != "" {
-			facts = append(facts, locales.IntegModeFact(agent.Mode))
-		}
-		if agent.MaxSteps > 0 {
-			facts = append(facts, locales.IntegMaxSteps(fmt.Sprint(agent.MaxSteps)))
-		}
-		if agent.Path != "" {
-			facts = append(facts, agent.Path)
-		}
-		if len(facts) > 0 {
-			comp.Text(c, comp.TextProps{Text: strings.Join(facts, " · "), Style: t.Text.Caption,
-				Color: t.Color.Fg.Subtle, MaxLines: 1})
-		}
-		if len(agent.Tools) > 0 || len(agent.Disallowed) > 0 {
-			ui.Row(c).Gap(t.Space.Px4).Wrap().Children(func() {
-				for _, tool := range agent.Tools {
-					comp.Badge(c, comp.BadgeProps{Label: tool, Tone: comp.RoleNeutral})
-				}
-				for _, tool := range agent.Disallowed {
-					comp.Badge(c, comp.BadgeProps{Label: locales.IntegDisallowedTool(tool), Tone: comp.RoleDanger})
-				}
-			})
-		}
-		if m.SelectedAgent == agent.Name && agent.SystemPrompt != "" {
-			comp.Divider(c, comp.DividerProps{})
-			ui.Text(c, truncate(agent.SystemPrompt, 6000)).Font("Consolas").FontSize(t.Text.Code.Size).
-				LineHeight(t.Text.Code.LineHeight).TextColor(t.Color.Fg.Default).
-				Selectable().Padding(t.Space.Px8).Background(t.Color.Bg.Sunken).
-				Radius(t.Radius.Control)
-		}
-	}})
-}
-
-// page is the one settings frame, so plugin, skill and MCP content all sit in
-// the same centered column.
 func (m *Model) page(c *ui.Context, title, description string, action func(), body func()) {
 	pattern.SettingsPage(c, pattern.SettingsPageProps{
 		Title:       title,
@@ -778,12 +609,6 @@ func (m *Model) banners(c *ui.Context) {
 	if m.Error != "" {
 		pattern.Banner(c, pattern.BannerProps{Title: locales.IntegCannotContinue(), Text: m.Error, Tone: comp.RoleDanger, OnDismiss: m.OnDismiss})
 	}
-}
-
-func (m *Model) section(c *ui.Context, title string, build func()) {
-	t := theme.T(c)
-	comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: t.Color.Fg.Muted})
-	ui.Column(c).Gap(t.Space.Px6).Children(build)
 }
 
 func (m *Model) loading(c *ui.Context) {

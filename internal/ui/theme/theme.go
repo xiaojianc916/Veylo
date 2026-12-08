@@ -3,7 +3,6 @@ package theme
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -188,21 +187,3 @@ func parseColor(s string) (ui.Color, error) {
 
 // overrideKeys returns a sorted list of every overrideable token path, for
 // diagnostics and for the theme authoring docs.
-func overrideKeys() []string {
-	colors, syntax, diff, terminal := overrideTargets()
-	var out []string
-	for k := range colors {
-		out = append(out, "colors."+k)
-	}
-	for k := range syntax {
-		out = append(out, "syntax."+k)
-	}
-	for k := range diff {
-		out = append(out, "diff."+k)
-	}
-	for k := range terminal {
-		out = append(out, "terminal."+k)
-	}
-	sort.Strings(out)
-	return out
-}

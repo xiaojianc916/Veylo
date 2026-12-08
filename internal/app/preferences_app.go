@@ -4,11 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-
 	"veylo/internal/base/setting"
 	"veylo/internal/features/preferences"
-	"veylo/internal/ui/theme"
 )
 
 func (a *App) reloadAppearance() {
@@ -55,26 +52,3 @@ func (a *App) prefString(key, def string) string {
 
 // renderSettingsPage draws a feature-owned settings page and reports false for
 // a section no feature claims.
-func (a *App) renderSettingsPage(c *ui.Context, section string) bool {
-	if a.renderModelsSettingsPage(c, section) {
-		return true
-	}
-	if a.renderIntegrationsPage(c, section) {
-		return true
-	}
-	if a.prefs == nil || !preferences.Handles(section) {
-		for _, page := range a.bundled {
-			if page.Page(c, section) {
-				return true
-			}
-		}
-		return false
-	}
-	if a.uiTheme != nil {
-		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
-		theme.PushScope(res)
-		defer theme.PopScope()
-	}
-	_ = a.prefs.Page(c, section)
-	return true
-}

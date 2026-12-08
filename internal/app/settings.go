@@ -52,35 +52,12 @@ func (a *App) settingsSidebar(c *ui.Context) {
 	})
 }
 
-type settingsRowSpec struct {
-	label   string
-	desc    string
-	control func()
-}
-
 // settingsPage is the 720 DIP centered settings column, drawn by
 // pattern.SettingsPage so shell and feature pages match.
 func (a *App) settingsPage(c *ui.Context, title string, body func()) {
 	pattern.SettingsPage(c, pattern.SettingsPageProps{Title: title, Body: body})
 }
 
-func (a *App) settingsGroup(c *ui.Context, title string, rows ...settingsRowSpec) {
-	pattern.SettingsSection(c, pattern.SettingsSectionProps{
-		Title: title,
-		Build: func() {
-			for i, row := range rows {
-				row := row
-				pattern.SettingsRow(c, pattern.SettingsRowProps{
-					Title: row.label, Description: row.desc, Divider: i > 0,
-					Control: row.control,
-				})
-			}
-		},
-	})
-}
-
-// applyTheme resolves appearance.theme and hands it to MyGo. It is safe
-// before App.Run.
 func (a *App) applyTheme() {
 	mode, _, _ := a.appearancePrefs()
 	source := mygo.ThemeSystem

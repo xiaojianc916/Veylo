@@ -40,8 +40,6 @@ const (
 
 	// earlyRefreshMS refreshes a token this close to its end before a request.
 	earlyRefreshMS = int64(60 * 1000)
-	// leadRefreshMS is the point magpie renews a browser sign-in ahead of time.
-	leadRefreshMS = int64(5 * 60 * 1000)
 )
 
 // [id, name, context, efforts]
@@ -97,10 +95,6 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Message }
 
-func wbErr(message string, code, status int) *Error {
-	return &Error{Message: message, Code: code, Status: status}
-}
-
 // client is the process-wide HTTP seam. Direct first; when the machine has an
 // HTTP(S)_PROXY (a VPN client's leftover), one retry through it if the direct
 // connection never got an answer. Domestic hosts are faster direct and some
@@ -111,8 +105,6 @@ type client struct {
 	env     *http.Client
 }
 
-// newClient builds the HTTP seam. A caller may point it at a local server;
-// production always uses defaultSiteAPI.
 func newClient(baseURL ...string) *client {
 	base := defaultSiteAPI
 	if len(baseURL) > 0 && baseURL[0] != "" {
@@ -1478,10 +1470,7 @@ func isOffline(err error) bool {
 		return false
 	}
 	var wb *Error
-	if errors.As(err, &wb) {
-		return false
-	}
-	return true
+	return !errors.As(err, &wb)
 }
 
 // hashID is the 32 hex digits WorkBuddy's client derives an id from.

@@ -284,17 +284,6 @@ func (a *App) missingPage(c *ui.Context, section string) {
 	})
 }
 
-func (a *App) renderBundledSection(c *ui.Context, section string) {
-	for _, page := range a.bundled {
-		if page.Page(c, section) {
-			return
-		}
-	}
-	a.missingPage(c, section)
-}
-
-// settingsNavGroups returns the settings pages in navigation order, grouped as
-// the slot declares them.
 func (a *App) settingsNavGroups() [][]slot.Contribution {
 	pages := a.slots.Contributions(contract.SlotSettingsPage, a.slotContext())
 	var groups [][]slot.Contribution

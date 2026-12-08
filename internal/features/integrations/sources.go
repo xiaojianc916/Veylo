@@ -24,9 +24,7 @@ func (m *Module) Static(workspace string) []string {
 			out = append(out, "Project instructions ("+filepath.Base(path)+"):\n"+text)
 		}
 	}
-	for _, block := range m.memoryIndexes(workspace) {
-		out = append(out, block)
-	}
+	out = append(out, m.memoryIndexes(workspace)...)
 	if catalog := m.agentCatalog(workspace); catalog != "" {
 		out = append(out, catalog)
 	}

@@ -712,11 +712,6 @@ func must(v any) json.RawMessage {
 	return raw
 }
 
-func (a *Actor) now() time.Time { return a.deps.Clock.Now() }
-
-// responseText extracts a human-readable answer from a response payload. A
-// plain string is the common case; question and plan answers arrive as objects
-// with a text or answer field.
 func responseText(data json.RawMessage) string {
 	if len(data) == 0 {
 		return ""

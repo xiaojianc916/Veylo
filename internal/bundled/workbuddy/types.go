@@ -5,7 +5,6 @@
 package workbuddy
 
 import (
-	"encoding/json"
 	"time"
 )
 
@@ -211,7 +210,3 @@ func stringPtr(s string) *string {
 
 func floatPtr(f float64) *float64 { return &f }
 
-func compactNumber(n float64) string {
-	raw, _ := json.Marshal(n)
-	return string(raw)
-}

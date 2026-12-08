@@ -417,8 +417,8 @@ Deviations from the plan, and why:
    refs and scheduled GC.
 4. Plugin panel `onChange` with debounce, MCP first-connect consent and remote
    OAuth, and WorkBuddy moving onto slot contributions.
-5. Remaining component state matrices, toolbar overflow and word-level diff;
-   staticcheck and the shell corpus in CI. The V1–V9 conclusions are recorded
+5. Remaining component state matrices, toolbar overflow and word-level diff.
+   The V1–V9 conclusions are recorded
    in `docs/adr/0019-validation.md`, and `agent/session` now has open/append
    benchmarks for V6.
 
@@ -563,7 +563,8 @@ Still missing or partial (verified, not claims):
 - Some components still lack the full state matrix, the gallery does not show
   every pattern, `Toolbar` has no overflow menu, and word-level diff tokens are
   unused.
-- Projection reducer table tests, a shell-command corpus, real-wasm permission/
-  trap fixtures and staticcheck in CI. V1–V9 are recorded in ADR 0019 (V2/V9
-  pass; V1/V5/V6 partial; V3/V4/V7/V8 unmeasured).
+- V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
+  unmeasured). Projection reducer table tests, a shell-command corpus
+  (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;
+  staticcheck v0.8.2 is a CI gate and the tree is clean under it.
 - `go.work` is not used; `sdk/` is wired with a `replace`.

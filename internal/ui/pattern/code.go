@@ -263,15 +263,17 @@ func TerminalView(c *ui.Context, p TerminalProps) ui.Element {
 			if p.Wrap {
 				row = row.Wrap()
 			}
-			for _, seg := range segments {
-				if seg.Text == "" {
-					continue
+			row.Children(func() {
+				for _, seg := range segments {
+					if seg.Text == "" {
+						continue
+					}
+					e := comp.Text(c, comp.TextProps{Text: replaceTabs(seg.Text), Style: t.Text.Code, Color: seg.Color})
+					if seg.Bold {
+						e.FontWeight(600)
+					}
 				}
-				e := comp.Text(c, comp.TextProps{Text: replaceTabs(seg.Text), Style: t.Text.Code, Color: seg.Color})
-				if seg.Bold {
-					e = e.FontWeight(600)
-				}
-			}
+			})
 		}
 	})
 	return view

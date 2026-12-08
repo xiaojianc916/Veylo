@@ -178,10 +178,7 @@ func Retryable(err error) bool {
 		return api.Retryable
 	}
 	var long *longError
-	if errors.As(err, &long) {
-		return false
-	}
-	return true
+	return !errors.As(err, &long)
 }
 
 type longError struct{ error }

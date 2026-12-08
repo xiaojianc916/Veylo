@@ -199,9 +199,6 @@ type App struct {
 	sidebarOpen      bool
 	searchOpen       bool
 	expandedGroups   map[string]bool
-	lastTurnDuration time.Duration
-	postureOpen      bool
-	modelOpen        bool
 	// modelPane is the page the model popover shows: "band" (the effort rail)
 	// or "list" (the model choices).
 	modelPane string
@@ -210,7 +207,6 @@ type App struct {
 	modelEffortIdx float64
 
 	homeWorkspace string
-	homeDraft     string
 	homeMode      contract.Mode
 	homeBranch    string
 	chatBranch    string
@@ -224,7 +220,6 @@ type App struct {
 	deleteOpen bool
 	deleteID   string
 
-	commands []command.Item
 	palette  command.State
 
 	closing context.CancelFunc

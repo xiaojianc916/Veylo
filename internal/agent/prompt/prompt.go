@@ -244,27 +244,6 @@ func Compact(ctx context.Context, messages []core.Message, keep int, uptoSeq uin
 	return Summary{Text: text, Messages: out, UptoSeq: uptoSeq}, nil
 }
 
-func hasPendingCall(messages []core.Message) bool {
-	answered := map[core.CallID]bool{}
-	var calls []core.CallID
-	for _, m := range messages {
-		for _, p := range m.Parts {
-			if p.Kind == core.PartToolCall && p.Call != nil {
-				calls = append(calls, p.Call.ID)
-			}
-			if p.Kind == core.PartToolResult && p.Result != nil {
-				answered[p.Result.CallID] = true
-			}
-		}
-	}
-	for _, call := range calls {
-		if !answered[call] {
-			return true
-		}
-	}
-	return false
-}
-
 func cloneWithParts(m core.Message, parts []core.Part) core.Message {
 	m.Parts = parts
 	return m

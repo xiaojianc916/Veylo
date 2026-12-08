@@ -316,19 +316,3 @@ func (t *extraTap) end() {
 	}
 }
 
-func tapFromLine(tap *extraTap, line string) {
-	if tap == nil {
-		return
-	}
-	if !strings.HasPrefix(line, "data:") {
-		return
-	}
-	data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-	if data == "" || data == "[DONE]" {
-		return
-	}
-	var v map[string]any
-	if json.Unmarshal([]byte(data), &v) == nil {
-		tap.chunk(v)
-	}
-}

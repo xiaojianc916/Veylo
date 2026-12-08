@@ -32,7 +32,7 @@ func TestConvertSchemaConservativeDropsAnnotations(t *testing.T) {
 		"additionalProperties":false,
 		"minProperties":1
 	}`)
-	got, err := llm.ConvertSchema(llm.DialectConservative, raw)
+	_, err := llm.ConvertSchema(llm.DialectConservative, raw)
 	if err == nil {
 		t.Fatal("minProperties was accepted")
 	}
@@ -49,7 +49,7 @@ func TestConvertSchemaConservativeDropsAnnotations(t *testing.T) {
 		"required":["path"],
 		"additionalProperties":false
 	}`)
-	got, err = llm.ConvertSchema(llm.DialectConservative, raw)
+	got, err := llm.ConvertSchema(llm.DialectConservative, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
