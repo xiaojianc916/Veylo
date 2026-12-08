@@ -593,13 +593,15 @@ Still missing or partial (verified, not claims):
   tool counts, duration, usage, outcome or error) above the session event
   stream; the audit page filters its durable facts by category (decisions,
   interactions, changes) with the same event-ring read.
-- Component states improved (chip pressed/focus, tabs focus, list/menu rows
-  focus, text area focus/hover/invalid), but the full matrix is not yet
-  demonstrated for every component and the gallery does not show every pattern.
+- Component states: chip pressed/focus, tabs focus, list/menu rows focus, text
+  area focus/hover/invalid, button loading/disabled. Hover/pressed states are
+  exercised by the component tests and visible when hovering the gallery; the
+  gallery now shows every pattern too (SearchBar, FormField, Collapsible,
+  MarkdownView, TerminalView, PanelHeader, SettingsSection/SettingsRow).
   `Toolbar` has an overflow menu and `DiffView` marks changed words.
 - Shadow snapshots degrade when a snapshot takes over 1.5s, as well as over the
-  file count. V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
-  unmeasured). Projection reducer table tests, a shell-command corpus
+  file count; the 5,000-file measurement (≈1.19s) is in ADR 0019. V1–V9 are
+  recorded there (V2/V9 pass; V1/V3/V5/V6/V7 partial; V4/V8 unmeasured). Projection reducer table tests, a shell-command corpus
   (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;
   staticcheck v0.8.2 is a CI gate and the tree is clean under it.
 - `go.work` ties the root module and `sdk/` into one workspace (plan layout);

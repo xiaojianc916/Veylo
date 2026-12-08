@@ -124,6 +124,20 @@ func (g *Gallery) sections(c *ui.Context) {
 		Value: &combo, Placeholder: "Combobox", A11yName: "Combobox",
 		Options: []comp.Option[string]{{Value: "one", Label: "One"}, {Value: "two", Label: "Two"}},
 	})
+	search := "query"
+	pattern.SearchBar(c, pattern.SearchBarProps{Value: &search, Placeholder: "Search", OnClear: func() {}})
+	pattern.FormField(c, pattern.FormFieldProps{Label: "Form field", Help: "Help text sits under the control.", Required: true, Build: func() {
+		field := "Value"
+		comp.Input(c, comp.InputProps{Value: &field})
+	}})
+	pattern.FormField(c, pattern.FormFieldProps{Label: "Invalid field", Error: "This value is required.", Build: func() {
+		field := ""
+		comp.Input(c, comp.InputProps{Value: &field, Invalid: true})
+	}})
+	foldOpen := true
+	comp.Collapsible(c, comp.CollapsibleProps{Open: &foldOpen, Title: "Collapsible", Summary: "3 items", Build: func() {
+		comp.Text(c, comp.TextProps{Text: "Collapsible body", Style: t.Text.Body})
+	}})
 
 	pattern.Toolbar(c, pattern.ToolbarProps{
 		Max: 2,
@@ -150,6 +164,17 @@ func (g *Gallery) sections(c *ui.Context) {
 	pattern.KeyValue(c, pattern.KeyValueProps{Rows: []pattern.KeyValueRow{{Key: "Model", Value: "gpt-4"}, {Key: "Tokens", Value: "1,204"}}})
 	pattern.CodeBlock(c, pattern.CodeBlockProps{Code: "func main() {\n\tfmt.Println(\"hello\")\n}", Language: "go", ShowLineNumbers: true})
 	pattern.DiffView(c, pattern.DiffViewProps{Diff: "@@ -1,2 +1,2 @@\n-old\n+new\n same", ShowLineNumbers: true})
+	pattern.MarkdownView(c, pattern.MarkdownProps{Source: "**Markdown** with a [link](https://example.com).", OnLink: func(string) {}})
+	pattern.TerminalView(c, pattern.TerminalProps{Output: "$ go test ./...\n\x1b[32mok\x1b[0m  veylo/internal/app"})
+	pattern.PanelHeader(c, pattern.PanelHeaderProps{Title: "Panel header", Subtitle: "Subtitle", Actions: func() {
+		comp.Button(c, comp.ButtonProps{Label: "Action"})
+	}})
+	pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: "Settings section", Description: "A group of rows.", Build: func() {
+		rowOn := true
+		pattern.SettingsRow(c, pattern.SettingsRowProps{Title: "Settings row", Description: "Description on the left.", Control: func() {
+			comp.Switch(c, comp.SwitchProps{On: &rowOn, A11yName: "Row switch"})
+		}})
+	}})
 
 	g.header(c, "Tokens")
 	swatches := []struct {
