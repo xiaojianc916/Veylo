@@ -83,6 +83,9 @@ type Model struct {
 	// in DIPs. The view writes it after laying the dock out, so the next frame
 	// can reserve exactly that much room below the transcript.
 	DockHeight float32
+	// ComposerFocused is the composer editor's focus state from the last
+	// frame; the shell publishes it as the composer.focused context key.
+	ComposerFocused bool
 	// ModelName is the header's model badge; Mode is the composer's permission
 	// posture and ModelBand its reasoning level.
 	ModelName string
@@ -391,6 +394,7 @@ func (m *Model) composerCard(c *ui.Context, large bool) {
 		comp.PromptInput(c, comp.PromptInputProps{
 			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
+			Focused: &m.ComposerFocused,
 			Toolbar: func() {
 				if m.OnAdd != nil {
 					comp.PromptRoundButton(c, comp.PromptRoundButtonProps{

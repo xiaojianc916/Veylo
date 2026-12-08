@@ -484,7 +484,10 @@ Done in this pass:
   header actions, message actions and tool renderers are consumed; the composer
   has slash commands (`/`), mentions (`@`) and an attachment picker fed by data
   slots, with slash results from builtins, plugin commands, MCP prompts and
-  skills. The static slot registry freezes after assembly.
+  skills. The static slot registry freezes after assembly. The shell publishes
+  every `When` context key its owners know: thread (active/running/empty),
+  workspace (open/git/trust), composer (focused/empty), dock open and the dev
+  build flag; the composer's focus state comes from the editor, not a guess.
 - **Plugin host.** Contribution permissions (`agent:tools`, `agent:hooks`,
   `ui:panel`, `ui:commands`) are enforced at manifest validation and at
   registration; public agent events are forwarded to every active plugin with a

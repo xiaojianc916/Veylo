@@ -124,14 +124,17 @@ func (a *App) slotContext() slot.Context {
 	if a.defaultWorkspace() != "" {
 		values[contract.CtxWorkspaceOpen] = "true"
 	}
+	values[contract.CtxWorkspaceGit] = boolString(a.wsView.IsGit)
 	if a.wsWorkspace.Trusted {
 		values[contract.CtxWorkspaceTrust] = "true"
 	}
+	values[contract.CtxComposerFocused] = boolString(a.chatView.ComposerFocused)
 	if strings.TrimSpace(a.chatDraft) != "" {
 		values[contract.CtxComposerEmpty] = "false"
 	} else {
 		values[contract.CtxComposerEmpty] = "true"
 	}
+	values[contract.CtxDockOpen] = boolString(a.shellState != nil && a.shellState.DockOpen)
 	return slot.ContextFrom(contract.ThreadID(a.chatThreadID), contract.WorkspaceID(a.defaultWorkspace()), values)
 }
 

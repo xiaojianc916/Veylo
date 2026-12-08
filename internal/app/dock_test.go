@@ -54,6 +54,30 @@ func TestDockBelongsToTheConversation(t *testing.T) {
 	}
 }
 
+// TestSlotContextPublishesTheOwnedKeys checks plan 7.2: the owning modules
+// publish workspace.isGit, composer.focused and dock.open, not just thread
+// keys, so a contribution's When expression can read them.
+func TestSlotContextPublishesTheOwnedKeys(t *testing.T) {
+	a := newTestApp(t)
+	a.router.Push("/chat")
+	a.syncShellState()
+	if got := a.slotContext().Get(contract.CtxDockOpen); got != "false" {
+		t.Fatalf("dock.open = %q", got)
+	}
+	a.toggleDock()
+	if got := a.slotContext().Get(contract.CtxDockOpen); got != "true" {
+		t.Fatalf("dock.open after toggle = %q", got)
+	}
+	a.chatView.ComposerFocused = true
+	if got := a.slotContext().Get(contract.CtxComposerFocused); got != "true" {
+		t.Fatalf("composer.focused = %q", got)
+	}
+	a.wsView.IsGit = true
+	if got := a.slotContext().Get(contract.CtxWorkspaceGit); got != "true" {
+		t.Fatalf("workspace.isGit = %q", got)
+	}
+}
+
 // TestDockPanelsComeFromTheSlotTable checks the panel list moved: the dock
 // panels are contributions, and the plugin ones are added as plugins appear.
 func TestDockPanelsComeFromTheSlotTable(t *testing.T) {

@@ -15,7 +15,10 @@ type PromptInputProps struct {
 	// editor (65 DIP).
 	MinHeight float32
 	// OnKey handles editor keys such as submit.
-	OnKey   func(ui.TextKey) bool
+	OnKey func(ui.TextKey) bool
+	// Focused, when non-nil, receives the editor's focus state so the owner
+	// can publish the composer.focused context key.
+	Focused *bool
 	Toolbar func()
 }
 
@@ -45,6 +48,9 @@ func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 		}
 		if p.OnKey != nil {
 			editor.OnTextKey(p.OnKey)
+		}
+		if p.Focused != nil {
+			*p.Focused = editor.FocusVisible()
 		}
 		if p.Toolbar != nil {
 			ui.Row(c).Padding(8, 10, 10, 10).Gap(6).AlignItems(ui.Center).Children(p.Toolbar)
