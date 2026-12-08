@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -57,6 +59,7 @@ func Run(ctx context.Context, opts RunOptions) int {
 	}
 
 	a.ApplyTheme()
+	a.handleLaunchArgs(opts.Args, "")
 
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -97,6 +100,7 @@ func Run(ctx context.Context, opts RunOptions) int {
 	})
 
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
+		a.handleLaunchArgs(args, workingDir)
 		a.FocusWindow()
 	})
 
@@ -110,4 +114,37 @@ func Run(ctx context.Context, opts RunOptions) int {
 		return 1
 	}
 	return 0
+}
+
+// handleLaunchArgs applies a directory named on the command line as this
+// launch's workspace. A second instance forwards its arguments here, which is
+// what makes "open this folder in Veylo" work while an instance is running.
+// Flags are ignored: the app has no other positional arguments yet.
+func (a *App) handleLaunchArgs(args []string, workingDir string) {
+	for _, arg := range args {
+		if arg == "" || strings.HasPrefix(arg, "-") {
+			continue
+		}
+		path := arg
+		if !filepath.IsAbs(path) && workingDir != "" {
+			path = filepath.Join(workingDir, path)
+		}
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			continue
+		}
+		info, err := os.Stat(abs)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		a.uiPost(func() {
+			a.homeWorkspace = abs
+			a.prefState.Workspace = abs
+			if a.router.Path() == "/" {
+				a.router.Push("/chat")
+			}
+			a.invalidate()
+		})
+		return
+	}
 }

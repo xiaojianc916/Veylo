@@ -630,8 +630,12 @@ Still missing or partial (verified, not claims):
   staticcheck v0.8.2 is a CI gate and the tree is clean under it.
 - `go.work` ties the root module and `sdk/` into one workspace (plan layout);
   `go.mod` keeps the `replace` so a `GOWORK=off` build still resolves the SDK.
+- End-to-end window automation (plan 7.4) is not implemented: no CI job launches
+  a real window through mygo Automation and drives the composer. The app-level
+  tests use `ui.NewTester`, which covers the same views without a window.
 - The updater (plan 7.6) is not wired: mygo's Updater installs only signed
   builds configured through `mygo.json` updates (public key + feed), and this
   repository has no release feed or signing key. The version is injected with
-  `-ldflags`, the single-instance lock and the CI matrix exist; signing and the
+  `-ldflags`, the single-instance lock forwards a second launch's directory
+  argument to the running instance, and the CI matrix exist; signing and the
   update channel remain release-infrastructure work.
