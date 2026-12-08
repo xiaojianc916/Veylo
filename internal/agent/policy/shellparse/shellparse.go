@@ -108,8 +108,11 @@ func readOnlyArgv(argv []string) bool {
 		return false
 	}
 	switch name {
-	case "ls", "cat", "head", "tail", "wc", "grep", "rg", "pwd", "echo", "printf", "stat", "file", "which", "whoami", "date":
+	case "ls", "cat", "head", "tail", "wc", "grep", "rg", "pwd", "echo", "printf", "stat", "file", "which", "whoami", "date", "true", "test", "uname", "id":
 		return true
+	case "command":
+		// `command -v`/`-V` only looks up a program; `command foo` runs it.
+		return len(argv) >= 2 && (argv[1] == "-v" || argv[1] == "-V")
 	case "find":
 		return !hasAny(argv, "-exec", "-execdir", "-delete", "-ok", "-okdir")
 	case "sed":
@@ -126,7 +129,7 @@ func readOnlyArgv(argv []string) bool {
 			return false
 		}
 		switch argv[1] {
-		case "status", "log", "diff", "show", "branch", "rev-parse", "remote", "ls-files", "describe", "blame", "grep":
+		case "status", "log", "diff", "show", "branch", "rev-parse", "remote", "ls-files", "describe", "blame", "grep", "shortlog":
 			return !hasAny(argv, "-c", "--exec", "-C")
 		}
 		return false

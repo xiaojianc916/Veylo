@@ -487,7 +487,10 @@ Done in this pass:
   falls back to Windows PowerShell, and uses bash for a POSIX dialect when
   available. Command argv is normalised on Windows (case, `.exe/.cmd/.bat`,
   separators) and workspace boundaries resolve symlinks and compare
-  case-insensitively.
+  case-insensitively. The read-only whitelist also covers `true`, `test`,
+  `uname`, `id`, `command -v/-V` and `git shortlog`; the generated V8 matrix
+  (ADR 0019) classifies 99.5% of read-only cases without an approval and never
+  calls a write read-only.
 - **Protected paths** now include `.git`, `.veylo/settings.json`, `~/.ssh` and
   shell start-up files, and are passed to the policy.
 - **Tool system.** Builtin tool search loads deferred tools; large tool sets are
@@ -609,10 +612,11 @@ Gaps after this pass (verified, not claims):
   less precise for pipelines and script blocks. POSIX uses the real AST.
 - Hover and pressed states cannot be shown statically in the gallery; they are
   exercised by the component tests and visible when interacting with it.
-- V4 (Linux keychain) and V8 (a 2,000-command corpus) remain unmeasured; V1,
-  V3, V5, V6 and V7 are partially measured (ADR 0019). V3 and V7 now have real
-  benchmarks; the window's GPU commit and p95 under a compositor are not
-  measured.
+- V4 (Linux keychain) remains unmeasured; V1, V3, V5, V6, V7 and V8 are
+  partially measured (ADR 0019). V8 now has a generated 2,390-case command
+  matrix (99.5% read-only recall, no write called read-only); it is not a
+  sample of real user commands. V3 and V7 have real benchmarks; the window's
+  GPU commit and p95 under a compositor are not measured.
 - End-to-end window automation (plan 7.4) is not implemented: no CI job launches
   a real window through mygo Automation and drives the composer. The app-level
   tests use `ui.NewTester`, which covers the same views without a window.
