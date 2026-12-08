@@ -622,5 +622,6 @@
   "wbDiagExported": "Diagnostics written to {path}",
   "integPendingConsent": "Awaiting consent",
   "integConsentHint": "Connect this server and show its tools.",
-  "dsNoMatches": "No matches"
+  "dsNoMatches": "No matches",
+  "dsMore": "More actions"
 }

@@ -209,4 +209,3 @@ func stringPtr(s string) *string {
 }
 
 func floatPtr(f float64) *float64 { return &f }
-

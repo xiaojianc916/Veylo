@@ -265,11 +265,26 @@ func PanelHeader(c *ui.Context, p PanelHeaderProps) ui.Element {
 	return row
 }
 
+// ToolbarItem is one action in a Toolbar. Callers put the least important
+// actions last; those past Max move into the overflow menu.
+type ToolbarItem struct {
+	Icon     icon.Name
+	Label    string
+	A11yName string
+	Disabled bool
+	OnClick  func()
+}
+
 type ToolbarProps struct {
-	// Build draws the buttons. The pattern does not measure overflow itself;
-	// callers give the least important actions last, and PutOverflow renders
-	// them in a menu when space is short.
+	// Build draws the buttons directly, for a toolbar whose contents are not a
+	// simple action list.
 	Build func()
+	// Items and Max give the pattern the actions it can measure. Max <= 0 shows
+	// every item.
+	Items []ToolbarItem
+	Max   int
+	// MoreLabel names the overflow button.
+	MoreLabel string
 }
 
 func Toolbar(c *ui.Context, p ToolbarProps) ui.Element {
@@ -279,8 +294,66 @@ func Toolbar(c *ui.Context, p ToolbarProps) ui.Element {
 		if p.Build != nil {
 			p.Build()
 		}
+		if len(p.Items) == 0 {
+			return
+		}
+		shown := p.Items
+		var overflow []ToolbarItem
+		if p.Max > 0 && len(p.Items) > p.Max {
+			shown, overflow = p.Items[:p.Max], p.Items[p.Max:]
+		}
+		for _, item := range shown {
+			btn := comp.IconButton(c, comp.IconButtonProps{
+				Icon: item.Icon, Size: comp.SizeSM, Variant: comp.Ghost,
+				A11yName: firstNonEmpty(item.A11yName, item.Label),
+			})
+			if item.Disabled {
+				btn.Disabled(true)
+			}
+			if btn.Clicked() && item.OnClick != nil {
+				item.OnClick()
+			}
+		}
+		if len(overflow) == 0 {
+			return
+		}
+		label := p.MoreLabel
+		if label == "" {
+			label = locales.DsMore()
+		}
+		more := comp.IconButton(c, comp.IconButtonProps{
+			Icon: icon.More, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: label,
+		})
+		open := ui.Local(more, "toolbar-overflow", func() bool { return false })
+		more.OnClick(func() { *open = !*open })
+		ui.PopoverBase(c, more, open, func(panel ui.Element) {
+			panel.AttachTo(more, ui.AnchorBottomEnd, ui.AnchorTopEnd)
+			panel = comp.MenuPanel(c, panel, 200)
+			panel.Children(func() {
+				for _, item := range overflow {
+					item := item
+					rowEl := ui.ButtonBase(c).Label(firstNonEmpty(item.A11yName, item.Label))
+					if clicked := comp.MenuRow(c, rowEl, comp.MenuRowProps{Build: func() {
+						comp.Icon(c, comp.IconProps{Name: item.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						comp.Text(c, comp.TextProps{Text: item.Label, Style: t.Text.Body, Color: t.Color.Fg.Default}).Grow(1)
+					}}); clicked && item.OnClick != nil {
+						*open = false
+						item.OnClick()
+					}
+				}
+			})
+		})
 	})
 	return row
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // SettingsBlock is a card of custom content: a preview, an account block or a

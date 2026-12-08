@@ -143,6 +143,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Log: r.deps.Log, Snapshots: r.deps.Snapshots, Drafts: r.deps.Drafts, Runner: runner,
 		Rewinder: r.deps.Rewinder,
 		Model:    r.cfg.Model.ID, Toolset: set.Digest(),
+		ToolMap:      toolMapFor(registry, r),
 		PromptSubmit: r.promptSubmit(),
 		Logf:         r.deps.Logf,
 	}, id)
@@ -238,6 +239,19 @@ func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 // actorHolder lets the event callback reach the actor that is created after
 // the executor.
 type actorHolder struct{ actor *session.Actor }
+
+// toolMapFor resolves the current set for turn.started: its digest and the
+// model-name to canonical-ID mapping recorded when the digest changes.
+func toolMapFor(registry *tool.Registry, r *Runtime) func() (string, map[string]string) {
+	return func() (string, map[string]string) {
+		set := r.filterTools(tool.Resolve(registry, r.cfg.AllowTools, r.cfg.DenyTools))
+		out := make(map[string]string, len(set.Entries))
+		for _, entry := range set.Entries {
+			out[entry.Model] = string(entry.Canonical)
+		}
+		return set.Digest(), out
+	}
+}
 
 func mustJSON(v any) json.RawMessage {
 	raw, _ := json.Marshal(v)

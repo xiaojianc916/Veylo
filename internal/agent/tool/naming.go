@@ -106,4 +106,3 @@ func matchGlob(pattern, value string) bool {
 	}
 	return prev[len(value)]
 }
-

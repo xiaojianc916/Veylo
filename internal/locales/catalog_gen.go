@@ -5829,3 +5829,13 @@ func DsNoMatches() string { return In(i18n.Locale()).DsNoMatches() }
 func (msgs Messages) DsNoMatches() string {
 	return Catalog.Format(msgs.locale, "dsNoMatches", nil)
 }
+
+// DsMore says "More actions"
+// in the language the app shows.
+func DsMore() string { return In(i18n.Locale()).DsMore() }
+
+// DsMore says "More actions"
+// in the language of msgs.
+func (msgs Messages) DsMore() string {
+	return Catalog.Format(msgs.locale, "dsMore", nil)
+}

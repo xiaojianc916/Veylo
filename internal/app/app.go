@@ -196,9 +196,9 @@ type App struct {
 	showArchived    bool
 	pendingAction   *rowAction
 
-	sidebarOpen      bool
-	searchOpen       bool
-	expandedGroups   map[string]bool
+	sidebarOpen    bool
+	searchOpen     bool
+	expandedGroups map[string]bool
 	// modelPane is the page the model popover shows: "band" (the effort rail)
 	// or "list" (the model choices).
 	modelPane string
@@ -220,7 +220,7 @@ type App struct {
 	deleteOpen bool
 	deleteID   string
 
-	palette  command.State
+	palette command.State
 
 	closing context.CancelFunc
 }

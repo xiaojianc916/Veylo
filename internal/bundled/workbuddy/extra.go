@@ -315,4 +315,3 @@ func (t *extraTap) end() {
 		t.store.keep(t.scope, t.extra, t.ids, t.text, t.reasoning)
 	}
 }
-

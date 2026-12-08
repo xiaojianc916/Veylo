@@ -202,10 +202,11 @@ type DiffViewProps struct {
 func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 	t := theme.T(c)
 	lines := ParseUnifiedDiff(p.Diff)
+	segments := diffSegments(lines)
 	view := ui.Column(c).Radius(t.Radius.Control).Background(t.Syntax.Background).
 		Border(t.Border.Default, t.Color.Border.Subtle).Clip()
 	view.Children(func() {
-		for _, line := range lines {
+		for i, line := range lines {
 			bg := ui.Color{}
 			fg := t.Color.Fg.Muted
 			switch line.Kind {
@@ -218,29 +219,176 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 			}
 			row := ui.Row(c).Padding(0, t.Space.Px8).Gap(t.Space.Px12).
 				AlignItems(ui.Start).Background(bg)
-			_ = row
-			if p.ShowLineNumbers {
-				oldText, newText := "", ""
-				if line.OldLine > 0 {
-					oldText = itoa(line.OldLine)
+			row.Children(func() {
+				if p.ShowLineNumbers {
+					oldText, newText := "", ""
+					if line.OldLine > 0 {
+						oldText = itoa(line.OldLine)
+					}
+					if line.NewLine > 0 {
+						newText = itoa(line.NewLine)
+					}
+					comp.Text(c, comp.TextProps{Text: oldText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
+					comp.Text(c, comp.TextProps{Text: newText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
 				}
-				if line.NewLine > 0 {
-					newText = itoa(line.NewLine)
+				marker := " "
+				switch line.Kind {
+				case DiffAdd:
+					marker = "+"
+				case DiffDel:
+					marker = "-"
 				}
-				comp.Text(c, comp.TextProps{Text: oldText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
-				comp.Text(c, comp.TextProps{Text: newText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
-			}
-			marker := " "
-			switch line.Kind {
-			case DiffAdd:
-				marker = "+"
-			case DiffDel:
-				marker = "-"
-			}
-			comp.Text(c, comp.TextProps{Text: marker + replaceTabs(line.Text), Style: t.Text.Code, Color: fg, Selectable: true})
+				if segs := segments[i]; len(segs) > 0 {
+					ui.Row(c).Gap(t.Space.Px0).Children(func() {
+						for idx, seg := range segs {
+							text := seg.text
+							if idx == 0 {
+								text = marker + text
+							}
+							e := comp.Text(c, comp.TextProps{
+								Text: replaceTabs(text), Style: t.Text.Code, Color: fg, Selectable: true,
+							})
+							if seg.changed {
+								word := t.Diff.AddWord
+								if line.Kind == DiffDel {
+									word = t.Diff.DelWord
+								}
+								e.Background(word)
+							}
+						}
+					})
+					return
+				}
+				comp.Text(c, comp.TextProps{Text: marker + replaceTabs(line.Text), Style: t.Text.Code, Color: fg, Selectable: true})
+			})
 		}
 	})
 	return view
+}
+
+// diffSegment is a run of one line's text, marked when it changed within the
+// paired old/new lines.
+type diffSegment struct {
+	text    string
+	changed bool
+}
+
+// diffSegments pairs the deletion and addition lines of each hunk and marks the
+// words that differ. Unpaired lines are shown whole.
+func diffSegments(lines []DiffLine) map[int][]diffSegment {
+	out := map[int][]diffSegment{}
+	for i := 0; i < len(lines); {
+		if lines[i].Kind != DiffDel {
+			i++
+			continue
+		}
+		delStart := i
+		for i < len(lines) && lines[i].Kind == DiffDel {
+			i++
+		}
+		addStart := i
+		for i < len(lines) && lines[i].Kind == DiffAdd {
+			i++
+		}
+		pairs := minInt(i-addStart, addStart-delStart)
+		for p := 0; p < pairs; p++ {
+			oldSegs, newSegs := wordDiff(lines[delStart+p].Text, lines[addStart+p].Text)
+			out[delStart+p] = oldSegs
+			out[addStart+p] = newSegs
+		}
+	}
+	return out
+}
+
+// wordDiff is a word-level LCS; only inside a hunk, and only for paired lines.
+func wordDiff(oldLine, newLine string) (oldSegs, newSegs []diffSegment) {
+	oldWords := splitWords(oldLine)
+	newWords := splitWords(newLine)
+	if len(oldWords) > 400 || len(newWords) > 400 {
+		return nil, nil
+	}
+	n, m := len(oldWords), len(newWords)
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			if oldWords[i] == newWords[j] {
+				dp[i][j] = dp[i+1][j+1] + 1
+			} else if dp[i+1][j] >= dp[i][j+1] {
+				dp[i][j] = dp[i+1][j]
+			} else {
+				dp[i][j] = dp[i][j+1]
+			}
+		}
+	}
+	i, j := 0, 0
+	for i < n && j < m {
+		if oldWords[i] == newWords[j] {
+			oldSegs = append(oldSegs, diffSegment{text: oldWords[i]})
+			newSegs = append(newSegs, diffSegment{text: newWords[j]})
+			i++
+			j++
+			continue
+		}
+		if dp[i+1][j] >= dp[i][j+1] {
+			oldSegs = append(oldSegs, diffSegment{text: oldWords[i], changed: true})
+			i++
+		} else {
+			newSegs = append(newSegs, diffSegment{text: newWords[j], changed: true})
+			j++
+		}
+	}
+	for ; i < n; i++ {
+		oldSegs = append(oldSegs, diffSegment{text: oldWords[i], changed: true})
+	}
+	for ; j < m; j++ {
+		newSegs = append(newSegs, diffSegment{text: newWords[j], changed: true})
+	}
+	return mergeSegments(oldSegs), mergeSegments(newSegs)
+}
+
+// splitWords keeps whitespace as tokens so reassembling the line is lossless.
+func splitWords(line string) []string {
+	var out []string
+	start := 0
+	space := false
+	for i := 0; i < len(line); i++ {
+		isSpace := line[i] == ' ' || line[i] == '	'
+		if i == 0 {
+			space = isSpace
+			continue
+		}
+		if isSpace != space {
+			out = append(out, line[start:i])
+			start = i
+			space = isSpace
+		}
+	}
+	if start < len(line) {
+		out = append(out, line[start:])
+	}
+	return out
+}
+
+func mergeSegments(segs []diffSegment) []diffSegment {
+	var out []diffSegment
+	for _, seg := range segs {
+		if len(out) > 0 && out[len(out)-1].changed == seg.changed {
+			out[len(out)-1].text += seg.text
+			continue
+		}
+		out = append(out, seg)
+	}
+	return out
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 type TerminalProps struct {

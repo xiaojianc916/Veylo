@@ -125,6 +125,15 @@ func (g *Gallery) sections(c *ui.Context) {
 		Options: []comp.Option[string]{{Value: "one", Label: "One"}, {Value: "two", Label: "Two"}},
 	})
 
+	pattern.Toolbar(c, pattern.ToolbarProps{
+		Max: 2,
+		Items: []pattern.ToolbarItem{
+			{Icon: icon.Copy, Label: "Copy"},
+			{Icon: icon.Refresh, Label: "Refresh"},
+			{Icon: icon.Trash, Label: "Delete"},
+		},
+	})
+
 	g.header(c, "Containers")
 	comp.Card(c, comp.CardProps{Build: func() {
 		comp.Text(c, comp.TextProps{Text: "Card content", Style: t.Text.Body})

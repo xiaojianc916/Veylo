@@ -411,14 +411,12 @@ Deviations from the plan, and why:
 1. Split `App` into the plan's composition root (`wire.go`, `lifecycle.go`) and
    declare the `Module` interface; move per-feature view state next to its
    feature.
-2. Chat-completions reasoning as `Opaque`, the full tool-set mapping event, and
-   the command-registry migration.
+2. Chat-completions reasoning as `Opaque`; remaining component/state work.
 3. Event inspector, diagnostics export, queryable audit page; then blob owner
    refs and scheduled GC.
 4. Plugin panel `onChange` with debounce, MCP first-connect consent and remote
    OAuth, and WorkBuddy moving onto slot contributions.
-5. Remaining component state matrices, toolbar overflow and word-level diff.
-   The V1–V9 conclusions are recorded
+5. Remaining component state matrices and gallery breadth. The V1–V9 conclusions are recorded
    in `docs/adr/0019-validation.md`, and `agent/session` now has open/append
    benchmarks for V6.
 
@@ -539,8 +537,9 @@ Still missing or partial (verified, not claims):
 
 - Chat-completions reasoning is still captured as text only; only the Responses
   adapter persists reasoning items as `Opaque`.
-- The full tool-set mapping event is still only a digest; canonical IDs are
-  persisted on each tool call in the assistant message.
+- `turn.started` records the full model-name → canonical-ID mapping when the
+  tool-set digest changes (not every turn); each assistant tool call also
+  carries its canonical ID.
 - App god object: the module contract, wire order and lifecycle now live in
   `workbench.Module`, `wire.go` and `lifecycle.go`, but `App` still owns the
   feature view state (chat/workspace/automation models) that plan 3.6 puts in
@@ -560,9 +559,9 @@ Still missing or partial (verified, not claims):
   actions, rather than accelerators registered on the commands.
 - The dev event inspector shows the session event stream but not each model
   request; the audit page lists decisions and interactions but has no filters.
-- Some components still lack the full state matrix, the gallery does not show
-  every pattern, `Toolbar` has no overflow menu, and word-level diff tokens are
-  unused.
+- Some components still lack the full state matrix and the gallery does not
+  show every pattern. `Toolbar` now has an overflow menu and `DiffView` marks
+  changed words with the word-level diff tokens.
 - V1–V9 are recorded in ADR 0019 (V2/V9 pass; V1/V5/V6 partial; V3/V4/V7/V8
   unmeasured). Projection reducer table tests, a shell-command corpus
   (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;

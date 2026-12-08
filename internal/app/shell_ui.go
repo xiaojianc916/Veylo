@@ -96,4 +96,3 @@ func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick fun
 	}
 	return b
 }
-

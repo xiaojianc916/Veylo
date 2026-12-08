@@ -60,6 +60,10 @@ type ActorDeps struct {
 	// Both are recorded in turn.started.
 	Model   string
 	Toolset string
+	// ToolMap resolves the current tool set's digest and mapping. The actor
+	// records the mapping when the digest changed, so a new or removed tool is
+	// visible in history without writing it every turn.
+	ToolMap func() (digest string, tools map[string]string)
 }
 
 // RestorePlan is what a rollback can do for a turn, without changing anything.
@@ -125,6 +129,8 @@ type Actor struct {
 	// idleTimer closes an unused session so its projection is not kept in
 	// memory forever. Subscribers and running turns cancel it.
 	idleTimer *time.Timer
+	// lastToolset is the digest recorded by the previous turn.
+	lastToolset string
 
 	wg sync.WaitGroup
 }
@@ -170,7 +176,7 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 		deps.Clock = clock.Real{}
 	}
 	a := &Actor{
-		id: id, deps: deps, proj: newProjState(),
+		id: id, deps: deps, proj: newProjState(), lastToolset: deps.Toolset,
 		subs:    map[*Subscription]struct{}{},
 		pending: map[core.InteractionID]chan core.Response{},
 	}
@@ -374,6 +380,19 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	if in.Mode != "" {
 		mode = in.Mode
 	}
+	digest := a.deps.Toolset
+	var tools map[string]string
+	if a.deps.ToolMap != nil {
+		if current, mapping := a.deps.ToolMap(); current != "" {
+			digest = current
+			a.mu.Lock()
+			if current != a.lastToolset {
+				tools = mapping
+				a.lastToolset = current
+			}
+			a.mu.Unlock()
+		}
+	}
 	turn := core.NewTurnID()
 	if a.deps.PromptSubmit != nil {
 		added, deny := a.deps.PromptSubmit(ctx, a.id, turn, in.Text)
@@ -392,7 +411,7 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	if err := a.Append(ctx,
 		core.SessionEvent{Type: core.TypeMessageUser, Turn: turn, Payload: must(core.MessageData{Message: msg})},
 		core.SessionEvent{Type: core.TypeTurnStarted, Turn: turn, Payload: must(core.TurnStartedData{
-			Model: model, Mode: mode, Toolset: a.deps.Toolset,
+			Model: model, Mode: mode, Toolset: digest, Tools: tools,
 		})},
 	); err != nil {
 		return err

@@ -96,6 +96,9 @@ type TurnStartedData struct {
 	Toolset string `json:"toolset"`
 	Model   string `json:"model,omitempty"`
 	Mode    string `json:"mode,omitempty"`
+	// Tools is the model-name to canonical-ID mapping, recorded only when the
+	// digest changes. History then replays without today's registry.
+	Tools map[string]string `json:"tools,omitempty"`
 }
 
 type TurnEndedData struct {
