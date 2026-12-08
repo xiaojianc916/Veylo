@@ -110,10 +110,10 @@ func TestProjectionReducer(t *testing.T) {
 		{
 			name: "turn ended records status",
 			seq: []core.SessionEvent{
-				ev(1, core.TypeTurnEnded, must(core.TurnEndedData{Status: "failed", Reason: "boom"})),
+				ev(1, core.TypeTurnEnded, must(core.TurnEndedData{Status: "failed", Reason: "boom", Code: "auth"})),
 			},
 			want: func(t *testing.T, p Projection) {
-				if p.TurnStatus != "failed" || p.TurnReason != "boom" || p.Running {
+				if p.TurnStatus != "failed" || p.TurnReason != "boom" || p.TurnCode != "auth" || p.Running {
 					t.Fatalf("turn = %+v", p)
 				}
 			},

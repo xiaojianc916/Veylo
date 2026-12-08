@@ -1,9 +1,12 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
+	"veylo/internal/locales"
 )
 
 // TestAuditCategoryMatches checks the audit page's chips partition the fact
@@ -34,5 +37,21 @@ func TestAuditCategoryMatches(t *testing.T) {
 		if got := auditMatch(tc.event, tc.category); got != tc.want {
 			t.Fatalf("%s in %s = %v, want %v", tc.event.Type, tc.category, got, tc.want)
 		}
+	}
+}
+
+// TestTurnFailureLabelsTheErrorCode checks plan 3.11: the banner explains a
+// failed turn from its code, with the provider detail after it.
+func TestTurnFailureLabelsTheErrorCode(t *testing.T) {
+	failed := session.Projection{TurnStatus: "failed", TurnCode: "auth", TurnReason: "401 unauthorized"}
+	got := turnFailure(failed)
+	if !strings.Contains(got, locales.WbErrAuth()) || !strings.Contains(got, "401 unauthorized") {
+		t.Fatalf("banner = %q", got)
+	}
+	if got := turnFailure(session.Projection{TurnStatus: "failed", TurnReason: "boom"}); got != "boom" {
+		t.Fatalf("codeless banner = %q", got)
+	}
+	if got := turnFailure(session.Projection{TurnStatus: "cancelled"}); got != "" {
+		t.Fatalf("cancelled banner = %q", got)
 	}
 }

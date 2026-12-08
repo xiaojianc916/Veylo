@@ -5840,6 +5840,76 @@ func (msgs Messages) WbAuditChanges() string {
 	return Catalog.Format(msgs.locale, "wbAuditChanges", nil)
 }
 
+// WbErrAuth says "Authentication failed; check the model profile's API key."
+// in the language the app shows.
+func WbErrAuth() string { return In(i18n.Locale()).WbErrAuth() }
+
+// WbErrAuth says "Authentication failed; check the model profile's API key."
+// in the language of msgs.
+func (msgs Messages) WbErrAuth() string {
+	return Catalog.Format(msgs.locale, "wbErrAuth", nil)
+}
+
+// WbErrInvalid says "The provider rejected the request."
+// in the language the app shows.
+func WbErrInvalid() string { return In(i18n.Locale()).WbErrInvalid() }
+
+// WbErrInvalid says "The provider rejected the request."
+// in the language of msgs.
+func (msgs Messages) WbErrInvalid() string {
+	return Catalog.Format(msgs.locale, "wbErrInvalid", nil)
+}
+
+// WbErrRateLimited says "Rate limited; try again shortly."
+// in the language the app shows.
+func WbErrRateLimited() string { return In(i18n.Locale()).WbErrRateLimited() }
+
+// WbErrRateLimited says "Rate limited; try again shortly."
+// in the language of msgs.
+func (msgs Messages) WbErrRateLimited() string {
+	return Catalog.Format(msgs.locale, "wbErrRateLimited", nil)
+}
+
+// WbErrServer says "The provider had a server error."
+// in the language the app shows.
+func WbErrServer() string { return In(i18n.Locale()).WbErrServer() }
+
+// WbErrServer says "The provider had a server error."
+// in the language of msgs.
+func (msgs Messages) WbErrServer() string {
+	return Catalog.Format(msgs.locale, "wbErrServer", nil)
+}
+
+// WbErrNetwork says "Network error while contacting the provider."
+// in the language the app shows.
+func WbErrNetwork() string { return In(i18n.Locale()).WbErrNetwork() }
+
+// WbErrNetwork says "Network error while contacting the provider."
+// in the language of msgs.
+func (msgs Messages) WbErrNetwork() string {
+	return Catalog.Format(msgs.locale, "wbErrNetwork", nil)
+}
+
+// WbErrAPI says "The provider returned an error."
+// in the language the app shows.
+func WbErrAPI() string { return In(i18n.Locale()).WbErrAPI() }
+
+// WbErrAPI says "The provider returned an error."
+// in the language of msgs.
+func (msgs Messages) WbErrAPI() string {
+	return Catalog.Format(msgs.locale, "wbErrAPI", nil)
+}
+
+// WbErrGeneric says "The turn failed."
+// in the language the app shows.
+func WbErrGeneric() string { return In(i18n.Locale()).WbErrGeneric() }
+
+// WbErrGeneric says "The turn failed."
+// in the language of msgs.
+func (msgs Messages) WbErrGeneric() string {
+	return Catalog.Format(msgs.locale, "wbErrGeneric", nil)
+}
+
 // WbEventsTitle says "Session events"
 // in the language the app shows.
 func WbEventsTitle() string { return In(i18n.Locale()).WbEventsTitle() }

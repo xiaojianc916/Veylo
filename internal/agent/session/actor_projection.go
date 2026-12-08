@@ -28,6 +28,7 @@ type Projection struct {
 	// turn ended with nobody watching.
 	TurnStatus    string
 	TurnReason    string
+	TurnCode      string
 	CompactedUpto uint64
 	Summary       string
 	// Todos is the task list the model last wrote with the todo tool.
@@ -51,6 +52,7 @@ type projState struct {
 	running  bool
 	turn     string
 	reason   string
+	code     string
 	boundary uint64
 	summary  string
 	todos    []core.TodoItem
@@ -83,13 +85,13 @@ func (p *projState) reduce(e core.SessionEvent) {
 		p.running = true
 		// A new turn supersedes the previous outcome; keeping the old reason
 		// would make a stale banner sit above a running answer.
-		p.turn, p.reason = "", ""
+		p.turn, p.reason, p.code = "", "", ""
 	case core.TypeTurnEnded:
 		p.running = false
 		var data core.TurnEndedData
 		if json.Unmarshal(e.Payload, &data) == nil {
 			p.usage = p.usage.Add(data.Usage)
-			p.turn, p.reason = data.Status, data.Reason
+			p.turn, p.reason, p.code = data.Status, data.Reason, data.Code
 		}
 	case core.TypeMessageUser, core.TypeMessageAssistant, core.TypeMessageReminder:
 		var data core.MessageData
@@ -209,7 +211,7 @@ func (p *projState) snapshot() Projection {
 	return Projection{
 		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
 		Model: p.model, Mode: p.mode, Running: p.running,
-		TurnStatus: p.turn, TurnReason: p.reason,
+		TurnStatus: p.turn, TurnReason: p.reason, TurnCode: p.code,
 		CompactedUpto: p.boundary, Summary: p.summary,
 		Todos:      append([]core.TodoItem(nil), p.todos...),
 		ToolStatus: statuses,

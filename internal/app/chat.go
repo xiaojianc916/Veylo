@@ -967,10 +967,41 @@ func turnFailure(p session.Projection) string {
 	}
 	switch p.TurnStatus {
 	case "failed", "interrupted":
-		return strings.TrimSpace(p.TurnReason)
+		reason := strings.TrimSpace(p.TurnReason)
+		label := turnErrorLabel(p.TurnCode)
+		switch {
+		case label == "":
+			return reason
+		case reason == "":
+			return label
+		default:
+			return label + "\n" + reason
+		}
 	default:
 		return ""
 	}
+}
+
+// turnErrorLabel maps the stable turn.ended.code to a localized explanation, so
+// a banner does not depend on the provider's English prose (plan 3.11).
+func turnErrorLabel(code string) string {
+	switch code {
+	case "auth":
+		return locales.WbErrAuth()
+	case "invalid_request":
+		return locales.WbErrInvalid()
+	case "rate_limited":
+		return locales.WbErrRateLimited()
+	case "server_error":
+		return locales.WbErrServer()
+	case "network":
+		return locales.WbErrNetwork()
+	case "api_error":
+		return locales.WbErrAPI()
+	case "error":
+		return locales.WbErrGeneric()
+	}
+	return ""
 }
 
 // uiPost runs fn on the UI thread, coalesced to one rebuild per frame.

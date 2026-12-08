@@ -457,7 +457,8 @@ Done in this pass:
   ends (`SetModel` remains the actor-level primitive). A failed
   turn records a stable `turn.ended.code` (auth, invalid_request, rate_limited,
   server_error, network, api_error, error), derived from the provider's HTTP
-  status, and the step limit defaults to the plan's 100.
+  status; the banner shows a localized explanation for the code with the
+  provider's detail after it, and the step limit defaults to the plan's 100.
 - **Compaction thresholds** are settings (`agent.compact_micro`, default 0.70,
   and `agent.compact_summary`, default 0.85). The engine passes them through
   `prompt.DecideAt`; a value outside (0,1] is ignored, and the summary
