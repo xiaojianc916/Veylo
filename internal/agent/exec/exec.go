@@ -341,18 +341,25 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 // ruleFromPlan turns an "always allow" into a rule matching the first target.
 func ruleFromPlan(call tool.Call, plan tool.Plan) policy.Rule {
 	pattern := call.Name
+	dialect := ""
 	if len(plan.Targets) > 0 {
 		t := plan.Targets[0]
 		switch t.Kind {
 		case tool.TargetCommand:
 			pattern = call.Name + "(" + strings.Join(t.Argv, " ") + ")"
+			// A shell rule belongs to the dialect its command was parsed
+			// with; POSIX argv text must not bless a PowerShell command.
+			dialect = plan.Dialect
 		case tool.TargetPath:
 			pattern = call.Name + "(" + t.Value + ")"
 		default:
 			pattern = call.Name + "(" + t.Value + ")"
 		}
 	}
-	return policy.Rule{ID: "remember." + string(call.ID), Text: pattern, Action: policy.ActionAllow, Scope: policy.ScopeSession}
+	return policy.Rule{
+		ID: "remember." + string(call.ID), Text: pattern, Action: policy.ActionAllow,
+		Scope: policy.ScopeSession, Dialect: dialect,
+	}
 }
 
 // execute runs the allowed calls in conflict-free waves.

@@ -427,7 +427,8 @@ Done in this pass:
   app composes it with the user's and workspace's `agent.rules` setting
   (`features/preferences/security.go`, restricted and tighten-only), so
   "Always allow" now survives the turn and the approval card offers it, plus
-  "Deny and stop".
+  "Deny and stop". A remembered shell rule keeps the command's dialect, so
+  POSIX argv text cannot authorize a PowerShell command (plan 7.1).
 - **Command hooks and hook events.** `agent/hook/command.go` implements
   executable hooks (JSON on stdin/stdout, per-hook timeout capped at 60s) over an
   injected runner; the app supplies a `base/proc` runner and loads user and
