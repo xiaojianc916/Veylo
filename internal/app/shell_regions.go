@@ -7,6 +7,7 @@ package app
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -24,6 +25,18 @@ import (
 // window frame.
 func (a *App) initShell() {
 	a.slots = slot.New()
+	if mygo.IsDev() {
+		// Plan 4.8: a render contribution is a pure view. Report the first
+		// frame of each contribution that spends over 2ms on the UI thread.
+		reported := map[string]bool{}
+		a.slots.ReportRender(func(id string, d time.Duration) {
+			if reported[id] {
+				return
+			}
+			reported[id] = true
+			a.logger.Warn("slot render over budget", "slot", id, "duration", d)
+		})
+	}
 	a.shellState = &shell.State{SidebarOpen: true, ExpandedGroups: map[string]bool{}}
 	for _, decl := range []struct {
 		id   contract.SlotID

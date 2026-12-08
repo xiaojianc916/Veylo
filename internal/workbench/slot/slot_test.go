@@ -2,6 +2,9 @@ package slot_test
 
 import (
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/contract"
 	"veylo/internal/workbench/slot"
@@ -172,4 +175,25 @@ func mustCompile(t *testing.T, src string) func(slot.Context) bool {
 		t.Fatalf("compile(%q): %v", src, err)
 	}
 	return fn
+}
+
+// TestSlowRenderContributionIsReported checks plan 4.8 rule 5: a render
+// contribution that spends over 2ms is reported through the dev reporter.
+func TestSlowRenderContributionIsReported(t *testing.T) {
+	reg := slot.New()
+	reported := ""
+	reg.ReportRender(func(id string, _ time.Duration) { reported = id })
+	contrib := slot.Contribution{
+		ID: "test.slow", Render: func(*ui.Context, slot.Context) ui.Element {
+			time.Sleep(3 * time.Millisecond)
+			return ui.Element{}
+		},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		reg.RenderOne(c, contrib, slot.Context{})
+	}, 100, 100)
+	tt.Frame()
+	if reported != "test.slow" {
+		t.Fatalf("reported = %q", reported)
+	}
 }

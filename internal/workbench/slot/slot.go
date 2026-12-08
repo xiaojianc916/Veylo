@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -122,6 +123,8 @@ type Registry struct {
 	seen   map[string]contract.SlotID
 	frozen bool
 	diags  []Diagnostic
+	// report receives render timings over the dev threshold; nil disables it.
+	report func(id string, d time.Duration)
 }
 
 func New() *Registry {
@@ -263,9 +266,38 @@ func (r *Registry) Render(c *ui.Context, id contract.SlotID, ctx Context) []ui.E
 		if contrib.Render == nil {
 			continue
 		}
-		out = append(out, contrib.Render(c, ctx))
+		out = append(out, r.RenderOne(c, contrib, ctx))
 	}
 	return out
+}
+
+// ReportRender installs the dev-only reporter for a render contribution that
+// takes too long. Plan 4.8 requires render contributions to be pure views; a
+// slow one is almost always IO or plugin work on the UI thread.
+func (r *Registry) ReportRender(report func(id string, d time.Duration)) {
+	r.mu.Lock()
+	r.report = report
+	r.mu.Unlock()
+}
+
+// RenderOne runs one contribution's Render, reporting it once it exceeds the
+// dev threshold. It returns a zero element for a data contribution.
+func (r *Registry) RenderOne(c *ui.Context, contrib Contribution, ctx Context) ui.Element {
+	if contrib.Render == nil {
+		return ui.Element{}
+	}
+	r.mu.RLock()
+	report := r.report
+	r.mu.RUnlock()
+	if report == nil {
+		return contrib.Render(c, ctx)
+	}
+	start := time.Now()
+	el := contrib.Render(c, ctx)
+	if d := time.Since(start); d > 2*time.Millisecond {
+		report(contrib.ID, d)
+	}
+	return el
 }
 
 // Take applies a cardinality to an ordered contribution list, returning the

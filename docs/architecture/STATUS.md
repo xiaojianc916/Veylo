@@ -497,6 +497,8 @@ Done in this pass:
   every `When` context key its owners know: thread (active/running/empty),
   workspace (open/git/trust), composer (focused/empty), dock open and the dev
   build flag; the composer's focus state comes from the editor, not a guess.
+  In a dev build a render contribution that spends over 2ms on the UI thread is
+  reported once, since a render must be a pure view (plan 4.8 rule 5).
 - **Plugin host.** Contribution permissions (`agent:tools`, `agent:hooks`,
   `ui:panel`, `ui:commands`) are enforced at manifest validation and at
   registration; public agent events are forwarded to every active plugin with a

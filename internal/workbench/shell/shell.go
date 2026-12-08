@@ -205,7 +205,7 @@ func (s *Shell) sidebar(c *ui.Context) {
 		row.Children(func() {
 			for _, contrib := range shown {
 				if contrib.Render != nil {
-					contrib.Render(c, s.currentContext())
+					s.Slots.RenderOne(c, contrib, s.currentContext())
 				}
 			}
 			if len(overflow) > 0 {
@@ -219,7 +219,7 @@ func (s *Shell) sidebar(c *ui.Context) {
 						panel.Children(func() {
 							for _, contrib := range overflow {
 								if contrib.Render != nil {
-									contrib.Render(c, s.currentContext())
+									s.Slots.RenderOne(c, contrib, s.currentContext())
 								}
 							}
 						})
@@ -284,20 +284,20 @@ func (s *Shell) page(c *ui.Context) {
 	list := s.Slots.Contributions(contract.SlotRoutePage, ctx)
 	for _, contrib := range list {
 		if contrib.Key == path && contrib.Render != nil {
-			contrib.Render(c, ctx)
+			s.Slots.RenderOne(c, contrib, ctx)
 			return
 		}
 	}
 	for _, contrib := range list {
 		if strings.HasSuffix(contrib.Key, "/*") &&
 			strings.HasPrefix(path, strings.TrimSuffix(contrib.Key, "*")) && contrib.Render != nil {
-			contrib.Render(c, ctx)
+			s.Slots.RenderOne(c, contrib, ctx)
 			return
 		}
 	}
 	for _, contrib := range list {
 		if contrib.Key == "*" && contrib.Render != nil {
-			contrib.Render(c, ctx)
+			s.Slots.RenderOne(c, contrib, ctx)
 			return
 		}
 	}
@@ -330,7 +330,7 @@ func (s *Shell) dock(c *ui.Context) {
 			return
 		}
 		ui.Box(c).Grow(1).Clip().Children(func() {
-			active.Render(c, s.currentContext())
+			s.Slots.RenderOne(c, active, s.currentContext())
 		})
 	})
 }
@@ -557,7 +557,7 @@ func (s *Shell) statusbar(c *ui.Context) {
 		leading, overflowLeading := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: StatusBarOverflow}, split(contract.GroupLeading))
 		for _, contrib := range leading {
 			if contrib.Render != nil {
-				contrib.Render(c, s.currentContext())
+				s.Slots.RenderOne(c, contrib, s.currentContext())
 			}
 		}
 		if len(overflowLeading) > 0 {
@@ -567,7 +567,7 @@ func (s *Shell) statusbar(c *ui.Context) {
 		trailing, overflowTrailing := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: StatusBarOverflow}, split(contract.GroupTrailing))
 		for _, contrib := range trailing {
 			if contrib.Render != nil {
-				contrib.Render(c, s.currentContext())
+				s.Slots.RenderOne(c, contrib, s.currentContext())
 			}
 		}
 		if len(overflowTrailing) > 0 {

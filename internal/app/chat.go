@@ -265,7 +265,7 @@ func (a *App) renderSlot(c *ui.Context, id contract.SlotID, extra map[string]str
 	out := make([]ui.Element, 0, len(list))
 	for _, contrib := range list {
 		if contrib.Render != nil {
-			out = append(out, contrib.Render(c, ctx))
+			out = append(out, a.slots.RenderOne(c, contrib, ctx))
 		}
 	}
 	return out
