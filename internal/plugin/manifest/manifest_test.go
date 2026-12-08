@@ -66,7 +66,7 @@ func TestLoadValidManifest(t *testing.T) {
 		"locales/zh-Hans.json":    `{"pluginName":"GitHub","cmdOpen":"打开","panelPrs":"拉取请求"}`,
 		"locales/en.json":         `{"pluginName":"GitHub","cmdOpen":"Open","panelPrs":"Pull requests"}`,
 	})
-	p, err := Load(dir, Options{SupportedAPI: api.Version, AppVersion: "2.1.0", PublicSlots: api.PublicSlots})
+	p, err := Load(dir, Options{SupportedAPI: api.Version, AppVersion: "2.1.0", PublicSlots: api.PublicSlots, Locale: "zh-Hans"})
 	if err != nil {
 		t.Fatal(err)
 	}

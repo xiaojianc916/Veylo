@@ -89,6 +89,11 @@ func Run(ctx context.Context, opts RunOptions) int {
 	mygo.App.OnLocaleChanged(func(string) {
 		setMenu(a)
 		a.SetWindowTitle(locales.WbAppName())
+		// Plugin-visible strings are resolved at load time, so re-read the
+		// manifests for the new language.
+		if a.plugins != nil {
+			a.plugins.ReloadAll()
+		}
 	})
 
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {

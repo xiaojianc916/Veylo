@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"veylo/internal/base/db"
+	"veylo/internal/base/secret"
 	"veylo/internal/kit/errs"
 	"veylo/internal/workbench"
 )
@@ -104,6 +105,15 @@ type Deps struct {
 	// addition to the user and workspace roots.
 	ExtraSkillRoots []string
 	ExtraAgentRoots []string
+	// Secrets stores an MCP server's OAuth client secret; nil disables OAuth
+	// configuration (a server may still use an unauthenticated endpoint).
+	Secrets SecretStore
+}
+
+// SecretStore is the credential port an MCP server's OAuth client uses.
+type SecretStore interface {
+	Get(ref secret.Ref) ([]byte, error)
+	Set(ref secret.Ref, value []byte) error
 }
 
 type Module struct {

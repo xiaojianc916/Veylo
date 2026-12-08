@@ -149,6 +149,8 @@ type Deps struct {
 	// Workspace returns the active workspace root for tool calls and host
 	// functions.
 	Workspace func() string
+	// Locale names the app's language for plugin-visible strings.
+	Locale func() string
 	// OnChanged runs after any contribution set changes, so the shell can
 	// refresh tools, commands and panels.
 	OnChanged func()
@@ -313,6 +315,7 @@ func (h *Host) loadDir(dir string) {
 		AppVersion:   h.opts.AppVersion,
 		PublicSlots:  sdk.PublicSlots,
 		ValidateWhen: h.opts.ValidateWhen,
+		Locale:       h.locale(),
 	})
 	if err != nil {
 		h.mu.Lock()
@@ -522,6 +525,7 @@ func (h *Host) Reload(id string) error {
 	man, err := manifest.Load(e.man.Dir, manifest.Options{
 		SupportedAPI: sdk.Version, AppVersion: h.opts.AppVersion,
 		PublicSlots: sdk.PublicSlots, ValidateWhen: h.opts.ValidateWhen,
+		Locale: h.locale(),
 	})
 	if err != nil {
 		h.mu.Lock()
@@ -547,6 +551,14 @@ func (h *Host) Reload(id string) error {
 	h.unregisterTools(id)
 	h.refreshContributions()
 	return nil
+}
+
+// locale returns the app language, or "" when the host was built headless.
+func (h *Host) locale() string {
+	if h.deps.Locale == nil {
+		return ""
+	}
+	return h.deps.Locale()
 }
 
 // unregisterTools removes the tool adapters a plugin registered, so a reload

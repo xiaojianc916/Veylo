@@ -33,7 +33,20 @@ type Config struct {
 	// Trusted adopts the server's annotations; an untrusted server's
 	// read-only hints are ignored.
 	Trusted bool
-	Source  string
+	// OAuth, when set, obtains a bearer token for a remote server. The
+	// transport refreshes it and retries once on 401.
+	OAuth  *OAuthConfig
+	Source string
+}
+
+// OAuthConfig is one remote server's OAuth client. The token endpoint must be
+// the server's own authorization server; discovery is left to the caller.
+type OAuthConfig struct {
+	TokenURL     string
+	ClientID     string
+	ClientSecret string
+	Scopes       []string
+	RefreshToken string
 }
 
 type Status struct {
@@ -238,7 +251,7 @@ func (m *Manager) connect(ctx context.Context, s *server) error {
 		err error
 	)
 	if cfg.URL != "" {
-		c = newClient(cfg.Name, newHTTP(cfg.URL))
+		c = newClient(cfg.Name, newHTTP(cfg.URL, cfg.OAuth))
 	} else if cfg.Command != "" {
 		var t *stdioTransport
 		t, err = newStdio(m.ctx, cfg.Name, cfg.Command, cfg.Args, cfg.Env, cfg.Dir, m.opts.Logger)

@@ -580,5 +580,11 @@
   "dsNoMatches": "没有匹配项",
   "dsMore": "更多操作",
   "prefZoomTitle": "界面缩放",
-  "prefZoomDesc": "整体缩放界面，0.8 到 1.5；文字缩放是另一项设置。"
+  "prefZoomDesc": "整体缩放界面，0.8 到 1.5；文字缩放是另一项设置。",
+  "integFieldOAuthURL": "OAuth 令牌地址",
+  "integFieldOAuthURLHelp": "需要 OAuth 的远程服务器填写；不需要就留空。",
+  "integFieldOAuthClient": "OAuth 客户端 ID",
+  "integFieldOAuthSecret": "OAuth 客户端密钥",
+  "integFieldOAuthScopes": "OAuth 作用域",
+  "integOAuthScopesHelp": "用空格分隔作用域。"
 }

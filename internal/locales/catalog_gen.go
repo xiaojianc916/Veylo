@@ -5859,3 +5859,63 @@ func PrefZoomDesc() string { return In(i18n.Locale()).PrefZoomDesc() }
 func (msgs Messages) PrefZoomDesc() string {
 	return Catalog.Format(msgs.locale, "prefZoomDesc", nil)
 }
+
+// IntegFieldOAuthURL says "OAuth token URL"
+// in the language the app shows.
+func IntegFieldOAuthURL() string { return In(i18n.Locale()).IntegFieldOAuthURL() }
+
+// IntegFieldOAuthURL says "OAuth token URL"
+// in the language of msgs.
+func (msgs Messages) IntegFieldOAuthURL() string {
+	return Catalog.Format(msgs.locale, "integFieldOAuthURL", nil)
+}
+
+// IntegFieldOAuthURLHelp says "For a remote server that requires OAuth; leave empty for none."
+// in the language the app shows.
+func IntegFieldOAuthURLHelp() string { return In(i18n.Locale()).IntegFieldOAuthURLHelp() }
+
+// IntegFieldOAuthURLHelp says "For a remote server that requires OAuth; leave empty for none."
+// in the language of msgs.
+func (msgs Messages) IntegFieldOAuthURLHelp() string {
+	return Catalog.Format(msgs.locale, "integFieldOAuthURLHelp", nil)
+}
+
+// IntegFieldOAuthClient says "OAuth client ID"
+// in the language the app shows.
+func IntegFieldOAuthClient() string { return In(i18n.Locale()).IntegFieldOAuthClient() }
+
+// IntegFieldOAuthClient says "OAuth client ID"
+// in the language of msgs.
+func (msgs Messages) IntegFieldOAuthClient() string {
+	return Catalog.Format(msgs.locale, "integFieldOAuthClient", nil)
+}
+
+// IntegFieldOAuthSecret says "OAuth client secret"
+// in the language the app shows.
+func IntegFieldOAuthSecret() string { return In(i18n.Locale()).IntegFieldOAuthSecret() }
+
+// IntegFieldOAuthSecret says "OAuth client secret"
+// in the language of msgs.
+func (msgs Messages) IntegFieldOAuthSecret() string {
+	return Catalog.Format(msgs.locale, "integFieldOAuthSecret", nil)
+}
+
+// IntegFieldOAuthScopes says "OAuth scopes"
+// in the language the app shows.
+func IntegFieldOAuthScopes() string { return In(i18n.Locale()).IntegFieldOAuthScopes() }
+
+// IntegFieldOAuthScopes says "OAuth scopes"
+// in the language of msgs.
+func (msgs Messages) IntegFieldOAuthScopes() string {
+	return Catalog.Format(msgs.locale, "integFieldOAuthScopes", nil)
+}
+
+// IntegOAuthScopesHelp says "Space-separated scopes."
+// in the language the app shows.
+func IntegOAuthScopesHelp() string { return In(i18n.Locale()).IntegOAuthScopesHelp() }
+
+// IntegOAuthScopesHelp says "Space-separated scopes."
+// in the language of msgs.
+func (msgs Messages) IntegOAuthScopesHelp() string {
+	return Catalog.Format(msgs.locale, "integOAuthScopesHelp", nil)
+}

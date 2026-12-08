@@ -414,8 +414,9 @@ Deviations from the plan, and why:
 2. Chat-completions reasoning as `Opaque`; remaining component/state work.
 3. Event inspector, diagnostics export, queryable audit page; then blob owner
    refs and scheduled GC.
-4. Plugin panel `onChange` with debounce, MCP first-connect consent and remote
-   OAuth, and WorkBuddy moving onto slot contributions.
+4. Plugin panel `onChange` with debounce, MCP first-connect consent (both done;
+   remote OAuth is done too, see the review pass), and WorkBuddy moving onto slot
+   contributions.
 5. Remaining component state matrices and gallery breadth. The V1–V9 conclusions are recorded
    in `docs/adr/0019-validation.md`, and `agent/session` now has open/append
    benchmarks for V6.
@@ -495,6 +496,14 @@ Done in this pass:
   map exactly (read-only → Read, destructive → Destructive); crashed connections
   are dropped and restarted with backoff. Tool-list changes reach the next turn
   because the runtime re-resolves the tool set per turn.
+- **MCP remote OAuth.** A remote server may declare `oauth` (token URL, client
+  id, scopes, optional secret); `plugin/mcp` fetches a bearer token with
+  `client_credentials` or `refresh_token`, caches it until shortly before
+  expiry, sends it on every request and retries once with a fresh token when the
+  server answers 401 (`http_oauth_test.go` covers the refresh). The client
+  secret is stored through the secret store (`integrations.Deps.Secrets`), never
+  in the row; migration `0004_mcp_oauth` adds the token URL, client id and
+  scopes, and the MCP form exposes all three plus the secret.
 - **Recovery UI.** A resumed thread with `turn.status=interrupted` shows a banner
   with Continue; interrupted tool calls read "interrupted"; expired question and
   plan cards stay answerable and their answers start a new turn.
@@ -554,7 +563,7 @@ Still missing or partial (verified, not claims):
 - Plugin panel `onChange` is implemented (150ms debounce, one call in flight and
   one latest pending); form typing without it stays local to the host.
 - MCP first-connect consent is implemented (a saved server connects only after
-  "Approve"); remote OAuth is missing and connections still start (in the
+  "Approve") and remote OAuth is implemented; connections still start (in the
   background) at startup rather than on first use.
 - The palette and native menu now project `workbench/command` entries; the
   rebindable shortcut table is still a separate list that invokes the same

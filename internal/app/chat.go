@@ -188,6 +188,7 @@ func (a *App) initChat() {
 		UserDir:          a.paths.Dir,
 		Plugins:          pluginSource{a: a},
 		MCPStatus:        mcpStatus{a: a},
+		Secrets:          a.secrets,
 		ExtraSkillRoots:  a.pluginResourceRoots(),
 		ExtraAgentRoots:  a.pluginAgentRoots(),
 		OnServersChanged: func([]integrations.MCPServer) { a.syncMCPServers() },

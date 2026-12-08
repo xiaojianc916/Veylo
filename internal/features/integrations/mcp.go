@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"veylo/internal/base/db"
+	"veylo/internal/base/secret"
 	"veylo/internal/kit/id"
 )
 
@@ -47,14 +48,22 @@ type MCPServer struct {
 	// Consented records that the user accepted the server's first connection.
 	// A saved but unconsented server is visible and editable, never connected.
 	Consented bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// OAuth configures a remote server's token endpoint. The client secret is
+	// written to the credential store and only its reference is stored here.
+	OAuthTokenURL  string
+	OAuthClientID  string
+	OAuthScopes    []string
+	OAuthSecretRef string
+	// OAuthClientSecret is transient form input, never persisted in the row.
+	OAuthClientSecret string `json:"-"`
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // ListMCPServers returns every configured server sorted by name.
 func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
-		`SELECT id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at
+		`SELECT id, name, command, args, env, url, trusted, consented, oauth_token_url, oauth_client_id, oauth_scopes, oauth_secret_ref, enabled, created_at, updated_at
 		 FROM integration_mcp_servers ORDER BY name`)
 	if err != nil {
 		return nil, db.Classify(err)
@@ -73,7 +82,7 @@ func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 
 func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, error) {
 	row := m.deps.DB.Read().QueryRowContext(ctx,
-		`SELECT id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at
+		`SELECT id, name, command, args, env, url, trusted, consented, oauth_token_url, oauth_client_id, oauth_scopes, oauth_secret_ref, enabled, created_at, updated_at
 		 FROM integration_mcp_servers WHERE id = ?`, serverID)
 	server, err := scanMCPServer(row)
 	if err != nil {
@@ -82,14 +91,30 @@ func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, 
 	return server, nil
 }
 
-// SaveMCPServer creates or updates a server and notifies the runtime.
+// SaveMCPServer creates or updates a server and notifies the runtime. The
+// OAuth client secret, when supplied, goes to the credential store and only its
+// reference stays in the row.
 func (m *Module) SaveMCPServer(ctx context.Context, server MCPServer) (MCPServer, error) {
 	if err := validateMCP(server); err != nil {
 		return MCPServer{}, err
 	}
 	now := time.Now()
-	if server.ID == "" {
+	creating := server.ID == ""
+	if creating {
 		server.ID = string(id.New())
+	}
+	if server.OAuthClientSecret != "" {
+		if m.deps.Secrets == nil {
+			return MCPServer{}, &ValidationError{Code: ErrServerCommand, Arg: "secrets_unavailable"}
+		}
+		ref := secretRef(server.ID)
+		if err := m.deps.Secrets.Set(ref, []byte(server.OAuthClientSecret)); err != nil {
+			return MCPServer{}, err
+		}
+		server.OAuthSecretRef = ref.String()
+		server.OAuthClientSecret = ""
+	}
+	if creating {
 		server.CreatedAt, server.UpdatedAt = now, now
 		if err := m.insertMCPServer(ctx, server); err != nil {
 			return MCPServer{}, err
@@ -134,22 +159,26 @@ func (m *Module) DeleteMCPServer(ctx context.Context, serverID string) error {
 func (m *Module) insertMCPServer(ctx context.Context, server MCPServer) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`INSERT INTO integration_mcp_servers
-		 (id, name, command, args, env, url, trusted, consented, enabled, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 (id, name, command, args, env, url, trusted, consented, oauth_token_url, oauth_client_id, oauth_scopes, oauth_secret_ref, enabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		server.ID, server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
-		server.URL, boolInt(server.Trusted), boolInt(server.Consented), boolInt(server.Enabled),
-		server.CreatedAt.Unix(), server.UpdatedAt.Unix())
+		server.URL, boolInt(server.Trusted), boolInt(server.Consented),
+		server.OAuthTokenURL, server.OAuthClientID, scopesJSON(server.OAuthScopes), server.OAuthSecretRef,
+		boolInt(server.Enabled), server.CreatedAt.Unix(), server.UpdatedAt.Unix())
 	return db.Classify(err)
 }
 
 func (m *Module) updateMCPServer(ctx context.Context, server MCPServer) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE integration_mcp_servers
-		 SET name = ?, command = ?, args = ?, env = ?, url = ?, trusted = ?, consented = ?, enabled = ?, updated_at = ?
+		 SET name = ?, command = ?, args = ?, env = ?, url = ?, trusted = ?, consented = ?,
+		     oauth_token_url = ?, oauth_client_id = ?, oauth_scopes = ?, oauth_secret_ref = ?,
+		     enabled = ?, updated_at = ?
 		 WHERE id = ?`,
 		server.Name, server.Command, argsJSON(server.Args), envJSON(server.Env),
-		server.URL, boolInt(server.Trusted), boolInt(server.Consented), boolInt(server.Enabled),
-		server.UpdatedAt.Unix(), server.ID)
+		server.URL, boolInt(server.Trusted), boolInt(server.Consented),
+		server.OAuthTokenURL, server.OAuthClientID, scopesJSON(server.OAuthScopes), server.OAuthSecretRef,
+		boolInt(server.Enabled), server.UpdatedAt.Unix(), server.ID)
 	return db.Classify(err)
 }
 
@@ -159,15 +188,19 @@ func scanMCPServer(s scanner) (MCPServer, error) {
 	var server MCPServer
 	var args, env string
 	var trusted, consented, enabled int
+	var scopes string
 	var created, updated int64
 	if err := s.Scan(&server.ID, &server.Name, &server.Command, &args, &env,
-		&server.URL, &trusted, &consented, &enabled, &created, &updated); err != nil {
+		&server.URL, &trusted, &consented,
+		&server.OAuthTokenURL, &server.OAuthClientID, &scopes, &server.OAuthSecretRef,
+		&enabled, &created, &updated); err != nil {
 		return MCPServer{}, err
 	}
 	server.Args = decodeArgs(args)
 	server.Env = decodeEnv(env)
 	server.Trusted = trusted != 0
 	server.Consented = consented != 0
+	server.OAuthScopes = decodeArgs(scopes)
 	server.Enabled = enabled != 0
 	server.CreatedAt = time.Unix(created, 0)
 	server.UpdatedAt = time.Unix(updated, 0)
@@ -183,6 +216,14 @@ func validateMCP(server MCPServer) error {
 	}
 	if server.URL != "" && !(strings.HasPrefix(server.URL, "http://") || strings.HasPrefix(server.URL, "https://")) {
 		return &ValidationError{Code: ErrServerCommand, Arg: "url"}
+	}
+	if server.OAuthTokenURL != "" {
+		if !strings.HasPrefix(server.OAuthTokenURL, "http://") && !strings.HasPrefix(server.OAuthTokenURL, "https://") {
+			return &ValidationError{Code: ErrServerCommand, Arg: "oauth_token_url"}
+		}
+		if strings.TrimSpace(server.OAuthClientID) == "" {
+			return &ValidationError{Code: ErrServerCommand, Arg: "oauth_client_id"}
+		}
 	}
 	for key := range server.Env {
 		if strings.TrimSpace(key) == "" || strings.ContainsAny(key, "= \t") {
@@ -282,4 +323,13 @@ func (m *Module) SetMCPConsent(ctx context.Context, serverID string, consented b
 	}
 	m.notifyServers(ctx)
 	return nil
+}
+
+func scopesJSON(scopes []string) string {
+	raw, _ := json.Marshal(scopes)
+	return string(raw)
+}
+
+func secretRef(serverID string) secret.Ref {
+	return secret.Ref{Owner: "mcp", Name: serverID}
 }

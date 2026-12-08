@@ -625,5 +625,11 @@
   "dsNoMatches": "No matches",
   "dsMore": "More actions",
   "prefZoomTitle": "Interface zoom",
-  "prefZoomDesc": "Scales the whole interface, 0.8 to 1.5; text scale is separate."
+  "prefZoomDesc": "Scales the whole interface, 0.8 to 1.5; text scale is separate.",
+  "integFieldOAuthURL": "OAuth token URL",
+  "integFieldOAuthURLHelp": "For a remote server that requires OAuth; leave empty for none.",
+  "integFieldOAuthClient": "OAuth client ID",
+  "integFieldOAuthSecret": "OAuth client secret",
+  "integFieldOAuthScopes": "OAuth scopes",
+  "integOAuthScopesHelp": "Space-separated scopes."
 }

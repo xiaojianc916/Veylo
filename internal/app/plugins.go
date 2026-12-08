@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/egoist/mygo/ui/command"
@@ -59,6 +60,7 @@ func (a *App) initPlugins(database *db.Handle) {
 		Settings:         a.pluginSettingValues,
 		Sessions:         pluginSessions{a: a},
 		Notify:           a.notify,
+		Locale:           func() string { return i18n.Locale() },
 		Secrets:          a.pluginSecret,
 		PutBlob:          a.pluginBlob,
 		Emit:             a.pluginEmitted,
@@ -303,7 +305,7 @@ func (a *App) syncMCPServers() {
 				list = append(list, mcp.Config{
 					Name: server.Name, Command: server.Command, Args: server.Args,
 					Env: server.Env, URL: server.URL, Enabled: server.Enabled,
-					Trusted: server.Trusted, Source: "user",
+					Trusted: server.Trusted, OAuth: a.mcpOAuth(server), Source: "user",
 				})
 			}
 		}
@@ -584,4 +586,25 @@ func (a *App) workspaceMCPServers() []mcp.Config {
 		})
 	}
 	return out
+}
+
+// mcpOAuth builds a remote server's OAuth client, reading the client secret
+// from the credential store. A missing secret is allowed: a public client can
+// use client credentials without one.
+func (a *App) mcpOAuth(server integrations.MCPServer) *mcp.OAuthConfig {
+	if server.OAuthTokenURL == "" {
+		return nil
+	}
+	secretValue := ""
+	if server.OAuthSecretRef != "" && a.secrets != nil {
+		if ref, err := secret.Parse(server.OAuthSecretRef); err == nil {
+			if value, err := a.secrets.Get(ref); err == nil {
+				secretValue = string(value)
+			}
+		}
+	}
+	return &mcp.OAuthConfig{
+		TokenURL: server.OAuthTokenURL, ClientID: server.OAuthClientID,
+		ClientSecret: secretValue, Scopes: server.OAuthScopes,
+	}
 }

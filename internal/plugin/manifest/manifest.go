@@ -37,8 +37,9 @@ type Plugin struct {
 	Dir   string           `json:"-"`
 	Perms []api.Permission `json:"-"`
 	// Localized holds the per-language message tables, when the package ships
-	// locales/*.json.
+	// locales/*.json; Locale is the one Load resolved against.
 	Localized map[string]map[string]string `json:"-"`
+	Locale    string                       `json:"-"`
 }
 
 // Engines declares what the plugin needs from the host. The app field carries a
@@ -128,6 +129,9 @@ type Options struct {
 	// registry's parser so the manifest gate and the registry agree on the
 	// grammar; when nil, only the character and parenthesis check runs.
 	ValidateWhen func(string) error
+	// Locale selects the message table for visible strings. Empty falls back
+	// to en, then zh-Hans.
+	Locale string
 }
 
 func Load(dir string, o Options) (*Plugin, error) {
@@ -144,6 +148,7 @@ func Load(dir string, o Options) (*Plugin, error) {
 		return nil, err
 	}
 	p.Localized = loadLocales(dir)
+	p.Locale = o.Locale
 	for i := range p.Contributes.Slots {
 		p.Contributes.Slots[i].Title = p.localize(p.Contributes.Slots[i].Title)
 	}
@@ -464,7 +469,11 @@ func (p *Plugin) localize(text string) string {
 		return text
 	}
 	key := strings.Trim(text, "%")
-	for _, lang := range []string{"zh-Hans", "en"} {
+	langs := []string{"en", "zh-Hans"}
+	if p.Locale != "" {
+		langs = append([]string{p.Locale}, langs...)
+	}
+	for _, lang := range langs {
 		if value, ok := p.Localized[lang][key]; ok && value != "" {
 			return value
 		}

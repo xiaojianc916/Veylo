@@ -77,32 +77,39 @@ type Agent struct {
 
 // MCPServer is one configured server with its live connection status.
 type MCPServer struct {
-	ID          string
-	Name        string
-	Command     string
-	URL         string
-	Args        []string
-	Env         map[string]string
-	Trusted     bool
-	Consented   bool
-	Enabled     bool
-	Connected   bool
-	Tools       int
-	StatusError string
-	UpdatedAt   time.Time
+	ID            string
+	Name          string
+	Command       string
+	URL           string
+	Args          []string
+	Env           map[string]string
+	Trusted       bool
+	Consented     bool
+	OAuthTokenURL string
+	OAuthClientID string
+	OAuthScopes   []string
+	Enabled       bool
+	Connected     bool
+	Tools         int
+	StatusError   string
+	UpdatedAt     time.Time
 }
 
 // MCPForm is the add/edit editor's state. Args is one argument per line and
 // Env is KEY=VALUE per line, matching what a user would paste.
 type MCPForm struct {
-	ID      string
-	Name    string
-	Command string
-	URL     string
-	Args    string
-	Env     string
-	Trusted bool
-	Enabled bool
+	ID                string
+	Name              string
+	Command           string
+	URL               string
+	Args              string
+	Env               string
+	Trusted           bool
+	OAuthTokenURL     string
+	OAuthClientID     string
+	OAuthClientSecret string
+	OAuthScopes       string
+	Enabled           bool
 }
 
 type Model struct {
@@ -457,6 +464,22 @@ func (m *Model) mcpForm(c *ui.Context) {
 		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldURL(), Help: locales.IntegFieldURLHelp(),
 			Build: func() {
 				comp.Input(c, comp.InputProps{Value: &m.MCPForm.URL, Placeholder: "https://mcp.example.com/mcp", A11yName: locales.IntegFieldURL()})
+			}})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldOAuthURL(), Help: locales.IntegFieldOAuthURLHelp(),
+			Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.OAuthTokenURL, Placeholder: "https://auth.example.com/token", A11yName: locales.IntegFieldOAuthURL()})
+			}})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldOAuthClient(),
+			Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.OAuthClientID, A11yName: locales.IntegFieldOAuthClient()})
+			}})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldOAuthSecret(),
+			Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.OAuthClientSecret, A11yName: locales.IntegFieldOAuthSecret()})
+			}})
+		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldOAuthScopes(), Help: locales.IntegOAuthScopesHelp(),
+			Build: func() {
+				comp.Input(c, comp.InputProps{Value: &m.MCPForm.OAuthScopes, Placeholder: "read write", A11yName: locales.IntegFieldOAuthScopes()})
 			}})
 		pattern.FormField(c, pattern.FormFieldProps{Label: locales.IntegFieldArgs(), Help: locales.IntegArgsHelp(),
 			Build: func() {

@@ -131,7 +131,7 @@ func TestMCPFormSaves(t *testing.T) {
 	}}
 	var saved view.MCPForm
 	m.OnMCPSave = func(form view.MCPForm) { saved = form }
-	tt := ui.NewTester(m.MCPPage, 1000, 1000)
+	tt := ui.NewTester(m.MCPPage, 1000, 1400)
 	for _, want := range []string{"编辑 MCP 服务器", "名称", "命令", "参数", "环境变量", "保存"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())

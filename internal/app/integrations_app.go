@@ -261,7 +261,11 @@ func (a *App) saveMCP(form integrationsview.MCPForm) {
 	server := integrations.MCPServer{
 		ID: form.ID, Name: strings.TrimSpace(form.Name), Command: strings.TrimSpace(form.Command),
 		URL: strings.TrimSpace(form.URL), Args: splitLines(form.Args), Env: env,
-		Trusted: form.Trusted, Consented: form.ID != "", Enabled: form.Enabled,
+		OAuthTokenURL:     strings.TrimSpace(form.OAuthTokenURL),
+		OAuthClientID:     strings.TrimSpace(form.OAuthClientID),
+		OAuthClientSecret: strings.TrimSpace(form.OAuthClientSecret),
+		OAuthScopes:       strings.Fields(form.OAuthScopes),
+		Trusted:           form.Trusted, Consented: form.ID != "", Enabled: form.Enabled,
 	}
 	go func() {
 		_, err := a.integrations.SaveMCPServer(context.Background(), server)
@@ -343,7 +347,9 @@ func convertServers(list []integrations.MCPServer, statuses map[string]integrati
 		out = append(out, integrationsview.MCPServer{
 			ID: server.ID, Name: server.Name, Command: server.Command, URL: server.URL,
 			Args: server.Args, Env: server.Env, Trusted: server.Trusted,
-			Consented: server.Consented, Enabled: server.Enabled, Connected: status.Connected,
+			Consented: server.Consented, OAuthTokenURL: server.OAuthTokenURL,
+			OAuthClientID: server.OAuthClientID, OAuthScopes: server.OAuthScopes,
+			Enabled: server.Enabled, Connected: status.Connected,
 			Tools: status.Tools, StatusError: status.Error, UpdatedAt: status.UpdatedAt,
 		})
 	}
