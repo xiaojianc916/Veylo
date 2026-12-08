@@ -1,0 +1,208 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestWindowComposerAndSettings launches the real app with the automation
+// plugin, types into the composer, and navigates to settings. It is the
+// end-to-end check plan 7.4 asks for: a real window, a real input path, and the
+// accessibility tree the user's assistive technology would see.
+func TestWindowComposerAndSettings(t *testing.T) {
+	if os.Getenv("VEYLO_E2E") != "1" {
+		t.Skip("set VEYLO_E2E=1 to run the window test")
+	}
+	root := repoRoot(t)
+	bin := filepath.Join(t.TempDir(), "veylo")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	build := exec.Command("go", "build", "-tags", "e2e", "-o", bin, "./cmd/veylo")
+	build.Dir = root
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build e2e app: %v\n%s", err, out)
+	}
+
+	socket := shortSocketPath()
+	dataDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "app.log")
+	logFile, err := os.Create(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logFile.Close()
+
+	cmd := exec.Command(bin)
+	cmd.Env = append(os.Environ(),
+		"VEYLO_DATA_DIR="+dataDir,
+		"MYGO_AUTOMATION="+socket,
+		"MYGO_LOCALE=zh-Hans",
+	)
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start app: %v", err)
+	}
+	defer func() {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+		_ = os.Remove(socket)
+	}()
+
+	conn := waitForSocket(t, socket, 30*time.Second)
+	defer conn.Close()
+	enc := json.NewEncoder(conn)
+	dec := json.NewDecoder(bufio.NewReader(conn))
+
+	var windows struct {
+		Windows []struct {
+			ID    int    `json:"id"`
+			Title string `json:"title"`
+		} `json:"windows"`
+	}
+	call(t, enc, dec, 1, "windows", nil, &windows)
+	if len(windows.Windows) == 0 {
+		t.Fatalf("no window; log:\n%s", readTail(logPath))
+	}
+	window := windows.Windows[0].ID
+
+	nodes := tree(t, enc, dec, 2, window)
+	field := findNode(nodes, func(n node) bool { return n.Role == "textField" })
+	if field.ID == "" {
+		t.Fatalf("composer text field missing; nodes: %+v", nodes)
+	}
+	call(t, enc, dec, 3, "act", map[string]any{
+		"window": window, "id": field.ID, "action": "setValue", "text": "hello e2e",
+	}, nil)
+	nodes = tree(t, enc, dec, 4, window)
+	field = findNode(nodes, func(n node) bool { return n.ID == field.ID })
+	if field.Value != "hello e2e" {
+		t.Fatalf("composer value = %q; log:\n%s", field.Value, readTail(logPath))
+	}
+
+	settings := findNode(nodes, func(n node) bool {
+		return n.Role == "button" && (n.Label == "设置" || n.Label == "Settings")
+	})
+	if settings.ID == "" {
+		t.Fatalf("settings button missing; nodes: %+v", nodes)
+	}
+	call(t, enc, dec, 5, "act", map[string]any{
+		"window": window, "id": settings.ID, "action": "press",
+	}, nil)
+	time.Sleep(300 * time.Millisecond)
+	nodes = tree(t, enc, dec, 6, window)
+	if findNode(nodes, func(n node) bool {
+		return n.Role == "button" && (n.Label == "外观" || n.Label == "Appearance")
+	}).ID == "" {
+		t.Fatalf("settings page did not open; nodes: %+v\nlog:\n%s", nodes, readTail(logPath))
+	}
+}
+
+type node struct {
+	ID    string `json:"id"`
+	Role  string `json:"role"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+type treeResult struct {
+	Nodes []node `json:"nodes"`
+}
+
+func tree(t *testing.T, enc *json.Encoder, dec *json.Decoder, id, window int) []node {
+	t.Helper()
+	var out treeResult
+	call(t, enc, dec, id, "tree", map[string]any{"window": window}, &out)
+	return out.Nodes
+}
+
+func findNode(nodes []node, match func(node) bool) node {
+	for _, n := range nodes {
+		if match(n) {
+			return n
+		}
+	}
+	return node{}
+}
+
+func call(t *testing.T, enc *json.Encoder, dec *json.Decoder, id int, method string, params map[string]any, out any) {
+	t.Helper()
+	req := map[string]any{"id": id, "method": method}
+	if params != nil {
+		req["params"] = params
+	}
+	if err := enc.Encode(req); err != nil {
+		t.Fatalf("%s: encode: %v", method, err)
+	}
+	var raw struct {
+		Result json.RawMessage `json:"result"`
+		Error  *struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := dec.Decode(&raw); err != nil {
+		t.Fatalf("%s: decode: %v", method, err)
+	}
+	if raw.Error != nil {
+		t.Fatalf("%s: %s: %s", method, raw.Error.Code, raw.Error.Message)
+	}
+	if out != nil {
+		if err := json.Unmarshal(raw.Result, out); err != nil {
+			t.Fatalf("%s: result: %v", method, err)
+		}
+	}
+}
+
+func waitForSocket(t *testing.T, path string, timeout time.Duration) net.Conn {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, err := net.Dial("unix", path)
+		if err == nil {
+			return conn
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("automation socket %s did not open", path)
+	return nil
+}
+
+// shortSocketPath keeps the Unix socket path under the platform limit; a
+// t.TempDir path on macOS can exceed it.
+func shortSocketPath() string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("veylo-e2e-%d.sock", os.Getpid()))
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the source file")
+	}
+	return filepath.Dir(filepath.Dir(file))
+}
+
+func readTail(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	text := string(data)
+	if len(text) > 4000 {
+		text = text[len(text)-4000:]
+	}
+	return strings.TrimSpace(text)
+}

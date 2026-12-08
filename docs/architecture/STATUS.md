@@ -595,6 +595,10 @@ Done in this pass:
 - **Bundled extensions.** WorkBuddy's proxy page is a `settings.page`
   contribution with `Source: Bundled`; the app no longer has a proxy page case
   or a bundled-specific page switch for it.
+- **End-to-end.** `e2e/automation_test.go` drives a real window through the
+  MyGo automation plugin: it builds the app with `-tags e2e`, sets
+  `MYGO_AUTOMATION`, fills the composer with `act setValue` and opens settings,
+  asserting the accessibility tree. Release builds do not import the plugin.
 - **Observability.** The `/settings/audit` page lists tool decisions,
   interactions and change records from the open session and filters them by
   category (decisions, interactions, changes); the dev-only dock
@@ -617,9 +621,12 @@ Gaps after this pass (verified, not claims):
   matrix (99.5% read-only recall, no write called read-only); it is not a
   sample of real user commands. V3 and V7 have real benchmarks; the window's
   GPU commit and p95 under a compositor are not measured.
-- End-to-end window automation (plan 7.4) is not implemented: no CI job launches
-  a real window through mygo Automation and drives the composer. The app-level
-  tests use `ui.NewTester`, which covers the same views without a window.
+- End-to-end window automation exists (`e2e/automation_test.go`, build tag
+  `e2e`): it launches the real app with MyGo's automation plugin, types into the
+  composer and opens settings through the accessibility tree, and passes on
+  this machine. CI runs it only on a manual dispatch with `VEYLO_E2E=true`,
+  because hosted runners often have no display; it is not part of the blocking
+  pipeline.
 - The updater (plan 7.6) is not wired: mygo's Updater installs only signed
   builds configured through `mygo.json` updates (public key + feed), and this
   repository has no release feed or signing key. The version is injected with

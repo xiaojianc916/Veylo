@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -67,3 +68,19 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
         run: go build -ldflags "-X main.version=${{ github.sha }}" -o build/veylo-${{ matrix.goos }}-${{ matrix.goarch }} ./cmd/veylo
+
+  # Plan 7.4: the real window driven through MyGo Automation. Hosted runners
+  # often have no display, so it runs only on a manual dispatch with the
+  # VEYLO_E2E repository variable set, and never blocks the normal pipeline.
+  e2e:
+    if: github.event_name == 'workflow_dispatch' && vars.VEYLO_E2E == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: window automation
+        env:
+          VEYLO_E2E: "1"
+        run: go test -tags e2e ./e2e -v

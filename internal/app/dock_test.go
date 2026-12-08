@@ -127,9 +127,20 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	if a.chat.View.Thread == "" {
 		t.Fatal("thread did not open")
 	}
+	// Let the first turn finish: while it runs the header swaps the stop and
+	// send controls, so a click measured in one layout can miss in the next.
+	turnDeadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(turnDeadline) {
+		a.drainPendingChat()
+		if !a.chat.View.Busy {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	// The header's thread actions are filled by the frame that draws the
-	// conversation, so build one frame first.
+	// conversation, so build a frame (and a second, settled one) first.
 	tt := ui.NewTester(a.View(), 1200, 800)
+	tt.Frame()
 	tt.Frame()
 	if a.chat.View.OnToggleDock == nil {
 		t.Fatal("opened thread has no dock toggle")
@@ -141,6 +152,8 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	if err := tt.Click("切换辅助面板"); err != nil {
 		t.Fatalf("Click toggle: %v", err)
 	}
+	// The click runs in this frame; the shell visibility follows in the next.
+	tt.Frame()
 	if !a.shellState.DockOpen {
 		t.Fatal("clicking the header toggle did not open the dock")
 	}
