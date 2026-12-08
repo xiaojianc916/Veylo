@@ -12,8 +12,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/core"
@@ -342,6 +340,10 @@ func TestComposerModelSelectorPages(t *testing.T) {
 	}
 	if !tt.HasText("GLM-5.2") {
 		t.Fatalf("list texts = %q", tt.Texts())
+	}
+	// The list replaces the effort page; the rail must not stay above it.
+	if rail, ok := tt.AccessByRole(ui.RoleSlider, "推理档位"); ok {
+		t.Fatalf("effort rail still shown on the list page: %+v", rail.Bounds)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()

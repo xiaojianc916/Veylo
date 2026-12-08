@@ -105,7 +105,7 @@ func SettingsPage(p SettingsPageProps) ui.Element {
 // uses it so it sits on the same surface as the rows around it.
 func SettingsCard(build func()) ui.Element {
 	t := theme.T()
-	card := ui.Column().Style(s.Background(t.Color.Bg.Surface), s.Radius(t.Radius.Card), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Card), s.Overflow(s.Clip))
+	card := ui.Column().Style(s.Background(t.Color.Bg.Surface), s.Radius(t.Radius.Card), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Card), s.Overflow(s.Clip))
 	if build != nil {
 		card.Children(build)
 	}
@@ -119,8 +119,8 @@ func SettingsCard(build func()) ui.Element {
 // the card.
 func SettingsDivider() ui.Element {
 	t := theme.T()
-	return ui.Row().Style(s.Height(t.Border.Default), s.Width(s.Fill), s.Padding(0, SettingsRowPaddingX)).Children(func() {
-		ui.Box().Style(s.Height(t.Border.Default), s.Width(s.Fill), s.Background(t.Color.Border.Divider))
+	return ui.Row().Style(s.Height(t.Border.Hairline), s.Width(s.Fill), s.Padding(0, SettingsRowPaddingX)).Children(func() {
+		ui.Box().Style(s.Height(t.Border.Hairline), s.Width(s.Fill), s.Background(t.Color.Border.Divider))
 	})
 }
 
@@ -216,7 +216,7 @@ type SearchBarProps struct {
 
 func SearchBar(p SearchBarProps) ui.Element {
 	t := theme.T()
-	row := ui.Row().Style(s.Align(s.Center), s.Gap(t.Space.Px6), s.Padding(0, t.Space.Px8), s.Height(t.Size.ControlMD), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default))
+	row := ui.Row().Style(s.Align(s.Center), s.Gap(t.Space.Px6), s.Padding(0, t.Space.Px8), s.Height(t.Size.ControlMD), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
 	row.Children(func() {
 		comp.Icon(comp.IconProps{Name: icon.Search, Size: t.Size.IconSM})
 		comp.Input(comp.InputProps{Value: p.Value, Placeholder: p.Placeholder, A11yName: p.Placeholder})

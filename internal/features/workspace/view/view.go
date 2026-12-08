@@ -261,7 +261,7 @@ func (m *Model) header() {
 
 func (m *Model) tabs() {
 	t := theme.T()
-	row := ui.Row().Style(s.Padding(0, t.Space.Px16), s.Gap(t.Space.Px4), s.Height(36), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(t.Color.Border.Subtle))
+	row := ui.Row().Style(s.Padding(0, t.Space.Px16), s.Gap(t.Space.Px4), s.Height(36), s.Align(s.Center), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Subtle))
 	row.Children(func() {
 		for i, label := range []string{locales.WsFiles(), locales.WsReview(), locales.WsTerminal()} {
 			index := i
@@ -285,7 +285,7 @@ func (m *Model) tabs() {
 func (m *Model) files() {
 	t := theme.T()
 	ui.Row().Style(s.Grow(1), s.Padding(t.Space.Px12), s.Gap(t.Space.Px12)).Children(func() {
-		tree := ui.Column().Style(s.Width(320), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
+		tree := ui.Column().Style(s.Width(320), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
 		tree.Children(func() {
 			ui.Row().Style(s.Height(32), s.Padding(0, t.Space.Px12), s.Align(s.Center)).Children(func() {
 				comp.Text(comp.TextProps{Text: locales.WsFiles(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
@@ -296,7 +296,7 @@ func (m *Model) files() {
 				})
 			})
 		})
-		preview := ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
+		preview := ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
 		preview.Children(func() {
 			ui.Row().Style(s.Height(32), s.Padding(0, t.Space.Px12), s.Gap(t.Space.Px6), s.Align(s.Center)).Children(func() {
 				ui.Dynamic(func() {
@@ -393,7 +393,7 @@ func (m *Model) treeRow(entry Entry, depth int) {
 func (m *Model) review() {
 	t := theme.T()
 	ui.Row().Style(s.Grow(1), s.Padding(t.Space.Px12), s.Gap(t.Space.Px12)).Children(func() {
-		list := ui.Column().Style(s.Width(320), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
+		list := ui.Column().Style(s.Width(320), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
 		list.Children(func() {
 			ui.Row().Style(s.Height(32), s.Padding(0, t.Space.Px12), s.Align(s.Center)).Children(func() {
 				ui.Dynamic(func() {
@@ -422,7 +422,7 @@ func (m *Model) review() {
 				})
 			})
 		})
-		diffCard := ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
+		diffCard := ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
 		diffCard.Children(func() {
 			ui.Row().Style(s.Height(32), s.Padding(0, t.Space.Px12), s.Align(s.Center)).Children(func() {
 				ui.Dynamic(func() {
@@ -488,7 +488,7 @@ func statusTone(code string) comp.Role {
 func (m *Model) terminal() {
 	t := theme.T()
 	ui.Column().Style(s.Grow(1), s.Padding(t.Space.Px12)).Children(func() {
-		card := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
+		card := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Overflow(s.Clip))
 		card.Children(func() {
 			ui.Show(func() bool { return strings.TrimSpace(m.TerminalText.Get()) != "" }, func() {
 				ui.ScrollView().Style(s.Grow(1)).TrackScroll(m.Scroll.Terminal).Children(func() {
@@ -504,7 +504,7 @@ func (m *Model) terminal() {
 					Description: locales.WsCommandHint(),
 				})
 			})
-			ui.Row().Style(s.Padding(t.Space.Px8), s.Gap(t.Space.Px6), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(t.Color.Border.Subtle)).Children(func() {
+			ui.Row().Style(s.Padding(t.Space.Px8), s.Gap(t.Space.Px6), s.Align(s.Center), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Subtle)).Children(func() {
 				comp.Input(comp.InputProps{Value: m.Command, Placeholder: locales.WsCommandPlaceholder(), A11yName: locales.WsCommandLabel()})
 				ui.Show(func() bool { return m.Running.Get() }, func() {
 					comp.Spinner(comp.SpinnerProps{})

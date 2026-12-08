@@ -93,7 +93,7 @@ type CodeBlockProps struct {
 func CodeBlock(p CodeBlockProps) ui.Element {
 	t := theme.T()
 	lines := strings.Split(strings.TrimRight(p.Code, "\n"), "\n")
-	block := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
+	block := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
 	block.Children(func() {
 		header := ui.Row().Style(style.Padding(t.Space.Px6, t.Space.Px12), style.Gap(t.Space.Px8), style.Align(style.Center))
 		_ = header
@@ -206,7 +206,7 @@ func DiffView(p DiffViewProps) ui.Element {
 	t := theme.T()
 	lines := ParseUnifiedDiff(p.Diff)
 	segments := diffSegments(lines)
-	view := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
+	view := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
 	view.Children(func() {
 		for i, line := range lines {
 			bg := style.Color{}

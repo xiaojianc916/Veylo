@@ -10,7 +10,6 @@ import (
 	"veylo/internal/ui/comp"
 	iconset "veylo/internal/ui/icon"
 	"veylo/internal/ui/theme"
-	"veylo/internal/workbench/shell"
 )
 
 func shellButton(label, iconName string, variant comp.Variant, onClick func()) ui.Element {
@@ -95,34 +94,7 @@ func shellIconButton(key, iconName, label string, size float32, active bool, onC
 }
 
 func shellNavRow(label, iconName string, active bool, onClick func()) ui.Element {
-	t := theme.T()
-	b := ui.ButtonBase().Group().Style(
-		s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
-		s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
-		s.Hover(s.Background(t.Color.State.SelectedInactive)),
-		// The press keeps the hover tone: the selection tint rendered near-black
-		// for a held press, a visible flash every time a nav row was clicked.
-		s.Pressed(s.Background(t.Color.State.SelectedInactive)),
-	).Label(label)
-	if active {
-		b = b.Style(s.Background(t.Color.State.SelectedInactive))
-	}
-	color := t.Color.Fg.Muted
-	if active {
-		color = t.Color.Fg.Default
-	}
-	b.Children(func() {
-		icon := ui.Icon(iconset.SVG(iconset.Name(iconName))).Style(s.FontSize(t.Size.IconMD), s.TextColor(color))
-		text := ui.Text(label).Style(s.FontSize(t.Text.Label.Size), s.FontWeight(s.Weight(t.Text.Label.Weight)), s.TextColor(color), s.Grow(1), s.SingleLine(true))
-		if !active {
-			icon = icon.Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
-			text = text.Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
-		}
-		_ = icon
-		_ = text
+	return comp.NavRow(comp.NavRowProps{
+		Label: label, Icon: iconset.Name(iconName), Active: active, OnClick: onClick,
 	})
-	if onClick != nil {
-		b.OnClick(onClick)
-	}
-	return b
 }

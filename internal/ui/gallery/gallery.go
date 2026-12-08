@@ -203,7 +203,7 @@ func (g *Gallery) sections() {
 	}
 	ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 		for _, s := range swatches {
-			ui.Row().Style(style.Width(76), style.Height(44), style.Radius(6), style.Background(s.color), style.BorderWidth(1), style.BorderColor(t.Color.Border.Default))
+			ui.Row().Style(style.Width(76), style.Height(44), style.Radius(6), style.Background(s.color), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default))
 		}
 	})
 }

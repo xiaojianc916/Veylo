@@ -74,7 +74,7 @@ func Dialog(p DialogProps) ui.Element {
 		panel = panel.Style(
 			s.Width(width), s.Padding(t.Space.Px20), s.Gap(t.Space.Px16),
 			s.Radius(t.Radius.Panel), s.Background(t.Color.Bg.Raised),
-			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+			s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 		)
 		panel = elevation(panel, t.Elevation.Modal)
 		name := p.A11yName
@@ -233,7 +233,7 @@ func Menu(p MenuProps) ui.Element {
 		panel.Children(func() {
 			for _, action := range p.Items {
 				if action.Separator {
-					ui.Divider().Style(s.Height(t.Border.Default), s.Margin(t.Space.Px4, 0, t.Space.Px4, 0), s.Background(t.Color.Border.Subtle))
+					ui.Divider().Style(s.Height(t.Border.Hairline), s.Margin(t.Space.Px4, 0, t.Space.Px4, 0), s.Background(t.Color.Border.Subtle))
 					continue
 				}
 				a := action

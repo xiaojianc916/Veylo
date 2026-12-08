@@ -25,14 +25,19 @@ type PromptInputProps struct {
 	Toolbar func()
 }
 
+// PromptRadius is the composer card's corner: half the 32 DIP control plus
+// two. The shelf under the card repeats it, so the card's bottom edge stays
+// visible above the strip.
+const PromptRadius float32 = 18
+
 // PromptInput is the composer card from the product's conversation kit: one
-// 16 DIP frame, a borderless editor, and a 32 DIP submit control. It owns the
-// component-layer metrics that do not belong in the theme.
+// frame at PromptRadius, a borderless editor, and a 32 DIP submit control. It
+// owns the component-layer metrics that do not belong in the theme.
 func PromptInput(p PromptInputProps) ui.Element {
 	t := theme.T()
 	card := ui.Column().Style(
-		s.Width(s.Fill), s.Radius(16), s.Background(t.Color.Bg.Input),
-		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)),
+		s.Width(s.Fill), s.Radius(PromptRadius), s.Background(t.Color.Bg.Input),
+		s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)),
 	)
 	// The composer floats over the transcript in a conversation, and sits on
 	// the draft page; the soft lift works for both in either appearance.
@@ -81,7 +86,7 @@ func PromptRoundButton(p PromptRoundButtonProps) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Group().Style(
 		s.Width(26), s.Height(26), s.Radius(t.Radius.Pill), s.Align(s.Center), s.Justify(s.Center),
-		s.Hover(s.Background(t.Color.State.Hover)),
+		s.Hover(s.Background(t.Color.Bg.InputHover)),
 	).Label(p.A11yName)
 	b.Children(func() {
 		Icon(IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: t.Color.Fg.Muted}).
@@ -115,7 +120,7 @@ func PromptModeChip(p PromptModeChipProps) ui.Element {
 	}
 	b := ui.ButtonBase().Style(
 		s.Height(26), s.Radius(t.Radius.Pill), s.Padding(0, 10, 0, 6), s.Gap(6), s.Align(s.Center),
-		s.Hover(s.Background(t.Color.State.Hover)),
+		s.Hover(s.Background(t.Color.Bg.InputHover)),
 	).Label(p.A11yName)
 	b.Children(func() {
 		Icon(IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: ink})
@@ -137,7 +142,7 @@ func PromptModelChip(p PromptModelChipProps) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Style(
 		s.Height(28), s.Radius(t.Radius.Pill), s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
-		s.Hover(s.Background(t.Color.State.Hover)),
+		s.Hover(s.Background(t.Color.Bg.InputHover)),
 	).Label(p.A11yName)
 	b.Children(func() {
 		styleText(ui.Text(p.Name), t.Text.Body).Style(s.TextColor(t.Color.Fg.Model), s.SingleLine(true))

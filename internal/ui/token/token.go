@@ -62,6 +62,10 @@ type BgColors struct {
 	Chrome  s.Color // title bar and sidebar
 	Overlay s.Color // panels over content, dock surfaces
 	Inverse s.Color // tooltips and toasts
+	// InputHover is the hover face of a control on the composer card: the
+	// plus, the posture and the model chips share it. It is an opaque value,
+	// not a translucent overlay, because it sits on the card's solid fill.
+	InputHover s.Color
 }
 
 // FgColors are the text colors.
@@ -91,6 +95,48 @@ type BorderColors struct {
 	Divider s.Color
 }
 
+// ModelColors are the model selector's own palette. The level ink, the rail
+// fill and the thumb's white face are the reference's fixed values: they do
+// not follow the window accent, so borrowing the desktop accent cannot
+// recolor the selector's blue. The light and dark sets only swap the quiet
+// inks and the rail face, which sit on the card.
+type ModelColors struct {
+	// Level inks the reasoning level in the card and fills the rail.
+	Level s.Color
+	// Name inks the model name under the level; Quiet inks the chevron.
+	Name  s.Color
+	Quiet s.Color
+	// RailFace is the unfilled track and Dot separates the levels on it.
+	RailFace s.Color
+	Dot      s.Color
+	// PassedDot is the white dot on the filled track; Thumb is the knob.
+	PassedDot s.Color
+	Thumb     s.Color
+	ThumbEdge s.Color
+	// ThumbLift colors the shadow that seats the thumb on the rail.
+	ThumbLift s.Color
+	// PanelEdge, PanelSeat and PanelLift frame the card and seat it: a 1 DIP
+	// seat and the wider lift under it, as the reference's two-shadow stack.
+	PanelEdge s.Color
+	PanelSeat s.Color
+	PanelLift s.Color
+}
+
+// MenuColors are a menu card's material. A menu is an opaque card that opens
+// against a control, unlike the glass popover surface: its face, hover and
+// edge come from the reference's menu values, and its three inks are the
+// popup family's ink, icon and label.
+type MenuColors struct {
+	Surface s.Color
+	Hover   s.Color
+	Border  s.Color
+	// Line is the rule between groups of a card and its own divider.
+	Line  s.Color
+	Ink   s.Color
+	Icon  s.Color
+	Label s.Color
+}
+
 // StateColors are the translucent overlays that communicate interaction
 // state. They are meant to be drawn over a background, not used as fills of
 // their own.
@@ -106,6 +152,8 @@ type Colors struct {
 	Bg        BgColors
 	Fg        FgColors
 	Border    BorderColors
+	Model     ModelColors
+	Menu      MenuColors
 	Accent    Role
 	Danger    Role
 	Warning   Role
@@ -140,6 +188,7 @@ type TextStyle struct {
 // never by size.
 type TextStyles struct {
 	Caption    TextStyle // metadata, timestamps
+	Micro      TextStyle // menu and palette details, group headings
 	Label      TextStyle // control labels, secondary headings
 	Body       TextStyle // interface default
 	BodyStrong TextStyle // emphasized interface text
@@ -147,6 +196,10 @@ type TextStyles struct {
 	Title      TextStyle // panel titles
 	Heading    TextStyle // page headings
 	PageTitle  TextStyle // settings and content page titles
+	// ModelLevel and ModelName are the model picker's two lines: the level
+	// above the model name. They are roles so the text scale reaches them.
+	ModelLevel TextStyle
+	ModelName  TextStyle
 	Code       TextStyle // code blocks
 	CodeInline TextStyle // inline code
 }
@@ -188,8 +241,12 @@ type Sizes struct {
 }
 
 type BorderWidths struct {
-	Default float32
-	Strong  float32
+	// Hairline is one device pixel, as a width in DIPs: the resolver divides
+	// one by the window's pixel scale. It is what a border or a rule is drawn
+	// with, so a 150% display does not turn every line into two pixels.
+	Hairline float32
+	Default  float32
+	Strong   float32
 }
 
 type Shadow struct {

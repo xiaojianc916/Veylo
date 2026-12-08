@@ -34,6 +34,7 @@ func defaultSizes() token.Sizes {
 func defaultText() token.TextStyles {
 	return token.TextStyles{
 		Caption:    token.TextStyle{Size: 11, LineHeight: 1.35, Weight: 400, Family: token.UIFont},
+		Micro:      token.TextStyle{Size: 12, LineHeight: 1.35, Weight: 400, Family: token.UIFont},
 		Label:      token.TextStyle{Size: 12, LineHeight: 1.4, Weight: 500, Family: token.UIFont},
 		Body:       token.TextStyle{Size: 14, LineHeight: 1.45, Weight: 400, Family: token.UIFont},
 		BodyStrong: token.TextStyle{Size: 14, LineHeight: 1.45, Weight: 600, Family: token.UIFont},
@@ -41,6 +42,8 @@ func defaultText() token.TextStyles {
 		Title:      token.TextStyle{Size: 16, LineHeight: 1.4, Weight: 600, Family: token.UIFont},
 		Heading:    token.TextStyle{Size: 20, LineHeight: 1.3, Weight: 600, Family: token.UIFont},
 		PageTitle:  token.TextStyle{Size: 19, LineHeight: 1.25, Weight: 640, Family: token.UIFont},
+		ModelLevel: token.TextStyle{Size: 15, LineHeight: 1.2, Weight: 600, Family: token.UIFont},
+		ModelName:  token.TextStyle{Size: 12, LineHeight: 1.2, Weight: 400, Family: token.UIFont},
 		Code:       token.TextStyle{Size: 13, LineHeight: 1.5, Weight: 400, Family: token.CodeFont},
 		CodeInline: token.TextStyle{Size: 13, LineHeight: 1.4, Weight: 400, Family: token.CodeFont},
 	}
@@ -147,7 +150,7 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 
 	var c token.Colors
 	if app == token.Dark {
-		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: style.Hex("#2a2a2a"), Sunken: n[2], Shelf: style.Hex("#1f1f1f"), Chrome: n[1], Overlay: n[1], Inverse: n[11]}
+		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: style.Hex("#2a2a2a"), Sunken: n[2], Shelf: style.Hex("#1f1f1f"), Chrome: n[1], Overlay: n[1], Inverse: n[11], InputHover: style.Hex("#3b3b3b")}
 		c.Fg = token.FgColors{
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
@@ -157,7 +160,7 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 		}
 		c.Border = token.BorderColors{Subtle: n[1], Default: n[3], Strong: n[5], Focus: a[8], Card: n[4], Divider: n[4]}
 	} else {
-		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: n[0], Sunken: n[2], Shelf: n[2], Chrome: n[1], Overlay: n[1], Inverse: n[11]}
+		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: n[0], Sunken: n[2], Shelf: n[2], Chrome: n[1], Overlay: n[1], Inverse: n[11], InputHover: style.Hex("#f2f2f3")}
 		c.Fg = token.FgColors{
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
@@ -177,6 +180,55 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 		Pressed:          c.Fg.Default.Alpha(0.12),
 		Selected:         c.Accent.Subtle,
 		SelectedInactive: n[3],
+	}
+	// The model selector's palette. Its blue is the reference's own, not the
+	// window accent: the level, rail fill and white thumb stay the same under
+	// every desktop accent. The quiet inks and the rail face are the only
+	// values the appearance swaps.
+	c.Model = token.ModelColors{
+		Level:     style.Hex("#339cff"),
+		RailFace:  style.Hex("#e8e7e8"),
+		Dot:       c.Fg.Default.Alpha(0.26),
+		PassedDot: style.RGBA(255, 255, 255, 0.30),
+		Thumb:     style.Hex("#ffffff"),
+		ThumbEdge: style.RGBA(0, 0, 0, 0.08),
+		ThumbLift: style.RGBA(0, 0, 0, 0.14),
+		Name:      style.Hex("#6a6b6d"),
+		Quiet:     style.Hex("#8d8e8f"),
+		PanelEdge: style.Hex("#eaeae9"),
+		PanelSeat: style.RGBA(0, 0, 0, 0.03),
+		PanelLift: style.RGBA(0, 0, 0, 0.10),
+	}
+	if app == token.Dark {
+		c.Model.RailFace = style.RGBA(255, 255, 255, 0.14)
+		c.Model.ThumbLift = style.RGBA(0, 0, 0, 0.45)
+		c.Model.Name = style.RGBA(255, 255, 255, 0.58)
+		c.Model.Quiet = style.RGBA(255, 255, 255, 0.46)
+		c.Model.PanelEdge = style.Hex("#2f2f2f")
+		c.Model.PanelSeat = style.RGBA(0, 0, 0, 0.20)
+		c.Model.PanelLift = style.RGBA(0, 0, 0, 0.40)
+	}
+	// Menu cards are opaque even in dark, where a popover is glass: the
+	// reference keeps the options readable over whatever sits behind them.
+	c.Menu = token.MenuColors{
+		Surface: style.Hex("#ffffff"),
+		Hover:   style.Hex("#f0f0f0"),
+		Border:  style.Hex("#e6e6e6"),
+		Line:    style.Hex("#f0f0f0"),
+		Ink:     style.Hex("#0f1115"),
+		Icon:    style.Hex("#353638"),
+		Label:   style.Hex("#81858c"),
+	}
+	if app == token.Dark {
+		c.Menu = token.MenuColors{
+			Surface: style.Hex("#2b2b2b"),
+			Hover:   style.Hex("#363636"),
+			Border:  style.Hex("#414141"),
+			Line:    style.Hex("#363636"),
+			Ink:     style.Hex("#f9fafb"),
+			Icon:    style.Hex("#ebeef2"),
+			Label:   style.Hex("#adb2b8"),
+		}
 	}
 	c.Selection = c.Accent.Subtle
 	c.Scrim = style.RGBA(0, 0, 0, 0.32)
@@ -237,7 +289,7 @@ func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Se
 		Space:      defaultSpace(),
 		Radius:     defaultRadii(),
 		Size:       defaultSizes(),
-		Border:     token.BorderWidths{Default: 1, Strong: 2},
+		Border:     token.BorderWidths{Hairline: 1, Default: 1, Strong: 2},
 		Elevation:  defaultElevation(app == token.Dark),
 		Motion:     defaultMotion(),
 	}
@@ -337,15 +389,16 @@ func applyOverrides(s *token.Set, o Overrides) error {
 // call keeps them out of package state; themes load rarely.
 func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Set) *style.Color) {
 	colors = map[string]func(*token.Set) *style.Color{
-		"bg.canvas":  func(s *token.Set) *style.Color { return &s.Color.Bg.Canvas },
-		"bg.surface": func(s *token.Set) *style.Color { return &s.Color.Bg.Surface },
-		"bg.raised":  func(s *token.Set) *style.Color { return &s.Color.Bg.Raised },
-		"bg.input":   func(s *token.Set) *style.Color { return &s.Color.Bg.Input },
-		"bg.sunken":  func(s *token.Set) *style.Color { return &s.Color.Bg.Sunken },
-		"bg.shelf":   func(s *token.Set) *style.Color { return &s.Color.Bg.Shelf },
-		"bg.chrome":  func(s *token.Set) *style.Color { return &s.Color.Bg.Chrome },
-		"bg.overlay": func(s *token.Set) *style.Color { return &s.Color.Bg.Overlay },
-		"bg.inverse": func(s *token.Set) *style.Color { return &s.Color.Bg.Inverse },
+		"bg.canvas":     func(s *token.Set) *style.Color { return &s.Color.Bg.Canvas },
+		"bg.surface":    func(s *token.Set) *style.Color { return &s.Color.Bg.Surface },
+		"bg.raised":     func(s *token.Set) *style.Color { return &s.Color.Bg.Raised },
+		"bg.input":      func(s *token.Set) *style.Color { return &s.Color.Bg.Input },
+		"bg.sunken":     func(s *token.Set) *style.Color { return &s.Color.Bg.Sunken },
+		"bg.shelf":      func(s *token.Set) *style.Color { return &s.Color.Bg.Shelf },
+		"bg.chrome":     func(s *token.Set) *style.Color { return &s.Color.Bg.Chrome },
+		"bg.overlay":    func(s *token.Set) *style.Color { return &s.Color.Bg.Overlay },
+		"bg.inverse":    func(s *token.Set) *style.Color { return &s.Color.Bg.Inverse },
+		"bg.inputHover": func(s *token.Set) *style.Color { return &s.Color.Bg.InputHover },
 
 		"fg.default":   func(s *token.Set) *style.Color { return &s.Color.Fg.Default },
 		"fg.muted":     func(s *token.Set) *style.Color { return &s.Color.Fg.Muted },
@@ -356,6 +409,27 @@ func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Se
 		"fg.link":      func(s *token.Set) *style.Color { return &s.Color.Fg.Link },
 		"fg.model":     func(s *token.Set) *style.Color { return &s.Color.Fg.Model },
 		"fg.modelBand": func(s *token.Set) *style.Color { return &s.Color.Fg.ModelBand },
+
+		"model.level":     func(s *token.Set) *style.Color { return &s.Color.Model.Level },
+		"model.name":      func(s *token.Set) *style.Color { return &s.Color.Model.Name },
+		"model.quiet":     func(s *token.Set) *style.Color { return &s.Color.Model.Quiet },
+		"model.railFace":  func(s *token.Set) *style.Color { return &s.Color.Model.RailFace },
+		"model.dot":       func(s *token.Set) *style.Color { return &s.Color.Model.Dot },
+		"model.passedDot": func(s *token.Set) *style.Color { return &s.Color.Model.PassedDot },
+		"model.thumb":     func(s *token.Set) *style.Color { return &s.Color.Model.Thumb },
+		"model.thumbEdge": func(s *token.Set) *style.Color { return &s.Color.Model.ThumbEdge },
+		"model.thumbLift": func(s *token.Set) *style.Color { return &s.Color.Model.ThumbLift },
+		"model.panelEdge": func(s *token.Set) *style.Color { return &s.Color.Model.PanelEdge },
+		"model.panelSeat": func(s *token.Set) *style.Color { return &s.Color.Model.PanelSeat },
+		"model.panelLift": func(s *token.Set) *style.Color { return &s.Color.Model.PanelLift },
+
+		"menu.surface": func(s *token.Set) *style.Color { return &s.Color.Menu.Surface },
+		"menu.hover":   func(s *token.Set) *style.Color { return &s.Color.Menu.Hover },
+		"menu.border":  func(s *token.Set) *style.Color { return &s.Color.Menu.Border },
+		"menu.line":    func(s *token.Set) *style.Color { return &s.Color.Menu.Line },
+		"menu.ink":     func(s *token.Set) *style.Color { return &s.Color.Menu.Ink },
+		"menu.icon":    func(s *token.Set) *style.Color { return &s.Color.Menu.Icon },
+		"menu.label":   func(s *token.Set) *style.Color { return &s.Color.Menu.Label },
 
 		"border.default": func(s *token.Set) *style.Color { return &s.Color.Border.Default },
 		"border.subtle":  func(s *token.Set) *style.Color { return &s.Color.Border.Subtle },

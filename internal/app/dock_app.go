@@ -41,7 +41,7 @@ func (a *App) dockBrowser() {
 				s.Height(t.Size.ControlMD), s.Grow(1), s.Padding(0, t.Space.Px8),
 				s.FontSize(t.Text.Body.Size), s.Radius(t.Radius.Control),
 				s.Background(t.Color.Bg.Input),
-				s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+				s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 				s.PlaceholderColor(t.Color.Fg.Subtle),
 			).Label(locales.ConvDockBrowser())
 			field.OnSubmit(func() { a.openDockBrowser(a.dockURL.Get()) })

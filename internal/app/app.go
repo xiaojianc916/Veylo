@@ -86,6 +86,9 @@ type App struct {
 	shortcuts      map[string]string
 	shortcutDrafts map[string]string
 	uiZoom         float32
+	// pixelScale is how many device pixels one DIP is on the display holding
+	// the window. The theme divides one by it to get the hairline width.
+	pixelScale float32
 
 	// modules are the feature modules in construction order; Start runs forward
 	// and Stop reverse, per the module contract.
@@ -162,9 +165,9 @@ type App struct {
 	// routePath mirrors the router for views that react to navigation, and
 	// uiRev changes whenever a page's state must be made anew.
 	routePath *ui.Signal[string]
-	uiRev    *ui.Signal[uint64]
-	themeRev *ui.Signal[uint64]
-	uiCtx    *ui.Context
+	uiRev     *ui.Signal[uint64]
+	themeRev  *ui.Signal[uint64]
+	uiCtx     *ui.Context
 
 	// Every region is served from the slot registry; the app registers what it
 	// owns and never keeps a parallel list.
@@ -290,6 +293,9 @@ func (a *App) Paths() platform.Paths { return a.paths }
 // AttachWindow binds the app to its window and sets the first title.
 func (a *App) AttachWindow(win *mygo.Window) {
 	a.win = win
+	a.refreshPixelScale()
+	win.OnMove(func() { mygo.RunOnMain(a.refreshPixelScale) })
+	win.OnResize(func() { mygo.RunOnMain(a.refreshPixelScale) })
 	a.uiDispatch = dispatch.New(dispatch.Options{
 		Main:       func(fn func()) { mygo.RunOnMain(fn) },
 		Invalidate: win.Invalidate,

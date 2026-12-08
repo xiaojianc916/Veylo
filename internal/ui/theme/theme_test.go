@@ -349,3 +349,17 @@ func contrast(a, b s.Color) float64 {
 	}
 	return (la + 0.05) / (lb + 0.05)
 }
+
+// TestHairlineIsOneDevicePixel checks that a border or rule is one device
+// pixel wide at every display scale: the resolver divides one DIP by it, and
+// the rasterizer rounds the product back to one.
+func TestHairlineIsOneDevicePixel(t *testing.T) {
+	r := theme.NewResolver(builtinRegistry(t))
+	for _, scale := range []float32{1, 1.25, 1.5, 2} {
+		res := r.Resolve(theme.Inputs{Mode: theme.ModeLight, Scale: scale})
+		px := res.Tokens.Border.Hairline * scale
+		if math.Abs(float64(px)-1) > 1e-4 {
+			t.Errorf("scale %v: hairline %.4f DIP is %.4f device pixels, want 1", scale, res.Tokens.Border.Hairline, px)
+		}
+	}
+}

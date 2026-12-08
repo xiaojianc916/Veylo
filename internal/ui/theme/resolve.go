@@ -43,6 +43,10 @@ type Inputs struct {
 	HighContrast       HCMode
 	FollowSystemAccent bool
 	RegistryRev        uint64
+	// Scale is how many device pixels one DIP is (the display's scale times
+	// the interface zoom). Zero means one, as a 1x display test renders. The
+	// hairline border width follows it: one device pixel, whatever the scale.
+	Scale float32
 }
 
 // Resolved is one immutable resolution result. Key identifies it; never use
@@ -156,6 +160,9 @@ func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 	// The desktop accent is applied before enforcement, so an accent the user
 	// borrowed from the system is checked and repaired like every other color.
 	followAccent(set, in)
+	if in.Scale > 0 {
+		set.Border.Hairline = 1 / in.Scale
+	}
 	warnings := EnforceContrast(set, contrast == token.High)
 	applyTextScale(set, in.Prefs.TextScale)
 	applyReduceMotion(set, in.Prefs.ReduceMotion)
@@ -216,8 +223,9 @@ func applyTextScale(s *token.Set, scale float32) {
 		return
 	}
 	styles := []*token.TextStyle{
-		&s.Text.Caption, &s.Text.Label, &s.Text.Body, &s.Text.BodyStrong,
-		&s.Text.Prose, &s.Text.Title, &s.Text.PageTitle, &s.Text.Heading, &s.Text.Code, &s.Text.CodeInline,
+		&s.Text.Caption, &s.Text.Micro, &s.Text.Label, &s.Text.Body, &s.Text.BodyStrong,
+		&s.Text.Prose, &s.Text.Title, &s.Text.PageTitle, &s.Text.Heading,
+		&s.Text.ModelLevel, &s.Text.ModelName, &s.Text.Code, &s.Text.CodeInline,
 	}
 	for _, st := range styles {
 		st.Size = roundHalf(st.Size * scale)
@@ -261,11 +269,11 @@ func applyReduceTransparency(s *token.Set, reduce bool) {
 // cacheKey is a stable hash of everything that affects the result.
 func (in Inputs) cacheKey() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "mode=%d;sys=%t;hc=%d;light=%s;dark=%s;rev=%d;acc=%d,%d,%d,%d;rm=%t;rt=%t;p_hc=%t;ts=%.3f;fsa=%t",
+	fmt.Fprintf(&b, "mode=%d;sys=%t;hc=%d;light=%s;dark=%s;rev=%d;acc=%d,%d,%d,%d;rm=%t;rt=%t;p_hc=%t;ts=%.3f;fsa=%t;sc=%.3f",
 		in.Mode, in.SystemDark, in.HighContrast, in.LightID, in.DarkID, in.RegistryRev,
 		in.Prefs.Accent.R, in.Prefs.Accent.G, in.Prefs.Accent.B, in.Prefs.Accent.A,
 		in.Prefs.ReduceMotion, in.Prefs.ReduceTransparency, in.Prefs.HighContrast,
-		in.Prefs.TextScale, in.FollowSystemAccent)
+		in.Prefs.TextScale, in.FollowSystemAccent, in.Scale)
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:8])
 }

@@ -65,6 +65,12 @@ type ModelOption struct {
 	Efforts []string
 }
 
+// PaletteSkill is one skill row in the composer's + palette.
+type PaletteSkill struct {
+	Name        string
+	Description string
+}
+
 // Model is the view state of one conversation or of the empty new-chat page.
 //
 // The fields the view binds to are signals owned by the caller: the app sets
@@ -119,7 +125,10 @@ type Model struct {
 	Branch      *ui.Signal[string]
 	OnWorkspace func()
 	Error       *ui.Signal[string]
-	OnAdd       func()
+	// AddMenuOpen is the + palette's state, and Skills feeds its 技能 group.
+	// OnAttachment, from the composer, is the palette's 添加文件 action.
+	AddMenuOpen *ui.Signal[bool]
+	Skills      func() []PaletteSkill
 	// DockOpen and OnToggleDock drive the auxiliary panel toggle in the header.
 	DockOpen     *ui.Signal[bool]
 	OnToggleDock func()
@@ -198,6 +207,7 @@ func NewModel() Model {
 		Workspace:       ui.NewSignal(""),
 		Branch:          ui.NewSignal(""),
 		Error:           ui.NewSignal(""),
+		AddMenuOpen:     ui.NewSignal(false),
 		DockOpen:        ui.NewSignal(false),
 		Pinned:          ui.NewSignal(false),
 		TitleMenuOpen:   ui.NewSignal(false),
@@ -218,9 +228,13 @@ func (m *Model) Home() {
 		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(DraftWidth+48), style.Padding(0, t.Space.Px24), style.Gap(10)).Children(func() {
 			m.banners()
 			// The home composer carries the project shelf directly under it, so
-			// the two are one stack here rather than a card and a block.
-			m.composerCard(true)
-			m.shelf()
+			// the two are one stack here rather than a card and a block; the
+			// shelf's own negative margin then tucks it under the card, with no
+			// gap between them.
+			ui.Column().Style(style.Width(style.Fill)).Children(func() {
+				m.composerCard(true)
+				m.shelf()
+			})
 		})
 	})
 }
@@ -471,24 +485,23 @@ func (m *Model) composerCard(large bool) {
 	t := theme.T()
 	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px8)).Children(func() {
 		m.suggestions()
-		comp.PromptInput(comp.PromptInputProps{
+		card := comp.PromptInput(comp.PromptInputProps{
 			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
 			Focused: m.ComposerFocused, Key: "conv.composer",
 			Toolbar: func() {
-				if m.OnAdd != nil {
-					comp.PromptRoundButton(comp.PromptRoundButtonProps{
-						Icon: icon.Plus, A11yName: locales.ConvAddAttachment(), OnClick: m.OnAdd,
-					})
-				}
-				if m.OnAttachment != nil {
-					comp.PromptRoundButton(comp.PromptRoundButtonProps{
-						Icon: icon.Paperclip, A11yName: locales.ConvAddAttachment(),
-						OnClick: func() {
-							if a, ok := m.OnAttachment(); ok {
-								m.insert(a.TextOrPath())
-							}
-						},
+				// The + opens the composer palette and keeps its pressed face
+				// while the card is open.
+				if m.AddMenuOpen != nil {
+					ui.Dynamic(func() {
+						open := m.AddMenuOpen.Get()
+						plus := comp.PromptRoundButton(comp.PromptRoundButtonProps{
+							Icon: icon.Plus, A11yName: locales.ConvPaletteAdd(),
+							OnClick: func() { m.AddMenuOpen.Set(!open) },
+						})
+						if open {
+							plus = plus.Style(style.Background(t.Color.Bg.InputHover))
+						}
 					})
 				}
 				m.modePicker()
@@ -521,7 +534,119 @@ func (m *Model) composerCard(large bool) {
 				})
 			},
 		})
+		m.composerPalette(card)
 	})
+}
+
+// promptPaletteText is a palette row's label size, one step below body text.
+const promptPaletteText float32 = 13
+
+// paletteMaxHeight is the tallest the + palette grows before it scrolls.
+const paletteMaxHeight float32 = 290
+
+// composerPalette is the + card: add file, the approval postures, and the
+// enabled skills. It opens above the composer card and matches its width, as
+// the reference palette does.
+func (m *Model) composerPalette(anchor ui.Element) {
+	if m.AddMenuOpen == nil {
+		return
+	}
+	t := theme.T()
+	ui.PopoverBase(anchor, m.AddMenuOpen, func(panel ui.Element) {
+		panel.Style(
+			style.Radius(t.Space.Px12), style.Background(t.Color.Menu.Surface),
+			style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Menu.Border),
+			style.Overflow(style.Clip),
+		)
+		panel.Children(func() {
+			ui.ScrollView().Style(style.Width(style.Fill), style.MaxHeight(paletteMaxHeight)).
+				ScrollbarAxes(false, false).Children(func() {
+				row := func(iconName icon.Name, label, detail, hint string, alert, chosen bool, onClick func()) {
+					ink := t.Color.Fg.Default
+					if alert {
+						ink = t.Color.Alert
+					}
+					r := ui.ButtonBase().Style(
+						style.Height(t.Size.ControlSM), style.Width(style.Fill), style.Radius(t.Radius.Control),
+						style.Padding(0, t.Space.Px8), style.Gap(t.Space.Px8), style.Align(style.Center),
+						style.Hover(style.Background(t.Color.Menu.Hover)),
+						style.FocusVisible(style.Background(t.Color.Menu.Hover)),
+					).Label(label)
+					r.Children(func() {
+						comp.Icon(comp.IconProps{Name: iconName, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+						ui.Text(label).Style(style.FontSize(promptPaletteText), style.TextColor(ink), style.SingleLine(true))
+						if detail != "" {
+							ui.Text(detail).Style(
+								style.FontSize(t.Text.Micro.Size), style.LineHeight(t.Text.Micro.LineHeight),
+								style.TextColor(t.Color.Fg.Subtle), style.Grow(1), style.SingleLine(true),
+							)
+						} else {
+							ui.Spacer()
+						}
+						if hint != "" {
+							ui.Text(hint).Style(style.FontSize(t.Text.Micro.Size), style.TextColor(t.Color.Fg.Subtle), style.SingleLine(true))
+						}
+						if chosen {
+							comp.Icon(comp.IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Default})
+						}
+					})
+					r.OnClick(onClick)
+				}
+				closed := func(fn func()) func() {
+					return func() {
+						m.AddMenuOpen.Set(false)
+						fn()
+					}
+				}
+				group := func(heading string, build func()) {
+					ui.Column().Style(style.Padding(t.Space.Px4)).Children(func() {
+						ui.Text(heading).Style(
+							style.FontSize(t.Text.Micro.Size), style.LineHeight(t.Text.Micro.LineHeight),
+							style.TextColor(t.Color.Fg.Subtle), style.Padding(t.Space.Px2, t.Space.Px8, t.Space.Px4, t.Space.Px8),
+						)
+						build()
+					})
+				}
+				group(locales.ConvPaletteAdd(), func() {
+					hint := "Ctrl+U"
+					if m.OnAttachment == nil {
+						hint = ""
+					}
+					row(icon.Paperclip, locales.ConvAddFile(), "", hint, false, false, closed(func() {
+						if m.OnAttachment != nil {
+							if a, ok := m.OnAttachment(); ok {
+								m.insert(a.TextOrPath())
+							}
+						}
+					}))
+				})
+				ui.Row().Style(style.Height(t.Border.Hairline), style.Background(t.Color.Menu.Line))
+				group(locales.ConvPaletteModes(), func() {
+					for _, option := range modeOptions() {
+						opt := option
+						row(opt.Icon, opt.Label, opt.Detail, "", opt.Alert, opt.Mode == m.Mode.Peek(), closed(func() {
+							if m.OnModeSelect != nil {
+								m.OnModeSelect(opt.Mode)
+							}
+						}))
+					}
+				})
+				if m.Skills != nil {
+					if skills := m.Skills(); len(skills) > 0 {
+						ui.Row().Style(style.Height(t.Border.Hairline), style.Background(t.Color.Menu.Line))
+						group(locales.ConvPaletteSkills(), func() {
+							for _, skill := range skills {
+								sk := skill
+								row(icon.Package, sk.Name, sk.Description, "", false, false, closed(func() {
+									m.insert("Use the skill " + sk.Name + " for this task. ")
+								}))
+							}
+						})
+					}
+				}
+			})
+		})
+	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 8, MatchWidth: true})
 }
 
 // suggestions renders slash-command or @-mention candidates above the input.
@@ -587,7 +712,7 @@ func (m *Model) suggestions() {
 // button so the click target is the row, not just the label.
 func (m *Model) suggestionPanel(n int, row func(int) (icon.Name, string, string, func())) {
 	t := theme.T()
-	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px4), style.Gap(t.Space.Px2), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Background(t.Color.Bg.Overlay), style.Shadow(style.BoxShadow{X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y, Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread, Color: t.Elevation.Overlay.Color}))
+	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px4), style.Gap(t.Space.Px2), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle), style.Background(t.Color.Bg.Overlay), style.Shadow(style.BoxShadow{X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y, Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread, Color: t.Elevation.Overlay.Color}))
 	box.Children(func() {
 		for i := 0; i < n; i++ {
 			iconName, label, detail, action := row(i)
@@ -695,7 +820,7 @@ func modeOf(mode contract.Mode) modeOption {
 }
 
 // modePicker draws the posture chip and, when the caller owns the state, its
-// menu: 336 wide, 44 DIP rows with the icon, the label and the one-line
+// menu: the 336 DIP card's rows carry the icon, the label and the one-line
 // consequence.
 func (m *Model) modePicker() {
 	t := theme.T()
@@ -715,22 +840,25 @@ func (m *Model) modePicker() {
 			panel.Children(func() {
 				for _, option := range modeOptions() {
 					row := ui.ButtonBase().Style(
-						style.Height(44), style.Width(style.Fill), style.Radius(6),
-						style.Padding(4, 8), style.Gap(8), style.Align(style.Center),
-						style.Hover(style.Background(t.Color.State.Hover)),
+						style.MinHeight(t.Size.ControlSM), style.Width(style.Fill), style.Radius(t.Space.Px6),
+						style.Padding(t.Space.Px4, t.Space.Px8), style.Gap(t.Space.Px6), style.Align(style.Center),
+						style.Hover(style.Background(t.Color.Menu.Hover)),
+						style.FocusVisible(style.Background(t.Color.Menu.Hover)),
 					).Label(option.Label)
 					row.Children(func() {
-						ink := t.Color.Fg.Default
+						// The alert posture inks its glyph and name orange; every
+						// other row's glyph is the menu's quieter icon ink.
+						glyph, name := t.Color.Menu.Icon, t.Color.Menu.Ink
 						if option.Alert {
-							ink = t.Color.Alert
+							glyph, name = t.Color.Alert, t.Color.Alert
 						}
-						comp.Icon(comp.IconProps{Name: option.Icon, Size: t.Size.IconMD, Color: ink})
+						comp.Icon(comp.IconProps{Name: option.Icon, Size: t.Size.IconMD, Color: glyph})
 						ui.Column().Style(style.Grow(1), style.Gap(t.Space.Px2)).Children(func() {
-							ui.Text(option.Label).Style(style.FontSize(14), style.TextColor(ink))
-							ui.Text(option.Detail).Style(style.FontSize(12), style.TextColor(t.Color.Fg.Subtle))
+							comp.Text(comp.TextProps{Text: option.Label, Style: t.Text.Body, Color: name})
+							comp.Text(comp.TextProps{Text: option.Detail, Style: t.Text.Micro, Color: t.Color.Menu.Label})
 						})
 						if option.Mode == m.Mode.Peek() {
-							comp.Icon(comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+							comp.Icon(comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Menu.Icon})
 						}
 					})
 					row.OnClick(func() {
@@ -757,9 +885,9 @@ func (m *Model) shelf() {
 		if label == "" {
 			label = workspace
 		}
-		ui.Row().Style(style.Width(style.Fill), style.Background(t.Color.Bg.Shelf), style.Margin(-16, 0, 0, 0), style.ZIndex(-1), style.Padding(20, 10, 4, 10), style.MinHeight(58), style.Gap(6), style.Align(style.Center), style.Radius(0, 0, 16, 16)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Background(t.Color.Bg.Shelf), style.Margin(-comp.PromptRadius, 0, 0, 0), style.ZIndex(-1), style.Padding(comp.PromptRadius+t.Space.Px4, 10, 4, 10), style.MinHeight(58), style.Gap(6), style.Align(style.Center), style.Radius(0, 0, comp.PromptRadius, comp.PromptRadius)).Children(func() {
 			project := ui.ButtonBase().Style(
-				style.Height(32), style.Radius(18), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
+				style.Height(32), style.Radius(comp.PromptRadius), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
 				style.Hover(style.Background(t.Color.State.Hover)),
 			).Label(locales.ConvProject())
 			project.Children(func() {
@@ -771,7 +899,7 @@ func (m *Model) shelf() {
 			}
 			ui.Show(func() bool { return m.Branch.Get() != "" }, func() {
 				item := ui.ButtonBase().Style(
-					style.Height(32), style.Radius(18), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
+					style.Height(32), style.Radius(comp.PromptRadius), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
 					style.Hover(style.Background(t.Color.State.Hover)),
 				).Label(locales.ConvBranch())
 				item.Children(func() {
@@ -800,6 +928,7 @@ const (
 	modelListRows   float32 = 10
 	modelRailHeight float32 = 24
 	modelThumbSize  float32 = 28
+	modelHeadRadius float32 = 10
 )
 
 // modelPicker is the composer's model selector: the effort rail for the active
@@ -845,12 +974,13 @@ func (m *Model) modelPicker() {
 			panel.Style(
 				style.Width(modelPanelWidth), style.Padding(t.Space.Px4),
 				style.Radius(t.Radius.Panel), style.Background(t.Color.Bg.Raised),
-				style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default),
-				style.Shadow(style.BoxShadow{
-					X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y,
-					Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread,
-					Color: t.Elevation.Overlay.Color,
-				}),
+				style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Model.PanelEdge),
+				// A 1 DIP seat and a wider lift: the reference's card sits one
+				// layer above the toolbar, lighter than a menu.
+				style.Shadow(
+					style.BoxShadow{Y: 1, Blur: 2, Color: t.Color.Model.PanelSeat},
+					style.BoxShadow{Y: 6, Blur: 16, Spread: -6, Color: t.Color.Model.PanelLift},
+				),
 			)
 			// Changing pages replaces the focused control, so the keyboard focus
 			// moves to the page that arrived; Escape keeps working on either.
@@ -860,9 +990,14 @@ func (m *Model) modelPicker() {
 					if len(active.Efforts) == 0 {
 						pane = "list"
 					}
-					target := m.effortPane(active)
+					// Only the pane the card shows is made: drawing both left
+					// the effort rail above the model list, one page stacked on
+					// the other.
+					var target ui.Element
 					if pane == "list" {
 						target = m.modelList(active)
+					} else {
+						target = m.effortPane(active)
 					}
 					if target.Valid() {
 						target.AutoFocus()
@@ -884,51 +1019,55 @@ func (m *Model) backToEffort(active ModelOption) bool {
 }
 
 // effortPane is the card's first page: level and model name over the rail.
-// Clicking the head opens the model list. It returns the head, the page's focus
-// target.
+// Clicking the head opens the model list. It returns the pane, the page's
+// focus target.
 func (m *Model) effortPane(active ModelOption) ui.Element {
 	t := theme.T()
-	var head ui.Element
-	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px12), style.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8)).Children(func() {
-		// Two text lines and a little air: the head grows with the text scale.
-		headHeight := t.Text.Body.Size*t.Text.Body.LineHeight +
-			t.Text.Caption.Size*t.Text.Caption.LineHeight + t.Space.Px8
-		head = ui.ButtonBase().Style(
-			style.Width(style.Fill), style.Height(headHeight), style.Radius(t.Space.Px6),
-			style.Align(style.Center), style.Justify(style.Center),
+	// The pane takes the focus the card gives on arrival. It is not a tab
+	// stop, so Tab goes on into the head and the rail, and it paints no ring:
+	// a pointer open must not leave a highlight on the head. Its own Escape
+	// keeps working before the popover's close.
+	pane := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px12), style.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8)).
+		Focusable().TabStop(false).FocusRing(false)
+	pane.OnShortcut(0, ui.KeyEscape, func() {
+		if !m.backToEffort(active) {
+			m.ModelMenuOpen.Set(false)
+		}
+	})
+	pane.Children(func() {
+		// The head is two centred lines, sized by their text and centred in
+		// the card: the hover covers the block, not the whole card width.
+		head := ui.ButtonBase().Style(
+			style.Padding(t.Space.Px4, t.Space.Px6), style.Radius(modelHeadRadius),
+			style.Align(style.Center), style.Justify(style.Center), style.AlignSelf(style.Center),
 			style.Hover(style.Background(t.Color.State.Hover)),
 		).Label(active.Name)
 		head.Children(func() {
-			ui.Column().Style(style.Align(style.Center), style.Gap(t.Space.Px2)).Children(func() {
+			ui.Column().Style(style.Align(style.Center)).Children(func() {
 				level := ui.Row().Style(style.Align(style.Center), style.Gap(t.Space.Px4))
 				level.Children(func() {
 					ui.Text(func() string { return m.ModelBand.Get() }).Style(
-						style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
-						style.FontWeight(600), style.TextColor(t.Color.Accent.Solid),
+						style.FontSize(t.Text.ModelLevel.Size), style.LineHeight(t.Text.ModelLevel.LineHeight),
+						style.FontWeight(t.Text.ModelLevel.Weight), style.TextColor(t.Color.Model.Level),
 					)
-					comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: 12, Color: t.Color.Fg.Subtle})
+					comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: 12, Color: t.Color.Model.Quiet})
 				})
 				comp.Text(comp.TextProps{
-					Text: active.Name, Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-				}).Style(style.MaxLines(1))
+					Text: active.Name, Style: t.Text.ModelName, Color: t.Color.Model.Name, MaxLines: 1,
+				})
 			})
 		})
 		head.OnClick(func() {
 			m.ModelPane.Set("list")
 		})
-		head.OnShortcut(0, ui.KeyEscape, func() {
-			if m.backToEffort(active) {
-				return
-			}
-			m.ModelMenuOpen.Set(false)
-		})
 		m.effortRail(active)
 	})
-	return head
+	return pane
 }
 
-// effortRail is the discrete rail: the passed levels fill in the accent, the
-// levels sit as dots on the track, and a white thumb marks the current one.
+// effortRail is the discrete rail: the passed levels fill in the selector's
+// blue, the levels sit as dots on the track, and a white thumb marks the
+// current one.
 func (m *Model) effortRail(active ModelOption) {
 	t := theme.T()
 	idx := m.ModelEffortIdx
@@ -939,12 +1078,12 @@ func (m *Model) effortRail(active ModelOption) {
 	rail := ui.SliderBase(idx, 0, float64(last), ui.SliderOptions{Step: 1}).
 		Style(style.Height(modelThumbSize), style.Padding(0, modelThumbSize/2, 0, modelThumbSize/2)).
 		Label(locales.ConvModelEffort()).Value(m.ModelBand)
-	face := t.Color.Fg.Default.Alpha(0.14)
-	fill := t.Color.Accent.Solid
-	dot := t.Color.Fg.Default.Alpha(0.26)
-	passed := t.Color.Accent.OnSolid.Alpha(0.30)
-	thumb := t.Color.Accent.OnSolid
-	edge := t.Color.Fg.Default.Alpha(0.08)
+	face := t.Color.Model.RailFace
+	fill := t.Color.Model.Level
+	dot := t.Color.Model.Dot
+	passed := t.Color.Model.PassedDot
+	thumb := t.Color.Model.Thumb
+	edge := t.Color.Model.ThumbEdge
 	// Draw paints without tracking signals: read Peek and repaint as the rail
 	// moves.
 	rail.Draw(func(p *ui.Painter, r ui.Rect) {
@@ -953,14 +1092,17 @@ func (m *Model) effortRail(active ModelOption) {
 			X: r.X + modelThumbSize/2, Y: cy - modelRailHeight/2,
 			W: r.W - modelThumbSize, H: modelRailHeight,
 		}
-		p.Fill(track, face, modelRailHeight/2)
+		// The face runs the rail's full width; the fill starts at its left
+		// edge and ends under the thumb, as the reference's background-size
+		// does, so the first level has blue to its left.
+		p.Fill(ui.Rect{X: r.X, Y: track.Y, W: r.W, H: track.H}, face, modelRailHeight/2)
 		ratio := float32(0)
 		if last > 0 {
 			ratio = float32(idx.Peek()) / float32(last)
 		}
 		center := track.X + ratio*track.W
-		if center > track.X {
-			p.Fill(ui.Rect{X: track.X, Y: track.Y, W: center - track.X, H: track.H}, fill, track.H/2)
+		if center > r.X {
+			p.Fill(ui.Rect{X: r.X, Y: track.Y, W: center - r.X, H: track.H}, fill, track.H/2)
 		}
 		for i := range active.Efforts {
 			at := float32(0)
@@ -978,8 +1120,9 @@ func (m *Model) effortRail(active ModelOption) {
 			X: center - modelThumbSize/2, Y: cy - modelThumbSize/2,
 			W: modelThumbSize, H: modelThumbSize,
 		}
+		p.Shadow(thumbRect, modelThumbSize/2, 0, 1, 3, 0, t.Color.Model.ThumbLift)
 		p.Fill(thumbRect, thumb, modelThumbSize/2)
-		p.Border(thumbRect, edge, t.Border.Default, modelThumbSize/2)
+		p.Border(thumbRect, edge, t.Border.Hairline, modelThumbSize/2)
 	})
 	ui.Watch(func() float64 { return idx.Get() }, func(_, _ float64) { rail.Repaint() })
 	rail.OnChange(func() {
@@ -998,25 +1141,30 @@ func (m *Model) effortRail(active ModelOption) {
 }
 
 // modelList is the card's second page: models in a scroll capped at ten rows,
-// the current one checked. It returns the first row, the page's focus target.
+// the current one checked. It returns the list, the page's focus target.
 func (m *Model) modelList(active ModelOption) ui.Element {
 	t := theme.T()
-	var first ui.Element
+	// As the effort pane: the list itself takes the page's focus without a
+	// ring, and Tab goes on into the rows. Escape is the page's, before the
+	// popover's own close.
 	list := ui.ScrollView().Style(style.Width(style.Fill), style.MaxHeight(modelListRows*modelRowHeight+t.Space.Px12)).
-		ScrollbarAxes(false, false)
+		ScrollbarAxes(false, false).
+		Focusable().TabStop(false).FocusRing(false)
+	list.OnShortcut(0, ui.KeyEscape, func() {
+		if !m.backToEffort(active) {
+			m.ModelMenuOpen.Set(false)
+		}
+	})
 	list.Children(func() {
 		ui.Dynamic(func() {
 			models := m.Models.Get()
 			ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px6, 0)).Children(func() {
-				for i, option := range models {
+				for _, option := range models {
 					row := ui.ButtonBase().Style(
 						style.Height(modelRowHeight), style.Width(style.Fill), style.Radius(t.Space.Px6),
 						style.Padding(0, t.Space.Px8), style.Gap(t.Space.Px8), style.Align(style.Center),
 						style.Hover(style.Background(t.Color.State.Hover)),
 					).Label(option.Name)
-					if i == 0 {
-						first = row
-					}
 					row.Children(func() {
 						comp.Text(comp.TextProps{
 							Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
@@ -1031,17 +1179,11 @@ func (m *Model) modelList(active ModelOption) ui.Element {
 						}
 						m.ModelMenuOpen.Set(false)
 					})
-					row.OnShortcut(0, ui.KeyEscape, func() {
-						if m.backToEffort(active) {
-							return
-						}
-						m.ModelMenuOpen.Set(false)
-					})
 				}
 			})
 		})
 	})
-	return first
+	return list
 }
 
 func (m *Model) send() {
@@ -1092,7 +1234,7 @@ func (m *Model) jumpToLatest(list *ui.ListElement[block, string]) {
 		b := ui.ButtonBase().Style(
 			style.Width(t.Size.ControlMD), style.Height(t.Size.ControlMD), style.Radius(t.Radius.Pill),
 			style.Align(style.Center), style.Justify(style.Center),
-			style.Background(t.Color.Bg.Input), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default),
+			style.Background(t.Color.Bg.Input), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default),
 			style.Shadow(style.BoxShadow{Y: 2, Blur: 6, Color: t.Color.Scrim.Alpha(0.18)}),
 			style.Hover(style.Background(t.Color.Bg.Raised)),
 		).Label(locales.ConvJumpToLatest())
@@ -1567,7 +1709,7 @@ func (m *Model) toolDetail(b block) {
 			return
 		}
 	}
-	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px12), style.Gap(t.Space.Px8), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default), style.Background(t.Color.Bg.Surface))
+	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px12), style.Gap(t.Space.Px8), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default), style.Background(t.Color.Bg.Surface))
 	box.Children(func() {
 		switch {
 		case b.toolResult == nil:
@@ -1694,7 +1836,7 @@ func (m *Model) pendingInteractions() {
 // elicitation. It is exported so a card can be tested on its own.
 func InteractionCard(in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
 	t := theme.T()
-	card := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px6), style.Padding(t.Space.Px12), style.Radius(t.Radius.Card), style.Background(t.Color.Bg.Raised), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default))
+	card := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px6), style.Padding(t.Space.Px12), style.Radius(t.Radius.Card), style.Background(t.Color.Bg.Raised), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default))
 	card.Children(func() {
 		head := ui.Row().Style(style.Gap(t.Space.Px6), style.Align(style.Center))
 		head.Children(func() {

@@ -334,6 +334,54 @@ func (msgs Messages) ConvAddAttachment() string {
 	return Catalog.Format(msgs.locale, "convAddAttachment", nil)
 }
 
+// ConvPaletteAdd says "Add"
+// in the language the app shows.
+func ConvPaletteAdd() string {
+	return i18n.Say(func(l string) string { return In(l).ConvPaletteAdd() })
+}
+
+// ConvPaletteAdd says "Add"
+// in the language of msgs.
+func (msgs Messages) ConvPaletteAdd() string {
+	return Catalog.Format(msgs.locale, "convPaletteAdd", nil)
+}
+
+// ConvPaletteModes says "Modes"
+// in the language the app shows.
+func ConvPaletteModes() string {
+	return i18n.Say(func(l string) string { return In(l).ConvPaletteModes() })
+}
+
+// ConvPaletteModes says "Modes"
+// in the language of msgs.
+func (msgs Messages) ConvPaletteModes() string {
+	return Catalog.Format(msgs.locale, "convPaletteModes", nil)
+}
+
+// ConvPaletteSkills says "Skills"
+// in the language the app shows.
+func ConvPaletteSkills() string {
+	return i18n.Say(func(l string) string { return In(l).ConvPaletteSkills() })
+}
+
+// ConvPaletteSkills says "Skills"
+// in the language of msgs.
+func (msgs Messages) ConvPaletteSkills() string {
+	return Catalog.Format(msgs.locale, "convPaletteSkills", nil)
+}
+
+// ConvAddFile says "Add file"
+// in the language the app shows.
+func ConvAddFile() string {
+	return i18n.Say(func(l string) string { return In(l).ConvAddFile() })
+}
+
+// ConvAddFile says "Add file"
+// in the language of msgs.
+func (msgs Messages) ConvAddFile() string {
+	return Catalog.Format(msgs.locale, "convAddFile", nil)
+}
+
 // ConvApprovalMode says "Approval mode"
 // in the language the app shows.
 func ConvApprovalMode() string {

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/contract"
+	"veylo/internal/ui/comp"
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/theme"
 )
@@ -100,7 +101,7 @@ func (m *Sidebar) View() ui.Element {
 						Style(
 							s.Height(t.Size.ControlSM), s.FontSize(t.Text.Label.Size), s.Padding(0, t.Space.Px8),
 							s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Input),
-							s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+							s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 							s.PlaceholderColor(t.Color.Fg.Subtle),
 						).
 						Label(m.SearchHint)
@@ -240,20 +241,7 @@ func (m *Sidebar) entryRow(entry SidebarEntry) {
 }
 
 func navRow(label string, iconName icon.Name, active bool, onClick func()) {
-	t := theme.T()
-	b := ui.ButtonBase().Style(
-		s.Height(32), s.Width(s.Fill), s.Radius(t.Radius.Control), s.Padding(0, t.Space.Px8),
-		s.Gap(t.Space.Px8), s.Align(s.Center),
-		s.Hover(s.Background(t.Color.State.Hover)),
-		s.When(active, s.Background(t.Color.State.SelectedInactive)),
-	).Label(label)
-	b.Children(func() {
-		ui.Icon(icon.SVG(iconName)).Style(s.FontSize(t.Size.IconMD), s.TextColor(t.Color.Fg.Muted))
-		ui.Text(label).Style(s.FontSize(t.Text.Label.Size), s.TextColor(t.Color.Fg.Default), s.Grow(1))
-	})
-	if onClick != nil {
-		b.OnClick(onClick)
-	}
+	comp.NavRow(comp.NavRowProps{Label: label, Icon: iconName, Active: active, OnClick: onClick})
 }
 
 func iconButton(name icon.Name, label string, active *ui.Signal[bool], onClick func()) {

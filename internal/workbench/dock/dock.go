@@ -215,7 +215,7 @@ func (m *Model) strip() {
 			return style.Pad(0, right, 0, left)
 		}),
 		style.Gap(t.Space.Px4), style.Align(style.Center),
-		style.BorderWidth(1), style.BorderColor(t.Color.Border.Subtle),
+		style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle),
 	)
 	row.Children(func() {
 		tabs := ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1))

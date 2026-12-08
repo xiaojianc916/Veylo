@@ -233,7 +233,7 @@ func (a *App) wireChatView(m *chatview.Model) {
 	m.OnSend = a.sendChat
 	m.OnStop = a.stopChat
 	m.OnRespond = a.respondChat
-	m.OnAdd = a.ChooseWorkspace
+	m.Skills = a.paletteSkills
 	m.OnWorkspace = a.ChooseWorkspace
 	m.OnToggleDock = a.toggleDock
 	m.OnContinue = func() {
@@ -500,11 +500,19 @@ func (a *App) chatThemeInputs() theme.Inputs {
 	values := ui.Untrack(func() windowValues {
 		return windowValues{dark: c.Theme().Dark, prefs: c.Preferences()}
 	})
+	scale := a.pixelScale
+	if scale <= 0 {
+		scale = 1
+	}
+	if a.uiZoom > 0 {
+		scale *= a.uiZoom
+	}
 	in := theme.Inputs{
 		SystemDark: values.dark,
 		Prefs:      values.prefs,
 		LightID:    a.prefState.LightTheme,
 		DarkID:     a.prefState.DarkTheme,
+		Scale:      scale,
 	}
 	if in.LightID == "" {
 		in.LightID = theme.DefaultThemeID

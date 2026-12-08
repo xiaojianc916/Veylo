@@ -242,7 +242,7 @@ func (m *Model) banners() {
 
 func (m *Model) jobCard(job Job) {
 	t := theme.T()
-	card := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px6), s.Padding(t.Space.Px12), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default))
+	card := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px6), s.Padding(t.Space.Px12), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
 	card.Children(func() {
 		head := ui.Row().Style(s.Gap(t.Space.Px8), s.Align(s.Center))
 		head.Children(func() {
@@ -299,7 +299,7 @@ func (m *Model) jobCard(job Job) {
 func (m *Model) form() {
 	f := m.Form
 	t := theme.T()
-	card := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px8), s.Padding(t.Space.Px16), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default))
+	card := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px8), s.Padding(t.Space.Px16), s.Radius(t.Radius.Card), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
 	card.Children(func() {
 		ui.Dynamic(func() {
 			title := locales.AutoNew()

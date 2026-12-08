@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"veylo/internal/contract"
+	chatview "veylo/internal/features/conversation/view"
 	"veylo/internal/locales"
 )
 
@@ -98,6 +99,25 @@ func (a *App) slashCommands(prefix string) []contract.SlashCommand {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// paletteSkills lists the enabled skills the composer's + palette offers.
+func (a *App) paletteSkills() []chatview.PaletteSkill {
+	if a.integrations == nil {
+		return nil
+	}
+	skills, err := a.integrations.ListSkills(context.Background(), a.defaultWorkspace())
+	if err != nil {
+		return nil
+	}
+	out := make([]chatview.PaletteSkill, 0, len(skills))
+	for _, skill := range skills {
+		if !skill.Enabled {
+			continue
+		}
+		out = append(out, chatview.PaletteSkill{Name: skill.Name, Description: skill.Description})
+	}
 	return out
 }
 

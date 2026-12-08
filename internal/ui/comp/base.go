@@ -82,9 +82,9 @@ func Divider(p DividerProps) ui.Element {
 	t := theme.T()
 	e := ui.Divider()
 	if p.Vertical {
-		return e.Style(s.Width(t.Border.Default), s.MarginX(p.Inset), s.AlignSelf(s.Stretch), s.Background(t.Color.Border.Subtle))
+		return e.Style(s.Width(t.Border.Hairline), s.MarginX(p.Inset), s.AlignSelf(s.Stretch), s.Background(t.Color.Border.Subtle))
 	}
-	return e.Style(s.Height(t.Border.Default), s.MarginY(p.Inset), s.Background(t.Color.Border.Subtle))
+	return e.Style(s.Height(t.Border.Hairline), s.MarginY(p.Inset), s.Background(t.Color.Border.Subtle))
 }
 
 type BadgeProps struct {
@@ -192,7 +192,7 @@ type KbdProps struct{ Keys string }
 
 func Kbd(p KbdProps) ui.Element {
 	t := theme.T()
-	e := ui.Row().Style(s.Padding(t.Space.Px2, t.Space.Px4), s.Radius(t.Space.Px4), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Background(t.Color.Bg.Surface))
+	e := ui.Row().Style(s.Padding(t.Space.Px2, t.Space.Px4), s.Radius(t.Space.Px4), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default), s.Background(t.Color.Bg.Surface))
 	styleText(ui.Text(p.Keys), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Muted))
 	return e
 }

@@ -46,7 +46,7 @@ func buttonAttrs(t *token.Set, v Variant) []s.Attr {
 	case Primary:
 		return []s.Attr{
 			s.Background(t.Color.Accent.Solid), s.TextColor(t.Color.Accent.OnSolid),
-			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Accent.Solid),
+			s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Accent.Solid),
 			radius,
 			s.Hover(s.Background(t.Color.Accent.SolidHover)),
 			s.Pressed(s.Background(t.Color.Accent.SolidPressed)),
@@ -56,7 +56,7 @@ func buttonAttrs(t *token.Set, v Variant) []s.Attr {
 	case Danger:
 		return []s.Attr{
 			s.Background(t.Color.Danger.Solid), s.TextColor(t.Color.Danger.OnSolid),
-			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Danger.Solid),
+			s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Danger.Solid),
 			radius,
 			s.Hover(s.Background(t.Color.Danger.SolidHover)),
 			s.Pressed(s.Background(t.Color.Danger.SolidPressed)),
@@ -75,7 +75,7 @@ func buttonAttrs(t *token.Set, v Variant) []s.Attr {
 	}
 	return []s.Attr{
 		s.Background(t.Color.Bg.Surface), s.TextColor(t.Color.Fg.Default),
-		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+		s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 		radius,
 		s.Hover(s.Background(blend(t.Color.State.Hover, t.Color.Bg.Surface))),
 		s.Pressed(s.Background(blend(t.Color.State.Pressed, t.Color.Bg.Surface))),

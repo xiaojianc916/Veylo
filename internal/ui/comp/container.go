@@ -26,7 +26,7 @@ func Card(p CardProps) ui.Element {
 	if p.Sunken {
 		bg = t.Color.Bg.Sunken
 	}
-	e := ui.Column().Style(s.Padding(pad), s.Radius(t.Radius.Card), s.Background(bg), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default))
+	e := ui.Column().Style(s.Padding(pad), s.Radius(t.Radius.Card), s.Background(bg), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
 	if p.Grow {
 		e = e.Style(s.Grow(1))
 	}

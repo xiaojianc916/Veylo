@@ -63,7 +63,7 @@ func (m *SideChat) View() ui.Element {
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Padding(t.Space.Px8)).Children(func() {
-			pill := ui.Row().Style(s.Width(s.Fill), s.Height(44), s.Radius(t.Radius.Pill), s.Padding(t.Space.Px6, t.Space.Px8), s.Gap(t.Space.Px6), s.Align(s.Center), s.Background(t.Color.Bg.Input), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)))
+			pill := ui.Row().Style(s.Width(s.Fill), s.Height(44), s.Radius(t.Radius.Pill), s.Padding(t.Space.Px6, t.Space.Px8), s.Gap(t.Space.Px6), s.Align(s.Center), s.Background(t.Color.Bg.Input), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)))
 			pill.Children(func() {
 				if m.OnAttach != nil {
 					comp.PromptRoundButton(comp.PromptRoundButtonProps{

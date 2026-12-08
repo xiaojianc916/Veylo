@@ -37,7 +37,7 @@ func Select[T comparable](p SelectProps[T]) ui.Element {
 		s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body)),
 		s.Padding(0, t.Space.Px12), s.Radius(t.Radius.Control),
 		s.Background(t.Color.Bg.Surface),
-		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+		s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 		s.Gap(t.Space.Px8), s.Align(s.Center),
 		s.Hover(s.BorderColor(t.Color.Border.Strong)),
 		s.FocusVisible(s.BorderColor(t.Color.Border.Focus)),

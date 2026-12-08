@@ -8,10 +8,10 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
+	"veylo/internal/ui/comp"
 	iconset "veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
-	"veylo/internal/workbench/shell"
 )
 
 // settingsSidebar is the settings-mode navigation: 32 DIP rows, 8 DIP inset,
@@ -22,21 +22,15 @@ func (a *App) settingsSidebar() {
 	// The nav is part of the window ground, like the conversation sidebar: it
 	// inherits the shell's sunken background instead of painting its own
 	// chrome tone, which left a visible seam under the title bar in dark mode.
-	ui.Column().Style(s.Width(shell.SidebarWidth), s.Height(s.Fill)).Children(func() {
+	// It also fills the shell's sidebar column instead of restating its width:
+	// a fixed 280 overflowed the column's horizontal padding and pushed the
+	// rows 8 DIP closer to the main card than the conversation nav's rows.
+	ui.Column().Style(s.Width(s.Percent(100)), s.Height(s.Fill)).Children(func() {
 		ui.Row().Style(s.Padding(t.Space.Px8)).Children(func() {
-			back := ui.ButtonBase().Style(
-				s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
-				s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
-				s.Hover(s.Background(t.Color.State.SelectedInactive)),
-				// The press keeps the hover tone: the selection tint rendered
-				// near-black for a held press, a visible flash on a nav row.
-				s.Pressed(s.Background(t.Color.State.SelectedInactive)),
-			).Label(locales.WbBack())
-			back.Children(func() {
-				ui.Icon(iconset.SVG(iconset.Arrow)).Style(s.FontSize(t.Size.IconMD), s.TextColor(t.Color.Fg.Muted))
-				ui.Text(locales.WbBack()).Style(s.FontSize(t.Text.Label.Size), s.TextColor(t.Color.Fg.Muted), s.Grow(1))
+			comp.NavRow(comp.NavRowProps{
+				Label: locales.WbBack(), Icon: iconset.Arrow,
+				OnClick: func() { a.router.Push("/") },
 			})
-			back.OnClick(func() { a.router.Push("/") })
 		})
 		ui.ScrollView().Style(s.Grow(1)).Children(func() {
 			ui.Column().Style(s.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16, t.Space.Px8), s.Gap(t.Space.Px16)).Children(func() {
