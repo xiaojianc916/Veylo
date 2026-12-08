@@ -7,8 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/base/db"
@@ -48,9 +46,9 @@ func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
 func TestPageGroupsAndRenders(t *testing.T) {
 	b, _ := testBuilder(t)
 	tt := uitest.New(t, func() {
-		_ = b.Page("appearance", "Appearance", "How Veylo looks")
+		_ = b.Page("appearance", "Appearance")
 	}, 800, 600)
-	for _, want := range []string{"Appearance", "How Veylo looks", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
+	for _, want := range []string{"Appearance", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
@@ -60,7 +58,7 @@ func TestPageGroupsAndRenders(t *testing.T) {
 func TestOptionLabelsRenderWithoutChangingTheValue(t *testing.T) {
 	b, store := testBuilder(t)
 	tt := uitest.New(t, func() {
-		_ = b.Page("appearance", "Appearance", "")
+		_ = b.Page("appearance", "Appearance")
 	}, 800, 600)
 	if !tt.HasText("Veylo") {
 		t.Fatalf("the selected option's label is missing in %q", tt.Texts())
@@ -94,7 +92,7 @@ func TestDefinitionsForPage(t *testing.T) {
 func TestControlsCommitAsTheUserEdits(t *testing.T) {
 	b, store := testBuilder(t)
 	tt := uitest.New(t, func() {
-		_ = b.Page("appearance", "Appearance", "")
+		_ = b.Page("appearance", "Appearance")
 	}, 800, 600)
 
 	if err := tt.Click("Reduce motion"); err != nil {
@@ -122,7 +120,7 @@ func TestControlsCommitAsTheUserEdits(t *testing.T) {
 func TestInvalidInputShowsTheError(t *testing.T) {
 	b, _ := testBuilder(t)
 	tt := uitest.New(t, func() {
-		_ = b.Page("appearance", "Appearance", "")
+		_ = b.Page("appearance", "Appearance")
 	}, 800, 600)
 	if err := tt.Click("Zoom"); err != nil {
 		t.Fatalf("Click zoom field: %v", err)

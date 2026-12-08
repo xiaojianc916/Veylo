@@ -294,8 +294,11 @@ func (s *Shell) sidebar() {
 		})
 		footer := s.Slots.Contributions(contract.SlotSidebarFooter, s.currentContext())
 		shown, overflow := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: SidebarFooterOverflow}, footer)
-		row := ui.Row().Style(style.Padding(0, 8, 8, 8), style.Gap(t.Space.Px2), style.Align(style.Center))
+		row := ui.Row().Style(style.Width(style.Fill), style.Padding(0, 8, 8, 8), style.Gap(t.Space.Px2), style.Align(style.Center))
 		row.Children(func() {
+			// The footer actions sit at the trailing edge, away from the thread
+			// list above them.
+			ui.Spacer().Style(style.Grow(1))
 			for _, contrib := range shown {
 				if contrib.Render != nil {
 					s.Slots.RenderOne(contrib, s.currentContext())

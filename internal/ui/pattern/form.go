@@ -65,8 +65,6 @@ const (
 type SettingsPageProps struct {
 	// Title is the page title: one per settings section.
 	Title string
-	// Description is the muted line under the title.
-	Description string
 	// Action builds trailing controls beside the title.
 	Action func()
 	// Body draws the sections. Each group is a SettingsSection.
@@ -74,7 +72,7 @@ type SettingsPageProps struct {
 }
 
 // SettingsPage is the frame of every settings page: a scrolling, centered 720
-// DIP column holding the title, its description and the sections below.
+// DIP column holding the title and the sections below.
 func SettingsPage(p SettingsPageProps) ui.Element {
 	t := theme.T()
 	scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -84,9 +82,6 @@ func SettingsPage(p SettingsPageProps) ui.Element {
 			header.Children(func() {
 				ui.Column().Style(s.Grow(1), s.Gap(t.Space.Px2)).Children(func() {
 					comp.Text(comp.TextProps{Text: p.Title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
-					if p.Description != "" {
-						comp.Text(comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-					}
 				})
 				if p.Action != nil {
 					ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center)).Children(p.Action)

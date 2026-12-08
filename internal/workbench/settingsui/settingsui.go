@@ -124,7 +124,7 @@ func themed(res *theme.Resolved, fn func()) {
 	fn()
 }
 
-func (b *Builder) Page(pageID string, title, description string) ui.Element {
+func (b *Builder) Page(pageID string, title string) ui.Element {
 	t := theme.T()
 	b.state()
 	scroll := ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill))
@@ -133,12 +133,7 @@ func (b *Builder) Page(pageID string, title, description string) ui.Element {
 			style.Width(style.Percent(100)), style.MaxWidth(720), style.Margin(0, style.AutoMargin),
 			style.Padding(28, 32, 56, 32), style.Gap(t.Space.Px24),
 		).Children(func() {
-			ui.Column().Style(style.Gap(t.Space.Px2)).Children(func() {
-				comp.Text(comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
-				if description != "" {
-					comp.Text(comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-				}
-			})
+			comp.Text(comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
 			b.rows(pageID)
 		})
 	})

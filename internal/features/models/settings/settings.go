@@ -189,7 +189,7 @@ func (m *Model) providersPage() {
 				}
 			})
 	}
-	m.page(locales.ModelTitle(), locales.ModelDescription(), action, func() {
+	m.page(locales.ModelTitle(), action, func() {
 		ui.Show(func() bool { return m.FormOpen.Get() }, func() {
 			pattern.SettingsSection(pattern.SettingsSectionProps{Build: func() { m.form() }})
 		})
@@ -342,7 +342,7 @@ func (m *Model) form() {
 }
 
 func (m *Model) rolesPage() {
-	m.page(locales.ModelRolesTitle(), locales.ModelRolesDescription(), nil, func() {
+	m.page(locales.ModelRolesTitle(), nil, func() {
 		t := theme.T()
 		options := make([]comp.Option[string], 0, len(m.Profiles.Get())+1)
 		options = append(options, comp.Option[string]{Value: "", Label: locales.ModelFollowDefault()})
@@ -392,11 +392,10 @@ func (m *Model) rolesPage() {
 	})
 }
 
-func (m *Model) page(title, description string, action func(), body func()) {
+func (m *Model) page(title string, action func(), body func()) {
 	pattern.SettingsPage(pattern.SettingsPageProps{
-		Title:       title,
-		Description: description,
-		Action:      action,
+		Title:  title,
+		Action: action,
 		Body: func() {
 			// The banners are a dynamic region: they follow the message and the
 			// error, so a second save replaces the text instead of being read

@@ -10,9 +10,6 @@ import (
 	"testing"
 	"time"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/core"
@@ -249,7 +246,7 @@ func TestMigratedSettingsPages(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings/general")
 	tt := uitest.New(t, a.View(), 1280, 820)
-	for _, want := range []string{"工作区、确认与通知", "默认工作区", "删除前确认"} {
+	for _, want := range []string{"默认工作区", "删除前确认"} {
 		if !tt.HasText(want) {
 			t.Errorf("general missing %q in %q", want, tt.Texts())
 		}
@@ -271,7 +268,7 @@ func TestMigratedSettingsPages(t *testing.T) {
 	// Providers now comes from the models module.
 	a.router.Push("/settings/providers")
 	tt.Frame()
-	if !tt.HasText("配置模型端点") || !tt.HasText("添加模型") {
+	if !tt.HasText("已配置的模型") || !tt.HasText("添加模型") {
 		t.Fatalf("providers page missing: %q", tt.Texts())
 	}
 }

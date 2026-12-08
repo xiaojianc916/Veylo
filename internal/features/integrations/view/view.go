@@ -297,7 +297,7 @@ func (m *Model) ensure() {
 
 func (m *Model) PluginsPage() {
 	m.ensure()
-	m.page(locales.IntegPluginsPageTitle(), locales.IntegPluginsPageDesc(),
+	m.page(locales.IntegPluginsPageTitle(),
 		func() {
 			open := comp.Button(comp.ButtonProps{Label: locales.IntegOpenFolder(), Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM})
 			open.OnClick(func() {
@@ -435,7 +435,7 @@ func (m *Model) pluginRow(plugin Plugin) {
 func (m *Model) SkillsPage() {
 	m.ensure()
 	t := theme.T()
-	m.page(locales.IntegSkillsPageTitle(), locales.IntegSkillsPageDesc(),
+	m.page(locales.IntegSkillsPageTitle(),
 		func() {
 			btn := comp.Button(comp.ButtonProps{Label: locales.IntegRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
 			btn.OnClick(func() {
@@ -541,7 +541,7 @@ func (m *Model) skillRow(skill Skill) {
 func (m *Model) MCPPage() {
 	m.ensure()
 	t := theme.T()
-	m.page("MCP", locales.IntegMCPPageDesc(),
+	m.page("MCP",
 		func() {
 			btn := comp.Button(comp.ButtonProps{Label: locales.IntegAddServer(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM})
 			btn.OnClick(func() {
@@ -728,7 +728,7 @@ func (m *Model) mcpForm() {
 func (m *Model) AgentsPage() {
 	m.ensure()
 	t := theme.T()
-	m.page(locales.IntegAgentsPageTitle(), locales.IntegAgentsPageDesc(),
+	m.page(locales.IntegAgentsPageTitle(),
 		func() {
 			btn := comp.Button(comp.ButtonProps{Label: locales.IntegRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
 			btn.OnClick(func() {
@@ -842,11 +842,10 @@ func (m *Model) agentRow(agent Agent) {
 	})
 }
 
-func (m *Model) page(title, description string, action func(), body func()) {
+func (m *Model) page(title string, action func(), body func()) {
 	pattern.SettingsPage(pattern.SettingsPageProps{
-		Title:       title,
-		Description: description,
-		Action:      action,
+		Title:  title,
+		Action: action,
 		Body: func() {
 			m.banners()
 			body()

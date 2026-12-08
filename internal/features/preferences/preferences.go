@@ -78,9 +78,8 @@ const (
 )
 
 type PageInfo struct {
-	ID          string
-	Title       string
-	Description string
+	ID    string
+	Title string
 	// Icon, Group and Rank place the page in the settings navigation; the page
 	// slot's owner draws them.
 	Icon  string
@@ -91,21 +90,21 @@ type PageInfo struct {
 // Pages returns the pages this module renders, in display order.
 func Pages() []PageInfo {
 	return []PageInfo{
-		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(), Description: locales.PrefPageGeneralDesc(),
+		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(),
 			Icon: "settings", Group: contract.GroupSettingsApp, Rank: 10},
-		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(), Description: locales.PrefPageAppearanceDesc(),
+		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(),
 			Icon: "sparkles", Group: contract.GroupSettingsApp, Rank: 20},
-		{ID: PageAgent, Title: "Veylo", Description: locales.PrefPageAgentDesc(),
+		{ID: PageAgent, Title: "Veylo",
 			Icon: "terminal", Group: contract.GroupSettingsApp, Rank: 30},
-		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(), Description: locales.PrefPageMemoryDesc(),
+		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(),
 			Icon: "brain", Group: contract.GroupSettingsApp, Rank: 40},
-		{ID: PagePersona, Title: locales.PrefPagePersonaTitle(), Description: locales.PrefPagePersonaDesc(),
+		{ID: PagePersona, Title: locales.PrefPagePersonaTitle(),
 			Icon: "wand", Group: contract.GroupSettingsApp, Rank: 50},
-		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(), Description: locales.PrefPageCapabilitiesDesc(),
+		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(),
 			Icon: "monitor", Group: contract.GroupSettingsExtensions, Rank: 50},
-		{ID: PageStorage, Title: locales.PrefPageStorageTitle(), Description: locales.PrefPageStorageDesc(),
+		{ID: PageStorage, Title: locales.PrefPageStorageTitle(),
 			Icon: "folder", Group: contract.GroupSettingsSystem, Rank: 30},
-		{ID: PageAbout, Title: locales.PrefPageAboutTitle(), Description: locales.PrefPageAboutDesc(),
+		{ID: PageAbout, Title: locales.PrefPageAboutTitle(),
 			Icon: "message", Group: contract.GroupSettingsSystem, Rank: 40},
 	}
 }
@@ -359,7 +358,7 @@ func (m *Module) Page(id string) ui.Element {
 	case PageStorage:
 		return m.storagePage(info)
 	}
-	return m.builder.Page(id, info.Title, info.Description)
+	return m.builder.Page(id, info.Title)
 }
 
 func (m *Module) aboutPage(info PageInfo) ui.Element {
@@ -382,9 +381,8 @@ func (m *Module) aboutPage(info PageInfo) ui.Element {
 // bundled pages.
 func (m *Module) pageFrame(info PageInfo, body func()) ui.Element {
 	return pattern.SettingsPage(pattern.SettingsPageProps{
-		Title:       info.Title,
-		Description: info.Description,
-		Body:        body,
+		Title: info.Title,
+		Body:  body,
 	})
 }
 

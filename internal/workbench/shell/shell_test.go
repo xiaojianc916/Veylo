@@ -5,8 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/assets"
@@ -92,6 +90,11 @@ func TestShellRendersSlots(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
+	}
+	// The footer actions sit at the sidebar's trailing edge, not under the
+	// thread list's text.
+	if r, ok := tt.Find("Settings"); !ok || r.X < shell.SidebarWidth/2 {
+		t.Errorf("footer action at x = %v (found %v), want the trailing edge", r.X, ok)
 	}
 }
 

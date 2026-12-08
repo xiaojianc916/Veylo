@@ -76,9 +76,6 @@ func (p *Page) View() {
 	p.ensure()
 	pattern.SettingsPage(pattern.SettingsPageProps{
 		Title: locales.UsageTitle(),
-		// The window size is a constant of the page, not of its data: read it
-		// once, so a refresh does not remount the frame.
-		Description: locales.UsageSubtitle(p.Data.Peek().Days),
 		Action: func() {
 			refresh := comp.Button(comp.ButtonProps{Label: locales.UsageRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
 			refresh.OnClick(func() {

@@ -84,10 +84,8 @@ func (a *App) usageSettingsPage() {
 	if a.usageMod == nil {
 		return
 	}
-	data := a.usage.View.Data.Peek()
 	pattern.SettingsPage(pattern.SettingsPageProps{
-		Title:       locales.UsageTitle(),
-		Description: locales.UsageSubtitle(data.Days),
-		Body:        func() { a.usage.View.Body() },
+		Title: locales.UsageTitle(),
+		Body:  func() { a.usage.View.Body() },
 	})
 }

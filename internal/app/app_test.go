@@ -49,7 +49,7 @@ func TestSettingsPagesRender(t *testing.T) {
 		a.drainPendingChat()
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !tt.HasText("运行时插件从磁盘加载") || !tt.HasText("未安装插件") {
+	if !tt.HasText("插件") || !tt.HasText("未安装插件") {
 		t.Fatalf("plugins texts = %q", tt.Texts())
 	}
 
