@@ -28,7 +28,9 @@ func (a *App) settingsSidebar() {
 				s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
 				s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
 				s.Hover(s.Background(t.Color.State.SelectedInactive)),
-				s.Pressed(s.Background(t.Color.State.Selected)),
+				// The press keeps the hover tone: the selection tint rendered
+				// near-black for a held press, a visible flash on a nav row.
+				s.Pressed(s.Background(t.Color.State.SelectedInactive)),
 			).Label(locales.WbBack())
 			back.Children(func() {
 				ui.Icon(iconset.SVG(iconset.Arrow)).Style(s.FontSize(t.Size.IconMD), s.TextColor(t.Color.Fg.Muted))

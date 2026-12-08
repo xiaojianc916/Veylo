@@ -72,7 +72,7 @@ func shellIconButton(key, iconName, label string, size float32, active bool, onC
 		s.Width(size), s.Height(size), s.Radius(t.Radius.Control),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Hover(s.Background(t.Color.State.SelectedInactive)),
-		s.Pressed(s.Background(t.Color.State.Selected)),
+		s.Pressed(s.Background(t.Color.State.SelectedInactive)),
 	).Label(label)
 	if active {
 		b = b.Style(s.Background(t.Color.State.SelectedInactive))
@@ -100,7 +100,9 @@ func shellNavRow(label, iconName string, active bool, onClick func()) ui.Element
 		s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
 		s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
 		s.Hover(s.Background(t.Color.State.SelectedInactive)),
-		s.Pressed(s.Background(t.Color.State.Selected)),
+		// The press keeps the hover tone: the selection tint rendered near-black
+		// for a held press, a visible flash every time a nav row was clicked.
+		s.Pressed(s.Background(t.Color.State.SelectedInactive)),
 	).Label(label)
 	if active {
 		b = b.Style(s.Background(t.Color.State.SelectedInactive))
