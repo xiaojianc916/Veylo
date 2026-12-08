@@ -230,6 +230,7 @@ func New(opts Options) (*App, error) {
 
 	a.wire()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
+	a.prefState.Workspace = a.homeWorkspace
 	a.homeMode = contract.ModeAsk
 	if saved := contract.Mode(a.prefString("default_mode", "")); saved.Valid() {
 		a.homeMode = saved
@@ -365,6 +366,7 @@ func (a *App) ChooseWorkspace() {
 		a.reloadConvThreads()
 	} else {
 		a.homeWorkspace = dir
+		a.prefState.Workspace = dir
 	}
 	if a.settingsStore != nil {
 		_ = a.settingsStore.SetUser(context.Background(), preferences.KeyWorkspace, dir)
@@ -421,7 +423,7 @@ func (a *App) defaultWorkspace() string {
 	if a.chat.Thread != "" && a.chat.Workspace != "" {
 		return a.chat.Workspace
 	}
-	return a.prefString(preferences.KeyWorkspace, "")
+	return a.prefState.Workspace
 }
 
 func relativeTime(t time.Time) string {

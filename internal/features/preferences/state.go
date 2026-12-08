@@ -8,4 +8,10 @@ type State struct {
 	Contrast string
 	Follow   bool
 	Loaded   bool
+	// LightTheme and DarkTheme are the selected theme IDs; the resolver reads
+	// them every frame.
+	LightTheme string
+	DarkTheme  string
+	// Workspace is the default workspace the shell reads every frame.
+	Workspace string
 }

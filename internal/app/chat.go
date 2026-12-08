@@ -476,13 +476,21 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 }
 
 func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
+	// appearancePrefs loads the cache on first use, so the theme IDs are
+	// never read from SQLite in a frame.
+	mode, contrast, follow := a.appearancePrefs()
 	in := theme.Inputs{
 		SystemDark: c.Theme().Dark,
 		Prefs:      c.Preferences(),
-		LightID:    a.prefString(preferences.KeyLightTheme, theme.DefaultThemeID),
-		DarkID:     a.prefString(preferences.KeyDarkTheme, theme.DefaultThemeID),
+		LightID:    a.prefState.LightTheme,
+		DarkID:     a.prefState.DarkTheme,
 	}
-	mode, contrast, follow := a.appearancePrefs()
+	if in.LightID == "" {
+		in.LightID = theme.DefaultThemeID
+	}
+	if in.DarkID == "" {
+		in.DarkID = theme.DefaultThemeID
+	}
 	switch mode {
 	case "light":
 		in.Mode = theme.ModeLight

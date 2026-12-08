@@ -291,6 +291,7 @@ func TestMigratedPreferencesDriveConsumers(t *testing.T) {
 	if err := a.settingsStore.SetUser(ctx, preferences.KeyWorkspace, "/tmp/preferred"); err != nil {
 		t.Fatalf("SetUser workspace: %v", err)
 	}
+	a.preferencesChanged(preferences.KeyWorkspace)
 	if got := a.defaultWorkspace(); got != "/tmp/preferred" {
 		t.Fatalf("defaultWorkspace = %q", got)
 	}
@@ -318,6 +319,7 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyWorkspace, root); err != nil {
 		t.Fatalf("SetUser: %v", err)
 	}
+	a.preferencesChanged(preferences.KeyWorkspace)
 	a.ws.Loaded = false
 	a.router.Push("/workspace")
 	a.ensureWorkspace()

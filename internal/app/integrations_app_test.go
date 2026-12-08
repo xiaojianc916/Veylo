@@ -64,6 +64,7 @@ Ship it.
 	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyWorkspace, workspace); err != nil {
 		t.Fatalf("set workspace: %v", err)
 	}
+	a.preferencesChanged(preferences.KeyWorkspace)
 	if _, err := a.integrations.SaveMCPServer(context.Background(), integrations.MCPServer{
 		Name: "github", Command: "npx", Args: []string{"-y", "server"}, Enabled: true,
 	}); err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"veylo/internal/base/setting"
 	"veylo/internal/features/preferences"
+	"veylo/internal/ui/theme"
 )
 
 func (a *App) reloadAppearance() {
@@ -15,6 +16,10 @@ func (a *App) reloadAppearance() {
 			a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow = m, c, f
 		}
 	}
+	// The shell asks for these every frame, so cache them with the rest of the
+	// appearance inputs instead of reading SQLite in a render.
+	a.prefState.LightTheme = a.prefString(preferences.KeyLightTheme, theme.DefaultThemeID)
+	a.prefState.DarkTheme = a.prefString(preferences.KeyDarkTheme, theme.DefaultThemeID)
 	a.uiZoom = float32(a.prefFloat(preferences.KeyZoom, 1))
 	a.prefState.Loaded = true
 }
@@ -27,6 +32,9 @@ func (a *App) preferencesChanged(key string) {
 		if a.win != nil {
 			a.applyTheme()
 		}
+	case key == preferences.KeyWorkspace:
+		a.prefState.Workspace = a.prefString(preferences.KeyWorkspace, "")
+		a.homeWorkspace = a.prefState.Workspace
 	case key == preferences.KeyShowArchived:
 		a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
 	}

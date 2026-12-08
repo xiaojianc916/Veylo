@@ -522,6 +522,11 @@ Done in this pass:
   high-contrast; the gallery has its high-contrast pass. An icon-only control
   without an `A11yName` logs one warning per element (the glyph name is still
   used as a fallback label), as plan 4.7 requires.
+- **UI-thread IO.** The per-frame inputs are cached: appearance mode/contrast,
+  the selected light/dark theme IDs and the default workspace live in
+  `preferences.State` and are refreshed by the settings listener, so
+  `slotContext` and `chatThemeInputs` do not query SQLite in a frame. Remaining
+  preference reads happen at start-up or on a user action.
 - **i18n.** Relative time and dates go through mygo's CLDR formatters; the native
   menu and window title rebuild on `OnLocaleChanged`; JSON settings values are
   shown instead of an empty editor.
