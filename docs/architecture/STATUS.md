@@ -602,4 +602,5 @@ Still missing or partial (verified, not claims):
   unmeasured). Projection reducer table tests, a shell-command corpus
   (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;
   staticcheck v0.8.2 is a CI gate and the tree is clean under it.
-- `go.work` is not used; `sdk/` is wired with a `replace`.
+- `go.work` ties the root module and `sdk/` into one workspace (plan layout);
+  `go.mod` keeps the `replace` so a `GOWORK=off` build still resolves the SDK.
