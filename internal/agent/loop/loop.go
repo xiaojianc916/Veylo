@@ -70,6 +70,10 @@ type Deps struct {
 	// KeepResults is how many recent tool results microcompaction leaves
 	// intact.
 	KeepResults int
+	// MicroThreshold and SummaryThreshold are the compaction fractions; zero
+	// uses prompt.MicroThreshold and prompt.SummaryThreshold.
+	MicroThreshold   float64
+	SummaryThreshold float64
 }
 
 type Engine struct {
@@ -394,7 +398,7 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		return history
 	}
 	used := prompt.Estimate(history)
-	action := prompt.Decide(used, window)
+	action := prompt.DecideAt(used, window, e.deps.MicroThreshold, e.deps.SummaryThreshold)
 	if force {
 		action = prompt.ActionSummary
 	}

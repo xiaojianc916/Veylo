@@ -159,14 +159,26 @@ const (
 )
 
 func Decide(used, budget int) Action {
+	return DecideAt(used, budget, MicroThreshold, SummaryThreshold)
+}
+
+// DecideAt is Decide with caller-supplied fractions, so the app can expose the
+// thresholds as settings. Values outside (0,1] fall back to the defaults.
+func DecideAt(used, budget int, micro, summary float64) Action {
 	if budget <= 0 {
 		return ActionNone
 	}
+	if micro <= 0 || micro >= 1 {
+		micro = MicroThreshold
+	}
+	if summary <= 0 || summary > 1 {
+		summary = SummaryThreshold
+	}
 	ratio := float64(used) / float64(budget)
 	switch {
-	case ratio >= SummaryThreshold:
+	case ratio >= summary:
 		return ActionSummary
-	case ratio >= MicroThreshold:
+	case ratio >= micro:
 		return ActionMicro
 	}
 	return ActionNone

@@ -94,6 +94,20 @@ func TestDecideThresholds(t *testing.T) {
 	}
 }
 
+// TestDecideAtUsesConfiguredThresholds checks the settings override: the same
+// usage picks a different action, and an invalid fraction falls back.
+func TestDecideAtUsesConfiguredThresholds(t *testing.T) {
+	if got := prompt.DecideAt(60, 100, 0.5, 0.65); got != prompt.ActionMicro {
+		t.Fatalf("60%% with 50/65 = %v", got)
+	}
+	if got := prompt.DecideAt(70, 100, 0.5, 0.65); got != prompt.ActionSummary {
+		t.Fatalf("70%% with 50/65 = %v", got)
+	}
+	if got := prompt.DecideAt(75, 100, 0, 0); got != prompt.ActionMicro {
+		t.Fatalf("invalid thresholds 75%% = %v", got)
+	}
+}
+
 func TestMicrocompactKeepsRecentResults(t *testing.T) {
 	call1 := call("a")
 	call2 := call("b")

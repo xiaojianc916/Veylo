@@ -3418,6 +3418,46 @@ func (msgs Messages) PrefMaxStepsDesc() string {
 	return Catalog.Format(msgs.locale, "prefMaxStepsDesc", nil)
 }
 
+// PrefCompactMicroTitle says "Micro-compaction threshold"
+// in the language the app shows.
+func PrefCompactMicroTitle() string { return In(i18n.Locale()).PrefCompactMicroTitle() }
+
+// PrefCompactMicroTitle says "Micro-compaction threshold"
+// in the language of msgs.
+func (msgs Messages) PrefCompactMicroTitle() string {
+	return Catalog.Format(msgs.locale, "prefCompactMicroTitle", nil)
+}
+
+// PrefCompactMicroDesc says "At this fraction of the context window, old tool output is replaced with placeholders."
+// in the language the app shows.
+func PrefCompactMicroDesc() string { return In(i18n.Locale()).PrefCompactMicroDesc() }
+
+// PrefCompactMicroDesc says "At this fraction of the context window, old tool output is replaced with placeholders."
+// in the language of msgs.
+func (msgs Messages) PrefCompactMicroDesc() string {
+	return Catalog.Format(msgs.locale, "prefCompactMicroDesc", nil)
+}
+
+// PrefCompactSummaryTitle says "Summary-compaction threshold"
+// in the language the app shows.
+func PrefCompactSummaryTitle() string { return In(i18n.Locale()).PrefCompactSummaryTitle() }
+
+// PrefCompactSummaryTitle says "Summary-compaction threshold"
+// in the language of msgs.
+func (msgs Messages) PrefCompactSummaryTitle() string {
+	return Catalog.Format(msgs.locale, "prefCompactSummaryTitle", nil)
+}
+
+// PrefCompactSummaryDesc says "At this fraction of the context window, the history is summarized."
+// in the language the app shows.
+func PrefCompactSummaryDesc() string { return In(i18n.Locale()).PrefCompactSummaryDesc() }
+
+// PrefCompactSummaryDesc says "At this fraction of the context window, the history is summarized."
+// in the language of msgs.
+func (msgs Messages) PrefCompactSummaryDesc() string {
+	return Catalog.Format(msgs.locale, "prefCompactSummaryDesc", nil)
+}
+
 // PrefGroupLoop says "Loop"
 // in the language the app shows.
 func PrefGroupLoop() string { return In(i18n.Locale()).PrefGroupLoop() }

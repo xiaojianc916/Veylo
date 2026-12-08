@@ -38,6 +38,8 @@ const (
 	KeyShortcuts     = "general.shortcuts"
 
 	KeyMaxSteps        = "agent.max_steps"
+	KeyCompactMicro    = "agent.compact_micro"
+	KeyCompactSummary  = "agent.compact_summary"
 	KeyAgentRules      = "agent.rules"
 	KeyAgentHooks      = "agent.hooks"
 	KeySystemPrompt    = "agent.system_prompt"
@@ -228,6 +230,16 @@ func (m *Module) Register() error {
 		{
 			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 60,
 			Title: locales.PrefMaxStepsTitle(), Description: locales.PrefMaxStepsDesc(),
+			Page: PageAgent, Group: locales.PrefGroupLoop(),
+		},
+		{
+			Key: KeyCompactMicro, Kind: setting.KindFloat, Default: 0.70,
+			Title: locales.PrefCompactMicroTitle(), Description: locales.PrefCompactMicroDesc(),
+			Page: PageAgent, Group: locales.PrefGroupLoop(),
+		},
+		{
+			Key: KeyCompactSummary, Kind: setting.KindFloat, Default: 0.85,
+			Title: locales.PrefCompactSummaryTitle(), Description: locales.PrefCompactSummaryDesc(),
 			Page: PageAgent, Group: locales.PrefGroupLoop(),
 		},
 		{

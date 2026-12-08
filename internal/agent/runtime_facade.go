@@ -31,6 +31,10 @@ type Config struct {
 	Source   prompt.StaticSource
 	Bounds   policy.Boundaries
 	MaxSteps int
+	// MicroThreshold and SummaryThreshold are the compaction fractions; zero
+	// uses the prompt defaults (0.70 / 0.85).
+	MicroThreshold   float64
+	SummaryThreshold float64
 	// Reasoning returns the effort for each model call, so a session picks up
 	// a level changed from the composer without reopening. nil sends none.
 	Reasoning func() string
@@ -137,6 +141,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Spawner:    r.deps.Spawner,
 		Interact:   r.deps.Interact,
 		Summarize:  r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
+		MicroThreshold: r.cfg.MicroThreshold, SummaryThreshold: r.cfg.SummaryThreshold,
 		Reasoning: r.cfg.Reasoning,
 	})
 	actor, err := session.NewActor(ctx, session.ActorDeps{

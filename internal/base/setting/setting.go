@@ -563,3 +563,19 @@ func GetInt(ctx context.Context, s *Store, ws Workspace, key string) (int, error
 	n, _ := v.(int)
 	return n, nil
 }
+
+// GetFloat reads a float setting; JSON numbers arrive as float64 and a value
+// stored through the typed path may arrive as int.
+func GetFloat(ctx context.Context, s *Store, ws Workspace, key string) (float64, error) {
+	v, err := s.Effective(ctx, ws, key)
+	if err != nil {
+		return 0, err
+	}
+	switch n := v.(type) {
+	case float64:
+		return n, nil
+	case int:
+		return float64(n), nil
+	}
+	return 0, nil
+}

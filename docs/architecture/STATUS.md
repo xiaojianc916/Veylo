@@ -449,6 +449,11 @@ Done in this pass:
   compaction and retries the step; a partial answer is persisted when a turn is
   cancelled or its stream breaks; three identical tool calls inject a reminder.
   `SetModel` now changes the request model at the next turn boundary.
+- **Compaction thresholds** are settings (`agent.compact_micro`, default 0.70,
+  and `agent.compact_summary`, default 0.85). The engine passes them through
+  `prompt.DecideAt`; a value outside (0,1] is ignored, and the summary
+  threshold is kept above the micro one so the cheaper step is never skipped.
+  `compact.micro` and `compact.boundary` are the events, as before.
 - **Persistence.** `EventLog.Append` group-commits overlapping appends in one
   transaction (≤ 20ms window, caller still waits for durability); snapshots are
   written when an append crosses every 500-event boundary and when an actor
@@ -606,3 +611,8 @@ Still missing or partial (verified, not claims):
   staticcheck v0.8.2 is a CI gate and the tree is clean under it.
 - `go.work` ties the root module and `sdk/` into one workspace (plan layout);
   `go.mod` keeps the `replace` so a `GOWORK=off` build still resolves the SDK.
+- The updater (plan 7.6) is not wired: mygo's Updater installs only signed
+  builds configured through `mygo.json` updates (public key + feed), and this
+  repository has no release feed or signing key. The version is injected with
+  `-ldflags`, the single-instance lock and the CI matrix exist; signing and the
+  update channel remain release-infrastructure work.

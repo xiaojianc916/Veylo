@@ -17,6 +17,7 @@ import (
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/tool"
 	"veylo/internal/agent/tools"
@@ -322,7 +323,9 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 			// boundary prompt.
 			Authorized: []string{filepath.Join(a.paths.Dir, "memory")},
 		},
-		MaxSteps: a.agentMaxSteps(scope),
+		MaxSteps:         a.agentMaxSteps(scope),
+		MicroThreshold:   a.agentMicroThreshold(scope),
+		SummaryThreshold: a.agentSummaryThreshold(scope),
 	}
 	changes, rewinder := a.changeTrackerDeps(scope.Root)
 	deps := agent.Deps{
@@ -1065,6 +1068,32 @@ func (a *App) agentMaxSteps(scope setting.Workspace) int {
 		}
 	}
 	return 60
+}
+
+// agentCompactThreshold reads one compaction fraction. A missing or
+// out-of-range value falls back to the prompt default, so a bad setting cannot
+// disable compaction.
+func (a *App) agentCompactThreshold(scope setting.Workspace, key string, fallback float64) float64 {
+	if a.settingsStore != nil {
+		if value, err := setting.GetFloat(context.Background(), a.settingsStore, scope, key); err == nil && value > 0 && value <= 1 {
+			return value
+		}
+	}
+	return fallback
+}
+
+func (a *App) agentMicroThreshold(scope setting.Workspace) float64 {
+	return a.agentCompactThreshold(scope, preferences.KeyCompactMicro, prompt.MicroThreshold)
+}
+
+func (a *App) agentSummaryThreshold(scope setting.Workspace) float64 {
+	summary := a.agentCompactThreshold(scope, preferences.KeyCompactSummary, prompt.SummaryThreshold)
+	// A summary threshold at or below the micro one would skip the cheaper
+	// step entirely; keep at least two points between them.
+	if micro := a.agentMicroThreshold(scope); summary <= micro {
+		summary = micro + 0.02
+	}
+	return summary
 }
 
 func (a *App) reloadModels() {
