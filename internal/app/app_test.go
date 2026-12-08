@@ -91,3 +91,45 @@ func TestModelEffortFromComposer(t *testing.T) {
 		t.Fatalf("stored effort = %q, %v", profile.DefaultReasoning, err)
 	}
 }
+
+// TestStartupWithConfiguredModel reopens a data directory that already has a
+// saved model. New used to write the composer's label signal before the view
+// existed, which panicked on startup; an empty model list hid it because the
+// lookup loop never ran.
+func TestStartupWithConfiguredModel(t *testing.T) {
+	t.Setenv("MYGO_LOCALE", "zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	dir := t.TempDir()
+	opts := Options{DataDir: dir, Version: "test", Logger: logger, Keychain: secret.NewMemoryBackend()}
+
+	first, err := New(opts)
+	if err != nil {
+		t.Fatalf("first New: %v", err)
+	}
+	ctx := context.Background()
+	if err := first.models.Save(ctx, models.Profile{
+		ID: "claude", Name: "Claude Sonnet", Family: "openai-chat",
+		Model: "claude-x", ContextWindow: 1000, MaxOutput: 100,
+	}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := first.models.SetActive(ctx, "claude"); err != nil {
+		t.Fatalf("SetActive: %v", err)
+	}
+	first.Close()
+
+	second, err := New(opts)
+	if err != nil {
+		t.Fatalf("reopen New: %v", err)
+	}
+	t.Cleanup(second.Close)
+	if got := second.chat.View.ModelName.Peek(); got != "Claude Sonnet" {
+		t.Fatalf("model label = %q", got)
+	}
+	tt := uitest.New(t, second.View(), 1200, 800)
+	tt.Frame()
+	if !tt.HasText("Claude Sonnet") {
+		t.Fatalf("home missing the model label: %q", tt.Texts())
+	}
+}

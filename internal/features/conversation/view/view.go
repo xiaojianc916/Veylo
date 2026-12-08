@@ -91,8 +91,8 @@ type Model struct {
 	// ComposerFocused is the composer editor's focus state; the shell
 	// publishes it as the composer.focused context key.
 	ComposerFocused *ui.Signal[bool]
-	// ModelName is the header's model badge; Mode is the composer's permission
-	// posture and ModelBand its reasoning level.
+	// ModelName labels the assistant's side-chat lines; ModelBand is the active
+	// model's reasoning level and Mode the composer's permission posture.
 	ModelName *ui.Signal[string]
 	ModelBand *ui.Signal[string]
 	Mode      *ui.Signal[contract.Mode]

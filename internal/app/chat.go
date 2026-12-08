@@ -216,6 +216,7 @@ func (a *App) newChatView() chatview.Model {
 	m.Draft.Set(a.chat.Draft)
 	m.Models.Set(a.modelOptions())
 	m.ActiveModelID.Set(a.modelState.ActiveID)
+	m.ModelName.Set(a.activeModelLabel())
 	m.ModelMenuOpen = a.modelMenuOpen
 	m.ModelPane = a.modelPane
 	m.ModelEffortIdx = a.modelEffortIdx
@@ -1183,11 +1184,21 @@ func (a *App) reloadModels() {
 	if roles, err := a.models.Roles(context.Background()); err == nil {
 		a.modelState.Roles = roles
 	}
-	for _, profile := range profiles {
-		if profile.ID == active {
-			a.chat.View.ModelName.Set(modelLabel(profile.Name))
+	// New calls this before initChatView builds the view, so the label signal
+	// does not exist yet; newChatView fills it from the cached state instead.
+	if a.chat.View.ModelName != nil {
+		a.chat.View.ModelName.Set(a.activeModelLabel())
+	}
+}
+
+// activeModelLabel is the label the side chat gives the assistant's lines.
+func (a *App) activeModelLabel() string {
+	for _, profile := range a.modelState.Profiles {
+		if profile.ID == a.modelState.ActiveID {
+			return modelLabel(profile.Name)
 		}
 	}
+	return ""
 }
 
 func (a *App) modelOptions() []chatview.ModelOption {
