@@ -2,8 +2,10 @@ package view_test
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -42,5 +44,36 @@ func BenchmarkLongReplyFrame(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		tt.Frame()
+	}
+}
+
+// TestLongReplyFrameP95 measures the plan 7.5 frame budget on the same 50k
+// reply: the 95th percentile of 100 frames must stay under 8ms. It asserts a
+// generous 16ms ceiling so a loaded machine does not fail the suite, and logs
+// the measured p95.
+func TestLongReplyFrameP95(t *testing.T) {
+	draft := ""
+	m := &view.Model{
+		Title: "Long reply", Draft: &draft, Mode: "auto", ModelName: "fake",
+		List: &ui.ListState{FollowEnd: true},
+		Projection: session.Projection{Messages: []core.Message{{
+			ID: "a1", Role: core.RoleAssistant,
+			Parts: []core.Part{{Kind: core.PartText, Text: longReply()}},
+		}}},
+	}
+	tt := ui.NewTester(m.Conversation, 1200, 900)
+	tt.Frame()
+	const frames = 100
+	durations := make([]time.Duration, frames)
+	for i := range durations {
+		start := time.Now()
+		tt.Frame()
+		durations[i] = time.Since(start)
+	}
+	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
+	p95 := durations[frames*95/100]
+	t.Logf("p95 frame = %s", p95.Round(time.Microsecond))
+	if p95 > 16*time.Millisecond {
+		t.Fatalf("p95 frame = %s, over the 16ms guard", p95)
 	}
 }

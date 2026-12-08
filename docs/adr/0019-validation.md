@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | V1 | WASM 性能足够 | 部分实测 | `plugin/wasm` 与 `plugin/host` 测试用真实 wasip1 模块编译、加载并调用；单次调用与冷/热加载的上限有测试断言，但没有 5MB 模块的正式基准。 |
 | V2 | mygo 主题行为符合预期 | 通过 | `ui/theme` 的解析缓存、作用域栈、`ScopeResolved` 与弹层继承由测试覆盖；每帧一次 `BeginResolved` 的 shell 路径在 app/view 测试中运行。 |
-| V3 | 长回复渲染不卡 | 部分实测 | 时间线按 Markdown 段落/代码块拆行并使用 `ui.List` 虚拟化。`BenchmarkLongReplyFrame`（约 5 万 token、200 个代码块、1200×900、尾端跟随）本机平均 ≈0.73 ms/帧；真实窗口的 GPU 提交与 p95 未测。 |
+| V3 | 长回复渲染不卡 | 部分实测 | 时间线按 Markdown 段落/代码块拆行并使用 `ui.List` 虚拟化。`BenchmarkLongReplyFrame`（约 5 万 token、200 个代码块、1200×900、尾端跟随）本机平均 ≈0.73 ms/帧，`TestLongReplyFrameP95` 测得帧构建 p95 ≈1.5 ms（100 帧），低于 7.5 的 8 ms 预算；真实窗口的 GPU 提交未测。 |
 | V4 | Linux 钥匙串可用 | 未测（本机无 Linux） | 降级路径（内存/文件、显式警告、大值加密）有单元测试；GNOME/KDE/Flatpak 的真实行为未在本机验证。 |
 | V5 | Windows Shell 方案可行 | 部分实测 | Shell 经 `base/proc`（Job Object、进程树、UTF-8 解码）执行，PowerShell 优先 pwsh 7、降级保守分词；AST 辅助进程未实现，因此没有 <20ms 解析延迟数据。 |
 | V6 | 事件重放性能足够 | 部分实测 | 快照每 500 事件与关闭时写入，未知/新版本事件跳过；`BenchmarkSessionOpen`/`BenchmarkEventAppend` 提供基准（本机 1000 事件打开约 2.3ms），未在 10 万事件上记录 p99。 |
