@@ -103,7 +103,7 @@ func (a *App) initShell() {
 		InputsFor: a.chatThemeInputs,
 		Context:   a.slotContext,
 		ChromeStart: func(c *ui.Context) {
-			shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
+			shellIconButton(c, "", "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
 				a.shellState.SidebarOpen = !a.shellState.SidebarOpen
 			})
 		},
@@ -326,7 +326,7 @@ func (a *App) registerSidebarContributions() {
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.footer.help", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
 		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			shellIconButton(c, "help", locales.WbHelpAbout(), shell.IconButton,
+			shellIconButton(c, "", "help", locales.WbHelpAbout(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {
 					a.router.Push("/settings/about")
 				})
@@ -336,7 +336,7 @@ func (a *App) registerSidebarContributions() {
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.footer.settings", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
 		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			shellIconButton(c, "settings", locales.WbSettings(), shell.IconButton,
+			shellIconButton(c, "app.settings", "settings", locales.WbSettings(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings"), func() {
 					a.router.Push("/settings/general")
 				})

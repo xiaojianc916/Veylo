@@ -633,3 +633,43 @@ Gaps after this pass (verified, not claims):
   `-ldflags`, the single-instance lock forwards a second launch's directory
   argument to the running instance, and the CI matrix exists; signing and the
   update channel remain release-infrastructure work.
+
+## Completion audit (2026-12-08)
+
+Checked against plan v2 section by section, not against earlier claims:
+
+- §3 architecture: layers and `archcheck -strict` are green; `contract`,
+  `workbench.Module`, `wire.go`/`lifecycle.go`, the dispatcher, the bus,
+  WAL/blob persistence, settings scopes/trust, secrets and i18n are wired;
+  `go.work` joins `sdk/`. Feature page state lives in `state.go`.
+- §4 design system: three token layers, theme resolution/contrast repair, the
+  component and pattern library, all 13 slots (with user preference for
+  exclusive ones), plugin UI snapshots, the timeline's block split/folding and
+  the gallery are present; the gallery renders both appearances, two text
+  scales and high contrast.
+- §5 agent: the pure package DAG, Runtime facade, session actor, event model and
+  subscriptions, turn loop (retry/overflow/steer/step limit/error code), model
+  families and opaque replay, tool contract/naming/freeze, four-phase executor,
+  policy (interactive modes, rules per dialect, hard boundaries), shell parser
+  corpus, hooks, interactions, recovery, rollback levels, context assembly and
+  configurable compaction, subagents (mode intersection, depth 1), memory and
+  skills are implemented and tested.
+- §6 plugins/MCP: manifest/grant/wazero/host/ABI, declarative panels, MCP
+  stdio+HTTP with OAuth and lazy start, consent, supervision, elicitation, and
+  the bundled WorkBuddy extension are wired.
+- §7 other: security summary behaviours, one command registry for
+  palette/menu/shortcuts/plugins, context keys, structured logs with
+  redaction, audit page, diagnostics export, provider-call inspector, the test
+  strategy (golden events, crash injection, projection table, shell corpus,
+  real wasm, window automation) and single-instance/launch arguments are
+  present. V3/V7/V8 now have measurements in ADR 0019.
+- §8 validation: V2/V9 pass; V1/V3/V5/V6/V7/V8 partial with evidence; V4 has
+  no Linux host here. §10's teardown is complete: the legacy engine, store,
+  domain, tools and goja host are deleted, with no migration or dual path.
+- §11 non-goals are respected: no DI container, generic repository, second
+  plugin runtime, plugin-drawn native UI, or themeable layout tokens.
+
+The items under "Gaps after this pass" are the only ones not evidenced above;
+each is bound by an external API, an unavailable OS, or release infrastructure,
+except the PowerShell AST helper, whose conservative fallback is the plan's
+documented degradation path.

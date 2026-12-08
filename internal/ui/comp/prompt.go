@@ -19,6 +19,8 @@ type PromptInputProps struct {
 	// Focused, when non-nil, receives the editor's focus state so the owner
 	// can publish the composer.focused context key.
 	Focused *bool
+	// Key is the editor's stable key for automation and tests. Optional.
+	Key     string
 	Toolbar func()
 }
 
@@ -38,6 +40,10 @@ func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 		minHeight = 65
 	}
 	card.Children(func() {
+		if p.Key != "" {
+			// A TextArea takes its key before construction.
+			c.Key(p.Key)
+		}
 		editor := ui.TextAreaBase(c, p.Value).Lines(2, 10).
 			FontSize(14).LineHeight(1.625).Padding(16, 16, 0, 16).
 			Background(ui.Transparent).BorderWidth(0, 0, 0, 0).

@@ -79,54 +79,64 @@ func TestWindowComposerAndSettings(t *testing.T) {
 	window := windows.Windows[0].ID
 
 	nextID := 2
-	field := findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
-	nextID++
-	if field.ID == "" {
-		t.Fatalf("composer text field missing")
-	}
-	// The first frames may still replace the draft pointer as the thread data
-	// arrives, so focus and fill until the tree reads the value back.
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		field = findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
+	// The composer and the settings entry have stable keys, so acting on them
+	// does not race the per-frame element IDs.
+	fill := func(action, text string) {
+		params := map[string]any{"window": window, "key": "conv.composer", "action": action}
+		if text != "" {
+			params["text"] = text
+		}
+		if err := tryCall(enc, dec, nextID, "act", params, nil); err != nil {
+			t.Logf("%s: %v", action, err)
+		}
 		nextID++
-		if field.ID != "" {
-			_ = tryCall(enc, dec, nextID, "act", map[string]any{
-				"window": window, "id": field.ID, "action": "focus",
+	}
+	composerValue := func() string {
+		nodes := tree(t, enc, dec, nextID, window)
+		nextID++
+		return findNode(nodes, func(n node) bool { return n.Role == "textField" }).Value
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		fill("focus", "")
+		errSet := tryCall(enc, dec, nextID, "act", map[string]any{
+			"window": window, "key": "conv.composer", "action": "setValue", "text": "hello e2e",
+		}, nil)
+		nextID++
+		if errSet != nil {
+			// The editor's key can be momentarily absent from the key map;
+			// typing through the window's input path works after focus.
+			_ = tryCall(enc, dec, nextID, "input", map[string]any{
+				"window": window,
+				"events": []map[string]any{{"type": "text", "text": "hello e2e"}},
 			}, nil)
 			nextID++
-			_ = tryCall(enc, dec, nextID, "act", map[string]any{
-				"window": window, "id": field.ID, "action": "setValue", "text": "hello e2e",
-			}, nil)
-			nextID++
-			field = findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
-			nextID++
-			if field.Value == "hello e2e" {
-				break
-			}
+		}
+		value := composerValue()
+		if value == "hello e2e" {
+			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("composer value = %q; log:\n%s", field.Value, readTail(logPath))
+			t.Fatalf("composer value = %q; log:\n%s", value, readTail(logPath))
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	nodes := tree(t, enc, dec, nextID, window)
-	nextID++
-	settings := findNode(nodes, func(n node) bool {
-		return n.Role == "button" && (n.Label == "设置" || n.Label == "Settings")
-	})
-	if settings.ID == "" {
-		t.Fatalf("settings button missing; nodes: %+v", nodes)
+
+	opened := false
+	var nodes []node
+	for attempt := 0; attempt < 5 && !opened; attempt++ {
+		_ = tryCall(enc, dec, nextID, "act", map[string]any{
+			"window": window, "key": "app.settings", "action": "press",
+		}, nil)
+		nextID++
+		time.Sleep(200 * time.Millisecond)
+		nodes = tree(t, enc, dec, nextID, window)
+		nextID++
+		opened = findNode(nodes, func(n node) bool {
+			return n.Role == "button" && (n.Label == "外观" || n.Label == "Appearance")
+		}).ID != ""
 	}
-	call(t, enc, dec, nextID, "act", map[string]any{
-		"window": window, "id": settings.ID, "action": "press",
-	}, nil)
-	nextID++
-	time.Sleep(300 * time.Millisecond)
-	nodes = tree(t, enc, dec, nextID, window)
-	if findNode(nodes, func(n node) bool {
-		return n.Role == "button" && (n.Label == "外观" || n.Label == "Appearance")
-	}).ID == "" {
+	if !opened {
 		t.Fatalf("settings page did not open; nodes: %+v\nlog:\n%s", nodes, readTail(logPath))
 	}
 }

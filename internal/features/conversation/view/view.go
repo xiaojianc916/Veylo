@@ -394,7 +394,7 @@ func (m *Model) composerCard(c *ui.Context, large bool) {
 		comp.PromptInput(c, comp.PromptInputProps{
 			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
-			Focused: &m.ComposerFocused,
+			Focused: &m.ComposerFocused, Key: "conv.composer",
 			Toolbar: func() {
 				if m.OnAdd != nil {
 					comp.PromptRoundButton(c, comp.PromptRoundButtonProps{

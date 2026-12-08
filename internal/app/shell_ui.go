@@ -56,9 +56,13 @@ func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, on
 
 // size is a shell metric, not a design token, because the title bar and
 // sidebar pick their own density.
-func shellIconButton(c *ui.Context, iconName, label string, size float32, active bool, onClick func()) ui.Element {
+func shellIconButton(c *ui.Context, key, iconName, label string, size float32, active bool, onClick func()) ui.Element {
 	t := theme.T(c)
-	b := ui.ButtonBase(c).Size(size, size).Radius(t.Radius.Control).Center().Label(label)
+	b := ui.ButtonBase(c)
+	if key != "" {
+		b = b.Key(key)
+	}
+	b = b.Size(size, size).Radius(t.Radius.Control).Center().Label(label)
 	if active || b.Hovered() {
 		b.Background(t.Color.State.SelectedInactive)
 	}

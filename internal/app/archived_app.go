@@ -44,7 +44,7 @@ func (a *App) archivedPage(c *ui.Context) {
 						shellButton(c, locales.WbRestore(), "", comp.Secondary, func() {
 							a.SetThreadArchived(string(thread.ID), false)
 						})
-						shellIconButton(c, "trash", locales.WbDeleteConversation(), 28, false, func() {
+						shellIconButton(c, "", "trash", locales.WbDeleteConversation(), 28, false, func() {
 							a.requestAction("delete", string(thread.ID), 0)
 						})
 					},
