@@ -492,7 +492,7 @@ Done in this pass:
   (ADR 0019) classifies 99.5% of read-only cases without an approval and never
   calls a write read-only. PowerShell plans go through a resident pwsh AST
   helper (started on the first PowerShell plan, reused after; ≈6ms per parse
-  locally, ≈1.9s including its first start) and fall back to the conservative
+  locally, ≈2s including its first start) and fall back to the conservative
   tokenizer when pwsh is missing or the script does not parse; cmd remains
   tokenized.
 - **Protected paths** now include `.git`, `.veylo/settings.json`, `~/.ssh` and
@@ -621,7 +621,7 @@ Gaps after this pass (verified, not claims):
   partially measured (ADR 0019). V8 now has a generated 2,390-case command
   matrix (99.5% read-only recall, no write called read-only); it is not a
   sample of real user commands. V5's AST helper is measured on this Windows
-  host (reused parse ≈6ms; first start ≈1.9s) but not on macOS/Linux, and
+  host (reused parse ≈6ms; first start ≈2s) but not on macOS/Linux, and
   cmd.exe still has only the conservative tokenizer. V3 and V7 have real
   benchmarks; the window's GPU commit and p95 under a compositor are not
   measured.
