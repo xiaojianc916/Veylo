@@ -85,7 +85,7 @@ func (a *App) messageText(id string) string {
 	if id == "" {
 		return ""
 	}
-	for _, msg := range a.chatView.Projection.Messages {
+	for _, msg := range a.chat.View.Projection.Messages {
 		if msg.ID != id {
 			continue
 		}

@@ -85,14 +85,14 @@ func TestFailedTurnIsShownInTheConversation(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.chatView.Thread != "" && !a.chatView.Projection.Running &&
-			a.chatView.Projection.TurnStatus == "failed" {
+		if a.chat.View.Thread != "" && !a.chat.View.Projection.Running &&
+			a.chat.View.Projection.TurnStatus == "failed" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.chatView.Projection.TurnStatus != "failed" {
-		t.Fatalf("turn outcome = %q / %q", a.chatView.Projection.TurnStatus, a.chatView.Projection.TurnReason)
+	if a.chat.View.Projection.TurnStatus != "failed" {
+		t.Fatalf("turn outcome = %q / %q", a.chat.View.Projection.TurnStatus, a.chat.View.Projection.TurnReason)
 	}
 
 	// The failure must reach the conversation, not just the event log.
@@ -117,11 +117,11 @@ func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 	if !tt.HasText("API Key") {
 		t.Fatalf("missing credential hint: %q", tt.Texts())
 	}
-	if a.models == nil || a.modelActiveID == "" {
-		t.Fatalf("models module not populated: %+v", a.modelProfiles)
+	if a.models == nil || a.modelState.ActiveID == "" {
+		t.Fatalf("models module not populated: %+v", a.modelState.Profiles)
 	}
 	// The composer's picker offers the imported profile.
-	if !tt.HasText(a.modelProfiles[0].Name) {
+	if !tt.HasText(a.modelState.Profiles[0].Name) {
 		t.Fatalf("picker label missing: %q", tt.Texts())
 	}
 }
@@ -138,24 +138,24 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		msgs := a.chatView.Projection.Messages
-		if len(msgs) >= 2 && !a.chatView.Projection.Running && messageText(msgs[1]) == "reply from the new runtime" {
+		msgs := a.chat.View.Projection.Messages
+		if len(msgs) >= 2 && !a.chat.View.Projection.Running && messageText(msgs[1]) == "reply from the new runtime" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	a.reloadConvThreads()
-	if len(a.convThreads) != 1 {
-		t.Fatalf("conversation threads = %d", len(a.convThreads))
+	if len(a.chat.Threads) != 1 {
+		t.Fatalf("conversation threads = %d", len(a.chat.Threads))
 	}
-	if a.chatView.Thread != a.convThreads[0].ID {
-		t.Fatalf("open thread = %q, want %q", a.chatView.Thread, a.convThreads[0].ID)
+	if a.chat.View.Thread != a.chat.Threads[0].ID {
+		t.Fatalf("open thread = %q, want %q", a.chat.View.Thread, a.chat.Threads[0].ID)
 	}
-	if got := len(a.chatView.Projection.Messages); got < 2 {
+	if got := len(a.chat.View.Projection.Messages); got < 2 {
 		t.Fatalf("messages = %d", got)
 	}
 
-	a.router.Push("/chat/" + string(a.convThreads[0].ID))
+	a.router.Push("/chat/" + string(a.chat.Threads[0].ID))
 	tt := ui.NewTester(a.View(), 1200, 800)
 	for _, want := range []string{"hello new engine", "reply from the new runtime"} {
 		if !tt.HasText(want) {
@@ -194,20 +194,20 @@ func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
 		t.Fatalf("SetAPIKey: %v", err)
 	}
 	a.reloadModels()
-	if len(a.modelProfiles) < 2 {
-		t.Fatalf("profiles = %d", len(a.modelProfiles))
+	if len(a.modelState.Profiles) < 2 {
+		t.Fatalf("profiles = %d", len(a.modelState.Profiles))
 	}
 	a.selectModel(profile.ID)
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.modelActiveID == profile.ID {
+		if a.modelState.ActiveID == profile.ID {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.modelActiveID != profile.ID {
-		t.Fatalf("active = %q, want %q", a.modelActiveID, profile.ID)
+	if a.modelState.ActiveID != profile.ID {
+		t.Fatalf("active = %q, want %q", a.modelState.ActiveID, profile.ID)
 	}
 	active, err := a.models.Active(context.Background())
 	if err != nil || active.ID != profile.ID {
@@ -228,7 +228,7 @@ func TestUsageSettingsPageUsesNewRecords(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.usageNewLoaded && a.usageData.Calls > 0 {
+		if a.usage.Loaded && a.usage.Data.Calls > 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -318,19 +318,19 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	if err := a.settingsStore.SetUser(context.Background(), preferences.KeyWorkspace, root); err != nil {
 		t.Fatalf("SetUser: %v", err)
 	}
-	a.wsLoaded = false
+	a.ws.Loaded = false
 	a.router.Push("/workspace")
 	a.ensureWorkspace()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.wsLoaded {
+		if a.ws.Loaded {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !a.wsLoaded || a.wsView.Root != root {
-		t.Fatalf("workspace not loaded: %+v", a.wsView)
+	if !a.ws.Loaded || a.ws.View.Root != root {
+		t.Fatalf("workspace not loaded: %+v", a.ws.View)
 	}
 	tt := ui.NewTester(a.View(), 1200, 800)
 	for _, want := range []string{"工作区", "工作区尚未受信任", "hello.txt", "信任并允许运行"} {
@@ -342,26 +342,26 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	a.selectWorkspaceFile("hello.txt")
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
-		if strings.Contains(a.wsPreviewText, "workspace preview") {
+		if strings.Contains(a.ws.PreviewText, "workspace preview") {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	tt.Frame()
-	if a.wsView.Preview.Path != "hello.txt" || !strings.Contains(a.wsPreviewText, "workspace preview") {
-		t.Fatalf("preview = %+v, text %q", a.wsView.Preview, a.wsPreviewText)
+	if a.ws.View.Preview.Path != "hello.txt" || !strings.Contains(a.ws.PreviewText, "workspace preview") {
+		t.Fatalf("preview = %+v, text %q", a.ws.View.Preview, a.ws.PreviewText)
 	}
 	// Trust the workspace, then run a command.
 	a.setWorkspaceTrusted(true)
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
-		if a.wsView.Trusted {
+		if a.ws.View.Trusted {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !a.wsView.Trusted || !a.wsWorkspace.Trusted {
-		t.Fatalf("trust not applied: %+v", a.wsView)
+	if !a.ws.View.Trusted || !a.ws.Workspace.Trusted {
+		t.Fatalf("trust not applied: %+v", a.ws.View)
 	}
 	a.router.Push("/terminal")
 	tt.Frame()
@@ -372,14 +372,14 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	a.runWorkspaceCommand(command)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if !a.wsRunning {
+		if !a.ws.Running {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	tt.Frame()
-	if !strings.Contains(a.wsTerminalText, "workspace-ok") {
-		t.Fatalf("terminal output = %q", a.wsTerminalText)
+	if !strings.Contains(a.ws.TerminalText, "workspace-ok") {
+		t.Fatalf("terminal output = %q", a.ws.TerminalText)
 	}
 }
 
@@ -397,7 +397,7 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.autoLoaded && len(a.autoView.Jobs) == 1 {
+		if a.auto.Loaded && len(a.auto.View.Jobs) == 1 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -417,12 +417,12 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 		t.Fatalf("form not open: %q", tt.Texts())
 	}
 	// Saving the edited form updates the job through the module.
-	form := a.autoView.Form
+	form := a.auto.View.Form
 	form.Title = "Nightly renamed"
 	a.saveAutomation(form)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if !a.autoView.FormOpen {
+		if !a.auto.View.FormOpen {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -434,7 +434,7 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	a.deleteAutomationJob(job.ID)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if len(a.autoView.Jobs) == 0 {
+		if len(a.auto.View.Jobs) == 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)

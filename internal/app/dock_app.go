@@ -22,8 +22,8 @@ import (
 func (a *App) loadDockPanel(id string) {
 	switch {
 	case strings.HasPrefix(id, "workspace.dock."):
-		if a.wsMod != nil && (!a.wsLoaded || a.wsView.Root == "") {
-			a.wsLoaded = false
+		if a.wsMod != nil && (!a.ws.Loaded || a.ws.View.Root == "") {
+			a.ws.Loaded = false
 			a.ensureWorkspace()
 		}
 	}

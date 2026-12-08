@@ -15,7 +15,7 @@ import (
 type modelPrices struct{ a *App }
 
 func (p modelPrices) Price(model string) (contract.Pricing, bool) {
-	for _, profile := range p.a.modelProfiles {
+	for _, profile := range p.a.modelState.Profiles {
 		if profile.Model != model {
 			continue
 		}
@@ -37,34 +37,34 @@ func (a *App) usageChanged() {
 
 // refreshUsageNew reloads the usage summary without blocking the UI.
 func (a *App) refreshUsageNew() {
-	if a.usageMod == nil || a.usageNewLoading {
+	if a.usageMod == nil || a.usage.Loading {
 		return
 	}
-	a.usageNewLoading = true
+	a.usage.Loading = true
 	go func() {
 		sum, err := a.usageMod.Summary(context.Background(), 30)
 		a.uiPost(func() {
-			a.usageNewLoading = false
+			a.usage.Loading = false
 			if err != nil {
 				a.logger.Warn("usage summary", "err", err)
 				return
 			}
-			a.usageData = usageview.PageData{
+			a.usage.Data = usageview.PageData{
 				Input: sum.Input, Output: sum.Output, CacheRead: sum.CacheRead,
 				CacheWrite: sum.CacheWrite, Calls: sum.Calls, Days: 30, Cost: sum.Cost,
 			}
 			for _, d := range sum.ByDay {
-				a.usageData.Daily = append(a.usageData.Daily, usageview.Day{
+				a.usage.Data.Daily = append(a.usage.Data.Daily, usageview.Day{
 					Label: d.Day, Input: d.Input, Output: d.Output,
 					CacheRead: d.CacheRead, CacheWrite: d.CacheWrite, Calls: d.Calls, Cost: d.Cost,
 				})
 			}
 			for _, m := range sum.ByModel {
-				a.usageData.Models = append(a.usageData.Models, usageview.Model{
+				a.usage.Data.Models = append(a.usage.Data.Models, usageview.Model{
 					Name: m.Model, Input: m.Input, Output: m.Output, Calls: m.Calls, Cost: m.Cost,
 				})
 			}
-			a.usageNewLoaded = true
+			a.usage.Loaded = true
 			a.invalidate()
 		})
 	}()
@@ -75,10 +75,10 @@ func (a *App) usageSettingsPage(c *ui.Context) {
 	if a.usageMod == nil {
 		return
 	}
-	if !a.usageNewLoaded && !a.usageNewLoading {
+	if !a.usage.Loaded && !a.usage.Loading {
 		a.refreshUsageNew()
 	}
-	p := &usageview.Page{Data: a.usageData, OnRefresh: a.refreshUsageNew}
+	p := &usageview.Page{Data: a.usage.Data, OnRefresh: a.refreshUsageNew}
 	pattern.SettingsPage(c, pattern.SettingsPageProps{
 		Title:       locales.UsageTitle(),
 		Description: locales.UsageSubtitle(p.Data.Days),

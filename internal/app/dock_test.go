@@ -21,7 +21,7 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 		t.Fatal("dock should start closed")
 	}
 	a.toggleDock()
-	if !a.shellState.DockOpen || !a.dockWanted {
+	if !a.shellState.DockOpen || !a.shellState.DockWanted {
 		t.Fatal("toggle did not open the dock")
 	}
 	a.openDockPanel("workspace.dock.files")
@@ -32,7 +32,7 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 		t.Fatalf("active tab = %d, want the files tab", a.shellState.ActiveDockTab)
 	}
 	a.toggleDock()
-	if a.shellState.DockOpen || a.dockWanted {
+	if a.shellState.DockOpen || a.shellState.DockWanted {
 		t.Fatal("the second toggle did not close the dock")
 	}
 }
@@ -41,7 +41,7 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 // surface: no conversation, no card.
 func TestDockBelongsToTheConversation(t *testing.T) {
 	a := newTestApp(t)
-	a.dockWanted = true
+	a.shellState.DockWanted = true
 	a.router.Push("/settings/general")
 	a.syncShellState()
 	if a.shellState.DockOpen {
@@ -68,11 +68,11 @@ func TestSlotContextPublishesTheOwnedKeys(t *testing.T) {
 	if got := a.slotContext().Get(contract.CtxDockOpen); got != "true" {
 		t.Fatalf("dock.open after toggle = %q", got)
 	}
-	a.chatView.ComposerFocused = true
+	a.chat.View.ComposerFocused = true
 	if got := a.slotContext().Get(contract.CtxComposerFocused); got != "true" {
 		t.Fatalf("composer.focused = %q", got)
 	}
-	a.wsView.IsGit = true
+	a.ws.View.IsGit = true
 	if got := a.slotContext().Get(contract.CtxWorkspaceGit); got != "true" {
 		t.Fatalf("workspace.isGit = %q", got)
 	}
@@ -119,22 +119,22 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.chatView.Thread != "" {
+		if a.chat.View.Thread != "" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.chatView.Thread == "" {
+	if a.chat.View.Thread == "" {
 		t.Fatal("thread did not open")
 	}
 	// The header's thread actions are filled by the frame that draws the
 	// conversation, so build one frame first.
 	tt := ui.NewTester(a.View(), 1200, 800)
 	tt.Frame()
-	if a.chatView.OnToggleDock == nil {
+	if a.chat.View.OnToggleDock == nil {
 		t.Fatal("opened thread has no dock toggle")
 	}
-	if a.chatView.TitleMenuOpen == nil || a.chatView.OnRename == nil {
+	if a.chat.View.TitleMenuOpen == nil || a.chat.View.OnRename == nil {
 		t.Fatal("opened thread has no title menu")
 	}
 	// The toggle is the only way in: it has to be clickable on the real frame.
@@ -151,7 +151,7 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 // tab.
 func TestDockLauncherOpensAPanel(t *testing.T) {
 	a := newTestApp(t)
-	a.dockWanted = true
+	a.shellState.DockWanted = true
 	a.router.Push("/chat")
 	a.syncShellState()
 	tt := ui.NewTester(a.View(), 1400, 860)

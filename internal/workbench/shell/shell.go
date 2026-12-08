@@ -29,8 +29,14 @@ import (
 
 // State is the shell state the app owns. It lives on the UI thread.
 type State struct {
-	SidebarOpen    bool
+	SidebarOpen bool
+	// ExpandedGroups remembers which sidebar groups the user expanded, keyed
+	// by group ID; it is shell chrome, not a feature's page state.
+	ExpandedGroups map[string]bool
 	DockOpen       bool
+	// DockWanted is the user's intent. DockOpen is the computed visibility, so
+	// a detour through a route without a dock does not forget the intent.
+	DockWanted     bool
 	DockFullscreen bool
 	// DockWidth is the resizable dock width.
 	DockWidth float32

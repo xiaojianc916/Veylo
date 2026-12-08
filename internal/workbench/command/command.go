@@ -163,6 +163,42 @@ func (r *Registry) Invoke(ctx context.Context, id string, args Args) error {
 	return c.Run(ctx, args)
 }
 
+// SetKeys replaces a command's accelerators. It is allowed after Freeze
+// because rebinding is a user setting, not a contribution; the binding and
+// conflict tables are recomputed for every command.
+func (r *Registry) SetKeys(id string, keys []string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.byID[id]
+	if !ok {
+		return fmt.Errorf("command %s is not registered", id)
+	}
+	c.Keys = append([]string(nil), keys...)
+	r.recomputeLocked()
+	return nil
+}
+
+// recomputeLocked rebuilds the accelerator and conflict tables; the caller
+// holds the write lock.
+func (r *Registry) recomputeLocked() {
+	r.keys = map[string]string{}
+	r.conflicts = nil
+	for _, id := range r.order {
+		c := r.byID[id]
+		for _, accel := range c.Keys {
+			norm := normalize(runtime.GOOS, accel)
+			if norm == "" {
+				continue
+			}
+			if other, taken := r.keys[norm]; taken && other != id {
+				r.conflicts = append(r.conflicts, KeyConflict{Accelerator: norm, First: other, Second: id})
+				continue
+			}
+			r.keys[norm] = id
+		}
+	}
+}
+
 // Conflicts returns accelerator conflicts, sorted by accelerator.
 func (r *Registry) Conflicts() []KeyConflict {
 	r.mu.RLock()

@@ -24,7 +24,7 @@ import (
 // window frame.
 func (a *App) initShell() {
 	a.slots = slot.New()
-	a.shellState = &shell.State{SidebarOpen: a.sidebarOpen}
+	a.shellState = &shell.State{SidebarOpen: true, ExpandedGroups: map[string]bool{}}
 	for _, decl := range []struct {
 		id   contract.SlotID
 		spec slot.Spec
@@ -89,8 +89,8 @@ func (a *App) initShell() {
 		InputsFor: a.chatThemeInputs,
 		Context:   a.slotContext,
 		ChromeStart: func(c *ui.Context) {
-			shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.sidebarOpen, func() {
-				a.sidebarOpen = !a.sidebarOpen
+			shellIconButton(c, "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
+				a.shellState.SidebarOpen = !a.shellState.SidebarOpen
 			})
 		},
 		ChromeEnd: a.windowControls,
@@ -112,30 +112,30 @@ func (a *App) slotContext() slot.Context {
 		"dock.surface":       boolString(a.onChatRoute()),
 		contract.CtxDevBuild: boolString(mygo.IsDev()),
 	}
-	if a.chatThreadID != "" {
+	if a.chat.Thread != "" {
 		values[contract.CtxThreadActive] = "true"
 	}
-	if a.chatView.Busy {
+	if a.chat.View.Busy {
 		values[contract.CtxThreadRunning] = "true"
 	}
-	if a.chatThreadID == "" {
+	if a.chat.Thread == "" {
 		values[contract.CtxThreadEmpty] = "true"
 	}
 	if a.defaultWorkspace() != "" {
 		values[contract.CtxWorkspaceOpen] = "true"
 	}
-	values[contract.CtxWorkspaceGit] = boolString(a.wsView.IsGit)
-	if a.wsWorkspace.Trusted {
+	values[contract.CtxWorkspaceGit] = boolString(a.ws.View.IsGit)
+	if a.ws.Workspace.Trusted {
 		values[contract.CtxWorkspaceTrust] = "true"
 	}
-	values[contract.CtxComposerFocused] = boolString(a.chatView.ComposerFocused)
-	if strings.TrimSpace(a.chatDraft) != "" {
+	values[contract.CtxComposerFocused] = boolString(a.chat.View.ComposerFocused)
+	if strings.TrimSpace(a.chat.Draft) != "" {
 		values[contract.CtxComposerEmpty] = "false"
 	} else {
 		values[contract.CtxComposerEmpty] = "true"
 	}
 	values[contract.CtxDockOpen] = boolString(a.shellState != nil && a.shellState.DockOpen)
-	return slot.ContextFrom(contract.ThreadID(a.chatThreadID), contract.WorkspaceID(a.defaultWorkspace()), values)
+	return slot.ContextFrom(contract.ThreadID(a.chat.Thread), contract.WorkspaceID(a.defaultWorkspace()), values)
 }
 
 func boolString(v bool) string {
@@ -154,8 +154,7 @@ func (a *App) onChatRoute() bool {
 
 // syncShellState follows the app's own navigation state into the shell.
 func (a *App) syncShellState() {
-	a.shellState.SidebarOpen = a.sidebarOpen
-	a.shellState.DockOpen = a.dockWanted && a.onChatRoute()
+	a.shellState.DockOpen = a.shellState.DockWanted && a.onChatRoute()
 	if !a.shellState.DockOpen {
 		a.shellState.DockFullscreen = false
 	}
@@ -364,7 +363,7 @@ func (a *App) openDockPanel(id string) {
 		return
 	}
 	a.shellState.OpenDockTab(id)
-	a.dockWanted = true
+	a.shellState.DockWanted = true
 	a.syncShellState()
 	a.loadDockPanel(id)
 }

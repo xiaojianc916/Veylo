@@ -19,10 +19,10 @@ func (a *App) renderModelsSettingsPage(c *ui.Context, section string) bool {
 	if a.models == nil || !modelsettings.Handles(section) {
 		return false
 	}
-	m := &a.modelSettings
-	m.Profiles = a.modelProfiles
-	m.ActiveID = a.modelActiveID
-	m.Roles = a.modelRoles
+	m := &a.modelState.Model
+	m.Profiles = a.modelState.Profiles
+	m.ActiveID = a.modelState.ActiveID
+	m.Roles = a.modelState.Roles
 	m.OnNew = a.openModelForm
 	m.OnEdit = a.editModelForm
 	m.OnDelete = a.deleteModel
@@ -41,7 +41,7 @@ func (a *App) renderModelsSettingsPage(c *ui.Context, section string) bool {
 }
 
 func (a *App) openModelForm() {
-	m := &a.modelSettings
+	m := &a.modelState.Model
 	m.FormOpen = true
 	m.Form = modelsettings.Form{
 		Family: "openai-chat", ContextWindow: "128000", MaxOutput: "4096", Temperature: "0.7",
@@ -50,11 +50,11 @@ func (a *App) openModelForm() {
 }
 
 func (a *App) editModelForm(profileID string) {
-	for _, profile := range a.modelProfiles {
+	for _, profile := range a.modelState.Profiles {
 		if profile.ID != profileID {
 			continue
 		}
-		m := &a.modelSettings
+		m := &a.modelState.Model
 		m.FormOpen = true
 		m.Form = modelsettings.Form{
 			ID: profile.ID, Name: profile.Name, Family: profile.Family, BaseURL: profile.BaseURL,
@@ -70,18 +70,18 @@ func (a *App) editModelForm(profileID string) {
 func (a *App) saveModelForm(form modelsettings.Form) {
 	profile, err := modelsettings.ParseForm(form)
 	if err != nil {
-		a.modelSettings.Error = err.Error()
+		a.modelState.Model.Error = err.Error()
 		return
 	}
 	if strings.TrimSpace(profile.Name) == "" || strings.TrimSpace(profile.Model) == "" {
-		a.modelSettings.Error = locales.WbModelNameRequired()
+		a.modelState.Model.Error = locales.WbModelNameRequired()
 		return
 	}
 	if profile.ID == "" {
 		profile.ID = string(id.New())
 	} else {
 		// Editing keeps the capability, price and reasoning metadata.
-		for _, existing := range a.modelProfiles {
+		for _, existing := range a.modelState.Profiles {
 			if existing.ID == profile.ID {
 				profile.Caps = existing.Caps
 				profile.Caps.SchemaDialect = form.SchemaDialect
@@ -99,13 +99,13 @@ func (a *App) saveModelForm(form modelsettings.Form) {
 		}
 		a.uiPost(func() {
 			if err != nil {
-				a.modelSettings.Error = err.Error()
+				a.modelState.Model.Error = err.Error()
 				a.invalidate()
 				return
 			}
-			a.modelSettings.FormOpen = false
-			a.modelSettings.Message = locales.WbModelSaved()
-			a.modelSettings.Error = ""
+			a.modelState.Model.FormOpen = false
+			a.modelState.Model.Message = locales.WbModelSaved()
+			a.modelState.Model.Error = ""
 			a.reloadModels()
 			a.invalidate()
 		})
@@ -117,9 +117,9 @@ func (a *App) deleteModel(profileID string) {
 		err := a.models.Delete(context.Background(), profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelSettings.Error = err.Error()
+				a.modelState.Model.Error = err.Error()
 			} else {
-				a.modelSettings.Message = locales.WbModelDeleted()
+				a.modelState.Model.Message = locales.WbModelDeleted()
 				a.reloadModels()
 			}
 			a.invalidate()
@@ -132,7 +132,7 @@ func (a *App) setMainModel(profileID string) {
 		err := a.models.SetActive(context.Background(), profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelSettings.Error = err.Error()
+				a.modelState.Model.Error = err.Error()
 			}
 			a.reloadModels()
 			a.invalidate()
@@ -145,7 +145,7 @@ func (a *App) setModelRole(role models.Role, profileID string) {
 		err := a.models.SetRole(context.Background(), role, profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelSettings.Error = err.Error()
+				a.modelState.Model.Error = err.Error()
 			}
 			a.reloadModels()
 			a.invalidate()

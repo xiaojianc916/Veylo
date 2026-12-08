@@ -92,7 +92,7 @@ func (a *App) initPlugins(database *db.Handle) {
 		Lazy:      true,
 		OnChanged: func() {
 			a.dispatch(func() {
-				a.intLoaded = map[string]bool{}
+				a.int.Loaded = map[string]bool{}
 				a.invalidate()
 			})
 		},
@@ -184,7 +184,7 @@ func (a *App) pluginsChanged() {
 	a.syncPluginPanels()
 	a.syncPluginThemes()
 	a.dispatch(func() {
-		a.intLoaded = map[string]bool{}
+		a.int.Loaded = map[string]bool{}
 		a.invalidate()
 	})
 }
@@ -407,9 +407,9 @@ func (a *App) approvePlugin(id string) {
 		return
 	}
 	if err := a.integrations.ApprovePlugin(context.Background(), id); err != nil {
-		a.intView.Error = err.Error()
+		a.int.View.Error = err.Error()
 	} else {
-		a.intView.Message = locales.WbPluginApproved(id)
+		a.int.View.Message = locales.WbPluginApproved(id)
 	}
 	a.refreshIntegrations("plugins")
 	a.invalidate()
@@ -437,9 +437,9 @@ func (a *App) runPluginCommand(id string) {
 		a.uiPost(func() {
 			switch {
 			case err != nil:
-				a.chatNotice = err.Error()
+				a.chat.Notice = err.Error()
 			case text != "":
-				a.chatNotice = text
+				a.chat.Notice = text
 			}
 			a.invalidate()
 		})

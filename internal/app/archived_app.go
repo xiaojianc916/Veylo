@@ -13,7 +13,7 @@ import (
 func (a *App) archivedPage(c *ui.Context) {
 	a.settingsPage(c, locales.WbArchived(), func() {
 		var archived []conversation.Thread
-		for _, thread := range a.convThreads {
+		for _, thread := range a.chat.Threads {
 			if thread.Archived {
 				archived = append(archived, thread)
 			}

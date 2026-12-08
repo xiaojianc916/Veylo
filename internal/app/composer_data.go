@@ -62,8 +62,8 @@ func (a *App) slashCommands(prefix string) []contract.SlashCommand {
 		Name: "usage", Description: locales.WbNavUsage(),
 		Action: func() { a.router.Push("/settings/usage") },
 	})
-	if a.chatThreadID != "" {
-		threadID := a.chatThreadID
+	if a.chat.Thread != "" {
+		threadID := a.chat.Thread
 		add(contract.SlashCommand{
 			Name: "export", Description: locales.WbCmdExport(),
 			Action: func() { a.ExportThread(threadID) },
@@ -111,11 +111,11 @@ func (a *App) expandPrompt(server, name string) {
 		text, err := a.mcp.ExpandPrompt(context.Background(), server, name, nil)
 		a.uiPost(func() {
 			if err != nil {
-				a.chatErr = err.Error()
+				a.chat.Err = err.Error()
 				a.invalidate()
 				return
 			}
-			a.chatDraft = text
+			a.chat.Draft = text
 			a.invalidate()
 		})
 	}()

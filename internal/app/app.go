@@ -28,18 +28,13 @@ import (
 	"veylo/internal/base/setting"
 	"veylo/internal/contract"
 	"veylo/internal/features/automation"
-	automationview "veylo/internal/features/automation/view"
 	"veylo/internal/features/conversation"
-	chatview "veylo/internal/features/conversation/view"
 	"veylo/internal/features/integrations"
-	integrationsview "veylo/internal/features/integrations/view"
 	"veylo/internal/features/models"
 	modelsettings "veylo/internal/features/models/settings"
 	"veylo/internal/features/preferences"
 	"veylo/internal/features/usage"
-	usageview "veylo/internal/features/usage/view"
 	"veylo/internal/features/workspace"
-	workspaceview "veylo/internal/features/workspace/view"
 	"veylo/internal/locales"
 	"veylo/internal/platform"
 	"veylo/internal/plugin/grant"
@@ -96,26 +91,18 @@ type App struct {
 	cmdReg       *wcommand.Registry
 	shuttingDown bool
 
-	conv          *conversation.Module
-	convDB        *db.Handle
-	convBus       *bus.Bus
-	convBroker    *chatBroker
-	convThreads   []conversation.Thread
-	chatTools     *tool.Registry
-	uiTheme       *theme.Resolver
-	uiDispatch    *dispatch.Dispatcher
-	chatView      chatview.Model
-	chatSession   conversation.Session
-	chatSub       *session.Subscription
-	chatCancel    context.CancelFunc
-	chatLive      *session.LiveState
-	chatDraft     string
-	chatErr       string
-	chatNotice    string
-	chatOpening   bool
-	chatPending   contract.ThreadID
-	chatThreadID  string
-	chatWorkspace string
+	conv        *conversation.Module
+	convDB      *db.Handle
+	convBus     *bus.Bus
+	convBroker  *chatBroker
+	chatTools   *tool.Registry
+	uiTheme     *theme.Resolver
+	uiDispatch  *dispatch.Dispatcher
+	chat        conversation.State
+	chatSession conversation.Session
+	chatSub     *session.Subscription
+	chatCancel  context.CancelFunc
+	chatLive    *session.LiveState
 
 	// The auxiliary dock beside the conversation card.
 	dockAsk       string
@@ -123,12 +110,8 @@ type App struct {
 	dockPage      *mygo.WebView
 	titleMenuOpen bool
 
-	models        *models.Module
-	modelProfiles []models.Profile
-	modelRoles    map[models.Role]string
-	modelActiveID string
-	modelMenuOpen bool
-	modelSettings modelsettings.Model
+	models     *models.Module
+	modelState modelsettings.State
 
 	// Appearance values are cached because the shell resolves the theme every
 	// frame and must not read the database there.
@@ -136,25 +119,13 @@ type App struct {
 	settingsStore    *setting.Store
 	pluginSettingsUI *settingsui.Builder
 	prefs            *preferences.Module
-	appearMode       string
-	appearContrast   string
-	appearFollow     bool
-	appearLoaded     bool
+	prefState        preferences.State
 
-	autom       *automation.Module
-	autoView    automationview.Model
-	autoLoaded  bool
-	autoLoading bool
+	autom *automation.Module
+	auto  automation.State
 
-	wsMod          *workspace.Module
-	wsView         workspaceview.Model
-	wsWorkspace    workspace.Workspace
-	wsPreviewText  string
-	wsTerminalText string
-	wsCommand      string
-	wsRunning      bool
-	wsLoaded       bool
-	wsLoading      bool
+	wsMod *workspace.Module
+	ws    workspace.State
 
 	plugins      *pluginhost.Host
 	pluginView   *view.Model
@@ -162,14 +133,10 @@ type App struct {
 	pluginGrants *grant.Store
 
 	integrations *integrations.Module
-	intView      integrationsview.Model
-	intLoaded    map[string]bool
-	intLoading   map[string]bool
+	int          integrations.State
 
-	usageMod        *usage.Module
-	usageData       usageview.PageData
-	usageNewLoaded  bool
-	usageNewLoading bool
+	usageMod *usage.Module
+	usage    usage.State
 
 	// pendingChat holds UI updates posted before a window exists (view tests).
 	pendingChatMu sync.Mutex
@@ -188,7 +155,6 @@ type App struct {
 	slots      *slot.Registry
 	shellState *shell.State
 	frame      *shell.Shell
-	dockWanted bool
 
 	sidebarList     ui.ListState
 	sidebarSelected int
@@ -197,9 +163,7 @@ type App struct {
 	showArchived    bool
 	pendingAction   *rowAction
 
-	sidebarOpen    bool
-	searchOpen     bool
-	expandedGroups map[string]bool
+	searchOpen bool
 	// modelPane is the page the model popover shows: "band" (the effort rail)
 	// or "list" (the model choices).
 	modelPane string
@@ -245,15 +209,15 @@ func New(opts Options) (*App, error) {
 		return nil, secErr
 	}
 	a := &App{
-		opts:           opts,
-		paths:          paths,
-		logger:         opts.Logger,
-		secrets:        secrets,
-		router:         route.New("/"),
-		intLoaded:      map[string]bool{},
-		intLoading:     map[string]bool{},
-		expandedGroups: map[string]bool{},
-		sidebarOpen:    true,
+		opts:    opts,
+		paths:   paths,
+		logger:  opts.Logger,
+		secrets: secrets,
+		router:  route.New("/"),
+		int: integrations.State{
+			Loaded:  map[string]bool{},
+			Loading: map[string]bool{},
+		},
 	}
 	// The sidebar list writes its choice through this pointer. It must stay
 	// stable: reassigning it every frame resets the user's click before
@@ -302,8 +266,8 @@ func (a *App) setTitle() {
 		return
 	}
 	title := locales.WbAppName()
-	if a.chatThreadID != "" {
-		title = a.chatTitle(a.chatThreadID) + " — " + locales.WbAppName()
+	if a.chat.Thread != "" {
+		title = a.chatTitle(a.chat.Thread) + " — " + locales.WbAppName()
 	}
 	a.win.SetTitle(title)
 }
@@ -345,9 +309,9 @@ func (a *App) DeleteThread(id string) {
 	if a.conv != nil {
 		_ = a.conv.Delete(context.Background(), contract.ThreadID(id))
 	}
-	if a.chatThreadID == id {
-		a.chatThreadID = ""
-		a.chatWorkspace = ""
+	if a.chat.Thread == id {
+		a.chat.Thread = ""
+		a.chat.Workspace = ""
 		a.chatSession = nil
 		a.router.Replace("/chat")
 	}
@@ -372,7 +336,7 @@ func (a *App) applyRename() {
 	}
 	a.renameOpen = false
 	a.reloadConvThreads()
-	if a.chatThreadID == a.renameID {
+	if a.chat.Thread == a.renameID {
 		a.setTitle()
 	}
 }
@@ -393,9 +357,9 @@ func (a *App) ChooseWorkspace() {
 		return
 	}
 	dir := dirs[0]
-	if a.chatThreadID != "" && a.conv != nil {
-		_ = a.conv.SetWorkspace(context.Background(), contract.ThreadID(a.chatThreadID), dir)
-		a.chatWorkspace = dir
+	if a.chat.Thread != "" && a.conv != nil {
+		_ = a.conv.SetWorkspace(context.Background(), contract.ThreadID(a.chat.Thread), dir)
+		a.chat.Workspace = dir
 		a.reloadConvThreads()
 	} else {
 		a.homeWorkspace = dir
@@ -452,8 +416,8 @@ func safeName(s string) string {
 }
 
 func (a *App) defaultWorkspace() string {
-	if a.chatThreadID != "" && a.chatWorkspace != "" {
-		return a.chatWorkspace
+	if a.chat.Thread != "" && a.chat.Workspace != "" {
+		return a.chat.Workspace
 	}
 	return a.prefString(preferences.KeyWorkspace, "")
 }

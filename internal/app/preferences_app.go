@@ -9,14 +9,14 @@ import (
 )
 
 func (a *App) reloadAppearance() {
-	a.appearMode, a.appearContrast, a.appearFollow = "system", "system", true
+	a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow = "system", "system", true
 	if a.prefs != nil {
 		if m, c, f, err := a.prefs.Appearance(context.Background()); err == nil {
-			a.appearMode, a.appearContrast, a.appearFollow = m, c, f
+			a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow = m, c, f
 		}
 	}
 	a.uiZoom = float32(a.prefFloat(preferences.KeyZoom, 1))
-	a.appearLoaded = true
+	a.prefState.Loaded = true
 }
 
 // preferencesChanged applies a setting as soon as it is saved.

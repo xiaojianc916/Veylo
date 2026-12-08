@@ -16,25 +16,27 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// shortcutSpec is one rebindable user action. The default is an accelerator in
-// the same form users type: modifiers joined by +, then one key.
+// shortcutSpec is one rebindable user action. Default is an accelerator in the
+// same form users type: modifiers joined by +, then one key. Command is the
+// registry entry the binding belongs to, so the palette, the menu and the key
+// handler all reach the same action.
 type shortcutSpec struct {
 	ID      string
+	Command string
 	Title   string
 	Default string
-	Run     func(a *App)
 }
 
 func shortcutSpecs() []shortcutSpec {
 	return []shortcutSpec{
-		{ID: "palette", Title: locales.WbCmdPaletteLabel(), Default: "CmdOrCtrl+K", Run: func(a *App) { a.palette.Open = true }},
-		{ID: "sidebar", Title: locales.WbCmdSidebarLabel(), Default: "CmdOrCtrl+Alt+B", Run: func(a *App) { a.sidebarOpen = !a.sidebarOpen }},
-		{ID: "new", Title: locales.WbNewChat(), Default: "CmdOrCtrl+N", Run: func(a *App) { a.GoHome() }},
-		{ID: "terminal", Title: locales.WbCmdTerminalLabel(), Default: "CmdOrCtrl+`", Run: func(a *App) { a.router.Push("/terminal") }},
-		{ID: "terminal-alt", Title: locales.WbCmdTerminalLabel(), Default: "CmdOrCtrl+Shift+T", Run: func(a *App) { a.router.Push("/terminal") }},
-		{ID: "chat", Title: locales.WbNewChat(), Default: "CmdOrCtrl+Alt+C", Run: func(a *App) { a.router.Push("/chat") }},
-		{ID: "dock", Title: locales.WbCmdToggleDock(), Default: "CmdOrCtrl+Shift+B", Run: func(a *App) { a.toggleDock() }},
-		{ID: "settings", Title: locales.WbSettings(), Default: "CmdOrCtrl+,", Run: func(a *App) { a.OpenSettings() }},
+		{ID: "palette", Command: "app.palette", Title: locales.WbCmdPaletteLabel(), Default: "CmdOrCtrl+K"},
+		{ID: "sidebar", Command: "app.sidebar", Title: locales.WbCmdSidebarLabel(), Default: "CmdOrCtrl+Alt+B"},
+		{ID: "new", Command: "app.new", Title: locales.WbNewChat(), Default: "CmdOrCtrl+N"},
+		{ID: "terminal", Command: "app.terminal", Title: locales.WbCmdTerminalLabel(), Default: "CmdOrCtrl+`"},
+		{ID: "terminal-alt", Command: "app.terminal", Title: locales.WbCmdTerminalLabel(), Default: "CmdOrCtrl+Shift+T"},
+		{ID: "chat", Command: "app.chat", Title: locales.WbNewChat(), Default: "CmdOrCtrl+Alt+C"},
+		{ID: "dock", Command: "app.toggle-dock", Title: locales.WbCmdToggleDock(), Default: "CmdOrCtrl+Shift+B"},
+		{ID: "settings", Command: "app.settings", Title: locales.WbSettings(), Default: "CmdOrCtrl+,"},
 	}
 }
 
@@ -202,15 +204,36 @@ func (a *App) shortcutsPage(c *ui.Context) {
 // saveShortcuts persists the binding map; the global key handler reads
 // a.shortcuts, so a change applies on the next frame.
 func (a *App) saveShortcuts() {
-	if a.settingsStore == nil {
+	if a.settingsStore != nil {
+		value := map[string]any{}
+		for id, accel := range a.shortcuts {
+			value[id] = accel
+		}
+		_ = a.settingsStore.SetUser(context.Background(), preferences.KeyShortcuts, value)
+	}
+	a.syncCommandKeys()
+	a.invalidate()
+}
+
+// syncCommandKeys pushes the user's bindings into the command registry, so the
+// palette hints, the accelerator table and its conflict list follow a rebind.
+func (a *App) syncCommandKeys() {
+	if a.cmdReg == nil {
 		return
 	}
-	value := map[string]any{}
-	for id, accel := range a.shortcuts {
-		value[id] = accel
+	byCommand := map[string][]string{}
+	for _, spec := range shortcutSpecs() {
+		accel := strings.TrimSpace(a.shortcuts[spec.ID])
+		if accel == "" {
+			accel = spec.Default
+		}
+		byCommand[spec.Command] = append(byCommand[spec.Command], accel)
 	}
-	_ = a.settingsStore.SetUser(context.Background(), preferences.KeyShortcuts, value)
-	a.invalidate()
+	for id, keys := range byCommand {
+		if err := a.cmdReg.SetKeys(id, keys); err != nil {
+			a.logger.Warn("rebind command", "id", id, "err", err)
+		}
+	}
 }
 
 // registerShortcutPage adds the page to the settings slot.

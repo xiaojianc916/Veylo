@@ -42,28 +42,28 @@ func (a *App) autoError(err error) string {
 }
 
 func (a *App) ensureAutomationsLoaded() {
-	if a.autoLoaded || a.autoLoading || a.autom == nil {
+	if a.auto.Loaded || a.auto.Loading || a.autom == nil {
 		return
 	}
 	a.reloadAutomations()
 }
 
 func (a *App) reloadAutomations() {
-	if a.autom == nil || a.autoLoading {
+	if a.autom == nil || a.auto.Loading {
 		return
 	}
-	a.autoLoading = true
+	a.auto.Loading = true
 	go func() {
 		jobs, err := a.autom.List(context.Background())
 		a.uiPost(func() {
-			a.autoLoading = false
-			a.autoLoaded = true
+			a.auto.Loading = false
+			a.auto.Loaded = true
 			if err != nil {
-				a.autoView.Error = a.autoError(err)
+				a.auto.View.Error = a.autoError(err)
 				a.invalidate()
 				return
 			}
-			a.autoView.Jobs = convertJobs(jobs)
+			a.auto.View.Jobs = convertJobs(jobs)
 			a.invalidate()
 		})
 	}()
@@ -87,7 +87,7 @@ func (a *App) automationsNewPage(c *ui.Context) {
 		return
 	}
 	a.ensureAutomationsLoaded()
-	m := &a.autoView
+	m := &a.auto.View
 	m.OnNew = a.openAutomationForm
 	m.OnEdit = a.editAutomationForm
 	m.OnToggle = a.toggleAutomation
@@ -105,16 +105,16 @@ func (a *App) automationsNewPage(c *ui.Context) {
 }
 
 func (a *App) openAutomationForm() {
-	a.autoView.FormOpen = true
-	a.autoView.Form = automationview.Form{
+	a.auto.View.FormOpen = true
+	a.auto.View.Form = automationview.Form{
 		Workspace: a.defaultWorkspace(),
 		Schedule:  0,
 		Interval:  "60",
 		DailyTime: "09:00",
 		Mode:      2, // autoedit
 	}
-	a.autoView.Message = ""
-	a.autoView.Error = ""
+	a.auto.View.Message = ""
+	a.auto.View.Error = ""
 }
 
 func (a *App) editAutomationForm(job automationview.Job) {
@@ -128,8 +128,8 @@ func (a *App) editAutomationForm(job automationview.Job) {
 	if job.Schedule == string(automation.ScheduleDaily) {
 		schedule = 1
 	}
-	a.autoView.FormOpen = true
-	a.autoView.Form = automationview.Form{
+	a.auto.View.FormOpen = true
+	a.auto.View.Form = automationview.Form{
 		ID: job.ID, Title: job.Title, Prompt: job.Prompt, Workspace: job.Workspace,
 		Schedule: schedule, Interval: strconv.Itoa(job.IntervalMinutes),
 		DailyTime: job.DailyTime, Mode: mode,
@@ -141,7 +141,7 @@ func (a *App) toggleAutomation(id string, enabled bool) {
 		err := a.autom.SetEnabled(context.Background(), id, enabled)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = a.autoError(err)
+				a.auto.View.Error = a.autoError(err)
 			}
 			a.reloadAutomations()
 			a.invalidate()
@@ -154,9 +154,9 @@ func (a *App) runAutomationNow(id string) {
 		thread, err := a.autom.RunNow(context.Background(), id)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = a.autoError(err)
+				a.auto.View.Error = a.autoError(err)
 			} else {
-				a.autoView.Message = locales.WbJobStarted(string(thread))
+				a.auto.View.Message = locales.WbJobStarted(string(thread))
 				a.reloadConvThreads()
 			}
 			a.reloadAutomations()
@@ -170,7 +170,7 @@ func (a *App) deleteAutomationJob(id string) {
 		err := a.autom.Delete(context.Background(), id)
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = a.autoError(err)
+				a.auto.View.Error = a.autoError(err)
 			}
 			a.reloadAutomations()
 			a.invalidate()
@@ -204,13 +204,13 @@ func (a *App) saveAutomation(form automationview.Form) {
 		}
 		a.uiPost(func() {
 			if err != nil {
-				a.autoView.Error = a.autoError(err)
+				a.auto.View.Error = a.autoError(err)
 				a.invalidate()
 				return
 			}
-			a.autoView.FormOpen = false
-			a.autoView.Message = locales.WbJobSaved(job.Title)
-			a.autoView.Error = ""
+			a.auto.View.FormOpen = false
+			a.auto.View.Message = locales.WbJobSaved(job.Title)
+			a.auto.View.Error = ""
 			a.reloadAutomations()
 			a.invalidate()
 		})

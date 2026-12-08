@@ -13,24 +13,24 @@ import (
 )
 
 func (a *App) ensureWorkspace() {
-	if a.wsLoaded || a.wsLoading || a.wsMod == nil {
+	if a.ws.Loaded || a.ws.Loading || a.wsMod == nil {
 		return
 	}
 	root := a.defaultWorkspace()
 	if root == "" {
-		a.wsLoaded = true
-		a.wsView.Error = locales.WbNoDefaultWorkspace()
+		a.ws.Loaded = true
+		a.ws.View.Error = locales.WbNoDefaultWorkspace()
 		return
 	}
-	a.wsLoading = true
+	a.ws.Loading = true
 	go func() {
 		ctx := context.Background()
 		ws, err := a.wsMod.Open(ctx, root)
 		if err != nil {
 			a.uiPost(func() {
-				a.wsLoading = false
-				a.wsLoaded = true
-				a.wsView.Error = err.Error()
+				a.ws.Loading = false
+				a.ws.Loaded = true
+				a.ws.View.Error = err.Error()
 				a.invalidate()
 			})
 			return
@@ -38,20 +38,20 @@ func (a *App) ensureWorkspace() {
 		entries, treeErr := a.wsMod.Entries(ctx, ws.Root, ".")
 		status, _ := a.wsMod.GitStatus(ctx, ws.Root)
 		a.uiPost(func() {
-			a.wsLoading = false
-			a.wsLoaded = true
-			a.wsWorkspace = ws
-			a.wsView.Root = ws.Root
-			a.wsView.Name = ws.Name
-			a.wsView.Trusted = ws.Trusted
-			a.wsView.IsGit = ws.IsGit
-			a.wsView.Branch = ws.Branch
-			a.wsView.Error = ""
+			a.ws.Loading = false
+			a.ws.Loaded = true
+			a.ws.Workspace = ws
+			a.ws.View.Root = ws.Root
+			a.ws.View.Name = ws.Name
+			a.ws.View.Trusted = ws.Trusted
+			a.ws.View.IsGit = ws.IsGit
+			a.ws.View.Branch = ws.Branch
+			a.ws.View.Error = ""
 			if treeErr != nil {
-				a.wsView.Error = treeErr.Error()
+				a.ws.View.Error = treeErr.Error()
 			} else {
-				a.wsView.Entries = map[string][]workspaceview.Entry{".": convertEntries(entries)}
-				a.wsView.Expanded = map[string]bool{}
+				a.ws.View.Entries = map[string][]workspaceview.Entry{".": convertEntries(entries)}
+				a.ws.View.Expanded = map[string]bool{}
 			}
 			a.applyGitStatus(status)
 			a.invalidate()
@@ -68,14 +68,14 @@ func convertEntries(entries []workspace.Entry) []workspaceview.Entry {
 }
 
 func (a *App) applyGitStatus(status workspace.GitStatus) {
-	a.wsView.IsGit = status.IsGit
-	a.wsView.Branch = status.Branch
-	a.wsView.ReviewFiles = a.wsView.ReviewFiles[:0]
+	a.ws.View.IsGit = status.IsGit
+	a.ws.View.Branch = status.Branch
+	a.ws.View.ReviewFiles = a.ws.View.ReviewFiles[:0]
 	for _, f := range status.Files {
-		a.wsView.ReviewFiles = append(a.wsView.ReviewFiles, workspaceview.GitFile{Code: f.Code, Path: f.Path})
+		a.ws.View.ReviewFiles = append(a.ws.View.ReviewFiles, workspaceview.GitFile{Code: f.Code, Path: f.Path})
 	}
-	a.wsView.ReviewSelected = -1
-	a.wsView.Diff = ""
+	a.ws.View.ReviewSelected = -1
+	a.ws.View.Diff = ""
 }
 
 func (a *App) workspacePage(c *ui.Context, tab int) {
@@ -83,8 +83,8 @@ func (a *App) workspacePage(c *ui.Context, tab int) {
 		return
 	}
 	a.ensureWorkspace()
-	a.wsView.Tab = tab
-	a.wsView.OnTab = func(next int) {
+	a.ws.View.Tab = tab
+	a.ws.View.OnTab = func(next int) {
 		switch next {
 		case 1:
 			a.router.Push("/review")
@@ -94,36 +94,36 @@ func (a *App) workspacePage(c *ui.Context, tab int) {
 			a.router.Push("/workspace")
 		}
 	}
-	a.wsView.OnTrust = func(trusted bool) { a.setWorkspaceTrusted(trusted) }
-	a.wsView.OnToggleDir = func(path string) { a.toggleWorkspaceDir(path) }
-	a.wsView.OnSelectFile = func(path string) { a.selectWorkspaceFile(path) }
-	a.wsView.OnRefresh = func() { a.refreshWorkspace() }
-	a.wsView.OnSelectReview = func(index int) { a.selectReviewFile(index) }
-	a.wsView.OnRun = func(command string) { a.runWorkspaceCommand(command) }
-	a.wsView.OnClear = func() { a.wsTerminalText = "" }
-	a.wsView.PreviewText = &a.wsPreviewText
-	a.wsView.TerminalText = &a.wsTerminalText
-	a.wsView.Command = &a.wsCommand
-	a.wsView.Running = a.wsRunning
+	a.ws.View.OnTrust = func(trusted bool) { a.setWorkspaceTrusted(trusted) }
+	a.ws.View.OnToggleDir = func(path string) { a.toggleWorkspaceDir(path) }
+	a.ws.View.OnSelectFile = func(path string) { a.selectWorkspaceFile(path) }
+	a.ws.View.OnRefresh = func() { a.refreshWorkspace() }
+	a.ws.View.OnSelectReview = func(index int) { a.selectReviewFile(index) }
+	a.ws.View.OnRun = func(command string) { a.runWorkspaceCommand(command) }
+	a.ws.View.OnClear = func() { a.ws.TerminalText = "" }
+	a.ws.View.PreviewText = &a.ws.PreviewText
+	a.ws.View.TerminalText = &a.ws.TerminalText
+	a.ws.View.Command = &a.ws.Command
+	a.ws.View.Running = a.ws.Running
 
 	if a.uiTheme != nil {
 		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
 		theme.PushScope(res)
 		defer theme.PopScope()
 	}
-	a.wsView.Page(c)
+	a.ws.View.Page(c)
 }
 
 func (a *App) setWorkspaceTrusted(trusted bool) {
-	ws := a.wsWorkspace
+	ws := a.ws.Workspace
 	go func() {
 		err := a.wsMod.SetTrusted(context.Background(), ws.ID, trusted)
 		a.uiPost(func() {
 			if err != nil {
-				a.wsView.Error = err.Error()
+				a.ws.View.Error = err.Error()
 			} else {
-				a.wsView.Trusted = trusted
-				a.wsWorkspace.Trusted = trusted
+				a.ws.View.Trusted = trusted
+				a.ws.Workspace.Trusted = trusted
 			}
 			a.invalidate()
 		})
@@ -131,23 +131,23 @@ func (a *App) setWorkspaceTrusted(trusted bool) {
 }
 
 func (a *App) toggleWorkspaceDir(path string) {
-	if a.wsView.Expanded[path] {
-		delete(a.wsView.Expanded, path)
+	if a.ws.View.Expanded[path] {
+		delete(a.ws.View.Expanded, path)
 		return
 	}
-	if _, loaded := a.wsView.Entries[path]; loaded {
-		a.wsView.Expanded[path] = true
+	if _, loaded := a.ws.View.Entries[path]; loaded {
+		a.ws.View.Expanded[path] = true
 		return
 	}
-	root := a.wsView.Root
+	root := a.ws.View.Root
 	go func() {
 		entries, err := a.wsMod.Entries(context.Background(), root, path)
 		a.uiPost(func() {
 			if err != nil {
-				a.wsView.Error = err.Error()
+				a.ws.View.Error = err.Error()
 			} else {
-				a.wsView.Entries[path] = convertEntries(entries)
-				a.wsView.Expanded[path] = true
+				a.ws.View.Entries[path] = convertEntries(entries)
+				a.ws.View.Expanded[path] = true
 			}
 			a.invalidate()
 		})
@@ -155,44 +155,44 @@ func (a *App) toggleWorkspaceDir(path string) {
 }
 
 func (a *App) selectWorkspaceFile(path string) {
-	root := a.wsView.Root
+	root := a.ws.View.Root
 	go func() {
 		preview, err := a.wsMod.PreviewFile(context.Background(), root, path)
 		a.uiPost(func() {
 			if err != nil {
-				a.wsView.Error = err.Error()
+				a.ws.View.Error = err.Error()
 				a.invalidate()
 				return
 			}
-			a.wsView.Selected = path
-			a.wsView.Preview = workspaceview.Preview{
+			a.ws.View.Selected = path
+			a.ws.View.Preview = workspaceview.Preview{
 				Path: preview.Path, Size: preview.Size, Lines: preview.Lines,
 				Binary: preview.Binary, Truncated: preview.Truncated,
 			}
-			a.wsPreviewText = preview.Text
+			a.ws.PreviewText = preview.Text
 			a.invalidate()
 		})
 	}()
 }
 
 func (a *App) refreshWorkspace() {
-	if a.wsView.Root == "" {
-		a.wsLoaded = false
+	if a.ws.View.Root == "" {
+		a.ws.Loaded = false
 		a.ensureWorkspace()
 		return
 	}
-	root := a.wsView.Root
+	root := a.ws.View.Root
 	go func() {
 		ctx := context.Background()
 		entries, err := a.wsMod.Entries(ctx, root, ".")
 		status, _ := a.wsMod.GitStatus(ctx, root)
 		a.uiPost(func() {
 			if err != nil {
-				a.wsView.Error = err.Error()
+				a.ws.View.Error = err.Error()
 			} else {
-				a.wsView.Entries = map[string][]workspaceview.Entry{".": convertEntries(entries)}
-				a.wsView.Expanded = map[string]bool{}
-				a.wsView.Error = ""
+				a.ws.View.Entries = map[string][]workspaceview.Entry{".": convertEntries(entries)}
+				a.ws.View.Expanded = map[string]bool{}
+				a.ws.View.Error = ""
 			}
 			a.applyGitStatus(status)
 			a.invalidate()
@@ -201,19 +201,19 @@ func (a *App) refreshWorkspace() {
 }
 
 func (a *App) selectReviewFile(index int) {
-	if index < 0 || index >= len(a.wsView.ReviewFiles) {
+	if index < 0 || index >= len(a.ws.View.ReviewFiles) {
 		return
 	}
-	a.wsView.ReviewSelected = index
-	path := a.wsView.ReviewFiles[index].Path
-	root := a.wsView.Root
+	a.ws.View.ReviewSelected = index
+	path := a.ws.View.ReviewFiles[index].Path
+	root := a.ws.View.Root
 	go func() {
 		diff, err := a.wsMod.GitDiff(context.Background(), root, path)
 		a.uiPost(func() {
 			if err != nil {
-				a.wsView.Diff = err.Error()
+				a.ws.View.Diff = err.Error()
 			} else {
-				a.wsView.Diff = diff
+				a.ws.View.Diff = diff
 			}
 			a.invalidate()
 		})
@@ -221,30 +221,30 @@ func (a *App) selectReviewFile(index int) {
 }
 
 func (a *App) runWorkspaceCommand(command string) {
-	if command == "" || a.wsRunning {
+	if command == "" || a.ws.Running {
 		return
 	}
-	a.wsRunning = true
-	a.wsView.Running = true
-	a.wsTerminalText += "\n$ " + command + "\n"
+	a.ws.Running = true
+	a.ws.View.Running = true
+	a.ws.TerminalText += "\n$ " + command + "\n"
 	go func() {
-		res, err := a.wsMod.RunCommand(context.Background(), a.wsWorkspace, command)
+		res, err := a.wsMod.RunCommand(context.Background(), a.ws.Workspace, command)
 		a.uiPost(func() {
-			a.wsRunning = false
-			a.wsView.Running = false
+			a.ws.Running = false
+			a.ws.View.Running = false
 			if err != nil {
 				if errors.Is(err, workspace.ErrUntrusted) {
-					a.wsTerminalText += locales.WsUntrustedRun() + "\n"
+					a.ws.TerminalText += locales.WsUntrustedRun() + "\n"
 				} else {
-					a.wsTerminalText += err.Error() + "\n"
+					a.ws.TerminalText += err.Error() + "\n"
 				}
 			} else {
-				a.wsTerminalText += res.Output + "\n"
+				a.ws.TerminalText += res.Output + "\n"
 				if res.ExitCode != 0 {
-					a.wsTerminalText += "[exit " + itoaInt(res.ExitCode) + "]\n"
+					a.ws.TerminalText += "[exit " + itoaInt(res.ExitCode) + "]\n"
 				}
 			}
-			a.wsCommand = ""
+			a.ws.Command = ""
 			a.invalidate()
 		})
 	}()

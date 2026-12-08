@@ -116,10 +116,10 @@ func itoaSeq(seq uint64) string {
 // recentEvents reads the open thread's newest events without blocking the UI
 // for long: it is a ring copy, guarded by the actor's lock.
 func (a *App) recentEvents(limit int) []core.SessionEvent {
-	if a.chatSession == nil || a.chatThreadID == "" || a.conv == nil {
+	if a.chatSession == nil || a.chat.Thread == "" || a.conv == nil {
 		return nil
 	}
-	events, err := a.conv.Recent(context.Background(), contract.ThreadID(a.chatThreadID), limit)
+	events, err := a.conv.Recent(context.Background(), contract.ThreadID(a.chat.Thread), limit)
 	if err != nil {
 		return nil
 	}
@@ -153,17 +153,17 @@ func (a *App) ExportDiagnostics() {
 	}
 	raw, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		a.chatErr = err.Error()
+		a.chat.Err = err.Error()
 		a.invalidate()
 		return
 	}
 	path := filepath.Join(a.paths.Dir, "diagnostics-"+time.Now().Format("20060102-150405")+".json")
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		a.chatErr = err.Error()
+		a.chat.Err = err.Error()
 		a.invalidate()
 		return
 	}
-	a.chatErr = locales.WbDiagExported(path)
+	a.chat.Err = locales.WbDiagExported(path)
 	a.invalidate()
 }
 

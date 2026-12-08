@@ -21,27 +21,48 @@ func (a *App) initCommands() {
 			a.logger.Warn("register command", "id", c.ID, "err", err)
 		}
 	}
-	keys := func(specID string) []string {
+	// keys collects every shortcut bound to a command, using the user's
+	// current bindings; the settings page rebinds through Registry.SetKeys.
+	keys := func(commandID string) []string {
+		var out []string
 		for _, spec := range shortcutSpecs() {
-			if spec.ID == specID {
-				return []string{spec.Default}
+			if spec.Command != commandID {
+				continue
 			}
+			accel := a.shortcuts[spec.ID]
+			if accel == "" {
+				accel = spec.Default
+			}
+			out = append(out, accel)
 		}
-		return nil
+		return out
 	}
 	add(wcommand.Command{
 		ID: "app.palette", Title: locales.WbCommandPalette(), Keywords: "commands actions",
-		Keys: keys("palette"), Icon: "search",
+		Keys: keys("app.palette"), Icon: "search",
 		Run: func(context.Context, wcommand.Args) error { a.OpenPalette(); return nil },
 	})
 	add(wcommand.Command{
 		ID: "app.new", Title: locales.WbNewChat(), Detail: locales.WbCmdNewDetail(),
-		Keywords: "create chat", Keys: keys("new"), Icon: "plus",
+		Keywords: "create chat", Keys: keys("app.new"), Icon: "plus",
 		Run: func(context.Context, wcommand.Args) error { a.GoHome(); return nil },
 	})
 	add(wcommand.Command{
+		ID: "app.chat", Title: locales.WbNewChat(), Detail: locales.WbCmdNewDetail(),
+		Keywords: "chat conversation thread", Keys: keys("app.chat"), Icon: "plus",
+		Run: func(context.Context, wcommand.Args) error { a.router.Push("/chat"); return nil },
+	})
+	add(wcommand.Command{
+		ID: "app.sidebar", Title: locales.WbCmdSidebarLabel(), Keywords: "sidebar collapse",
+		Keys: keys("app.sidebar"), Icon: "sidebar",
+		Run: func(context.Context, wcommand.Args) error {
+			a.shellState.SidebarOpen = !a.shellState.SidebarOpen
+			return nil
+		},
+	})
+	add(wcommand.Command{
 		ID: "app.settings", Title: locales.WbSettings(), Detail: locales.WbCmdSettingsDetail(),
-		Keywords: "preferences", Keys: keys("settings"), Icon: "settings",
+		Keywords: "preferences", Keys: keys("app.settings"), Icon: "settings",
 		Run: func(context.Context, wcommand.Args) error { a.OpenSettings(); return nil },
 	})
 	add(wcommand.Command{
@@ -84,7 +105,7 @@ func (a *App) initCommands() {
 	})
 	add(wcommand.Command{
 		ID: "app.terminal", Title: locales.WbTerminal(), Detail: locales.WbCmdTerminalDetail(),
-		Keywords: "shell terminal", Keys: keys("terminal"), Icon: "terminal",
+		Keywords: "shell terminal", Keys: keys("app.terminal"), Icon: "terminal",
 		Run: func(context.Context, wcommand.Args) error { a.router.Push("/terminal"); return nil },
 	})
 	add(wcommand.Command{
@@ -106,7 +127,7 @@ func (a *App) initCommands() {
 	})
 	add(wcommand.Command{
 		ID: "app.toggle-dock", Title: locales.WbCmdToggleDock(), Detail: locales.WbCmdToggleDockDetail(),
-		Keywords: "dock panel side auxiliary", Keys: keys("dock"), Icon: "panel-right",
+		Keywords: "dock panel side auxiliary", Keys: keys("app.toggle-dock"), Icon: "panel-right",
 		Run: func(context.Context, wcommand.Args) error { a.toggleDock(); return nil },
 	})
 	add(wcommand.Command{
@@ -118,7 +139,7 @@ func (a *App) initCommands() {
 		ID: "conversation.rename", Title: locales.WbCmdRename(), Keywords: "title",
 		When: "thread.active", Icon: "pencil",
 		Run: func(context.Context, wcommand.Args) error {
-			a.requestAction("rename", a.chatThreadID, 0)
+			a.requestAction("rename", a.chat.Thread, 0)
 			return nil
 		},
 	})
@@ -126,7 +147,7 @@ func (a *App) initCommands() {
 		ID: "conversation.export", Title: locales.WbCmdExport(), Keywords: "save file",
 		When: "thread.active", Icon: "file",
 		Run: func(context.Context, wcommand.Args) error {
-			a.ExportThread(a.chatThreadID)
+			a.ExportThread(a.chat.Thread)
 			return nil
 		},
 	})
@@ -137,7 +158,7 @@ func (a *App) initCommands() {
 func (a *App) commandPalette(c *ui.Context) {
 	for _, spec := range shortcutSpecs() {
 		if a.shortcut(c, spec.ID) {
-			spec.Run(a)
+			a.runCommand(spec.Command)
 		}
 	}
 	items := a.commandItems()

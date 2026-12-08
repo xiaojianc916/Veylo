@@ -406,20 +406,11 @@ Deviations from the plan, and why:
   target wasip1.
 - `go run ./scripts/buildplugins`: builds all four examples.
 
-## What to do next, in order
+## What to do next
 
-1. Split `App` into the plan's composition root (`wire.go`, `lifecycle.go`) and
-   declare the `Module` interface; move per-feature view state next to its
-   feature.
-2. Chat-completions reasoning as `Opaque`; remaining component/state work.
-3. Event inspector, diagnostics export, queryable audit page; then blob owner
-   refs and scheduled GC.
-4. Plugin panel `onChange` with debounce, MCP first-connect consent (both done;
-   remote OAuth is done too, see the review pass), and WorkBuddy moving onto slot
-   contributions.
-5. Remaining component state matrices and gallery breadth. The V1–V9 conclusions are recorded
-   in `docs/adr/0019-validation.md`, and `agent/session` now has open/append
-   benchmarks for V6.
+The review pass below tracked the work that remained when it started. Its
+"Still missing or partial" list is the current one; this section no longer
+duplicates it.
 
 ## Review pass 2026-12-08 — wiring the mechanisms that existed as packages
 
@@ -542,6 +533,19 @@ Done in this pass:
   `Close` stops modules in reverse under 5s after cancelling open turns.
   `wire.go` states the construction order and `lifecycle.go` owns start/stop and
   the blob sweep; `App` no longer starts modules in its constructor.
+- **Feature state.** Every feature now declares its page state in a `state.go`
+  (plan 3.6): the view model plus its page-local fields (drafts, errors,
+  loading flags, list projections). `App` keeps one `State` per feature and
+  mutates it only on the UI thread; the session, subscription and provider
+  handles stay in `App` as wiring. Shell chrome moved into `shell.State`
+  (`SidebarOpen`, `ExpandedGroups`, `DockOpen`, `DockWanted`).
+- **Commands and shortcuts.** The rebindable shortcut rows name
+  `workbench/command` entries; the global key handler invokes the registry, and
+  the settings page pushes a rebind through `Registry.SetKeys`, which recomputes
+  the accelerator and conflict tables after the contribution freeze. The
+  palette hint and the native menu accelerator therefore show the user's
+  binding, not the default. Missing actions (`app.sidebar`, `app.chat`) were
+  registered so every shortcut has a command.
 - **Bundled extensions.** WorkBuddy's proxy page is a `settings.page`
   contribution with `Source: Bundled`; the app no longer has a proxy page case
   or a bundled-specific page switch for it.
@@ -557,10 +561,14 @@ Still missing or partial (verified, not claims):
 - `turn.started` records the full model-name → canonical-ID mapping when the
   tool-set digest changes (not every turn); each assistant tool call also
   carries its canonical ID.
-- App god object: the module contract, wire order and lifecycle now live in
-  `workbench.Module`, `wire.go` and `lifecycle.go`, but `App` still owns the
-  feature view state (chat/workspace/automation models) that plan 3.6 puts in
-  each feature's `state.go`.
+- App god object: the module contract, wire order and lifecycle live in
+  `workbench.Module`, `wire.go` and `lifecycle.go`, and each feature now
+  declares its page state in a `state.go` (`conversation.State`,
+  `workspace.State`, `automation.State`, `integrations.State`, `usage.State`,
+  `preferences.State`, `models/settings.State`); `App` holds one instance per
+  feature and no longer declares its own view fields. Shell chrome (sidebar
+  open/expanded groups, dock visibility/intent) lives in `shell.State`. What
+  remains in `App` is wiring: sessions, subscriptions, providers and callbacks.
 - Event upcast has no historical versions yet (the hook exists and unknown/newer
   payloads are skipped).
 - Blob refs are recorded for tool artifacts (owner = session), change
@@ -573,9 +581,12 @@ Still missing or partial (verified, not claims):
   the MCP page connects them, and `Wake` is idempotent. A connect loop whose
   server is removed or reconfigured is invalidated, so it cannot leave a stale
   client or stale tools behind.
-- The palette and native menu now project `workbench/command` entries; the
-  rebindable shortcut table is still a separate list that invokes the same
-  actions, rather than accelerators registered on the commands.
+- The palette, native menu and shortcuts share one command registry: each
+  shortcut row names a `workbench/command` entry, the settings page writes its
+  binding through `Registry.SetKeys` (allowed after the freeze, since rebinding
+  is a user setting), and the registry recomputes the accelerator and conflict
+  tables. The palette hint, the menu accelerator and the key handler therefore
+  read the same binding.
 - The dev event inspector shows the session event stream but not each model
   request; the audit page lists decisions and interactions but has no filters.
 - Component states improved (chip pressed/focus, tabs focus, list/menu rows

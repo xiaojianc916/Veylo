@@ -96,3 +96,30 @@ func TestFreeze(t *testing.T) {
 		t.Fatal("frozen registry accepted a command")
 	}
 }
+
+// TestSetKeysRebindingAfterFreeze checks plan 7.2: a user's rebinding reaches
+// the registry after its contributions froze, and the conflict list follows.
+func TestSetKeysRebindingAfterFreeze(t *testing.T) {
+	r := command.New()
+	_ = r.Add(command.Command{ID: "app.new", Title: "New", Keys: []string{"CmdOrCtrl+N"}})
+	_ = r.Add(command.Command{ID: "app.dock", Title: "Dock", Keys: []string{"CmdOrCtrl+B"}})
+	r.Freeze()
+	if err := r.SetKeys("app.new", []string{"CmdOrCtrl+Alt+N"}); err != nil {
+		t.Fatalf("SetKeys: %v", err)
+	}
+	if _, ok := r.ForAccelerator("CmdOrCtrl+Alt+N"); !ok {
+		t.Fatal("rebound accelerator not registered")
+	}
+	if _, ok := r.ForAccelerator("CmdOrCtrl+N"); ok {
+		t.Fatal("old accelerator still registered")
+	}
+	if err := r.SetKeys("app.dock", []string{"CmdOrCtrl+Alt+N"}); err != nil {
+		t.Fatalf("SetKeys: %v", err)
+	}
+	if conflicts := r.Conflicts(); len(conflicts) != 1 {
+		t.Fatalf("conflicts = %+v", conflicts)
+	}
+	if err := r.SetKeys("missing.command", nil); err == nil {
+		t.Fatal("unknown command accepted")
+	}
+}

@@ -36,7 +36,7 @@ func (a *App) view(c *ui.Context) {
 	// The shell's own buttons (close, full screen) write the state; take them
 	// back so the wanted flag does not reopen a dock the user just closed.
 	if a.onChatRoute() && a.shellState != nil {
-		a.dockWanted = a.shellState.DockOpen
+		a.shellState.DockWanted = a.shellState.DockOpen
 	}
 	a.applyPending()
 }
@@ -115,14 +115,16 @@ func (a *App) sidebarModel() *chatview.Sidebar {
 		OnFilter:     func() { a.showArchived = !a.showArchived },
 		OnNew:        func() { a.router.Push("/chat") },
 		OnOpenThread: func(id contract.ThreadID) { a.OpenChat(string(id), true) },
-		OnMore:       func(id contract.ThreadID) { a.expandedGroups["more:"+strings.TrimPrefix(string(id), "more:")] = true },
-		OnAction:     func(kind string, id contract.ThreadID) { a.requestAction(kind, string(id), 0) },
+		OnMore: func(id contract.ThreadID) {
+			a.shellState.ExpandedGroups["more:"+strings.TrimPrefix(string(id), "more:")] = true
+		},
+		OnAction: func(kind string, id contract.ThreadID) { a.requestAction(kind, string(id), 0) },
 	}
 }
 
 func (a *App) sideChatModel() *chatview.SideChat {
 	var lines []chatview.SideChatLine
-	msgs := a.chatView.Projection.Messages
+	msgs := a.chat.View.Projection.Messages
 	shown := 0
 	for i := len(msgs) - 1; i >= 0 && shown < 4; i-- {
 		text := messagePlain(msgs[i].Parts)
@@ -132,7 +134,7 @@ func (a *App) sideChatModel() *chatview.SideChat {
 		shown++
 		role := locales.ConvDockYou()
 		if msgs[i].Role == core.RoleAssistant {
-			role = a.chatView.ModelName
+			role = a.chat.View.ModelName
 			if role == "" {
 				role = locales.ConvDockAssistant()
 			}
@@ -140,7 +142,7 @@ func (a *App) sideChatModel() *chatview.SideChat {
 		lines = append([]chatview.SideChatLine{{Role: role, Text: text}}, lines...)
 	}
 	return &chatview.SideChat{
-		Lines: lines, Draft: &a.dockAsk, Running: a.chatView.Busy,
+		Lines: lines, Draft: &a.dockAsk, Running: a.chat.View.Busy,
 		OnSend: func(text string) { a.sendChat(text) }, OnAttach: a.ChooseWorkspace,
 	}
 }
@@ -173,13 +175,13 @@ func (a *App) buildSidebarEntries() []chatview.SidebarEntry {
 			ID: t.ID, Kind: "chat", Title: t.Title,
 			Pinned: t.Pinned, Archived: t.Archived, UpdatedAt: t.UpdatedAt,
 			When: relativeTime(t.UpdatedAt),
-			Busy: a.chatView.Busy && a.chatView.Thread == t.ID,
+			Busy: a.chat.View.Busy && a.chat.View.Thread == t.ID,
 		}
 	}
 
 	if query != "" {
 		addHeader("results", locales.WbSearchResults())
-		for _, t := range a.convThreads {
+		for _, t := range a.chat.Threads {
 			if match(t) && (a.showArchived || !t.Archived) {
 				items = append(items, threadItem(t))
 			}
@@ -189,7 +191,7 @@ func (a *App) buildSidebarEntries() []chatview.SidebarEntry {
 
 	order := []string{}
 	groups := map[string][]conversation.Thread{}
-	for _, t := range a.convThreads {
+	for _, t := range a.chat.Threads {
 		if t.Archived {
 			continue
 		}
@@ -210,7 +212,7 @@ func (a *App) buildSidebarEntries() []chatview.SidebarEntry {
 		addHeader("group:"+key, label)
 		threads := groups[key]
 		limit := len(threads)
-		if limit > 8 && !a.expandedGroups["more:"+key] {
+		if limit > 8 && !a.shellState.ExpandedGroups["more:"+key] {
 			limit = 8
 		}
 		for _, t := range threads[:limit] {
@@ -227,7 +229,7 @@ func (a *App) buildSidebarEntries() []chatview.SidebarEntry {
 
 	if a.showArchived {
 		var archived []conversation.Thread
-		for _, t := range a.convThreads {
+		for _, t := range a.chat.Threads {
 			if t.Archived {
 				archived = append(archived, t)
 			}

@@ -175,7 +175,7 @@ func (a *App) initChat() {
 	a.modules = append(a.modules, a.usageMod)
 	a.wsMod = workspace.New(workspace.Deps{
 		DB: convDB.DB, Bus: a.convBus,
-		Dock: func() *workspaceview.Model { return &a.wsView },
+		Dock: func() *workspaceview.Model { return &a.ws.View },
 	})
 	a.modules = append(a.modules, a.wsMod)
 	a.autom = automation.New(automation.Deps{
@@ -201,7 +201,7 @@ func (a *App) initChat() {
 }
 
 func (a *App) initChatView() {
-	a.chatView = a.newChatView()
+	a.chat.View = a.newChatView()
 }
 
 // newChatView builds the conversation view state with its callbacks. The
@@ -209,10 +209,10 @@ func (a *App) initChatView() {
 // chatThread, which knows which thread is open.
 func (a *App) newChatView() chatview.Model {
 	return chatview.Model{
-		Draft: &a.chatDraft, Expanded: map[string]*bool{}, Drafts: chatview.NewInteractionDrafts(),
+		Draft: &a.chat.Draft, Expanded: map[string]*bool{}, Drafts: chatview.NewInteractionDrafts(),
 		List:   &ui.ListState{FollowEnd: true},
-		Models: a.modelOptions(), ActiveModelID: a.modelActiveID,
-		ModelMenuOpen: &a.modelMenuOpen, OnModelSelect: a.selectModel,
+		Models: a.modelOptions(), ActiveModelID: a.modelState.ActiveID,
+		ModelMenuOpen: &a.modelState.MenuOpen, OnModelSelect: a.selectModel,
 		ModelPane: &a.modelPane, ModelEffortIdx: &a.modelEffortIdx,
 		OnModelEffort: a.setModelEffort,
 		ModeMenuOpen:  &a.modeMenuOpen, OnModeSelect: a.setChatMode,
@@ -278,7 +278,7 @@ func (a *App) composerToolbar(c *ui.Context) []ui.Element {
 // toggleDock opens or closes the auxiliary panel beside the conversation. The
 // wanted flag survives a detour through a route without a dock.
 func (a *App) toggleDock() {
-	a.dockWanted = !a.dockWanted
+	a.shellState.DockWanted = !a.shellState.DockWanted
 	a.syncShellState()
 	a.invalidate()
 }
@@ -443,7 +443,7 @@ func flattenedText(m core.Message) string {
 func (a *App) agentDiagnostic(message string) {
 	a.logger.Warn("agent compatibility", "detail", message)
 	a.dispatch(func() {
-		a.chatNotice = message
+		a.chat.Notice = message
 		a.invalidate()
 	})
 }
@@ -499,34 +499,34 @@ func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
 // appearancePrefs returns the cached appearance settings. The shell calls this
 // every frame, so it must not touch the database.
 func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
-	if !a.appearLoaded {
+	if !a.prefState.Loaded {
 		a.reloadAppearance()
 	}
-	return a.appearMode, a.appearContrast, a.appearFollow
+	return a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow
 }
 
 func (a *App) chatHome(c *ui.Context) {
-	a.chatView.Title = ""
-	a.chatView.Thread = ""
-	a.chatView.Busy = false
-	a.chatView.Error = a.chatError()
-	a.chatView.Mode = a.homeMode
-	a.chatView.Models = a.modelOptions()
-	a.chatView.ActiveModelID = a.modelActiveID
-	a.chatView.ModelBand = a.modelBand()
+	a.chat.View.Title = ""
+	a.chat.View.Thread = ""
+	a.chat.View.Busy = false
+	a.chat.View.Error = a.chatError()
+	a.chat.View.Mode = a.homeMode
+	a.chat.View.Models = a.modelOptions()
+	a.chat.View.ActiveModelID = a.modelState.ActiveID
+	a.chat.View.ModelBand = a.modelBand()
 	a.syncModelEffortIdx()
-	a.chatView.Workspace = a.homeWorkspace
-	a.chatView.Branch = a.homeBranch
+	a.chat.View.Workspace = a.homeWorkspace
+	a.chat.View.Branch = a.homeBranch
 	a.refreshBranch("", a.homeWorkspace)
-	a.renderChat(c, a.chatView.Home)
+	a.renderChat(c, a.chat.View.Home)
 }
 
 func (a *App) setChatThread(id string) {
-	a.chatThreadID = id
-	a.chatWorkspace = ""
+	a.chat.Thread = id
+	a.chat.Workspace = ""
 	if a.conv != nil && id != "" {
 		if thread, err := a.conv.Thread(context.Background(), contract.ThreadID(id)); err == nil {
-			a.chatWorkspace = string(thread.Workspace)
+			a.chat.Workspace = string(thread.Workspace)
 		}
 	}
 	a.setTitle()
@@ -535,24 +535,24 @@ func (a *App) setChatThread(id string) {
 func (a *App) chatThread(c *ui.Context, id string) {
 	a.setChatThread(id)
 	a.ensureChatThread(id)
-	model := &a.chatView
+	model := &a.chat.View
 	model.Title = a.chatTitle(id)
 	model.Thread = contract.ThreadID(id)
 	model.Busy = model.Projection.Running
-	model.Error = a.chatErr
+	model.Error = a.chat.Err
 	if model.Error == "" {
 		model.Error = turnFailure(model.Projection)
 	}
-	model.Notice = a.chatNotice
+	model.Notice = a.chat.Notice
 	if model.Busy {
 		model.Live = a.chatLive
 	}
 	model.Mode = a.chatMode()
 	model.Models = a.modelOptions()
-	model.ActiveModelID = a.modelActiveID
+	model.ActiveModelID = a.modelState.ActiveID
 	model.ModelBand = a.modelBand()
 	a.syncModelEffortIdx()
-	model.Workspace = a.chatWorkspace
+	model.Workspace = a.chat.Workspace
 	model.Branch = a.chatBranch
 	// Every frame restates the header's controls: a nil callback silently drops
 	// one from the built view.
@@ -560,8 +560,8 @@ func (a *App) chatThread(c *ui.Context, id string) {
 	model.OnToggleDock = a.toggleDock
 	model.TitleMenuOpen = &a.titleMenuOpen
 	a.fillThreadActions(model, id)
-	a.refreshBranch(id, a.chatWorkspace)
-	if a.chatSession == nil && !a.chatOpening {
+	a.refreshBranch(id, a.chat.Workspace)
+	if a.chatSession == nil && !a.chat.Opening {
 		model.Empty = locales.WbNoChatOpen()
 	} else {
 		model.Empty = ""
@@ -580,35 +580,35 @@ func (a *App) ensureChatThread(id string) {
 	if a.conv == nil || id == "" {
 		return
 	}
-	if a.chatView.Thread == contract.ThreadID(id) && a.chatSession != nil {
+	if a.chat.View.Thread == contract.ThreadID(id) && a.chatSession != nil {
 		return
 	}
-	if a.chatOpening && a.chatPending == contract.ThreadID(id) {
+	if a.chat.Opening && a.chat.Pending == contract.ThreadID(id) {
 		return
 	}
-	a.chatOpening = true
-	a.chatPending = contract.ThreadID(id)
-	a.chatErr = ""
+	a.chat.Opening = true
+	a.chat.Pending = contract.ThreadID(id)
+	a.chat.Err = ""
 	a.closeChatSubscription()
 	a.chatSession = nil
-	a.chatView = a.newChatView()
+	a.chat.View = a.newChatView()
 	go func() {
 		ctx := context.Background()
 		sess, err := a.conv.Session(ctx, contract.ThreadID(id))
 		a.uiPost(func() {
-			a.chatOpening = false
+			a.chat.Opening = false
 			if err != nil {
-				a.chatErr = err.Error()
+				a.chat.Err = err.Error()
 				a.invalidate()
 				return
 			}
 			a.chatSession = sess
-			a.chatView.Thread = contract.ThreadID(id)
-			a.chatView.List = &ui.ListState{FollowEnd: true}
-			a.chatView.Projection = sess.Snapshot()
-			a.chatView.Interrupted = a.chatView.Projection.TurnStatus == "interrupted" && !a.chatView.Projection.Running
-			a.chatView.Busy = a.chatView.Projection.Running
-			a.chatView.Draft = &a.chatDraft
+			a.chat.View.Thread = contract.ThreadID(id)
+			a.chat.View.List = &ui.ListState{FollowEnd: true}
+			a.chat.View.Projection = sess.Snapshot()
+			a.chat.View.Interrupted = a.chat.View.Projection.TurnStatus == "interrupted" && !a.chat.View.Projection.Running
+			a.chat.View.Busy = a.chat.View.Projection.Running
+			a.chat.View.Draft = &a.chat.Draft
 			a.attachChatSubscription(sess)
 			a.invalidate()
 		})
@@ -633,19 +633,19 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 			a.dispatchPluginEvents(batch.Events)
 			snap := sess.Snapshot()
 			a.uiPost(func() {
-				a.chatView.Projection = snap
-				a.chatView.Interrupted = snap.TurnStatus == "interrupted" && !snap.Running
-				a.chatView.Busy = snap.Running
+				a.chat.View.Projection = snap
+				a.chat.View.Interrupted = snap.TurnStatus == "interrupted" && !snap.Running
+				a.chat.View.Busy = snap.Running
 				if live != nil {
 					a.chatLive = live
-					a.chatView.Live = live
+					a.chat.View.Live = live
 				}
 				if !snap.Running {
-					a.chatView.Live = nil
+					a.chat.View.Live = nil
 					a.chatLive = nil
 				}
 				// The thread title may have been generated later.
-				a.chatView.Title = a.chatTitle(string(a.chatView.Thread))
+				a.chat.View.Title = a.chatTitle(string(a.chat.View.Thread))
 				a.invalidate()
 			})
 		}
@@ -670,23 +670,23 @@ func (a *App) sendChat(text string) {
 		return
 	}
 	if a.conv == nil {
-		a.chatErr = a.chatError()
+		a.chat.Err = a.chatError()
 		a.invalidate()
 		return
 	}
-	a.chatView.Busy = true
-	if a.chatView.List != nil {
-		a.chatView.List.FollowEnd = true
+	a.chat.View.Busy = true
+	if a.chat.View.List != nil {
+		a.chat.View.List.FollowEnd = true
 	}
-	a.chatErr = ""
+	a.chat.Err = ""
 	// The first turn is the first use of MCP: connect servers now, in the
 	// background, so their tools join the next turn's frozen tool set.
 	a.wakeMCP()
-	if a.chatView.Thread == "" {
+	if a.chat.View.Thread == "" {
 		go a.startAndSend(text)
 		return
 	}
-	id := a.chatView.Thread
+	id := a.chat.View.Thread
 	go func() {
 		ctx := context.Background()
 		sess, err := a.conv.Session(ctx, id)
@@ -695,8 +695,8 @@ func (a *App) sendChat(text string) {
 		}
 		if err != nil {
 			a.uiPost(func() {
-				a.chatErr = err.Error()
-				a.chatView.Busy = false
+				a.chat.Err = err.Error()
+				a.chat.View.Busy = false
 				a.invalidate()
 			})
 			return
@@ -719,8 +719,8 @@ func (a *App) startAndSend(text string) {
 	})
 	if err != nil {
 		a.uiPost(func() {
-			a.chatErr = err.Error()
-			a.chatView.Busy = false
+			a.chat.Err = err.Error()
+			a.chat.View.Busy = false
 			a.invalidate()
 		})
 		return
@@ -730,9 +730,9 @@ func (a *App) startAndSend(text string) {
 		err = sess.Submit(ctx, session.TurnInput{Text: text})
 	}
 	a.uiPost(func() {
-		a.chatView.Busy = false
+		a.chat.View.Busy = false
 		if err != nil {
-			a.chatErr = err.Error()
+			a.chat.Err = err.Error()
 			a.invalidate()
 			return
 		}
@@ -747,13 +747,13 @@ func (a *App) startAndSend(text string) {
 func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) {
 	a.closeChatSubscription()
 	a.chatSession = sess
-	a.chatView.Thread = id
-	a.chatView.Title = a.chatTitle(string(id))
-	a.chatView.List = &ui.ListState{FollowEnd: true}
-	a.chatView.Projection = sess.Snapshot()
-	a.chatView.Interrupted = a.chatView.Projection.TurnStatus == "interrupted" && !a.chatView.Projection.Running
-	a.chatView.Busy = a.chatView.Projection.Running
-	a.chatView.Draft = &a.chatDraft
+	a.chat.View.Thread = id
+	a.chat.View.Title = a.chatTitle(string(id))
+	a.chat.View.List = &ui.ListState{FollowEnd: true}
+	a.chat.View.Projection = sess.Snapshot()
+	a.chat.View.Interrupted = a.chat.View.Projection.TurnStatus == "interrupted" && !a.chat.View.Projection.Running
+	a.chat.View.Busy = a.chat.View.Projection.Running
+	a.chat.View.Draft = &a.chat.Draft
 	a.attachChatSubscription(sess)
 }
 
@@ -780,11 +780,11 @@ func (a *App) respondChat(id core.InteractionID, resp core.Response) {
 	}
 	// No waiter: this is a card that expired with the previous process. The
 	// answer becomes a new turn so the model can act on it.
-	if a.chatSession != nil && a.chatView.Thread != "" {
+	if a.chatSession != nil && a.chat.View.Thread != "" {
 		go func() {
 			if err := a.chatSession.Respond(context.Background(), id, resp); err != nil {
 				a.uiPost(func() {
-					a.chatErr = err.Error()
+					a.chat.Err = err.Error()
 					a.invalidate()
 				})
 			}
@@ -794,7 +794,7 @@ func (a *App) respondChat(id core.InteractionID, resp core.Response) {
 }
 
 func (a *App) chatTitle(id string) string {
-	for _, t := range a.convThreads {
+	for _, t := range a.chat.Threads {
 		if string(t.ID) == id {
 			return t.Title
 		}
@@ -805,7 +805,7 @@ func (a *App) chatTitle(id string) string {
 // chatMode is the open thread's permission posture, or the home default when
 // the thread has not reported one.
 func (a *App) chatMode() contract.Mode {
-	if mode := contract.Mode(a.chatView.Projection.Mode); mode.Valid() {
+	if mode := contract.Mode(a.chat.View.Projection.Mode); mode.Valid() {
 		return mode
 	}
 	return a.homeMode
@@ -814,13 +814,13 @@ func (a *App) chatMode() contract.Mode {
 // setChatMode switches the posture: the home default for a new chat, the
 // thread's mode for an open one.
 func (a *App) setChatMode(mode contract.Mode) {
-	if a.chatThreadID != "" && a.conv != nil {
-		if err := a.conv.SetThreadMode(context.Background(), contract.ThreadID(a.chatThreadID), mode); err != nil {
-			a.chatErr = err.Error()
+	if a.chat.Thread != "" && a.conv != nil {
+		if err := a.conv.SetThreadMode(context.Background(), contract.ThreadID(a.chat.Thread), mode); err != nil {
+			a.chat.Err = err.Error()
 			a.invalidate()
 			return
 		}
-		a.chatView.Projection.Mode = string(mode)
+		a.chat.View.Projection.Mode = string(mode)
 		a.invalidate()
 		return
 	}
@@ -832,8 +832,8 @@ func (a *App) setChatMode(mode contract.Mode) {
 }
 
 func (a *App) modelBand() string {
-	for _, profile := range a.modelProfiles {
-		if profile.ID == a.modelActiveID {
+	for _, profile := range a.modelState.Profiles {
+		if profile.ID == a.modelState.ActiveID {
 			return effortLabel(profile.EffectiveEffort())
 		}
 	}
@@ -841,8 +841,8 @@ func (a *App) modelBand() string {
 }
 
 func (a *App) syncModelEffortIdx() {
-	for _, profile := range a.modelProfiles {
-		if profile.ID != a.modelActiveID {
+	for _, profile := range a.modelState.Profiles {
+		if profile.ID != a.modelState.ActiveID {
 			continue
 		}
 		effort := profile.EffectiveEffort()
@@ -860,17 +860,17 @@ func (a *App) syncModelEffortIdx() {
 // first so this frame's label and the next model call see the new level; the
 // write and the reload follow.
 func (a *App) setModelEffort(effort string) {
-	id := a.modelActiveID
+	id := a.modelState.ActiveID
 	if id == "" {
 		return
 	}
-	for i := range a.modelProfiles {
-		if a.modelProfiles[i].ID == id {
-			a.modelProfiles[i].DefaultReasoning = effort
+	for i := range a.modelState.Profiles {
+		if a.modelState.Profiles[i].ID == id {
+			a.modelState.Profiles[i].DefaultReasoning = effort
 			break
 		}
 	}
-	a.chatView.ModelBand = effortLabel(effort)
+	a.chat.View.ModelBand = effortLabel(effort)
 	if a.models == nil {
 		return
 	}
@@ -881,8 +881,8 @@ func (a *App) setModelEffort(effort string) {
 		}
 		a.uiPost(func() {
 			a.reloadModels()
-			a.chatView.Models = a.modelOptions()
-			a.chatView.ModelBand = a.modelBand()
+			a.chat.View.Models = a.modelOptions()
+			a.chat.View.ModelBand = a.modelBand()
 			a.syncModelEffortIdx()
 			a.invalidate()
 		})
@@ -917,7 +917,7 @@ func (a *App) refreshBranch(threadID, workspace string) {
 		a.uiPost(func() {
 			if threadID == "" {
 				a.homeBranch = branch
-			} else if a.chatThreadID == threadID {
+			} else if a.chat.Thread == threadID {
 				a.chatBranch = branch
 			}
 			a.invalidate()
@@ -1069,24 +1069,24 @@ func (a *App) reloadModels() {
 	}
 	_ = a.models.Reload(context.Background())
 	profiles, active := a.models.Cached()
-	a.modelProfiles = profiles
-	a.modelActiveID = active
+	a.modelState.Profiles = profiles
+	a.modelState.ActiveID = active
 	if roles, err := a.models.Roles(context.Background()); err == nil {
-		a.modelRoles = roles
+		a.modelState.Roles = roles
 	}
 	for _, profile := range profiles {
 		if profile.ID == active {
-			a.chatView.ModelName = modelLabel(profile.Name)
+			a.chat.View.ModelName = modelLabel(profile.Name)
 		}
 	}
 }
 
 func (a *App) modelOptions() []chatview.ModelOption {
-	out := make([]chatview.ModelOption, 0, len(a.modelProfiles))
-	for _, profile := range a.modelProfiles {
+	out := make([]chatview.ModelOption, 0, len(a.modelState.Profiles))
+	for _, profile := range a.modelState.Profiles {
 		out = append(out, chatview.ModelOption{
 			ID: profile.ID, Name: modelLabel(profile.Name), Detail: profile.Model,
-			Active:  profile.ID == a.modelActiveID,
+			Active:  profile.ID == a.modelState.ActiveID,
 			Efforts: append([]string(nil), profile.ReasoningLevels...),
 		})
 	}
@@ -1113,8 +1113,8 @@ func (a *App) selectModel(id string) {
 		}
 		a.uiPost(func() {
 			a.reloadModels()
-			a.chatView.Models = a.modelOptions()
-			a.chatView.ActiveModelID = a.modelActiveID
+			a.chat.View.Models = a.modelOptions()
+			a.chat.View.ActiveModelID = a.modelState.ActiveID
 			a.invalidate()
 		})
 	}()
@@ -1129,7 +1129,7 @@ func (a *App) reloadConvThreads() {
 		a.logger.Warn("list conversation threads", "err", err)
 		return
 	}
-	a.convThreads = list
+	a.chat.Threads = list
 }
 
 func firstLine(s string) string {
@@ -1143,7 +1143,7 @@ func firstLine(s string) string {
 // and delete, each the same operation the sidebar row's menu runs.
 func (a *App) fillThreadActions(model *chatview.Model, id string) {
 	pinned := false
-	for _, t := range a.convThreads {
+	for _, t := range a.chat.Threads {
 		if string(t.ID) == id {
 			pinned = t.Pinned
 			break

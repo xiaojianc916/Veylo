@@ -19,7 +19,7 @@ func waitIntegrations(t *testing.T, a *App, section string) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.intLoaded[section] && !a.intLoading[section] {
+		if a.int.Loaded[section] && !a.int.Loading[section] {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -159,9 +159,9 @@ func TestSaveMCPForm(t *testing.T) {
 		t.Fatalf("server = %+v", server)
 	}
 	// A malformed environment line is rejected before touching the database.
-	a.intView.MCPFormOpen = true
+	a.int.View.MCPFormOpen = true
 	a.saveMCP(integrationsview.MCPForm{Name: "bad", Command: "bad", Env: "NO_EQUALS", Enabled: true})
-	if a.intView.Error == "" {
+	if a.int.View.Error == "" {
 		t.Fatal("malformed env accepted")
 	}
 	if list, _ := a.integrations.ListMCPServers(context.Background()); len(list) != 1 {

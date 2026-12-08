@@ -10,7 +10,7 @@ import (
 
 func TestRegisterBundledModels(t *testing.T) {
 	a := newTestApp(t)
-	active := a.modelActiveID
+	active := a.modelState.ActiveID
 	base := "http://127.0.0.1:5000/p/secret/v1"
 	if err := a.registerBundledModels(base, []workbuddy.Model{
 		{ID: "glm-5.3", Name: "GLM-5.3"},
@@ -20,7 +20,7 @@ func TestRegisterBundledModels(t *testing.T) {
 	}
 	a.reloadModels()
 	var wb []models.Profile
-	for _, p := range a.modelProfiles {
+	for _, p := range a.modelState.Profiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			wb = append(wb, p)
 		}
@@ -37,8 +37,8 @@ func TestRegisterBundledModels(t *testing.T) {
 	if !found {
 		t.Fatalf("profiles = %+v", wb)
 	}
-	if a.modelActiveID != active {
-		t.Fatalf("registration changed the active profile: %s -> %s", active, a.modelActiveID)
+	if a.modelState.ActiveID != active {
+		t.Fatalf("registration changed the active profile: %s -> %s", active, a.modelState.ActiveID)
 	}
 
 	// A second start updates the same rows instead of adding a duplicate set.
@@ -48,7 +48,7 @@ func TestRegisterBundledModels(t *testing.T) {
 	}
 	a.reloadModels()
 	wb = nil
-	for _, p := range a.modelProfiles {
+	for _, p := range a.modelState.Profiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			wb = append(wb, p)
 		}
@@ -61,7 +61,7 @@ func TestRegisterBundledModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reloadModels()
-	for _, p := range a.modelProfiles {
+	for _, p := range a.modelState.Profiles {
 		if strings.HasPrefix(p.Name, "WorkBuddy · ") {
 			t.Fatalf("profile left after remove: %+v", p)
 		}
