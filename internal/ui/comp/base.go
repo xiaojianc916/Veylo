@@ -1,8 +1,10 @@
 package comp
 
 import (
-	"github.com/egoist/mygo/ui"
 	"log"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
 
@@ -17,23 +19,23 @@ type TextProps struct {
 	Style token.TextStyle
 	// Color overrides the role's default foreground. Zero means the theme's
 	// default text color.
-	Color ui.Color
+	Color s.Color
 	// MaxLines truncates with an ellipsis. Zero means unlimited.
 	MaxLines   int
 	Selectable bool
 }
 
-func Text(c *ui.Context, p TextProps) ui.Element {
-	t := theme.T(c)
+func Text(p TextProps) ui.Element {
+	t := theme.T()
 	style := p.Style
 	if style.Size == 0 {
 		style = t.Text.Body
 	}
 	color := p.Color
-	if color == (ui.Color{}) {
+	if !color.IsSet() {
 		color = t.Color.Fg.Default
 	}
-	e := styleText(ui.Text(c, p.Text), style).TextColor(color).MaxLines(p.MaxLines)
+	e := styleText(ui.Text(p.Text), style).Style(s.TextColor(color), s.MaxLines(p.MaxLines))
 	if p.Selectable {
 		e = e.Selectable()
 	}
@@ -43,31 +45,30 @@ func Text(c *ui.Context, p TextProps) ui.Element {
 // styleText applies family, size, weight and line height. mygo has no family
 // switch per element; the window font comes from the native theme, and code
 // text overrides it where the Markdown and code views need it.
-func styleText(e ui.Element, s token.TextStyle) ui.Element {
-	return e.FontSize(s.Size).FontWeight(s.Weight).LineHeight(s.LineHeight)
+func styleText(e ui.Element, st token.TextStyle) ui.Element {
+	return e.Style(s.FontSize(st.Size), s.FontWeight(st.Weight), s.LineHeight(st.LineHeight))
 }
 
 type IconProps struct {
 	Name  icon.Name
 	Size  float32
-	Color ui.Color
+	Color s.Color
 }
 
-func Icon(c *ui.Context, p IconProps) ui.Element {
-	t := theme.T(c)
+func Icon(p IconProps) ui.Element {
+	t := theme.T()
 	size := p.Size
 	if size <= 0 {
 		size = t.Size.IconMD
 	}
 	color := p.Color
-	if color == (ui.Color{}) {
+	if !color.IsSet() {
 		color = t.Color.Fg.Muted
 	}
 	if icon.SVG(p.Name) == nil {
 		return ui.Element{}
 	}
-	e := ui.Icon(c, icon.SVG(p.Name))
-	return e.Width(size).Height(size).TextColor(color)
+	return ui.Icon(icon.SVG(p.Name)).Style(s.Width(size), s.Height(size), s.TextColor(color))
 }
 
 type DividerProps struct {
@@ -77,13 +78,13 @@ type DividerProps struct {
 	Inset float32
 }
 
-func Divider(c *ui.Context, p DividerProps) ui.Element {
-	t := theme.T(c)
-	e := ui.Divider(c)
+func Divider(p DividerProps) ui.Element {
+	t := theme.T()
+	e := ui.Divider()
 	if p.Vertical {
-		return e.Width(t.Border.Default).MarginX(p.Inset).AlignSelf(ui.Stretch).Background(t.Color.Border.Subtle)
+		return e.Style(s.Width(t.Border.Default), s.MarginX(p.Inset), s.AlignSelf(s.Stretch), s.Background(t.Color.Border.Subtle))
 	}
-	return e.Height(t.Border.Default).MarginY(p.Inset).Background(t.Color.Border.Subtle)
+	return e.Style(s.Height(t.Border.Default), s.MarginY(p.Inset), s.Background(t.Color.Border.Subtle))
 }
 
 type BadgeProps struct {
@@ -130,19 +131,17 @@ func roleColors(t *token.Set, r Role) token.Role {
 	}
 }
 
-func Badge(c *ui.Context, p BadgeProps) ui.Element {
-	t := theme.T(c)
+func Badge(p BadgeProps) ui.Element {
+	t := theme.T()
 	role := roleColors(t, p.Tone)
 	if p.Dot {
-		e := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
-		ui.Row(c).Width(6).Height(6).Radius(t.Radius.Pill).Background(role.Solid)
-		styleText(ui.Text(c, p.Label), t.Text.Caption).TextColor(t.Color.Fg.Muted)
+		e := ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center))
+		ui.Row().Style(s.Width(6), s.Height(6), s.Radius(t.Radius.Pill), s.Background(role.Solid))
+		styleText(ui.Text(p.Label), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Muted))
 		return e
 	}
-	e := ui.Row(c).Gap(t.Space.Px4).AlignItems(ui.Center).
-		Padding(t.Space.Px2, t.Space.Px6).Radius(t.Radius.Pill).
-		Background(role.Subtle)
-	styleText(ui.Text(c, p.Label), t.Text.Caption).TextColor(role.Fg)
+	e := ui.Row().Style(s.Gap(t.Space.Px4), s.Align(s.Center), s.Padding(t.Space.Px2, t.Space.Px6), s.Radius(t.Radius.Pill), s.Background(role.Subtle))
+	styleText(ui.Text(p.Label), t.Text.Caption).Style(s.TextColor(role.Fg))
 	return e
 }
 
@@ -153,39 +152,37 @@ type ChipProps struct {
 	Disabled bool
 	// OnRemove, when non-nil, shows a remove button.
 	OnRemove func()
+	OnClick  func()
 }
 
-func Chip(c *ui.Context, p ChipProps) ui.Element {
-	t := theme.T(c)
-	e := ui.ButtonBase(c)
-	e = e.Padding(t.Space.Px2, t.Space.Px8).Radius(t.Radius.Pill).
-		Height(t.Size.ControlSM).Gap(t.Space.Px4).AlignItems(ui.Center)
-	st := StateOf(e)
-	switch {
-	case p.Disabled:
-		e = e.Background(t.Color.Bg.Sunken).TextColor(t.Color.Fg.Disabled)
-	case p.Selected:
-		e = e.Background(t.Color.Accent.Subtle).TextColor(t.Color.Accent.Fg)
-	case st.Pressed:
-		e = e.Background(t.Color.State.Pressed).TextColor(t.Color.Fg.Default)
-	case st.Focused:
-		e = e.Background(t.Color.State.Hover).TextColor(t.Color.Fg.Default).
-			Border(t.Border.Default, t.Color.Border.Focus)
-	case st.Hovered:
-		e = e.Background(t.Color.State.Hover).TextColor(t.Color.Fg.Default)
-	default:
-		e = e.Background(t.Color.Bg.Sunken).TextColor(t.Color.Fg.Muted)
+func Chip(p ChipProps) ui.Element {
+	t := theme.T()
+	e := ui.ButtonBase().Style(
+		s.Padding(t.Space.Px2, t.Space.Px8), s.Radius(t.Radius.Pill), s.Height(t.Size.ControlSM),
+		s.Gap(t.Space.Px4), s.Align(s.Center),
+		s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Muted),
+		s.When(p.Selected, s.Background(t.Color.Accent.Subtle), s.TextColor(t.Color.Accent.Fg)),
+		s.Hover(s.Background(t.Color.State.Hover), s.TextColor(t.Color.Fg.Default)),
+		s.Pressed(s.Background(t.Color.State.Pressed), s.TextColor(t.Color.Fg.Default)),
+		s.FocusVisible(s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Focus), s.TextColor(t.Color.Fg.Default)),
+		s.Disabled(s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Disabled)),
+	)
+	if p.Disabled {
+		e = e.Disabled(true)
+	}
+	if p.OnClick != nil && !p.Disabled {
+		e = e.OnClick(p.OnClick)
 	}
 	e.Children(func() {
 		if p.Icon != "" {
-			Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconSM})
+			Icon(IconProps{Name: p.Icon, Size: t.Size.IconSM})
 		}
-		styleText(ui.Text(c, p.Label), t.Text.Caption)
+		styleText(ui.Text(p.Label), t.Text.Caption)
 		if p.OnRemove != nil {
-			btn := IconButton(c, IconButtonProps{Icon: icon.Close, Size: SizeSM, A11yName: locales.DsRemove()})
-			if btn.Clicked() {
+			btn := IconButton(IconButtonProps{Icon: icon.Close, Size: SizeSM, A11yName: locales.DsRemove()})
+			btn.OnClick(func() {
 				p.OnRemove()
-			}
+			})
 		}
 	})
 	return e
@@ -193,12 +190,10 @@ func Chip(c *ui.Context, p ChipProps) ui.Element {
 
 type KbdProps struct{ Keys string }
 
-func Kbd(c *ui.Context, p KbdProps) ui.Element {
-	t := theme.T(c)
-	e := ui.Row(c).Padding(t.Space.Px2, t.Space.Px4).
-		Radius(t.Space.Px4).Border(t.Border.Default, t.Color.Border.Default).
-		Background(t.Color.Bg.Surface)
-	styleText(ui.Text(c, p.Keys), t.Text.Caption).TextColor(t.Color.Fg.Muted)
+func Kbd(p KbdProps) ui.Element {
+	t := theme.T()
+	e := ui.Row().Style(s.Padding(t.Space.Px2, t.Space.Px4), s.Radius(t.Space.Px4), s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default), s.Background(t.Color.Bg.Surface))
+	styleText(ui.Text(p.Keys), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Muted))
 	return e
 }
 
@@ -208,14 +203,13 @@ type AvatarProps struct {
 	Size  float32
 }
 
-func Avatar(c *ui.Context, p AvatarProps) ui.Element {
-	t := theme.T(c)
+func Avatar(p AvatarProps) ui.Element {
+	t := theme.T()
 	size := p.Size
 	if size <= 0 {
 		size = t.Size.ControlMD
 	}
-	e := ui.Avatar(c, p.Name, p.Image)
-	return e.Width(size).Height(size)
+	return ui.Avatar(p.Name, p.Image).Style(s.Width(size), s.Height(size))
 }
 
 type SpinnerProps struct{ Size float32 }
@@ -223,26 +217,32 @@ type SpinnerProps struct{ Size float32 }
 // Spinner shows indeterminate progress. It keeps animating under Reduce
 // Motion: mygo's Loop is exempt from that preference because it communicates
 // that work is happening.
-func Spinner(c *ui.Context, p SpinnerProps) ui.Element {
-	t := theme.T(c)
+func Spinner(p SpinnerProps) ui.Element {
+	t := theme.T()
 	size := p.Size
 	if size <= 0 {
 		size = t.Size.IconMD
 	}
-	return ui.Spinner(c).Width(size).Height(size).TextColor(t.Color.Accent.Solid)
+	return ui.Spinner().Style(s.Width(size), s.Height(size), s.TextColor(t.Color.Accent.Solid))
 }
+
+// a11yWarned remembers the controls already reported, so a warning is not
+// repeated for every rebuild of the same view. Views build on the UI thread,
+// so the map needs no lock.
+//
+//archcheck:ui-thread-state
+var a11yWarned = map[string]bool{}
 
 // noteMissingA11y logs once per control when a control with no visible label
 // has no accessible name. Plan 4.7 makes A11yName required for icon-only
-// controls; the warning is per element, so a 60fps frame does not repeat it.
-func noteMissingA11y(e ui.Element, iconName, label, a11y string) {
+// controls.
+func noteMissingA11y(iconName, label, a11y string) {
 	if a11y != "" || label != "" || iconName == "" {
 		return
 	}
-	warned := ui.Local(e, "a11y-warned", func() bool { return false })
-	if warned == nil || *warned {
+	if a11yWarned[iconName] {
 		return
 	}
-	*warned = true
+	a11yWarned[iconName] = true
 	log.Printf("comp: icon-only control %q has no A11yName", iconName)
 }

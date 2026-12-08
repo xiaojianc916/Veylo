@@ -30,6 +30,7 @@ import (
 	"veylo/internal/contract"
 	"veylo/internal/features/automation"
 	"veylo/internal/features/conversation"
+	chatview "veylo/internal/features/conversation/view"
 	"veylo/internal/features/integrations"
 	"veylo/internal/features/models"
 	modelsettings "veylo/internal/features/models/settings"
@@ -112,10 +113,12 @@ type App struct {
 	modelTrace modelTrace
 
 	// The auxiliary dock beside the conversation card.
-	dockAsk       string
-	dockURL       string
+	dockAsk       *ui.Signal[string]
+	sideChatView  *chatview.SideChat
+	dockURL       *ui.Signal[string]
 	dockPage      *mygo.WebView
-	titleMenuOpen bool
+	titleMenuOpen *ui.Signal[bool]
+	modelMenuOpen *ui.Signal[bool]
 
 	models     *models.Module
 	modelState modelsettings.State
@@ -156,6 +159,12 @@ type App struct {
 
 	router *route.Router
 	win    *mygo.Window
+	// routePath mirrors the router for views that react to navigation, and
+	// uiRev changes whenever a page's state must be made anew.
+	routePath *ui.Signal[string]
+	uiRev    *ui.Signal[uint64]
+	themeRev *ui.Signal[uint64]
+	uiCtx    *ui.Context
 
 	// Every region is served from the slot registry; the app registers what it
 	// owns and never keeps a parallel list.
@@ -163,36 +172,37 @@ type App struct {
 	shellState *shell.State
 	frame      *shell.Shell
 
-	sidebarList     ui.ListState
-	sidebarSelected int
+	sidebarScroll   *ui.ScrollState
+	sidebarSelected *ui.Signal[contract.ThreadID]
 	sidebarRoute    string
-	search          string
-	showArchived    bool
+	search          *ui.Signal[string]
+	showArchived    *ui.Signal[bool]
 	pendingAction   *rowAction
 
-	searchOpen bool
+	searchOpen *ui.Signal[bool]
 	// modelPane is the page the model popover shows: "band" (the effort rail)
 	// or "list" (the model choices).
-	modelPane string
+	modelPane *ui.Signal[string]
 	// modelEffortIdx is the rail's position: the index of the active model's
 	// effort in its levels.
-	modelEffortIdx float64
+	modelEffortIdx *ui.Signal[float64]
 
 	homeWorkspace string
 	homeMode      contract.Mode
 	homeBranch    string
 	chatBranch    string
-	modeMenuOpen  bool
+	modeMenuOpen  *ui.Signal[bool]
 	branchKey     string
 
-	renameOpen bool
-	renameID   string
-	renameText string
+	auditFilter *ui.Signal[string]
+	renameOpen  *ui.Signal[bool]
+	renameID    string
+	renameText  *ui.Signal[string]
 
-	deleteOpen bool
+	deleteOpen *ui.Signal[bool]
 	deleteID   string
 
-	palette command.State
+	palette *command.State
 
 	closing context.CancelFunc
 }
@@ -221,17 +231,44 @@ func New(opts Options) (*App, error) {
 		logger:  opts.Logger,
 		secrets: secrets,
 		router:  route.New("/"),
-		int: integrations.State{
-			Loaded:  map[string]bool{},
-			Loading: map[string]bool{},
-		},
+		int:     integrations.NewState(),
 	}
 	// The sidebar list writes its choice through this pointer. It must stay
 	// stable: reassigning it every frame resets the user's click before
 	// Changed can be read.
-	a.sidebarSelected = -1
-	a.sidebarList.Selected = &a.sidebarSelected
-	a.palette = command.State{Label: locales.WbCommandPalette()}
+	a.dockAsk = ui.NewSignal("")
+	a.sidebarScroll = ui.NewScrollState()
+	a.search = ui.NewSignal("")
+	a.searchOpen = ui.NewSignal(false)
+	a.showArchived = ui.NewSignal(false)
+	a.sidebarSelected = ui.NewSignal[contract.ThreadID]("")
+	a.palette = command.NewState()
+	a.palette.Label = locales.WbCommandPalette()
+	a.dockURL = ui.NewSignal("")
+	a.routePath = ui.NewSignal(a.router.Path())
+	a.uiRev = ui.NewSignal(uint64(0))
+	a.themeRev = ui.NewSignal(uint64(0))
+	// Navigation remakes the regions that depend on the route (the settings
+	// sidebar, the dock's When conditions): a page that only draws is remade
+	// by the shell's router binding, everything else by this invalidation.
+	a.router.Subscribe(func(path string) {
+		a.routePath.Set(path)
+		a.invalidate()
+	})
+	a.auditFilter = ui.NewSignal("all")
+	a.titleMenuOpen = ui.NewSignal(false)
+	a.modelMenuOpen = ui.NewSignal(false)
+	a.modelPane = ui.NewSignal("band")
+	a.modelEffortIdx = ui.NewSignal[float64](0)
+	a.modeMenuOpen = ui.NewSignal(false)
+	a.renameOpen = ui.NewSignal(false)
+	a.renameText = ui.NewSignal("")
+	a.deleteOpen = ui.NewSignal(false)
+	a.modelState.Model = *modelsettings.NewModel()
+	a.modelState.MenuOpen = a.modelMenuOpen
+	a.auto = automation.NewState()
+	a.ws = workspace.NewState()
+	a.usage = usage.NewState()
 
 	a.wire()
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
@@ -273,7 +310,7 @@ func (a *App) SetWindowTitle(title string) {
 	}
 }
 
-func (a *App) View() func(c *ui.Context) { return a.view }
+func (a *App) View() func() { return a.view }
 
 func (a *App) setTitle() {
 	if a.win == nil {
@@ -335,20 +372,20 @@ func (a *App) DeleteThread(id string) {
 
 func (a *App) RenameThread(id, current string) {
 	a.renameID = id
-	a.renameText = current
-	a.renameOpen = true
+	a.renameText.Set(current)
+	a.renameOpen.Set(true)
 }
 
 func (a *App) applyRename() {
-	name := strings.TrimSpace(a.renameText)
+	name := strings.TrimSpace(a.renameText.Get())
 	if name == "" || a.renameID == "" {
-		a.renameOpen = false
+		a.renameOpen.Set(false)
 		return
 	}
 	if a.conv != nil {
 		_ = a.conv.Rename(context.Background(), contract.ThreadID(a.renameID), name)
 	}
-	a.renameOpen = false
+	a.renameOpen.Set(false)
 	a.reloadConvThreads()
 	if a.chat.Thread == a.renameID {
 		a.setTitle()
@@ -482,9 +519,21 @@ func baseName(p string) string {
 }
 
 func (a *App) invalidate() {
-	if a.win != nil {
-		a.win.Invalidate()
+	bump := func() {
+		if a.uiRev != nil {
+			a.uiRev.Update(func(n uint64) uint64 { return n + 1 })
+		}
+		if a.win != nil {
+			a.win.Invalidate()
+		}
 	}
+	// Headless app tests have no window: bump straight away, so the next
+	// Tester frame shows the change.
+	if a.win == nil || a.uiCtx == nil {
+		bump()
+		return
+	}
+	a.uiCtx.Post(bump)
 }
 
 // dispatch runs fn on the UI thread, coalesced by the frame dispatcher.

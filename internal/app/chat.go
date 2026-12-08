@@ -198,7 +198,7 @@ func (a *App) initChat() {
 		OnServersChanged: func([]integrations.MCPServer) { a.syncMCPServers() },
 	})
 	a.modules = append(a.modules, a.integrations)
-	a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
+	a.showArchived.Set(a.prefBool(preferences.KeyShowArchived, false))
 	a.refreshUsageNew()
 	a.initChatView()
 	a.reloadConvThreads()
@@ -212,40 +212,47 @@ func (a *App) initChatView() {
 // thread-specific callbacks (pin, rename, export, delete) are filled by
 // chatThread, which knows which thread is open.
 func (a *App) newChatView() chatview.Model {
-	return chatview.Model{
-		Draft: &a.chat.Draft, Expanded: map[string]*bool{}, Drafts: chatview.NewInteractionDrafts(),
-		List:   &ui.ListState{FollowEnd: true},
-		Models: a.modelOptions(), ActiveModelID: a.modelState.ActiveID,
-		ModelMenuOpen: &a.modelState.MenuOpen, OnModelSelect: a.selectModel,
-		ModelPane: &a.modelPane, ModelEffortIdx: &a.modelEffortIdx,
-		OnModelEffort: a.setModelEffort,
-		ModeMenuOpen:  &a.modeMenuOpen, OnModeSelect: a.setChatMode,
-		TitleMenuOpen: &a.titleMenuOpen,
-		OnSend:        a.sendChat,
-		OnStop:        a.stopChat,
-		OnRespond:     a.respondChat,
-		OnAdd:         a.ChooseWorkspace,
-		OnWorkspace:   a.ChooseWorkspace,
-		OnToggleDock:  a.toggleDock,
-		OnContinue: func() {
-			a.sendChat("The previous run was interrupted. Check the current state before continuing.")
-		},
-		OnLink: func(url string) {
-			_ = mygo.Shell.OpenExternal(url)
-		},
-		Slot:     a.renderSlot,
-		Toolbar:  a.composerToolbar,
-		Slash:    a.slashCommands,
-		Mentions: a.mentionCandidates,
-		OnAttachment: func() (contract.Attachment, bool) {
-			return a.chooseAttachment()
-		},
+	m := chatview.NewModel()
+	m.Draft.Set(a.chat.Draft)
+	m.Models.Set(a.modelOptions())
+	m.ActiveModelID.Set(a.modelState.ActiveID)
+	m.ModelMenuOpen = a.modelMenuOpen
+	m.ModelPane = a.modelPane
+	m.ModelEffortIdx = a.modelEffortIdx
+	m.ModeMenuOpen = a.modeMenuOpen
+	m.TitleMenuOpen = a.titleMenuOpen
+	a.wireChatView(&m)
+	return m
+}
+
+func (a *App) wireChatView(m *chatview.Model) {
+	m.OnModelSelect = a.selectModel
+	m.OnModelEffort = a.setModelEffort
+	m.OnModeSelect = a.setChatMode
+	m.OnSend = a.sendChat
+	m.OnStop = a.stopChat
+	m.OnRespond = a.respondChat
+	m.OnAdd = a.ChooseWorkspace
+	m.OnWorkspace = a.ChooseWorkspace
+	m.OnToggleDock = a.toggleDock
+	m.OnContinue = func() {
+		a.sendChat("The previous run was interrupted. Check the current state before continuing.")
+	}
+	m.OnLink = func(url string) {
+		_ = mygo.Shell.OpenExternal(url)
+	}
+	m.Slot = a.renderSlot
+	m.Toolbar = a.composerToolbar
+	m.Slash = a.slashCommands
+	m.Mentions = a.mentionCandidates
+	m.OnAttachment = func() (contract.Attachment, bool) {
+		return a.chooseAttachment()
 	}
 }
 
 // renderSlot draws a slot with extra per-row context values (message id, tool
 // name) merged over the frame's own context keys.
-func (a *App) renderSlot(c *ui.Context, id contract.SlotID, extra map[string]string) []ui.Element {
+func (a *App) renderSlot(id contract.SlotID, extra map[string]string) []ui.Element {
 	ctx := a.slotContext()
 	if len(extra) > 0 {
 		values := make(map[string]string, len(ctx.Values)+len(extra))
@@ -268,15 +275,15 @@ func (a *App) renderSlot(c *ui.Context, id contract.SlotID, extra map[string]str
 	out := make([]ui.Element, 0, len(list))
 	for _, contrib := range list {
 		if contrib.Render != nil {
-			out = append(out, a.slots.RenderOne(c, contrib, ctx))
+			out = append(out, a.slots.RenderOne(contrib, ctx))
 		}
 	}
 	return out
 }
 
 // composerToolbar renders the trailing group of the composer toolbar.
-func (a *App) composerToolbar(c *ui.Context) []ui.Element {
-	return a.renderSlot(c, contract.SlotComposerToolbar, nil)
+func (a *App) composerToolbar() []ui.Element {
+	return a.renderSlot(contract.SlotComposerToolbar, nil)
 }
 
 // toggleDock opens or closes the auxiliary panel beside the conversation. The
@@ -478,13 +485,23 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	return tracedProvider{inner: provider, trace: &a.modelTrace}, info, nil
 }
 
-func (a *App) chatThemeInputs(c *ui.Context) theme.Inputs {
+func (a *App) chatThemeInputs() theme.Inputs {
 	// appearancePrefs loads the cache on first use, so the theme IDs are
 	// never read from SQLite in a frame.
+	c := ui.Current()
 	mode, contrast, follow := a.appearancePrefs()
+	// The window's values are read once, as the inputs are made: the theme
+	// resolver takes them as values, not as bindings.
+	type windowValues struct {
+		dark  bool
+		prefs ui.Preferences
+	}
+	values := ui.Untrack(func() windowValues {
+		return windowValues{dark: c.Theme().Dark, prefs: c.Preferences()}
+	})
 	in := theme.Inputs{
-		SystemDark: c.Theme().Dark,
-		Prefs:      c.Preferences(),
+		SystemDark: values.dark,
+		Prefs:      values.prefs,
 		LightID:    a.prefState.LightTheme,
 		DarkID:     a.prefState.DarkTheme,
 	}
@@ -523,20 +540,25 @@ func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
 	return a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow
 }
 
-func (a *App) chatHome(c *ui.Context) {
-	a.chat.View.Title = ""
+// drawChatHome is the new-chat page's view. It only draws: the model is
+// prepared by prepareRoute in tick, which runs outside the view body.
+func (a *App) drawChatHome() {
+	a.renderChat(a.chat.View.Home)
+}
+
+func (a *App) prepareChatHome() {
+	a.chat.View.Title.Set("")
 	a.chat.View.Thread = ""
-	a.chat.View.Busy = false
-	a.chat.View.Error = a.chatError()
-	a.chat.View.Mode = a.homeMode
-	a.chat.View.Models = a.modelOptions()
-	a.chat.View.ActiveModelID = a.modelState.ActiveID
-	a.chat.View.ModelBand = a.modelBand()
+	a.chat.View.Busy.Set(false)
+	a.chat.View.Error.Set(a.chatError())
+	a.chat.View.Mode.Set(a.homeMode)
+	a.chat.View.Models.Set(a.modelOptions())
+	a.chat.View.ActiveModelID.Set(a.modelState.ActiveID)
+	a.chat.View.ModelBand.Set(a.modelBand())
 	a.syncModelEffortIdx()
-	a.chat.View.Workspace = a.homeWorkspace
-	a.chat.View.Branch = a.homeBranch
+	a.chat.View.Workspace.Set(a.homeWorkspace)
+	a.chat.View.Branch.Set(a.homeBranch)
 	a.refreshBranch("", a.homeWorkspace)
-	a.renderChat(c, a.chat.View.Home)
 }
 
 func (a *App) setChatThread(id string) {
@@ -550,47 +572,52 @@ func (a *App) setChatThread(id string) {
 	a.setTitle()
 }
 
-func (a *App) chatThread(c *ui.Context, id string) {
-	a.setChatThread(id)
-	a.ensureChatThread(id)
+// drawChatThread is the open thread's view. It only draws: the model is
+// prepared by prepareRoute in tick, which runs outside the view body.
+func (a *App) drawChatThread() {
+	a.renderChat(a.chat.View.Conversation)
+}
+
+func (a *App) prepareChatThread(id string) {
 	model := &a.chat.View
-	model.Title = a.chatTitle(id)
+	projection := model.Projection.Peek()
+	model.Title.Set(a.chatTitle(id))
 	model.Thread = contract.ThreadID(id)
-	model.Busy = model.Projection.Running
-	model.Error = a.chat.Err
-	if model.Error == "" {
-		model.Error = turnFailure(model.Projection)
+	model.Busy.Set(projection.Running)
+	text := a.chat.Err
+	if text == "" {
+		text = turnFailure(projection)
 	}
-	model.Notice = a.chat.Notice
-	if model.Busy {
-		model.Live = a.chatLive
+	model.Error.Set(text)
+	model.Notice.Set(a.chat.Notice)
+	if projection.Running {
+		model.Live.Set(a.chatLive)
 	}
-	model.Mode = a.chatMode()
-	model.Models = a.modelOptions()
-	model.ActiveModelID = a.modelState.ActiveID
-	model.ModelBand = a.modelBand()
+	model.Mode.Set(a.chatMode())
+	model.Models.Set(a.modelOptions())
+	model.ActiveModelID.Set(a.modelState.ActiveID)
+	model.ModelBand.Set(a.modelBand())
 	a.syncModelEffortIdx()
-	model.Workspace = a.chat.Workspace
-	model.Branch = a.chatBranch
+	model.Workspace.Set(a.chat.Workspace)
+	model.Branch.Set(a.chatBranch)
 	// Every frame restates the header's controls: a nil callback silently drops
 	// one from the built view.
-	model.DockOpen = a.shellState.DockOpen
+	model.DockOpen.Set(a.shellState.DockOpen)
 	model.OnToggleDock = a.toggleDock
-	model.TitleMenuOpen = &a.titleMenuOpen
+	model.TitleMenuOpen = a.titleMenuOpen
 	a.fillThreadActions(model, id)
 	a.refreshBranch(id, a.chat.Workspace)
 	if a.chatSession == nil && !a.chat.Opening {
-		model.Empty = locales.WbNoChatOpen()
+		model.Empty.Set(locales.WbNoChatOpen())
 	} else {
-		model.Empty = ""
+		model.Empty.Set("")
 	}
-	a.renderChat(c, model.Conversation)
 }
 
 // renderChat builds the conversation surface. The root view already opened
 // the design-system scope for the frame.
-func (a *App) renderChat(c *ui.Context, build func(c *ui.Context)) {
-	build(c)
+func (a *App) renderChat(build func()) {
+	build()
 }
 
 // ensureChatThread opens a thread asynchronously on first navigation.
@@ -622,11 +649,10 @@ func (a *App) ensureChatThread(id string) {
 			}
 			a.chatSession = sess
 			a.chat.View.Thread = contract.ThreadID(id)
-			a.chat.View.List = &ui.ListState{FollowEnd: true}
-			a.chat.View.Projection = sess.Snapshot()
-			a.chat.View.Interrupted = a.chat.View.Projection.TurnStatus == "interrupted" && !a.chat.View.Projection.Running
-			a.chat.View.Busy = a.chat.View.Projection.Running
-			a.chat.View.Draft = &a.chat.Draft
+			snap := sess.Snapshot()
+			a.chat.View.Projection.Set(snap)
+			a.chat.View.Interrupted.Set(snap.TurnStatus == "interrupted" && !snap.Running)
+			a.chat.View.Busy.Set(snap.Running)
 			a.attachChatSubscription(sess)
 			a.invalidate()
 		})
@@ -651,15 +677,15 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 			a.dispatchPluginEvents(batch.Events)
 			snap := sess.Snapshot()
 			a.uiPost(func() {
-				a.chat.View.Projection = snap
-				a.chat.View.Interrupted = snap.TurnStatus == "interrupted" && !snap.Running
-				a.chat.View.Busy = snap.Running
+				a.chat.View.Projection.Set(snap)
+				a.chat.View.Interrupted.Set(snap.TurnStatus == "interrupted" && !snap.Running)
+				a.chat.View.Busy.Set(snap.Running)
 				if live != nil {
 					a.chatLive = live
-					a.chat.View.Live = live
+					a.chat.View.Live.Set(live)
 				}
 				if !snap.Running {
-					a.chat.View.Live = nil
+					a.chat.View.Live.Set(nil)
 					a.chatLive = nil
 					// A model switch asked for mid-turn takes effect now,
 					// at the turn boundary.
@@ -669,7 +695,7 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 					}
 				}
 				// The thread title may have been generated later.
-				a.chat.View.Title = a.chatTitle(string(a.chat.View.Thread))
+				a.chat.View.Title.Set(a.chatTitle(string(a.chat.View.Thread)))
 				a.invalidate()
 			})
 		}
@@ -698,10 +724,7 @@ func (a *App) sendChat(text string) {
 		a.invalidate()
 		return
 	}
-	a.chat.View.Busy = true
-	if a.chat.View.List != nil {
-		a.chat.View.List.FollowEnd = true
-	}
+	a.chat.View.Busy.Set(true)
 	a.chat.Err = ""
 	// The first turn is the first use of MCP: connect servers now, in the
 	// background, so their tools join the next turn's frozen tool set.
@@ -720,7 +743,7 @@ func (a *App) sendChat(text string) {
 		if err != nil {
 			a.uiPost(func() {
 				a.chat.Err = err.Error()
-				a.chat.View.Busy = false
+				a.chat.View.Busy.Set(false)
 				a.invalidate()
 			})
 			return
@@ -744,7 +767,7 @@ func (a *App) startAndSend(text string) {
 	if err != nil {
 		a.uiPost(func() {
 			a.chat.Err = err.Error()
-			a.chat.View.Busy = false
+			a.chat.View.Busy.Set(false)
 			a.invalidate()
 		})
 		return
@@ -754,7 +777,7 @@ func (a *App) startAndSend(text string) {
 		err = sess.Submit(ctx, session.TurnInput{Text: text})
 	}
 	a.uiPost(func() {
-		a.chat.View.Busy = false
+		a.chat.View.Busy.Set(false)
 		if err != nil {
 			a.chat.Err = err.Error()
 			a.invalidate()
@@ -773,12 +796,11 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.chatSession = sess
 	a.chatModelPend = false
 	a.chat.View.Thread = id
-	a.chat.View.Title = a.chatTitle(string(id))
-	a.chat.View.List = &ui.ListState{FollowEnd: true}
-	a.chat.View.Projection = sess.Snapshot()
-	a.chat.View.Interrupted = a.chat.View.Projection.TurnStatus == "interrupted" && !a.chat.View.Projection.Running
-	a.chat.View.Busy = a.chat.View.Projection.Running
-	a.chat.View.Draft = &a.chat.Draft
+	a.chat.View.Title.Set(a.chatTitle(string(id)))
+	snap := sess.Snapshot()
+	a.chat.View.Projection.Set(snap)
+	a.chat.View.Interrupted.Set(snap.TurnStatus == "interrupted" && !snap.Running)
+	a.chat.View.Busy.Set(snap.Running)
 	a.attachChatSubscription(sess)
 }
 
@@ -830,7 +852,7 @@ func (a *App) chatTitle(id string) string {
 // chatMode is the open thread's permission posture, or the home default when
 // the thread has not reported one.
 func (a *App) chatMode() contract.Mode {
-	if mode := contract.Mode(a.chat.View.Projection.Mode); mode.Valid() {
+	if mode := contract.Mode(a.chat.View.Projection.Peek().Mode); mode.Valid() {
 		return mode
 	}
 	return a.homeMode
@@ -845,7 +867,9 @@ func (a *App) setChatMode(mode contract.Mode) {
 			a.invalidate()
 			return
 		}
-		a.chat.View.Projection.Mode = string(mode)
+		snap := a.chat.View.Projection.Peek()
+		snap.Mode = string(mode)
+		a.chat.View.Projection.Set(snap)
 		a.invalidate()
 		return
 	}
@@ -873,12 +897,12 @@ func (a *App) syncModelEffortIdx() {
 		effort := profile.EffectiveEffort()
 		for i, level := range profile.ReasoningLevels {
 			if level == effort {
-				a.modelEffortIdx = float64(i)
+				a.modelEffortIdx.Set(float64(i))
 				return
 			}
 		}
 	}
-	a.modelEffortIdx = 0
+	a.modelEffortIdx.Set(0)
 }
 
 // setModelEffort stores the effort the rail chose. The cached profile changes
@@ -895,7 +919,7 @@ func (a *App) setModelEffort(effort string) {
 			break
 		}
 	}
-	a.chat.View.ModelBand = effortLabel(effort)
+	a.chat.View.ModelBand.Set(effortLabel(effort))
 	if a.models == nil {
 		return
 	}
@@ -906,8 +930,8 @@ func (a *App) setModelEffort(effort string) {
 		}
 		a.uiPost(func() {
 			a.reloadModels()
-			a.chat.View.Models = a.modelOptions()
-			a.chat.View.ModelBand = a.modelBand()
+			a.chat.View.Models.Set(a.modelOptions())
+			a.chat.View.ModelBand.Set(a.modelBand())
 			a.syncModelEffortIdx()
 			a.invalidate()
 		})
@@ -1027,6 +1051,9 @@ func (a *App) drainPendingChat() {
 	a.pendingChatMu.Unlock()
 	for _, fn := range fns {
 		fn()
+	}
+	if len(fns) > 0 && a.uiRev != nil {
+		a.uiRev.Update(func(n uint64) uint64 { return n + 1 })
 	}
 }
 
@@ -1158,7 +1185,7 @@ func (a *App) reloadModels() {
 	}
 	for _, profile := range profiles {
 		if profile.ID == active {
-			a.chat.View.ModelName = modelLabel(profile.Name)
+			a.chat.View.ModelName.Set(modelLabel(profile.Name))
 		}
 	}
 }
@@ -1195,8 +1222,8 @@ func (a *App) selectModel(id string) {
 		}
 		a.uiPost(func() {
 			a.reloadModels()
-			a.chat.View.Models = a.modelOptions()
-			a.chat.View.ActiveModelID = a.modelState.ActiveID
+			a.chat.View.Models.Set(a.modelOptions())
+			a.chat.View.ActiveModelID.Set(a.modelState.ActiveID)
 			a.switchChatModel()
 			a.invalidate()
 		})
@@ -1211,7 +1238,7 @@ func (a *App) switchChatModel() {
 	if a.chatSession == nil || a.chat.View.Thread == "" || a.conv == nil {
 		return
 	}
-	if a.chat.View.Busy {
+	if a.chat.View.Busy.Peek() {
 		a.chatModelPend = true
 		return
 	}
@@ -1239,8 +1266,9 @@ func (a *App) reloadChatSession() {
 				return
 			}
 			a.chatSession = sess
-			a.chat.View.Projection = sess.Snapshot()
-			a.chat.View.Busy = a.chat.View.Projection.Running
+			snap := sess.Snapshot()
+			a.chat.View.Projection.Set(snap)
+			a.chat.View.Busy.Set(snap.Running)
 			a.attachChatSubscription(sess)
 			a.invalidate()
 		})
@@ -1276,7 +1304,7 @@ func (a *App) fillThreadActions(model *chatview.Model, id string) {
 			break
 		}
 	}
-	model.Pinned = pinned
+	model.Pinned.Set(pinned)
 	model.OnPin = func(next bool) { a.SetThreadPinned(id, next) }
 	model.OnRename = func() { a.requestAction("rename", id, 0) }
 	model.OnExport = func() { a.ExportThread(id) }

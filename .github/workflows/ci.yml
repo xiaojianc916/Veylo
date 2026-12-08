@@ -16,6 +16,8 @@ jobs:
           go-version-file: go.mod
       - name: go vet
         run: go vet ./...
+      - name: native UI vet (MyGo 1.0 signal rules)
+        run: go tool mygo vet
       - name: tests
         run: go test ./...
       - name: race tests for the foundation and agent

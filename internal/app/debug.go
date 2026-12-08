@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/agent/core"
@@ -62,59 +63,64 @@ func auditMatch(e core.SessionEvent, category string) bool {
 // tool.decided with its mode, source and reason, plus interactions and their
 // resolutions. It reads the session's ring, so it shows recent history without
 // a second query path, and the chips filter it by fact category.
-func (a *App) auditPage(c *ui.Context) {
+func (a *App) auditPage() {
 	events := a.recentEvents(500)
-	root := ui.Column(c).WidthPercent(100).MaxWidth(820).Margin(0, ui.Auto).
-		Padding(28, 32, 56, 32).Gap(16)
-	filter := ui.Local(root, "audit-filter", func() string { return "all" })
-	var rows []core.SessionEvent
-	for _, e := range events {
-		if auditMatch(e, *filter) {
-			rows = append(rows, e)
-		}
-	}
-	scroll := ui.Scroll(c).Fill()
+	filter := a.auditFilter
+	root := ui.Column().Style(s.Width(s.Percent(100)), s.MaxWidth(820), s.Margin(0, s.AutoMargin), s.Padding(28, 32, 56, 32), s.Gap(16))
+	scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
 	scroll.Children(func() {
 		root.Children(func() {
-			ui.Column(c).Gap(4).Children(func() {
-				comp.Text(c, comp.TextProps{Text: locales.WbNavAudit(), Style: theme.T(c).Text.PageTitle, Color: theme.T(c).Color.Fg.Default})
-				comp.Text(c, comp.TextProps{Text: locales.WbAuditDesc(), Style: theme.T(c).Text.Caption, Color: theme.T(c).Color.Fg.Subtle})
+			ui.Column().Style(s.Gap(4)).Children(func() {
+				comp.Text(comp.TextProps{Text: locales.WbNavAudit(), Style: theme.T().Text.PageTitle, Color: theme.T().Color.Fg.Default})
+				comp.Text(comp.TextProps{Text: locales.WbAuditDesc(), Style: theme.T().Text.Caption, Color: theme.T().Color.Fg.Subtle})
 			})
-			ui.Row(c).Gap(theme.T(c).Space.Px6).Children(func() {
-				for _, category := range auditCategories() {
-					category := category
-					chip := comp.Chip(c, comp.ChipProps{Label: category.Label, Selected: *filter == category.Key})
-					if chip.Clicked() {
-						*filter = category.Key
+			ui.Dynamic(func() {
+				selected := filter.Get()
+				ui.Row().Style(s.Gap(theme.T().Space.Px6)).Children(func() {
+					for _, category := range auditCategories() {
+						category := category
+						comp.Chip(comp.ChipProps{
+							Label:    category.Label,
+							Selected: selected == category.Key,
+							OnClick:  func() { filter.Set(category.Key) },
+						})
+					}
+				})
+			})
+			ui.Dynamic(func() {
+				selected := filter.Get()
+				var rows []core.SessionEvent
+				for _, e := range events {
+					if auditMatch(e, selected) {
+						rows = append(rows, e)
 					}
 				}
+				if len(rows) == 0 {
+					pattern.EmptyState(pattern.EmptyStateProps{
+						Icon: icon.Shield, Title: locales.WbAuditEmpty(), Description: locales.WbAuditEmptyHint(),
+					})
+					return
+				}
+				for _, e := range rows {
+					auditRow(e)
+				}
 			})
-			if len(rows) == 0 {
-				pattern.EmptyState(c, pattern.EmptyStateProps{
-					Icon: icon.Shield, Title: locales.WbAuditEmpty(), Description: locales.WbAuditEmptyHint(),
-				})
-				return
-			}
-			for _, e := range rows {
-				auditRow(c, e)
-			}
 		})
 	})
 }
 
-func auditRow(c *ui.Context, e core.SessionEvent) {
-	t := theme.T(c)
-	row := ui.Column(c).FillWidth().Padding(t.Space.Px8, t.Space.Px12).Gap(t.Space.Px2).
-		Radius(t.Radius.Control).Background(t.Color.Bg.Surface)
+func auditRow(e core.SessionEvent) {
+	t := theme.T()
+	row := ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space.Px8, t.Space.Px12), s.Gap(t.Space.Px2), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Surface))
 	row.Children(func() {
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Badge(c, comp.BadgeProps{Label: string(e.Type), Tone: comp.RoleNeutral})
-			comp.Text(c, comp.TextProps{Text: e.At.Local().Format(time.RFC3339), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		ui.Row().Style(s.Gap(t.Space.Px8), s.Align(s.Center)).Children(func() {
+			comp.Badge(comp.BadgeProps{Label: string(e.Type), Tone: comp.RoleNeutral})
+			comp.Text(comp.TextProps{Text: e.At.Local().Format(time.RFC3339), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			if e.Turn != "" {
-				comp.Text(c, comp.TextProps{Text: string(e.Turn), Style: t.Text.Caption, Color: t.Color.Fg.Disabled})
+				comp.Text(comp.TextProps{Text: string(e.Turn), Style: t.Text.Caption, Color: t.Color.Fg.Disabled})
 			}
 		})
-		comp.Text(c, comp.TextProps{
+		comp.Text(comp.TextProps{
 			Text: truncateJSON(e.Payload, 400), Style: t.Text.Code, Color: t.Color.Fg.Muted, Selectable: true,
 		})
 	})
@@ -122,39 +128,39 @@ func auditRow(c *ui.Context, e core.SessionEvent) {
 
 // eventInspector is the dev-only dock panel. It shows each provider call of
 // the session plus the raw event stream of the open conversation.
-func (a *App) eventInspector(c *ui.Context) {
-	t := theme.T(c)
+func (a *App) eventInspector() {
+	t := theme.T()
 	requests := a.modelTrace.snapshot()
 	if len(requests) > 10 {
 		requests = requests[len(requests)-10:]
 	}
 	events := a.recentEvents(200)
-	col := ui.Column(c).FillWidth().Gap(t.Space.Px4)
+	col := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px4))
 	col.Children(func() {
-		comp.Text(c, comp.TextProps{Text: locales.WbModelRequests(), Style: t.Text.Title, Color: t.Color.Fg.Default})
+		comp.Text(comp.TextProps{Text: locales.WbModelRequests(), Style: t.Text.Title, Color: t.Color.Fg.Default})
 		if len(requests) == 0 {
-			comp.Text(c, comp.TextProps{Text: locales.WbModelRequestsEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: locales.WbModelRequestsEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
 		for _, r := range requests {
-			ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-				comp.Text(c, comp.TextProps{Text: r.At.Local().Format("15:04:05"), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
-				comp.Badge(c, comp.BadgeProps{Label: r.Model, Tone: comp.RoleNeutral})
-				comp.Text(c, comp.TextProps{Text: requestMeta(r), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+			ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center)).Children(func() {
+				comp.Text(comp.TextProps{Text: r.At.Local().Format("15:04:05"), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
+				comp.Badge(comp.BadgeProps{Label: r.Model, Tone: comp.RoleNeutral})
+				comp.Text(comp.TextProps{Text: requestMeta(r), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 			})
 		}
-		comp.Text(c, comp.TextProps{Text: locales.WbEventsTitle(), Style: t.Text.Title, Color: t.Color.Fg.Default})
+		comp.Text(comp.TextProps{Text: locales.WbEventsTitle(), Style: t.Text.Title, Color: t.Color.Fg.Default})
 		if len(events) == 0 {
-			comp.Text(c, comp.TextProps{Text: locales.WbAuditEmptyHint(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: locales.WbAuditEmptyHint(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			return
 		}
-		scroll := ui.Scroll(c).Fill()
+		scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
 		scroll.Children(func() {
 			for _, e := range events {
-				ui.Row(c).Gap(t.Space.Px6).Children(func() {
-					comp.Text(c, comp.TextProps{Text: itoaSeq(e.Seq), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
-					comp.Text(c, comp.TextProps{Text: string(e.Type), Style: t.Text.Code, Color: t.Color.Fg.Muted})
+				ui.Row().Style(s.Gap(t.Space.Px6)).Children(func() {
+					comp.Text(comp.TextProps{Text: itoaSeq(e.Seq), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
+					comp.Text(comp.TextProps{Text: string(e.Type), Style: t.Text.Code, Color: t.Color.Fg.Muted})
 				})
-				comp.Text(c, comp.TextProps{
+				comp.Text(comp.TextProps{
 					Text: truncateJSON(e.Payload, 200), Style: t.Text.Code, Color: t.Color.Fg.Subtle, Selectable: true,
 				})
 			}
@@ -256,8 +262,8 @@ func (a *App) registerDebugPanels() {
 		ID: "app.settings.audit", Slot: contract.SlotSettingsPage, Key: "audit",
 		Title: locales.WbNavAudit(), Icon: "shield",
 		Group: contract.GroupSettingsSystem, Rank: 25, Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			a.auditPage(c)
+		Render: func(_ slot.Context) ui.Element {
+			a.auditPage()
 			return ui.Element{}
 		},
 	})
@@ -265,8 +271,8 @@ func (a *App) registerDebugPanels() {
 		ID: "app.dock.events", Slot: contract.SlotDockPanel,
 		Title: locales.WbEventsTitle(), Icon: "terminal",
 		Rank: 90, When: "app.dev", Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			a.eventInspector(c)
+		Render: func(_ slot.Context) ui.Element {
+			a.eventInspector()
 			return ui.Element{}
 		},
 	})

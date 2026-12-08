@@ -3,7 +3,10 @@ package view_test
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/assets"
 	"veylo/internal/plugin/view"
@@ -45,8 +48,8 @@ func tree() uischema.Node {
 func TestRenderDrawsTheTree(t *testing.T) {
 	inTheme(t)
 	act := &recorder{}
-	tt := ui.NewTester(func(c *ui.Context) {
-		view.Render(c, tree(), nil, act)
+	tt := uitest.New(t, func() {
+		view.Render(tree(), nil, act)
 	}, 600, 600)
 	for _, want := range []string{"Panel heading", "bold", "Name", "Enabled", "ok", "Go"} {
 		if !tt.HasText(want) {
@@ -66,7 +69,7 @@ func TestRenderDisablesButtonsWithoutAction(t *testing.T) {
 	inTheme(t)
 	act := &recorder{}
 	root := uischema.Node{Type: uischema.Button, ID: "quiet", Text: "Quiet"}
-	tt := ui.NewTester(func(c *ui.Context) { view.Render(c, root, nil, act) }, 300, 100)
+	tt := uitest.New(t, func() { view.Render(root, nil, act) }, 300, 100)
 	_ = tt.Click("Quiet")
 	tt.Frame()
 	if len(act.clicked) != 0 {
@@ -77,21 +80,21 @@ func TestRenderDisablesButtonsWithoutAction(t *testing.T) {
 func TestFormKeepsTypedValues(t *testing.T) {
 	form := view.NewForm()
 	root := uischema.Node{Type: uischema.Input, ID: "name", Value: "web"}
-	ptr := form.Text(root)
-	if *ptr != "web" {
-		t.Fatalf("initial = %q", *ptr)
+	sig := form.Text(root)
+	if got := sig.Peek(); got != "web" {
+		t.Fatalf("initial = %q", got)
 	}
-	*ptr = "typed"
+	sig.Set("typed")
 	again := form.Text(uischema.Node{Type: uischema.Input, ID: "name", Value: "other"})
-	if *again != "typed" {
-		t.Fatalf("form lost the typed value: %q", *again)
+	if got := again.Peek(); got != "typed" {
+		t.Fatalf("form lost the typed value: %q", got)
 	}
 }
 
 func TestRenderUnknownNodeIsSafe(t *testing.T) {
 	inTheme(t)
 	root := uischema.Node{Type: "widget", Text: "x"}
-	tt := ui.NewTester(func(c *ui.Context) { view.Render(c, root, nil, nil) }, 200, 60)
+	tt := uitest.New(t, func() { view.Render(root, nil, nil) }, 200, 60)
 	if !tt.HasText("[widget]") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}

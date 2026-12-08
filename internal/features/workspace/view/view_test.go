@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+	
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/workspace/view"
 )
@@ -18,33 +19,30 @@ func TestMain(m *testing.M) {
 }
 
 func baseModel() *view.Model {
-	text := "package a\n"
-	diff := "@@ -1 +1 @@\n-one\n+two"
-	term := "$ echo hi\nhi"
-	command := ""
-	m := &view.Model{
-		Root: "/tmp/ws", Name: "ws", Branch: "main", IsGit: true, Trusted: false,
-		Entries: map[string][]view.Entry{
-			".": {
-				{Name: "src", Path: "src", Dir: true},
-				{Name: "a.txt", Path: "a.txt"},
-			},
-			"src": {{Name: "a.go", Path: "src/a.go"}},
+	m := view.NewModel()
+	m.Root.Set("/tmp/ws")
+	m.Name.Set("ws")
+	m.Branch.Set("main")
+	m.IsGit.Set(true)
+	m.Entries.Set(map[string][]view.Entry{
+		".": {
+			{Name: "src", Path: "src", Dir: true},
+			{Name: "a.txt", Path: "a.txt"},
 		},
-		Expanded:     map[string]bool{"src": true},
-		PreviewText:  &text,
-		Preview:      view.Preview{Path: "a.txt", Size: 10, Lines: 2},
-		ReviewFiles:  []view.GitFile{{Code: " M", Path: "a.txt"}},
-		Diff:         diff,
-		TerminalText: &term,
-		Command:      &command,
-	}
+		"src": {{Name: "a.go", Path: "src/a.go"}},
+	})
+	m.Expanded.Set(map[string]bool{"src": true})
+	m.PreviewText.Set("package a\n")
+	m.Preview.Set(view.Preview{Path: "a.txt", Size: 10, Lines: 2})
+	m.ReviewFiles.Set([]view.GitFile{{Code: " M", Path: "a.txt"}})
+	m.Diff.Set("@@ -1 +1 @@\n-one\n+two")
+	m.TerminalText.Set("$ echo hi\nhi")
 	return m
 }
 
 func TestFilesTab(t *testing.T) {
 	m := baseModel()
-	tt := ui.NewTester(m.Page, 1100, 700)
+	tt := uitest.New(t, m.Page, 1100, 700)
 	for _, want := range []string{"ws", "工作区尚未受信任", "文件", "src", "a.go", "a.txt"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -52,7 +50,7 @@ func TestFilesTab(t *testing.T) {
 	}
 	selected := ""
 	m.OnSelectFile = func(path string) { selected = path }
-	tt = ui.NewTester(m.Page, 1100, 700)
+	tt = uitest.New(t, m.Page, 1100, 700)
 	if err := tt.Click("a.txt"); err != nil {
 		t.Fatalf("Click: %v", err)
 	}
@@ -64,8 +62,8 @@ func TestFilesTab(t *testing.T) {
 
 func TestReviewTab(t *testing.T) {
 	m := baseModel()
-	m.Tab = view.TabReview
-	tt := ui.NewTester(m.Page, 1100, 700)
+	m.Tab.Set(view.TabReview)
+	tt := uitest.New(t, m.Page, 1100, 700)
 	for _, want := range []string{"审查", "未提交的改动", "a.txt", "+two"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -75,14 +73,14 @@ func TestReviewTab(t *testing.T) {
 
 func TestTerminalTabAndTrust(t *testing.T) {
 	m := baseModel()
-	m.Tab = view.TabTerminal
-	tt := ui.NewTester(m.Page, 1100, 700)
+	m.Tab.Set(view.TabTerminal)
+	tt := uitest.New(t, m.Page, 1100, 700)
 	if !tt.HasText("终端") || !tt.HasText("信任并允许运行") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	trusted := false
 	m.OnTrust = func(v bool) { trusted = v }
-	tt = ui.NewTester(m.Page, 1100, 700)
+	tt = uitest.New(t, m.Page, 1100, 700)
 	if err := tt.Click("信任并允许运行"); err != nil {
 		t.Fatalf("Click trust: %v", err)
 	}
@@ -96,7 +94,7 @@ func TestTabsSwitch(t *testing.T) {
 	m := baseModel()
 	got := -1
 	m.OnTab = func(tab int) { got = tab }
-	tt := ui.NewTester(m.Page, 1100, 700)
+	tt := uitest.New(t, m.Page, 1100, 700)
 	if err := tt.Click("审查"); err != nil {
 		t.Fatalf("Click: %v", err)
 	}
@@ -107,9 +105,53 @@ func TestTabsSwitch(t *testing.T) {
 }
 
 func TestEmptyWorkspace(t *testing.T) {
-	m := &view.Model{Entries: map[string][]view.Entry{}}
-	tt := ui.NewTester(m.Page, 900, 600)
+	m := view.NewModel()
+	tt := uitest.New(t, m.Page, 900, 600)
 	if !tt.HasText("还没有选择工作区") {
 		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
+// TestFilesFollowSignals loads the tree and the preview after mount.
+func TestFilesFollowSignals(t *testing.T) {
+	m := view.NewModel()
+	tt := uitest.New(t, m.Page, 1100, 700)
+	if !tt.HasText("还没有选择工作区") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Root.Set("/tmp/ws")
+	m.Name.Set("ws")
+	m.Entries.Set(map[string][]view.Entry{".": {{Name: "a.txt", Path: "a.txt"}}})
+	tt.Frame()
+	if !tt.HasText("a.txt") || tt.HasText("还没有选择工作区") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Expanded.Set(map[string]bool{})
+	m.Preview.Set(view.Preview{Path: "a.txt", Lines: 1})
+	m.PreviewText.Set("hello\n")
+	tt.Frame()
+	if !tt.HasText("a.txt") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
+// TestTerminalFollowsOutput types output after mount and expects the terminal
+// pane to replace its empty state.
+func TestTerminalFollowsOutput(t *testing.T) {
+	m := baseModel()
+	m.Tab.Set(view.TabTerminal)
+	tt := uitest.New(t, m.Page, 1100, 700)
+	m.TerminalText.Set("")
+	tt.Frame()
+	if !tt.HasText("命令输出") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.TerminalText.Set("$ echo hi\nhi")
+	tt.Frame()
+	if tt.HasText("命令输出") {
+		t.Fatalf("empty state still shows: %q", tt.Texts())
+	}
+	if !tt.HasText("hi") {
+		t.Fatalf("output missing: %q", tt.Texts())
 	}
 }

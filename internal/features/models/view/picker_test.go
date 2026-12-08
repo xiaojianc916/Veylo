@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+	
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/models/view"
 )
@@ -17,17 +18,14 @@ func TestMain(m *testing.M) {
 
 func TestPickerListsAndSelects(t *testing.T) {
 	selected := ""
-	open := false
-	p := &view.Picker{
-		Open: &open,
-		Options: []view.Option{
-			{ID: "a", Name: "GPT", Detail: "gpt-x", Tools: true},
-			{ID: "b", Name: "Claude", Detail: "claude-x", Tools: true},
-		},
-		ActiveID: "a",
-		OnSelect: func(id string) { selected = id },
-	}
-	tt := ui.NewTester(func(c *ui.Context) { _ = p.View(c) }, 400, 300)
+	p := view.NewPicker()
+	p.Options.Set([]view.Option{
+		{ID: "a", Name: "GPT", Detail: "gpt-x", Tools: true},
+		{ID: "b", Name: "Claude", Detail: "claude-x", Tools: true},
+	})
+	p.ActiveID.Set("a")
+	p.OnSelect = func(id string) { selected = id }
+	tt := uitest.New(t, func() { p.View() }, 400, 300)
 	if !tt.HasText("GPT") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -48,10 +46,29 @@ func TestPickerListsAndSelects(t *testing.T) {
 }
 
 func TestPickerEmpty(t *testing.T) {
-	open := false
-	p := &view.Picker{Open: &open}
-	tt := ui.NewTester(func(c *ui.Context) { _ = p.View(c) }, 400, 300)
+	p := view.NewPicker()
+	tt := uitest.New(t, func() { p.View() }, 400, 300)
 	if !tt.HasText("选择模型") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
+// TestPickerFollowsActive sets the active profile after mount and expects the
+// trigger to show it.
+func TestPickerFollowsActive(t *testing.T) {
+	p := view.NewPicker()
+	p.Options.Set([]view.Option{
+		{ID: "a", Name: "GPT", Detail: "gpt-x"},
+		{ID: "b", Name: "Claude", Detail: "claude-x"},
+	})
+	p.ActiveID.Set("a")
+	tt := uitest.New(t, func() { p.View() }, 400, 300)
+	if !tt.HasText("GPT") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	p.ActiveID.Set("b")
+	tt.Frame()
+	if !tt.HasText("Claude") || tt.HasText("GPT") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }

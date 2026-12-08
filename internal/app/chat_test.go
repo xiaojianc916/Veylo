@@ -10,7 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/llm"
@@ -85,18 +88,18 @@ func TestFailedTurnIsShownInTheConversation(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.chat.View.Thread != "" && !a.chat.View.Projection.Running &&
-			a.chat.View.Projection.TurnStatus == "failed" {
+		if a.chat.View.Thread != "" && !a.chat.View.Projection.Peek().Running &&
+			a.chat.View.Projection.Peek().TurnStatus == "failed" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if a.chat.View.Projection.TurnStatus != "failed" {
-		t.Fatalf("turn outcome = %q / %q", a.chat.View.Projection.TurnStatus, a.chat.View.Projection.TurnReason)
+	if a.chat.View.Projection.Peek().TurnStatus != "failed" {
+		t.Fatalf("turn outcome = %q / %q", a.chat.View.Projection.Peek().TurnStatus, a.chat.View.Projection.Peek().TurnReason)
 	}
 
 	// The failure must reach the conversation, not just the event log.
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("无法继续") || !tt.HasText("every account is cooling down") {
 		t.Fatalf("conversation texts = %q", tt.Texts())
 	}
@@ -108,7 +111,7 @@ func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 		t.Fatal("conversation module was not initialized")
 	}
 	a.router.Push("/chat")
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("请求批准") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -138,8 +141,8 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		msgs := a.chat.View.Projection.Messages
-		if len(msgs) >= 2 && !a.chat.View.Projection.Running && messageText(msgs[1]) == "reply from the new runtime" {
+		msgs := a.chat.View.Projection.Peek().Messages
+		if len(msgs) >= 2 && !a.chat.View.Projection.Peek().Running && messageText(msgs[1]) == "reply from the new runtime" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -151,12 +154,12 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 	if a.chat.View.Thread != a.chat.Threads[0].ID {
 		t.Fatalf("open thread = %q, want %q", a.chat.View.Thread, a.chat.Threads[0].ID)
 	}
-	if got := len(a.chat.View.Projection.Messages); got < 2 {
+	if got := len(a.chat.View.Projection.Peek().Messages); got < 2 {
 		t.Fatalf("messages = %d", got)
 	}
 
 	a.router.Push("/chat/" + string(a.chat.Threads[0].ID))
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	for _, want := range []string{"hello new engine", "reply from the new runtime"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -164,7 +167,7 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 	}
 	// The sidebar lists the thread under its workspace.
 	a.router.Push("/")
-	tt = ui.NewTester(a.View(), 1200, 800)
+	tt = uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("hello new engine") {
 		t.Fatalf("sidebar texts = %q", tt.Texts())
 	}
@@ -228,13 +231,13 @@ func TestUsageSettingsPageUsesNewRecords(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.usage.Loaded && a.usage.Data.Calls > 0 {
+		if a.usage.Loaded && a.usage.View.Data.Peek().Calls > 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	a.router.Push("/settings/usage")
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	for _, want := range []string{"用量", "按日期", "1.5k", "500"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -245,7 +248,7 @@ func TestUsageSettingsPageUsesNewRecords(t *testing.T) {
 func TestMigratedSettingsPages(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings/general")
-	tt := ui.NewTester(a.View(), 1280, 820)
+	tt := uitest.New(t, a.View(), 1280, 820)
 	for _, want := range []string{"工作区、确认与通知", "默认工作区", "删除前确认"} {
 		if !tt.HasText(want) {
 			t.Errorf("general missing %q in %q", want, tt.Texts())
@@ -299,7 +302,7 @@ func TestMigratedPreferencesDriveConsumers(t *testing.T) {
 		t.Fatalf("SetUser archived: %v", err)
 	}
 	a.preferencesChanged(preferences.KeyShowArchived)
-	if !a.showArchived {
+	if !a.showArchived.Peek() {
 		t.Fatal("showArchived not applied")
 	}
 	if err := a.settingsStore.SetUser(ctx, preferences.KeyConfirmDelete, false); err != nil {
@@ -331,10 +334,10 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !a.ws.Loaded || a.ws.View.Root != root {
+	if !a.ws.Loaded || a.ws.View.Root.Peek() != root {
 		t.Fatalf("workspace not loaded: %+v", a.ws.View)
 	}
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	for _, want := range []string{"工作区", "工作区尚未受信任", "hello.txt", "信任并允许运行"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -344,25 +347,25 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	a.selectWorkspaceFile("hello.txt")
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
-		if strings.Contains(a.ws.PreviewText, "workspace preview") {
+		if strings.Contains(a.ws.View.PreviewText.Peek(), "workspace preview") {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	tt.Frame()
-	if a.ws.View.Preview.Path != "hello.txt" || !strings.Contains(a.ws.PreviewText, "workspace preview") {
-		t.Fatalf("preview = %+v, text %q", a.ws.View.Preview, a.ws.PreviewText)
+	if a.ws.View.Preview.Peek().Path != "hello.txt" || !strings.Contains(a.ws.View.PreviewText.Peek(), "workspace preview") {
+		t.Fatalf("preview = %+v, text %q", a.ws.View.Preview, a.ws.View.PreviewText.Peek())
 	}
 	// Trust the workspace, then run a command.
 	a.setWorkspaceTrusted(true)
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
-		if a.ws.View.Trusted {
+		if a.ws.View.Trusted.Peek() {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !a.ws.View.Trusted || !a.ws.Workspace.Trusted {
+	if !a.ws.View.Trusted.Peek() || !a.ws.Workspace.Trusted {
 		t.Fatalf("trust not applied: %+v", a.ws.View)
 	}
 	a.router.Push("/terminal")
@@ -374,14 +377,14 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	a.runWorkspaceCommand(command)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if !a.ws.Running {
+		if !a.ws.View.Running.Peek() {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	tt.Frame()
-	if !strings.Contains(a.ws.TerminalText, "workspace-ok") {
-		t.Fatalf("terminal output = %q", a.ws.TerminalText)
+	if !strings.Contains(a.ws.View.TerminalText.Peek(), "workspace-ok") {
+		t.Fatalf("terminal output = %q", a.ws.View.TerminalText.Peek())
 	}
 }
 
@@ -399,13 +402,13 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.auto.Loaded && len(a.auto.View.Jobs) == 1 {
+		if a.auto.Loaded && len(a.auto.View.Jobs.Peek()) == 1 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	a.router.Push("/automations")
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	for _, want := range []string{"自动化", "Nightly check", "每 1 小时", "已启用", "立即运行"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -419,12 +422,12 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 		t.Fatalf("form not open: %q", tt.Texts())
 	}
 	// Saving the edited form updates the job through the module.
-	form := a.auto.View.Form
+	form := a.auto.View.Form.Values()
 	form.Title = "Nightly renamed"
 	a.saveAutomation(form)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if !a.auto.View.FormOpen {
+		if !a.auto.View.FormOpen.Peek() {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -436,7 +439,7 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	a.deleteAutomationJob(job.ID)
 	for i := 0; i < 200; i++ {
 		a.drainPendingChat()
-		if len(a.auto.View.Jobs) == 0 {
+		if len(a.auto.View.Jobs.Peek()) == 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)

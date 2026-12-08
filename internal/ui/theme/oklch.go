@@ -3,7 +3,7 @@ package theme
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // oklch is a perceptual color: lightness 0..1, chroma 0..~0.4, hue in degrees.
@@ -23,7 +23,7 @@ func clamp01(v float64) float64 {
 	return v
 }
 
-func srgbToOklch(c ui.Color) oklch {
+func srgbToOklch(c style.Color) oklch {
 	r := toLinear(float64(c.R) / 255)
 	g := toLinear(float64(c.G) / 255)
 	b := toLinear(float64(c.B) / 255)
@@ -48,7 +48,7 @@ func srgbToOklch(c ui.Color) oklch {
 
 // oklchToColor converts back to sRGB, clipping once at the end; an
 // out-of-gamut seed simply loses a little chroma at the extremes of its scale.
-func oklchToColor(v oklch) ui.Color {
+func oklchToColor(v oklch) style.Color {
 	h := v.H * math.Pi / 180
 	a := v.C * math.Cos(h)
 	b := v.C * math.Sin(h)
@@ -63,7 +63,7 @@ func oklchToColor(v oklch) ui.Color {
 	g := -1.2684380046*l + 2.6097574011*m - 0.3413193965*s
 	bb := -0.0041960863*l - 0.7034186147*m + 1.7076147010*s
 
-	return ui.RGB(toSRGB8(r), toSRGB8(g), toSRGB8(bb))
+	return style.RGB(toSRGB8(r), toSRGB8(g), toSRGB8(bb))
 }
 
 func toLinear(c float64) float64 {
@@ -119,8 +119,8 @@ func scaleChroma() [12]float64 {
 	}
 }
 
-func makeScale(seed oklch, dark bool, maxChroma float64) [12]ui.Color {
-	var out [12]ui.Color
+func makeScale(seed oklch, dark bool, maxChroma float64) [12]style.Color {
+	var out [12]style.Color
 	lightness := scaleLightness()
 	if dark {
 		lightness = scaleLightnessDark()
@@ -137,15 +137,15 @@ func makeScale(seed oklch, dark bool, maxChroma float64) [12]ui.Color {
 }
 
 // contrastPick returns whichever of black or white reads better on bg.
-func contrastPick(bg ui.Color) ui.Color {
+func contrastPick(bg style.Color) style.Color {
 	if relativeLuminance(bg) > 0.55 {
-		return ui.RGB(17, 17, 17)
+		return style.RGB(17, 17, 17)
 	}
-	return ui.RGB(252, 252, 252)
+	return style.RGB(252, 252, 252)
 }
 
 // relativeLuminance is the WCAG 2.x luminance of an opaque color.
-func relativeLuminance(c ui.Color) float64 {
+func relativeLuminance(c style.Color) float64 {
 	r := toLinear(float64(c.R) / 255)
 	g := toLinear(float64(c.G) / 255)
 	b := toLinear(float64(c.B) / 255)
@@ -153,7 +153,7 @@ func relativeLuminance(c ui.Color) float64 {
 }
 
 // contrastRatio is the WCAG contrast ratio between two opaque colors.
-func contrastRatio(a, b ui.Color) float64 {
+func contrastRatio(a, b style.Color) float64 {
 	la := relativeLuminance(a)
 	lb := relativeLuminance(b)
 	if la < lb {
@@ -166,8 +166,8 @@ func contrastRatio(a, b ui.Color) float64 {
 // it reaches ratio against bg, measuring translucent colors as they appear
 // over bg. Alpha is preserved in the returned color; the caller decides
 // whether to keep transparency.
-func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
-	measure := func(c ui.Color) float64 { return contrastRatio(over(c, bg), bg) }
+func ensureContrast(fg, bg style.Color, ratio float64) (style.Color, bool) {
+	measure := func(c style.Color) float64 { return contrastRatio(over(c, bg), bg) }
 	opaque := fg
 	if fg.A != 255 {
 		opaque = over(fg, bg)
@@ -178,7 +178,7 @@ func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 	// Try both ends of the lightness axis: a light foreground on a mid-tone
 	// fill needs to go darker, not lighter, so picking the end by the
 	// background alone can leave a token unrepaired.
-	try := func(target ui.Color) (ui.Color, bool) {
+	try := func(target style.Color) (style.Color, bool) {
 		base := srgbToOklch(opaque)
 		end := srgbToOklch(target)
 		for step := 1; step <= 20; step++ {
@@ -188,23 +188,25 @@ func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 				C: base.C * (1 - t),
 				H: base.H,
 			})
-			color := ui.Color{R: cand.R, G: cand.G, B: cand.B, A: fg.A}
+			// A color made by an attribute, so it is a set color: a plain
+			// struct literal is ignored by the style engine in 1.0.
+			color := style.RGBA(cand.R, cand.G, cand.B, float32(fg.A)/255)
 			if measure(color) >= ratio {
 				return color, true
 			}
 		}
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
-	if color, ok := try(ui.RGB(255, 255, 255)); ok {
+	if color, ok := try(style.RGB(255, 255, 255)); ok {
 		return color, true
 	}
-	if color, ok := try(ui.RGB(0, 0, 0)); ok {
+	if color, ok := try(style.RGB(0, 0, 0)); ok {
 		return color, true
 	}
 	// Neither endpoint reaches the ratio: return the closer one so a theme is
 	// still usable and reported as a warning.
-	light, _ := try(ui.RGB(255, 255, 255))
-	dark, _ := try(ui.RGB(0, 0, 0))
+	light, _ := try(style.RGB(255, 255, 255))
+	dark, _ := try(style.RGB(0, 0, 0))
 	if measure(light) >= measure(dark) {
 		return light, true
 	}
@@ -212,9 +214,9 @@ func ensureContrast(fg, bg ui.Color, ratio float64) (ui.Color, bool) {
 }
 
 // mix blends a over b by t, keeping b's alpha.
-func over(fg, bg ui.Color) ui.Color {
+func over(fg, bg style.Color) style.Color {
 	a := float64(fg.A) / 255
-	return ui.RGB(
+	return style.RGB(
 		uint8(math.Round(float64(fg.R)*a+float64(bg.R)*(1-a))),
 		uint8(math.Round(float64(fg.G)*a+float64(bg.G)*(1-a))),
 		uint8(math.Round(float64(fg.B)*a+float64(bg.B)*(1-a))),

@@ -111,8 +111,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 		_ = r.Add(workbench.Contribution{
 			ID: "conversation.sidebar", Slot: contract.SlotSidebarSection,
 			When: "!settings.open", Source: workbench.Builtin,
-			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-				return m.deps.Sidebar().View(c)
+			Render: func(sc workbench.SlotContext) ui.Element {
+				return m.deps.Sidebar().View()
 			},
 		})
 	}
@@ -122,8 +122,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 			Title: convview.DockChatTitle(), Icon: "message-square",
 			Rank: 10, When: "dock.surface",
 			Source: workbench.Builtin,
-			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-				return m.deps.SideChat().View(c)
+			Render: func(sc workbench.SlotContext) ui.Element {
+				return m.deps.SideChat().View()
 			},
 		})
 	}

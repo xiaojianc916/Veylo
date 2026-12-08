@@ -3,6 +3,7 @@ package token
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -39,65 +40,65 @@ const (
 // role as a unit, which keeps pairings like "solid fill + on-solid text" from
 // being mixed up.
 type Role struct {
-	Solid        ui.Color
-	SolidHover   ui.Color
-	SolidPressed ui.Color
-	OnSolid      ui.Color
+	Solid        s.Color
+	SolidHover   s.Color
+	SolidPressed s.Color
+	OnSolid      s.Color
 
-	Subtle      ui.Color
-	SubtleHover ui.Color
-	Fg          ui.Color
-	Border      ui.Color
+	Subtle      s.Color
+	SubtleHover s.Color
+	Fg          s.Color
+	Border      s.Color
 }
 
 // BgColors are the surfaces the interface is built on.
 type BgColors struct {
-	Canvas  ui.Color // the window / main content card
-	Surface ui.Color // panes and cards above the canvas
-	Raised  ui.Color // menus, popovers, floating cards
-	Input   ui.Color // text fields and the composer card
-	Sunken  ui.Color // inset shelves, user bubbles, code wells
-	Shelf   ui.Color // the strip tucked under the composer
-	Chrome  ui.Color // title bar and sidebar
-	Overlay ui.Color // panels over content, dock surfaces
-	Inverse ui.Color // tooltips and toasts
+	Canvas  s.Color // the window / main content card
+	Surface s.Color // panes and cards above the canvas
+	Raised  s.Color // menus, popovers, floating cards
+	Input   s.Color // text fields and the composer card
+	Sunken  s.Color // inset shelves, user bubbles, code wells
+	Shelf   s.Color // the strip tucked under the composer
+	Chrome  s.Color // title bar and sidebar
+	Overlay s.Color // panels over content, dock surfaces
+	Inverse s.Color // tooltips and toasts
 }
 
 // FgColors are the text colors.
 type FgColors struct {
-	Default   ui.Color
-	Muted     ui.Color
-	Subtle    ui.Color
-	Disabled  ui.Color
-	OnAccent  ui.Color
-	OnInverse ui.Color
-	Link      ui.Color
+	Default   s.Color
+	Muted     s.Color
+	Subtle    s.Color
+	Disabled  s.Color
+	OnAccent  s.Color
+	OnInverse s.Color
+	Link      s.Color
 	// Model and ModelBand are the composer's model chip: they stay quieter
 	// than body text so the chip reads as metadata.
-	Model     ui.Color
-	ModelBand ui.Color
+	Model     s.Color
+	ModelBand s.Color
 }
 
 // BorderColors are hairline and framing colors.
 type BorderColors struct {
-	Default ui.Color
-	Subtle  ui.Color
-	Strong  ui.Color
-	Focus   ui.Color
+	Default s.Color
+	Subtle  s.Color
+	Strong  s.Color
+	Focus   s.Color
 	// Card frames settings and content cards; Divider is the inset rule
 	// between rows.
-	Card    ui.Color
-	Divider ui.Color
+	Card    s.Color
+	Divider s.Color
 }
 
 // StateColors are the translucent overlays that communicate interaction
 // state. They are meant to be drawn over a background, not used as fills of
 // their own.
 type StateColors struct {
-	Hover            ui.Color
-	Pressed          ui.Color
-	Selected         ui.Color
-	SelectedInactive ui.Color
+	Hover            s.Color
+	Pressed          s.Color
+	Selected         s.Color
+	SelectedInactive s.Color
 }
 
 // Colors is the semantic color set.
@@ -111,19 +112,19 @@ type Colors struct {
 	Success   Role
 	Info      Role
 	State     StateColors
-	Selection ui.Color
-	Scrim     ui.Color
-	Scrollbar ui.Color
+	Selection s.Color
+	Scrim     s.Color
+	Scrollbar s.Color
 	// Alert is the ink for irreversible or dangerous choices, such as the
 	// composer's full-access posture. It is stronger than Warning.Fg and reads
 	// the same in both appearances.
-	Alert ui.Color
+	Alert s.Color
 	// AccentIdle is the fill of a disabled accent control, such as the send
 	// button before there is anything to send.
-	AccentIdle ui.Color
+	AccentIdle s.Color
 	// CloseHover is the fill of the title bar's close control under the pointer.
 	// It is chrome, not a status ink: platform close red in both appearances.
-	CloseHover ui.Color
+	CloseHover s.Color
 }
 
 // TextStyle is one typographic role.
@@ -193,7 +194,7 @@ type BorderWidths struct {
 
 type Shadow struct {
 	X, Y, Blur, Spread float32
-	Color              ui.Color
+	Color              s.Color
 }
 
 // Elevations are the four shadow levels. Flat has no shadow.
@@ -210,40 +211,40 @@ type Motion struct {
 }
 
 type Syntax struct {
-	Background       ui.Color
-	InlineBackground ui.Color
-	Foreground       ui.Color
-	Keyword          ui.Color
-	String           ui.Color
-	Number           ui.Color
-	Comment          ui.Color
-	Function         ui.Color
-	Type             ui.Color
-	Variable         ui.Color
-	Operator         ui.Color
-	Punctuation      ui.Color
-	Tag              ui.Color
-	Attribute        ui.Color
-	Constant         ui.Color
-	Heading          ui.Color
-	Link             ui.Color
+	Background       s.Color
+	InlineBackground s.Color
+	Foreground       s.Color
+	Keyword          s.Color
+	String           s.Color
+	Number           s.Color
+	Comment          s.Color
+	Function         s.Color
+	Type             s.Color
+	Variable         s.Color
+	Operator         s.Color
+	Punctuation      s.Color
+	Tag              s.Color
+	Attribute        s.Color
+	Constant         s.Color
+	Heading          s.Color
+	Link             s.Color
 }
 
 type DiffColors struct {
-	AddBg   ui.Color
-	DelBg   ui.Color
-	AddFg   ui.Color
-	DelFg   ui.Color
-	AddWord ui.Color
-	DelWord ui.Color
-	Gutter  ui.Color
+	AddBg   s.Color
+	DelBg   s.Color
+	AddFg   s.Color
+	DelFg   s.Color
+	AddWord s.Color
+	DelWord s.Color
+	Gutter  s.Color
 }
 
 type ANSI struct {
-	Black, Red, Green, Yellow, Blue, Magenta, Cyan, White ui.Color
-	BrightBlack, BrightRed, BrightGreen, BrightYellow     ui.Color
-	BrightBlue, BrightMagenta, BrightCyan, BrightWhite    ui.Color
-	Foreground, Background, Cursor                        ui.Color
+	Black, Red, Green, Yellow, Blue, Magenta, Cyan, White s.Color
+	BrightBlack, BrightRed, BrightGreen, BrightYellow     s.Color
+	BrightBlue, BrightMagenta, BrightCyan, BrightWhite    s.Color
+	Foreground, Background, Cursor                        s.Color
 }
 
 type Families struct {

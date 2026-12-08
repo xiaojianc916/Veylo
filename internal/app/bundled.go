@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/db"
 	"veylo/internal/bundled/workbuddy"
@@ -20,8 +19,8 @@ import (
 // bundledPage is the UI surface a bundled extension contributes. The shell
 // renders pages by section id and dialogs from the root view.
 type bundledPage interface {
-	Page(c *ui.Context, section string) bool
-	Dialogs(c *ui.Context)
+	Page(section string) bool
+	Dialogs()
 }
 
 // profileTracker is the model-profile bookkeeping a bundled model provider

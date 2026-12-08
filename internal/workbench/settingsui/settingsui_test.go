@@ -7,8 +7,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	
+
+	"veylo/internal/ui/uitest"
+
 	"veylo/internal/base/db"
 	"veylo/internal/base/setting"
+	"veylo/internal/locales"
 	"veylo/internal/workbench/settingsui"
 )
 
@@ -42,8 +47,8 @@ func testBuilder(t *testing.T) (*settingsui.Builder, *setting.Store) {
 
 func TestPageGroupsAndRenders(t *testing.T) {
 	b, _ := testBuilder(t)
-	tt := ui.NewTester(func(c *ui.Context) {
-		_ = b.Page(c, "appearance", "Appearance", "How Veylo looks")
+	tt := uitest.New(t, func() {
+		_ = b.Page("appearance", "Appearance", "How Veylo looks")
 	}, 800, 600)
 	for _, want := range []string{"Appearance", "How Veylo looks", "Theme", "Zoom", "Reduce motion", "Colors", "Layout"} {
 		if !tt.HasText(want) {
@@ -54,8 +59,8 @@ func TestPageGroupsAndRenders(t *testing.T) {
 
 func TestOptionLabelsRenderWithoutChangingTheValue(t *testing.T) {
 	b, store := testBuilder(t)
-	tt := ui.NewTester(func(c *ui.Context) {
-		_ = b.Page(c, "appearance", "Appearance", "")
+	tt := uitest.New(t, func() {
+		_ = b.Page("appearance", "Appearance", "")
 	}, 800, 600)
 	if !tt.HasText("Veylo") {
 		t.Fatalf("the selected option's label is missing in %q", tt.Texts())
@@ -80,5 +85,51 @@ func TestDefinitionsForPage(t *testing.T) {
 	}
 	if got := b.Registry.DefinitionsForPage("general"); len(got) != 1 || got[0].Key != "app.language" {
 		t.Fatalf("general = %+v", got)
+	}
+}
+
+// TestControlsCommitAsTheUserEdits checks the retained controls: the switch
+// and the text field write their signals as the user changes them, and the
+// row commits in the control's OnChange.
+func TestControlsCommitAsTheUserEdits(t *testing.T) {
+	b, store := testBuilder(t)
+	tt := uitest.New(t, func() {
+		_ = b.Page("appearance", "Appearance", "")
+	}, 800, 600)
+
+	if err := tt.Click("Reduce motion"); err != nil {
+		t.Fatalf("Click switch: %v", err)
+	}
+	on, err := setting.GetBool(context.Background(), store, setting.Workspace{}, "ui.reduceMotion")
+	if err != nil || !on {
+		t.Fatalf("reduceMotion = %v err %v", on, err)
+	}
+
+	if err := tt.Click("Zoom"); err != nil {
+		t.Fatalf("Click zoom field: %v", err)
+	}
+	tt.Key(ui.Ctrl, ui.KeyA)
+	tt.Type("150")
+	zoom, err := setting.GetInt(context.Background(), store, setting.Workspace{}, "ui.zoom")
+	if err != nil || zoom != 150 {
+		t.Fatalf("zoom = %d err %v", zoom, err)
+	}
+}
+
+// TestInvalidInputShowsTheError checks the retained error branch: a rejected
+// value replaces the control with its message, and the message follows the
+// error signal.
+func TestInvalidInputShowsTheError(t *testing.T) {
+	b, _ := testBuilder(t)
+	tt := uitest.New(t, func() {
+		_ = b.Page("appearance", "Appearance", "")
+	}, 800, 600)
+	if err := tt.Click("Zoom"); err != nil {
+		t.Fatalf("Click zoom field: %v", err)
+	}
+	tt.Key(ui.Ctrl, ui.KeyA)
+	tt.Type("abc")
+	if want := locales.WbEnterWholeNumber(); !tt.HasText(want) {
+		t.Fatalf("error %q missing in %q", want, tt.Texts())
 	}
 }

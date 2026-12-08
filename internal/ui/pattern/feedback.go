@@ -1,6 +1,7 @@
 package pattern
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -17,17 +18,16 @@ type EmptyStateProps struct {
 	Action      func()
 }
 
-func EmptyState(c *ui.Context, p EmptyStateProps) ui.Element {
-	t := theme.T(c)
-	col := ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).
-		Gap(t.Space.Px8).Padding(t.Space.Px24)
+func EmptyState(p EmptyStateProps) ui.Element {
+	t := theme.T()
+	col := ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space.Px8), s.Padding(t.Space.Px24))
 	col.Children(func() {
 		if p.Icon != "" {
-			comp.Icon(c, comp.IconProps{Name: p.Icon, Size: t.Size.IconLG * 1.5, Color: t.Color.Fg.Subtle})
+			comp.Icon(comp.IconProps{Name: p.Icon, Size: t.Size.IconLG * 1.5, Color: t.Color.Fg.Subtle})
 		}
-		comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.Title, Color: t.Color.Fg.Default})
+		comp.Text(comp.TextProps{Text: p.Title, Style: t.Text.Title, Color: t.Color.Fg.Default})
 		if p.Description != "" {
-			comp.Text(c, comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).MaxLines(3)
+			comp.Text(comp.TextProps{Text: p.Description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Style(s.MaxLines(3))
 		}
 		if p.Action != nil {
 			p.Action()
@@ -45,10 +45,10 @@ type BannerProps struct {
 	OnDismiss func()
 }
 
-func Banner(c *ui.Context, p BannerProps) ui.Element {
-	t := theme.T(c)
+func Banner(p BannerProps) ui.Element {
+	t := theme.T()
 	role := comp.Role(p.Tone)
-	var bg, fg ui.Color
+	var bg, fg s.Color
 	switch role {
 	case comp.RoleDanger:
 		bg, fg = t.Color.Danger.Subtle, t.Color.Danger.Fg
@@ -61,25 +61,22 @@ func Banner(c *ui.Context, p BannerProps) ui.Element {
 	default:
 		bg, fg = t.Color.Bg.Sunken, t.Color.Fg.Muted
 	}
-	row := ui.Row(c).Gap(t.Space.Px12).AlignItems(ui.Center).
-		Padding(t.Space.Px8, t.Space.Px12).Radius(t.Radius.Card).Background(bg)
+	row := ui.Row().Style(s.Gap(t.Space.Px12), s.Align(s.Center), s.Padding(t.Space.Px8, t.Space.Px12), s.Radius(t.Radius.Card), s.Background(bg))
 	row.Children(func() {
-		ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(t.Space.Px2)).Children(func() {
 			if p.Title != "" {
-				comp.Text(c, comp.TextProps{Text: p.Title, Style: t.Text.BodyStrong, Color: fg})
+				comp.Text(comp.TextProps{Text: p.Title, Style: t.Text.BodyStrong, Color: fg})
 			}
 			if p.Text != "" {
-				comp.Text(c, comp.TextProps{Text: p.Text, Style: t.Text.Caption, Color: fg}).MaxLines(3)
+				comp.Text(comp.TextProps{Text: p.Text, Style: t.Text.Caption, Color: fg}).Style(s.MaxLines(3))
 			}
 		})
 		if p.Action != nil {
 			p.Action()
 		}
 		if p.OnDismiss != nil {
-			btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: locales.DsDismiss(), Variant: comp.Ghost})
-			if btn.Clicked() {
-				p.OnDismiss()
-			}
+			btn := comp.IconButton(comp.IconButtonProps{Icon: icon.Close, Size: comp.SizeSM, A11yName: locales.DsDismiss(), Variant: comp.Ghost})
+			btn.OnClick(p.OnDismiss)
 		}
 	})
 	return row
@@ -91,18 +88,18 @@ type SkeletonProps struct {
 	Lines  int
 }
 
-func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
-	t := theme.T(c)
+func Skeleton(p SkeletonProps) ui.Element {
+	t := theme.T()
 	if p.Lines > 0 {
-		col := ui.Column(c).Gap(t.Space.Px6)
+		col := ui.Column().Style(s.Gap(t.Space.Px6))
 		for i := 0; i < p.Lines; i++ {
 			h := p.Height
 			if h <= 0 {
 				h = t.Text.Body.Size
 			}
-			bar := ui.Row(c).Height(h).Radius(t.Space.Px4).Background(t.Color.Bg.Sunken)
+			bar := ui.Row().Style(s.Height(h), s.Radius(t.Space.Px4), s.Background(t.Color.Bg.Sunken))
 			if width := float32(0.6 + 0.4*float64((i*7)%3)/2); p.Width <= 0 {
-				bar.WidthPercent(width * 100)
+				bar.Style(s.Width(s.Percent(width * 100)))
 			}
 		}
 		return col
@@ -115,8 +112,7 @@ func Skeleton(c *ui.Context, p SkeletonProps) ui.Element {
 	if height <= 0 {
 		height = t.Text.Body.Size
 	}
-	return ui.Row(c).Width(width).Height(height).Radius(t.Space.Px4).
-		Background(t.Color.Bg.Sunken)
+	return ui.Row().Style(s.Width(width), s.Height(height), s.Radius(t.Space.Px4), s.Background(t.Color.Bg.Sunken))
 }
 
 type KeyValueProps struct {
@@ -130,32 +126,31 @@ type KeyValueRow struct {
 	Key   string
 	Value string
 	// ValueColor tints the value; zero uses default text.
-	ValueColor ui.Color
+	ValueColor s.Color
 }
 
 // KeyValue is a property list for a settings card. The rows carry the same
 // padding as SettingsRow, so the list lines up with the rows around it.
-func KeyValue(c *ui.Context, p KeyValueProps) ui.Element {
-	t := theme.T(c)
+func KeyValue(p KeyValueProps) ui.Element {
+	t := theme.T()
 	labelWidth := p.LabelWidth
 	if labelWidth <= 0 {
 		labelWidth = 120
 	}
-	col := ui.Column(c).FillWidth()
+	col := ui.Column().Style(s.Width(s.Fill))
 	for i, row := range p.Rows {
 		row := row
 		if i > 0 {
-			SettingsDivider(c)
+			SettingsDivider()
 		}
-		line := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px12).
-			Padding(SettingsRowPaddingY, SettingsRowPaddingX)
+		line := ui.Row().Style(s.Align(s.Center), s.Gap(t.Space.Px12), s.Padding(SettingsRowPaddingY, SettingsRowPaddingX))
 		line.Children(func() {
-			comp.Text(c, comp.TextProps{Text: row.Key, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Width(labelWidth)
+			comp.Text(comp.TextProps{Text: row.Key, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).Style(s.Width(labelWidth))
 			color := row.ValueColor
-			if color == (ui.Color{}) {
+			if !color.IsSet() {
 				color = t.Color.Fg.Default
 			}
-			comp.Text(c, comp.TextProps{Text: row.Value, Style: t.Text.Body, Color: color, Selectable: true}).Grow(1)
+			comp.Text(comp.TextProps{Text: row.Value, Style: t.Text.Body, Color: color, Selectable: true}).Style(s.Grow(1))
 		})
 	}
 	return col

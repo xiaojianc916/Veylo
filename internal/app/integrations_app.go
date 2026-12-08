@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/features/integrations"
@@ -15,18 +16,20 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-func (a *App) integrationsNewPage(c *ui.Context, section string) {
-	if !a.renderIntegrationsPage(c, section) {
-		ui.Column(c).Fill().Center().Children(func() {
-			ui.Text(c, locales.WbIntegrationsUnavailable()).FontSize(14)
+// integrationsNewPage draws a management page. It only draws: the page's
+// model is prepared by prepareIntegrationsPage in tick.
+func (a *App) integrationsNewPage(section string) {
+	if !a.renderIntegrationsPage(section) {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(locales.WbIntegrationsUnavailable()).Style(s.FontSize(14))
 		})
 	}
 }
 
-// renderIntegrationsPage draws a page and reports whether this module owns it.
-func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
+// prepareIntegrationsPage fills the page's model before the frame draws it.
+func (a *App) prepareIntegrationsPage(section string) {
 	if a.integrations == nil || !integrationsview.Handles(section) {
-		return false
+		return
 	}
 	a.ensureIntegrations(section)
 	m := &a.int.View
@@ -44,23 +47,31 @@ func (a *App) renderIntegrationsPage(c *ui.Context, section string) bool {
 	m.OnMCPDelete = a.deleteMCP
 	m.OnMCPConsent = a.consentMCP
 	m.OnMCPSave = a.saveMCP
-	m.OnMCPCancel = func() { m.MCPFormOpen = false }
+	m.OnMCPCancel = func() { m.MCPFormOpen.Set(false) }
 	m.OnRefresh = func() { a.refreshIntegrations(section) }
-	m.OnDismiss = func() { m.Message, m.Error = "", "" }
+	m.OnDismiss = func() { m.Message.Set(""); m.Error.Set("") }
+}
+
+// renderIntegrationsPage draws a page and reports whether this module owns it.
+func (a *App) renderIntegrationsPage(section string) bool {
+	if a.integrations == nil || !integrationsview.Handles(section) {
+		return false
+	}
+	m := &a.int.View
 	if a.uiTheme != nil {
-		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
+		res := a.uiTheme.Resolve(a.chatThemeInputs())
 		theme.PushScope(res)
 		defer theme.PopScope()
 	}
 	switch section {
 	case "plugins":
-		m.PluginsPage(c)
+		m.PluginsPage()
 	case "skills":
-		m.SkillsPage(c)
+		m.SkillsPage()
 	case "mcp":
-		m.MCPPage(c)
+		m.MCPPage()
 	case "subagents":
-		m.AgentsPage(c)
+		m.AgentsPage()
 	}
 	return true
 }
@@ -87,16 +98,16 @@ func (a *App) reloadIntegrations(section string) {
 		return
 	}
 	a.int.Loading[section] = true
-	a.int.View.Loading = true
+	a.int.View.Loading.Set(true)
 	workspace := a.defaultWorkspace()
 	go func() {
 		apply, err := a.loadIntegrations(section, workspace)
 		a.uiPost(func() {
 			a.int.Loading[section] = false
-			a.int.View.Loading = false
+			a.int.View.Loading.Set(false)
 			a.int.Loaded[section] = true
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
 				apply()
 			}
@@ -109,14 +120,14 @@ func (a *App) loadIntegrations(section, workspace string) (func(), error) {
 	switch section {
 	case "plugins":
 		plugins := convertPlugins(a.integrations.Plugins())
-		return func() { a.int.View.Plugins = plugins }, nil
+		return func() { a.int.View.Plugins.Set(plugins) }, nil
 	case "skills":
 		skills, err := a.integrations.ListSkills(context.Background(), workspace)
 		if err != nil {
 			return nil, err
 		}
 		out := convertSkills(skills)
-		return func() { a.int.View.Skills = out }, nil
+		return func() { a.int.View.Skills.Set(out) }, nil
 	case "mcp":
 		// Opening the MCP page is a use: connect the lazy servers so the page
 		// reports real health instead of "not connected".
@@ -126,10 +137,10 @@ func (a *App) loadIntegrations(section, workspace string) (func(), error) {
 			return nil, err
 		}
 		out := convertServers(servers, a.integrations.MCPStatuses())
-		return func() { a.int.View.Servers = out }, nil
+		return func() { a.int.View.Servers.Set(out) }, nil
 	case "subagents":
 		agents := convertAgents(a.integrations.ListAgents(workspace))
-		return func() { a.int.View.Agents = agents }, nil
+		return func() { a.int.View.Agents.Set(agents) }, nil
 	}
 	return func() {}, nil
 }
@@ -139,9 +150,9 @@ func (a *App) togglePlugin(id string, enabled bool) {
 		err := a.integrations.SetPluginEnabled(id, enabled)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
-				a.int.View.Message = locales.WbPluginsUpdated()
+				a.int.View.Message.Set(locales.WbPluginsUpdated())
 				a.refreshIntegrations("plugins")
 			}
 			a.invalidate()
@@ -154,9 +165,9 @@ func (a *App) reloadPlugin(id string) {
 		err := a.integrations.ReloadPlugin(id)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
-				a.int.View.Message = locales.WbPluginReloaded()
+				a.int.View.Message.Set(locales.WbPluginReloaded())
 				a.refreshIntegrations("plugins")
 			}
 			a.invalidate()
@@ -168,7 +179,7 @@ func (a *App) reloadAllPlugins() {
 	go func() {
 		a.integrations.ReloadAllPlugins()
 		a.uiPost(func() {
-			a.int.View.Message = locales.WbAllPluginsReloaded()
+			a.int.View.Message.Set(locales.WbAllPluginsReloaded())
 			a.refreshIntegrations("plugins")
 			a.invalidate()
 		})
@@ -180,7 +191,7 @@ func (a *App) toggleSkill(path string, enabled bool) {
 		err := a.integrations.SetSkillEnabled(context.Background(), path, enabled)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
 				a.refreshIntegrations("skills")
 			}
@@ -190,23 +201,25 @@ func (a *App) toggleSkill(path string, enabled bool) {
 }
 
 func (a *App) openMCPForm() {
-	a.int.View.MCPFormOpen = true
-	a.int.View.MCPForm = integrationsview.MCPForm{Enabled: true}
-	a.int.View.Message, a.int.View.Error = "", ""
+	a.int.View.MCPFormOpen.Set(true)
+	a.int.View.MCPForm.SetValues(integrationsview.MCPFormValues{Enabled: true})
+	a.int.View.Message.Set("")
+	a.int.View.Error.Set("")
 }
 
 func (a *App) editMCPForm(id string) {
-	for _, server := range a.int.View.Servers {
+	for _, server := range a.int.View.Servers.Peek() {
 		if server.ID != id {
 			continue
 		}
-		a.int.View.MCPFormOpen = true
-		a.int.View.MCPForm = integrationsview.MCPForm{
+		a.int.View.MCPFormOpen.Set(true)
+		a.int.View.MCPForm.SetValues(integrationsview.MCPFormValues{
 			ID: server.ID, Name: server.Name, Command: server.Command,
 			Args: strings.Join(server.Args, "\n"), Env: envLines(server.Env),
 			Enabled: server.Enabled,
-		}
-		a.int.View.Message, a.int.View.Error = "", ""
+		})
+		a.int.View.Message.Set("")
+		a.int.View.Error.Set("")
 		return
 	}
 }
@@ -216,7 +229,7 @@ func (a *App) consentMCP(id string) {
 		err := a.integrations.SetMCPConsent(context.Background(), id, true)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = a.integError(err)
+				a.int.View.Error.Set(a.integError(err))
 				a.invalidate()
 				return
 			}
@@ -231,7 +244,7 @@ func (a *App) toggleMCP(id string, enabled bool) {
 		err := a.integrations.SetMCPEnabled(context.Background(), id, enabled)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
 				a.refreshIntegrations("mcp")
 			}
@@ -245,9 +258,9 @@ func (a *App) deleteMCP(id string) {
 		err := a.integrations.DeleteMCPServer(context.Background(), id)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = err.Error()
+				a.int.View.Error.Set(err.Error())
 			} else {
-				a.int.View.Message = locales.WbServerDeleted()
+				a.int.View.Message.Set(locales.WbServerDeleted())
 				a.refreshIntegrations("mcp")
 			}
 			a.invalidate()
@@ -255,10 +268,10 @@ func (a *App) deleteMCP(id string) {
 	}()
 }
 
-func (a *App) saveMCP(form integrationsview.MCPForm) {
+func (a *App) saveMCP(form integrationsview.MCPFormValues) {
 	env, err := parseEnv(form.Env)
 	if err != nil {
-		a.int.View.Error = a.integError(err)
+		a.int.View.Error.Set(a.integError(err))
 		return
 	}
 	server := integrations.MCPServer{
@@ -274,13 +287,13 @@ func (a *App) saveMCP(form integrationsview.MCPForm) {
 		_, err := a.integrations.SaveMCPServer(context.Background(), server)
 		a.uiPost(func() {
 			if err != nil {
-				a.int.View.Error = a.integError(err)
+				a.int.View.Error.Set(a.integError(err))
 				a.invalidate()
 				return
 			}
-			a.int.View.MCPFormOpen = false
-			a.int.View.Message = locales.IntegServerSaved()
-			a.int.View.Error = ""
+			a.int.View.MCPFormOpen.Set(false)
+			a.int.View.Message.Set(locales.IntegServerSaved())
+			a.int.View.Error.Set("")
 			a.refreshIntegrations("mcp")
 			a.invalidate()
 		})

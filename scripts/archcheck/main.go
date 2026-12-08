@@ -321,7 +321,9 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if hasPrefix(imp, m+"/internal/ui", m+"/internal/kit", m+"/internal/contract", m+"/internal/locales") {
 			return true, ""
 		}
-		if hasPrefix(imp, "github.com/egoist/mygo/ui", "github.com/egoist/mygo/i18n") {
+		// In 1.0 the design tokens and style attributes live in mygo/style,
+		// which ui re-exports in part: the layer needs both packages.
+		if hasPrefix(imp, "github.com/egoist/mygo/ui", "github.com/egoist/mygo/style", "github.com/egoist/mygo/i18n") {
 			return true, ""
 		}
 		return false, "ui-purity"

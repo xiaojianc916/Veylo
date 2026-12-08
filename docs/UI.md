@@ -1,9 +1,51 @@
 # Native UI architecture
 
-The window is one MyGo Native UI tree, rebuilt from app state on every frame.
-There is no React tree, no DOM, no CSS cascade: `internal/app` is a set of view
-functions, `internal/app/design.go` holds the design tokens, and MyGo paints the
-result with the platform's text and GPU renderer.
+The window is one MyGo 1.0 retained Native UI tree. Views run once, when a
+region mounts, and the widgets follow the signals they bind; nothing rebuilds
+the tree per frame. There is no React tree, no DOM, no CSS cascade:
+`internal/app` is a set of view functions, `internal/ui/token` holds the design
+tokens, and MyGo paints the result with the platform's text and GPU renderer.
+
+### 0. Retained model (MyGo 1.0)
+
+MyGo 1.0 replaced the immediate-mode engine: `ui.View(func())` runs its body
+once per mount, and a change repaints only what a signal drives. The migration
+is documented at <https://mygo.run/zh/docs/ui/migration>; the rules this code
+follows are:
+
+- **State lives in signals.** Every field a widget binds to is a
+  `*ui.Signal[T]` owned by the app or a feature model, created once by a
+  constructor (`chatview.NewModel`, `automation.NewState`, …). Plain fields are
+  read once, at mount.
+- **Views are dynamic regions, not per-frame functions.** A part whose
+  structure depends on state is wrapped in `ui.Dynamic(func(){ …signal.Get()…
+  })`, `ui.Show`, `ui.For` or `ui.DynamicOn`. Streaming text rebuilds only the
+  transcript; the composer sits outside it and keeps the editor's focus.
+- **Looks are style states.** Hover, press, focus, disabled, checked and
+  invalid faces are `s.Hover(…)`, `s.Pressed(…)`, `s.FocusVisible(…)`,
+  `s.Disabled(…)`, `s.Checked(…)`, `s.Invalid(…)`, `s.When(cond, …)`, so the
+  engine repaints them with no view run. Style attributes are packed with
+  `s.Of`; the chained element modifiers of 0.x are gone.
+- **Events are handlers.** `el.Clicked()` became `el.OnClick(func(){…})`,
+  `Changed()` became `OnChange`, `Submitted()` became `OnSubmit`; widgets take
+  signals instead of pointers (`ui.TextInput(sig)`, `ui.Checkbox(sig, label)`).
+- **Invalidation is explicit.** `App.invalidate` bumps `uiRev` and calls
+  `win.Invalidate()`. The root view installs
+  `ui.Watch(func() uint64 { return a.uiRev.Get() }, func(_, _ uint64) { a.tick() })`,
+  so `tick` — the pre-frame work: queued UI updates, route preparation, shell
+  visibility, pending row actions — runs in a Watch apply, never in a view body.
+  Every route is split into a `prepare*` half (writes signals, runs from `tick`)
+  and a draw-only half (runs in the view). Appearance and language changes bump
+  `themeRev`, which remakes the shell's theme scope through the root
+  `ui.Dynamic`. `mygo vet` (run in CI) reports signal reads in a view body,
+  element creation in handlers, and writes outside handlers.
+- **UI tests assert the model at run time.** `uitest.New(t, view, w, h)` wraps
+  `ui.NewTester` and, when the test ends, fails on any untracked read, signal
+  write outside a handler, or Watch that returned before reading a signal
+  (`tt.Untracked()`, `tt.OwnedWrites()`, `tt.StaticEffects()`). Every UI test
+  file uses it — no test creates a raw `ui.NewTester`. The static checks miss
+  some of these; the workspace tree and the model-settings banners were only
+  found this way.
 
 This document is the map from the legacy surfaces to the new functions.
 

@@ -4,7 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/llm"
 	"veylo/internal/contract"
@@ -68,11 +71,11 @@ func TestSlotContextPublishesTheOwnedKeys(t *testing.T) {
 	if got := a.slotContext().Get(contract.CtxDockOpen); got != "true" {
 		t.Fatalf("dock.open after toggle = %q", got)
 	}
-	a.chat.View.ComposerFocused = true
+	a.chat.View.ComposerFocused.Set(true)
 	if got := a.slotContext().Get(contract.CtxComposerFocused); got != "true" {
 		t.Fatalf("composer.focused = %q", got)
 	}
-	a.ws.View.IsGit = true
+	a.ws.View.IsGit.Set(true)
 	if got := a.slotContext().Get(contract.CtxWorkspaceGit); got != "true" {
 		t.Fatalf("workspace.isGit = %q", got)
 	}
@@ -132,14 +135,14 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	turnDeadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(turnDeadline) {
 		a.drainPendingChat()
-		if !a.chat.View.Busy {
+		if !a.chat.View.Busy.Peek() {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	// The header's thread actions are filled by the frame that draws the
 	// conversation, so build a frame (and a second, settled one) first.
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	tt.Frame()
 	tt.Frame()
 	if a.chat.View.OnToggleDock == nil {
@@ -167,7 +170,7 @@ func TestDockLauncherOpensAPanel(t *testing.T) {
 	a.shellState.DockWanted = true
 	a.router.Push("/chat")
 	a.syncShellState()
-	tt := ui.NewTester(a.View(), 1400, 860)
+	tt := uitest.New(t, a.View(), 1400, 860)
 	tt.Frame()
 	if len(a.shellState.DockTabs) != 0 {
 		t.Fatalf("dock opened with tabs: %v", a.shellState.DockTabs)

@@ -1,6 +1,7 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/icon"
@@ -8,7 +9,7 @@ import (
 )
 
 type PromptInputProps struct {
-	Value       *string
+	Value       *ui.Signal[string]
 	Placeholder string
 	A11yName    string
 	// MinHeight is the idle editor height. Zero uses the product's 2.5-line
@@ -18,7 +19,7 @@ type PromptInputProps struct {
 	OnKey func(ui.TextKey) bool
 	// Focused, when non-nil, receives the editor's focus state so the owner
 	// can publish the composer.focused context key.
-	Focused *bool
+	Focused *ui.Signal[bool]
 	// Key is the editor's stable key for automation and tests. Optional.
 	Key     string
 	Toolbar func()
@@ -27,11 +28,12 @@ type PromptInputProps struct {
 // PromptInput is the composer card from the product's conversation kit: one
 // 16 DIP frame, a borderless editor, and a 32 DIP submit control. It owns the
 // component-layer metrics that do not belong in the theme.
-func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
-	t := theme.T(c)
-	card := ui.Column(c).FillWidth().Radius(16).
-		Background(t.Color.Bg.Input).
-		Border(t.Border.Default, t.Color.Fg.Default.Alpha(0.09))
+func PromptInput(p PromptInputProps) ui.Element {
+	t := theme.T()
+	card := ui.Column().Style(
+		s.Width(s.Fill), s.Radius(16), s.Background(t.Color.Bg.Input),
+		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)),
+	)
 	// The composer floats over the transcript in a conversation, and sits on
 	// the draft page; the soft lift works for both in either appearance.
 	card = elevation(card, t.Elevation.Raised)
@@ -40,26 +42,28 @@ func PromptInput(c *ui.Context, p PromptInputProps) ui.Element {
 		minHeight = 65
 	}
 	card.Children(func() {
-		if p.Key != "" {
-			// A TextArea takes its key before construction.
-			c.Key(p.Key)
-		}
-		editor := ui.TextAreaBase(c, p.Value).Lines(2, 10).
-			FontSize(14).LineHeight(1.625).Padding(16, 16, 0, 16).
-			Background(ui.Transparent).BorderWidth(0, 0, 0, 0).
-			PlaceholderColor(t.Color.Fg.Default.Alpha(0.40)).
-			Placeholder(p.Placeholder).MinHeight(minHeight)
-		if p.A11yName != "" {
-			editor = editor.Label(p.A11yName)
-		}
+		editor := ui.TextAreaBase(p.Value)
+		editor = editor.Lines(2, 10).Placeholder(p.Placeholder)
 		if p.OnKey != nil {
-			editor.OnTextKey(p.OnKey)
+			editor = editor.OnTextKey(p.OnKey)
+		}
+		el := editor.Element.Style(
+			s.FontSize(14), s.LineHeight(1.625), s.Padding(16, 16, 0, 16),
+			s.Background(s.Transparent), s.PlaceholderColor(t.Color.Fg.Default.Alpha(0.40)),
+			s.MinHeight(minHeight), s.BorderWidth(0),
+		)
+		if p.Key != "" {
+			el = el.Key(p.Key)
+		}
+		if p.A11yName != "" {
+			el = el.Label(p.A11yName)
 		}
 		if p.Focused != nil {
-			*p.Focused = editor.FocusVisible()
+			focused := p.Focused
+			el.OnFocus(func(f bool) { focused.Set(f) })
 		}
 		if p.Toolbar != nil {
-			ui.Row(c).Padding(8, 10, 10, 10).Gap(6).AlignItems(ui.Center).Children(p.Toolbar)
+			ui.Row().Style(s.Padding(8, 10, 10, 10), s.Gap(6), s.Align(s.Center)).Children(p.Toolbar)
 		}
 	})
 	return card
@@ -73,19 +77,18 @@ type PromptRoundButtonProps struct {
 
 // PromptRoundButton is the 26 DIP circular control that starts the composer
 // toolbar.
-func PromptRoundButton(c *ui.Context, p PromptRoundButtonProps) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Size(26, 26).Radius(t.Radius.Pill).Center().Label(p.A11yName)
-	color := t.Color.Fg.Muted
-	if b.Hovered() {
-		b.Background(t.Color.State.Hover)
-		color = t.Color.Fg.Default
-	}
+func PromptRoundButton(p PromptRoundButtonProps) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Group().Style(
+		s.Width(26), s.Height(26), s.Radius(t.Radius.Pill), s.Align(s.Center), s.Justify(s.Center),
+		s.Hover(s.Background(t.Color.State.Hover)),
+	).Label(p.A11yName)
 	b.Children(func() {
-		Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: color})
+		Icon(IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: t.Color.Fg.Muted}).
+			Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
 	})
 	if p.OnClick != nil {
-		b.OnClick(p.OnClick)
+		b = b.OnClick(p.OnClick)
 	}
 	return b
 }
@@ -104,20 +107,19 @@ const promptChipText float32 = 13
 
 // PromptModeChip is the approval-posture pill. It is a trigger only: the
 // caller attaches the menu, because the options are product copy.
-func PromptModeChip(c *ui.Context, p PromptModeChipProps) ui.Element {
-	t := theme.T(c)
+func PromptModeChip(p PromptModeChipProps) ui.Element {
+	t := theme.T()
 	ink := t.Color.Fg.Muted
 	if p.Alert {
 		ink = t.Color.Alert
 	}
-	b := ui.ButtonBase(c).Height(26).Radius(t.Radius.Pill).
-		Padding(0, 10, 0, 6).Gap(6).AlignItems(ui.Center).Label(p.A11yName)
-	if b.Hovered() {
-		b.Background(t.Color.State.Hover)
-	}
+	b := ui.ButtonBase().Style(
+		s.Height(26), s.Radius(t.Radius.Pill), s.Padding(0, 10, 0, 6), s.Gap(6), s.Align(s.Center),
+		s.Hover(s.Background(t.Color.State.Hover)),
+	).Label(p.A11yName)
 	b.Children(func() {
-		Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: ink})
-		ui.Text(c, p.Label).FontSize(promptChipText).TextColor(ink).SingleLine()
+		Icon(IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: ink})
+		ui.Text(p.Label).Style(s.FontSize(promptChipText), s.TextColor(ink), s.SingleLine(true))
 	})
 	return b
 }
@@ -131,17 +133,16 @@ type PromptModelChipProps struct {
 
 // PromptModelChip is the composer's model label: the name in Model ink and
 // the reasoning level a step quieter. The caller attaches the picker.
-func PromptModelChip(c *ui.Context, p PromptModelChipProps) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Height(28).Radius(t.Radius.Pill).Padding(0, t.Space.Px8).
-		Gap(t.Space.Px8).AlignItems(ui.Center).Label(p.A11yName)
-	if b.Hovered() {
-		b.Background(t.Color.State.Hover)
-	}
+func PromptModelChip(p PromptModelChipProps) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Style(
+		s.Height(28), s.Radius(t.Radius.Pill), s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
+		s.Hover(s.Background(t.Color.State.Hover)),
+	).Label(p.A11yName)
 	b.Children(func() {
-		styleText(ui.Text(c, p.Name), t.Text.Body).TextColor(t.Color.Fg.Model).SingleLine()
+		styleText(ui.Text(p.Name), t.Text.Body).Style(s.TextColor(t.Color.Fg.Model), s.SingleLine(true))
 		if p.Band != "" {
-			styleText(ui.Text(c, p.Band), t.Text.Body).TextColor(t.Color.Fg.ModelBand).SingleLine()
+			styleText(ui.Text(p.Band), t.Text.Body).Style(s.TextColor(t.Color.Fg.ModelBand), s.SingleLine(true))
 		}
 	})
 	return b
@@ -155,22 +156,23 @@ type PromptSendProps struct {
 
 // PromptSend is the 32 DIP circular submit control: solid accent with an inset
 // top highlight and a one-pixel glow, or the idle accent when disabled.
-func PromptSend(c *ui.Context, p PromptSendProps) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Size(32, 32).Radius(t.Radius.Pill).Center().Label(p.A11yName)
+func PromptSend(p PromptSendProps) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Style(
+		s.Width(32), s.Height(32), s.Radius(t.Radius.Pill), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(t.Color.Accent.Solid),
+		s.Shadow(
+			s.BoxShadow{Y: 1, Blur: 2, Color: t.Color.Accent.Solid.Alpha(0.32)},
+			s.BoxShadow{Y: 1, Color: t.Color.Accent.OnSolid.Alpha(0.28), Inset: true},
+		),
+		s.Hover(s.Background(t.Color.Accent.SolidHover)),
+		s.Disabled(s.Background(t.Color.AccentIdle)),
+	).Label(p.A11yName)
 	if p.Disabled {
-		b.Background(t.Color.AccentIdle)
-	} else {
-		bg := t.Color.Accent.Solid
-		if b.Hovered() {
-			bg = t.Color.Accent.SolidHover
-		}
-		b.Background(bg)
-		b.InsetShadow(0, 1, 0, 0, t.Color.Accent.OnSolid.Alpha(0.28))
-		b.Shadow(0, 1, 2, 0, t.Color.Accent.Solid.Alpha(0.32))
+		b = b.Disabled(true)
 	}
 	b.Children(func() {
-		Icon(c, IconProps{Name: icon.Up, Size: t.Size.IconMD, Color: t.Color.Accent.OnSolid})
+		Icon(IconProps{Name: icon.Up, Size: t.Size.IconMD, Color: t.Color.Accent.OnSolid})
 	})
 	if p.OnClick != nil && !p.Disabled {
 		b.OnClick(p.OnClick)
@@ -186,22 +188,19 @@ type PromptPillProps struct {
 	OnClick  func()
 }
 
-func PromptPill(c *ui.Context, p PromptPillProps) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Height(26).Radius(t.Radius.Pill).
-		Padding(0, 10, 0, 8).Gap(6).AlignItems(ui.Center)
-	switch {
-	case p.Selected:
-		b.Background(t.Color.State.Selected)
-	case b.Hovered():
-		b.Background(t.Color.State.Hover)
-	}
+func PromptPill(p PromptPillProps) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Style(
+		s.Height(26), s.Radius(t.Radius.Pill), s.Padding(0, 10, 0, 8), s.Gap(6), s.Align(s.Center),
+		s.When(p.Selected, s.Background(t.Color.State.Selected)),
+		s.Hover(s.Background(t.Color.State.Hover)),
+	)
 	b.Children(func() {
 		if p.Build != nil {
 			p.Build()
 			return
 		}
-		styleText(ui.Text(c, p.Label), t.Text.Caption).TextColor(t.Color.Fg.Muted)
+		styleText(ui.Text(p.Label), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Muted))
 	})
 	if p.OnClick != nil {
 		b.OnClick(p.OnClick)

@@ -10,7 +10,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/base/db"
 )
@@ -71,8 +72,8 @@ func TestPageRendersAccountsAndProxy(t *testing.T) {
 		}
 	}
 	module := NewModule(Deps{DB: h.DB}, UIDeps{})
-	page := func(c *ui.Context) { module.UI.Page(c, "proxy") }
-	tt := ui.NewTester(page, 1280, 820)
+	page := func() { module.UI.Page("proxy") }
+	tt := uitest.New(t, page, 1280, 820)
 	joined := strings.Join(tt.Texts(), "\n")
 	for _, want := range []string{
 		"反向代理", "账号", "刷新积分", "稻黄草", "190****3861", "Free plan",
@@ -96,10 +97,11 @@ func TestPageIgnoresOtherSections(t *testing.T) {
 	}
 	defer h.Close()
 	module := NewModule(Deps{DB: h.DB}, UIDeps{})
-	page := func(c *ui.Context) {
-		if module.UI.Page(c, "general") {
+	page := func() {
+		if module.UI.Page("general") {
 			t.Error("page claimed another section")
 		}
 	}
-	ui.NewTester(page, 800, 600)
+	tt := uitest.New(t, page, 800, 600)
+	tt.Frame()
 }

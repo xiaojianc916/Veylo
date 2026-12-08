@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/token"
@@ -58,7 +59,7 @@ func defaultMotion() token.Motion {
 
 func defaultElevation(dark bool) token.Elevations {
 	shadow := func(y, blur, spread float32, alpha float32) token.Shadow {
-		return token.Shadow{Y: y, Blur: blur, Spread: spread, Color: ui.RGBA(0, 0, 0, alpha)}
+		return token.Shadow{Y: y, Blur: blur, Spread: spread, Color: style.RGBA(0, 0, 0, alpha)}
 	}
 	if dark {
 		return token.Elevations{
@@ -78,19 +79,19 @@ func defaultSyntax(app token.Appearance, c token.Colors) token.Syntax {
 	if app == token.Dark {
 		return token.Syntax{
 			Background: c.Bg.Sunken, InlineBackground: c.Bg.Sunken, Foreground: c.Fg.Default,
-			Keyword: ui.Hex("#c792ea"), String: ui.Hex("#c3e88d"), Number: ui.Hex("#f78c6c"),
-			Comment: ui.Hex("#697098"), Function: ui.Hex("#82aaff"), Type: ui.Hex("#ffcb6b"),
-			Variable: c.Fg.Default, Operator: ui.Hex("#89ddff"), Punctuation: c.Fg.Muted,
-			Tag: ui.Hex("#f07178"), Attribute: ui.Hex("#ffcb6b"), Constant: ui.Hex("#f78c6c"),
+			Keyword: style.Hex("#c792ea"), String: style.Hex("#c3e88d"), Number: style.Hex("#f78c6c"),
+			Comment: style.Hex("#697098"), Function: style.Hex("#82aaff"), Type: style.Hex("#ffcb6b"),
+			Variable: c.Fg.Default, Operator: style.Hex("#89ddff"), Punctuation: c.Fg.Muted,
+			Tag: style.Hex("#f07178"), Attribute: style.Hex("#ffcb6b"), Constant: style.Hex("#f78c6c"),
 			Heading: c.Fg.Default, Link: c.Fg.Link,
 		}
 	}
 	return token.Syntax{
 		Background: c.Bg.Sunken, InlineBackground: c.Bg.Sunken, Foreground: c.Fg.Default,
-		Keyword: ui.Hex("#a626a4"), String: ui.Hex("#50a14f"), Number: ui.Hex("#986801"),
-		Comment: ui.Hex("#a0a1a7"), Function: ui.Hex("#4078f2"), Type: ui.Hex("#c18401"),
-		Variable: c.Fg.Default, Operator: ui.Hex("#0184bc"), Punctuation: c.Fg.Muted,
-		Tag: ui.Hex("#e45649"), Attribute: ui.Hex("#986801"), Constant: ui.Hex("#986801"),
+		Keyword: style.Hex("#a626a4"), String: style.Hex("#50a14f"), Number: style.Hex("#986801"),
+		Comment: style.Hex("#a0a1a7"), Function: style.Hex("#4078f2"), Type: style.Hex("#c18401"),
+		Variable: c.Fg.Default, Operator: style.Hex("#0184bc"), Punctuation: c.Fg.Muted,
+		Tag: style.Hex("#e45649"), Attribute: style.Hex("#986801"), Constant: style.Hex("#986801"),
 		Heading: c.Fg.Default, Link: c.Fg.Link,
 	}
 }
@@ -98,44 +99,44 @@ func defaultSyntax(app token.Appearance, c token.Colors) token.Syntax {
 func defaultDiff(app token.Appearance) token.DiffColors {
 	if app == token.Dark {
 		return token.DiffColors{
-			AddBg: ui.Hex("#1b2f24"), DelBg: ui.Hex("#3a1f22"),
-			AddFg: ui.Hex("#8fd9a8"), DelFg: ui.Hex("#e8918a"),
-			AddWord: ui.Hex("#1f4733"), DelWord: ui.Hex("#5a2a2e"),
-			Gutter: ui.Hex("#2a2a2a"),
+			AddBg: style.Hex("#1b2f24"), DelBg: style.Hex("#3a1f22"),
+			AddFg: style.Hex("#8fd9a8"), DelFg: style.Hex("#e8918a"),
+			AddWord: style.Hex("#1f4733"), DelWord: style.Hex("#5a2a2e"),
+			Gutter: style.Hex("#2a2a2a"),
 		}
 	}
 	return token.DiffColors{
-		AddBg: ui.Hex("#e6ffec"), DelBg: ui.Hex("#ffebe9"),
-		AddFg: ui.Hex("#116329"), DelFg: ui.Hex("#a40e26"),
-		AddWord: ui.Hex("#abf2bc"), DelWord: ui.Hex("#ffc1bc"),
-		Gutter: ui.Hex("#e6e6e6"),
+		AddBg: style.Hex("#e6ffec"), DelBg: style.Hex("#ffebe9"),
+		AddFg: style.Hex("#116329"), DelFg: style.Hex("#a40e26"),
+		AddWord: style.Hex("#abf2bc"), DelWord: style.Hex("#ffc1bc"),
+		Gutter: style.Hex("#e6e6e6"),
 	}
 }
 
 func defaultTerminal(app token.Appearance) token.ANSI {
 	if app == token.Dark {
 		return token.ANSI{
-			Black: ui.Hex("#1f1f1f"), Red: ui.Hex("#e97366"), Green: ui.Hex("#7ec699"),
-			Yellow: ui.Hex("#e5c07b"), Blue: ui.Hex("#61afef"), Magenta: ui.Hex("#c792ea"),
-			Cyan: ui.Hex("#56b6c2"), White: ui.Hex("#c3c3c3"),
-			BrightBlack: ui.Hex("#4d4d4d"), BrightRed: ui.Hex("#ff8a7d"), BrightGreen: ui.Hex("#a3e0b4"),
-			BrightYellow: ui.Hex("#ffd18a"), BrightBlue: ui.Hex("#82c4ff"), BrightMagenta: ui.Hex("#e0b0ff"),
-			BrightCyan: ui.Hex("#82d6e0"), BrightWhite: ui.Hex("#f0f0f0"),
-			Foreground: ui.Hex("#c3c3c3"), Background: ui.Hex("#141414"), Cursor: ui.Hex("#c3c3c3"),
+			Black: style.Hex("#1f1f1f"), Red: style.Hex("#e97366"), Green: style.Hex("#7ec699"),
+			Yellow: style.Hex("#e5c07b"), Blue: style.Hex("#61afef"), Magenta: style.Hex("#c792ea"),
+			Cyan: style.Hex("#56b6c2"), White: style.Hex("#c3c3c3"),
+			BrightBlack: style.Hex("#4d4d4d"), BrightRed: style.Hex("#ff8a7d"), BrightGreen: style.Hex("#a3e0b4"),
+			BrightYellow: style.Hex("#ffd18a"), BrightBlue: style.Hex("#82c4ff"), BrightMagenta: style.Hex("#e0b0ff"),
+			BrightCyan: style.Hex("#82d6e0"), BrightWhite: style.Hex("#f0f0f0"),
+			Foreground: style.Hex("#c3c3c3"), Background: style.Hex("#141414"), Cursor: style.Hex("#c3c3c3"),
 		}
 	}
 	return token.ANSI{
-		Black: ui.Hex("#2b2b2a"), Red: ui.Hex("#c42b1c"), Green: ui.Hex("#2e7d32"),
-		Yellow: ui.Hex("#8a6d00"), Blue: ui.Hex("#2e82d2"), Magenta: ui.Hex("#8e24aa"),
-		Cyan: ui.Hex("#00796b"), White: ui.Hex("#e0e0e0"),
-		BrightBlack: ui.Hex("#6b6a67"), BrightRed: ui.Hex("#e53935"), BrightGreen: ui.Hex("#43a047"),
-		BrightYellow: ui.Hex("#b8860b"), BrightBlue: ui.Hex("#1e88e5"), BrightMagenta: ui.Hex("#ab47bc"),
-		BrightCyan: ui.Hex("#00acc1"), BrightWhite: ui.Hex("#ffffff"),
-		Foreground: ui.Hex("#2b2b2a"), Background: ui.Hex("#ffffff"), Cursor: ui.Hex("#2b2b2a"),
+		Black: style.Hex("#2b2b2a"), Red: style.Hex("#c42b1c"), Green: style.Hex("#2e7d32"),
+		Yellow: style.Hex("#8a6d00"), Blue: style.Hex("#2e82d2"), Magenta: style.Hex("#8e24aa"),
+		Cyan: style.Hex("#00796b"), White: style.Hex("#e0e0e0"),
+		BrightBlack: style.Hex("#6b6a67"), BrightRed: style.Hex("#e53935"), BrightGreen: style.Hex("#43a047"),
+		BrightYellow: style.Hex("#b8860b"), BrightBlue: style.Hex("#1e88e5"), BrightMagenta: style.Hex("#ab47bc"),
+		BrightCyan: style.Hex("#00acc1"), BrightWhite: style.Hex("#ffffff"),
+		Foreground: style.Hex("#2b2b2a"), Background: style.Hex("#ffffff"), Cursor: style.Hex("#2b2b2a"),
 	}
 }
 
-func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
+func deriveColors(neutral, accent style.Color, app token.Appearance) token.Colors {
 	n := makeScale(srgbToOklch(neutral), app == token.Dark, 0.03)
 	a := makeScale(srgbToOklch(accent), app == token.Dark, 0.16)
 
@@ -146,13 +147,13 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 
 	var c token.Colors
 	if app == token.Dark {
-		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: ui.Hex("#2a2a2a"), Sunken: n[2], Shelf: ui.Hex("#1f1f1f"), Chrome: n[1], Overlay: n[1], Inverse: n[11]}
+		c.Bg = token.BgColors{Canvas: n[0], Surface: n[1], Raised: n[1], Input: style.Hex("#2a2a2a"), Sunken: n[2], Shelf: style.Hex("#1f1f1f"), Chrome: n[1], Overlay: n[1], Inverse: n[11]}
 		c.Fg = token.FgColors{
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
 			Link:      a[10],
-			Model:     ui.RGBA(255, 255, 255, 0.72),
-			ModelBand: ui.RGBA(255, 255, 255, 0.42),
+			Model:     style.RGBA(255, 255, 255, 0.72),
+			ModelBand: style.RGBA(255, 255, 255, 0.42),
 		}
 		c.Border = token.BorderColors{Subtle: n[1], Default: n[3], Strong: n[5], Focus: a[8], Card: n[4], Divider: n[4]}
 	} else {
@@ -161,8 +162,8 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 			Default: n[11], Muted: n[10], Subtle: n[9],
 			Disabled: n[10].Alpha(0.4), OnAccent: contrastPick(a[8]), OnInverse: n[0],
 			Link:      a[10],
-			Model:     ui.Hex("#61666b"),
-			ModelBand: ui.Hex("#adb2b8"),
+			Model:     style.Hex("#61666b"),
+			ModelBand: style.Hex("#adb2b8"),
 		}
 		c.Border = token.BorderColors{Subtle: n[4], Default: n[6], Strong: n[7], Focus: a[8], Card: n[4], Divider: n[4]}
 	}
@@ -178,15 +179,15 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 		SelectedInactive: n[3],
 	}
 	c.Selection = c.Accent.Subtle
-	c.Scrim = ui.RGBA(0, 0, 0, 0.32)
+	c.Scrim = style.RGBA(0, 0, 0, 0.32)
 	if app == token.Dark {
-		c.Scrim = ui.RGBA(0, 0, 0, 0.55)
+		c.Scrim = style.RGBA(0, 0, 0, 0.55)
 	}
 	c.Scrollbar = n[3]
-	c.Alert = ui.Hex("#e46620")
+	c.Alert = style.Hex("#e46620")
 	// The title bar's close control keeps the platform red in both appearances:
 	// it is chrome, not a status, and users read it as the window control it is.
-	c.CloseHover = ui.Hex("#c42b1c")
+	c.CloseHover = style.Hex("#c42b1c")
 	// A disabled accent control keeps the accent's hue at about a third of its
 	// strength over the surface behind it.
 	idleBase := c.Bg.Canvas
@@ -197,7 +198,7 @@ func deriveColors(neutral, accent ui.Color, app token.Appearance) token.Colors {
 	return c
 }
 
-func roleFromScale(s [12]ui.Color, app token.Appearance) token.Role {
+func roleFromScale(s [12]style.Color, app token.Appearance) token.Role {
 	return token.Role{
 		Solid:        s[8],
 		SolidHover:   s[9],
@@ -218,8 +219,8 @@ func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Se
 	if !ok {
 		return nil, fmt.Errorf("theme %q has no %s variant", f.ID, app)
 	}
-	neutral := ui.Hex("#6b6a67")
-	accent := ui.Hex("#5e9fe8")
+	neutral := style.Hex("#6b6a67")
+	accent := style.Hex("#5e9fe8")
 	if variant.Seed.Neutral != "" {
 		neutral, _ = parseColor(variant.Seed.Neutral)
 	}
@@ -334,56 +335,56 @@ func applyOverrides(s *token.Set, o Overrides) error {
 
 // overrideTargets maps token paths to the field they set. Building the maps per
 // call keeps them out of package state; themes load rarely.
-func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Set) *ui.Color) {
-	colors = map[string]func(*token.Set) *ui.Color{
-		"bg.canvas":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Canvas },
-		"bg.surface": func(s *token.Set) *ui.Color { return &s.Color.Bg.Surface },
-		"bg.raised":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Raised },
-		"bg.input":   func(s *token.Set) *ui.Color { return &s.Color.Bg.Input },
-		"bg.sunken":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Sunken },
-		"bg.shelf":   func(s *token.Set) *ui.Color { return &s.Color.Bg.Shelf },
-		"bg.chrome":  func(s *token.Set) *ui.Color { return &s.Color.Bg.Chrome },
-		"bg.overlay": func(s *token.Set) *ui.Color { return &s.Color.Bg.Overlay },
-		"bg.inverse": func(s *token.Set) *ui.Color { return &s.Color.Bg.Inverse },
+func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Set) *style.Color) {
+	colors = map[string]func(*token.Set) *style.Color{
+		"bg.canvas":  func(s *token.Set) *style.Color { return &s.Color.Bg.Canvas },
+		"bg.surface": func(s *token.Set) *style.Color { return &s.Color.Bg.Surface },
+		"bg.raised":  func(s *token.Set) *style.Color { return &s.Color.Bg.Raised },
+		"bg.input":   func(s *token.Set) *style.Color { return &s.Color.Bg.Input },
+		"bg.sunken":  func(s *token.Set) *style.Color { return &s.Color.Bg.Sunken },
+		"bg.shelf":   func(s *token.Set) *style.Color { return &s.Color.Bg.Shelf },
+		"bg.chrome":  func(s *token.Set) *style.Color { return &s.Color.Bg.Chrome },
+		"bg.overlay": func(s *token.Set) *style.Color { return &s.Color.Bg.Overlay },
+		"bg.inverse": func(s *token.Set) *style.Color { return &s.Color.Bg.Inverse },
 
-		"fg.default":   func(s *token.Set) *ui.Color { return &s.Color.Fg.Default },
-		"fg.muted":     func(s *token.Set) *ui.Color { return &s.Color.Fg.Muted },
-		"fg.subtle":    func(s *token.Set) *ui.Color { return &s.Color.Fg.Subtle },
-		"fg.disabled":  func(s *token.Set) *ui.Color { return &s.Color.Fg.Disabled },
-		"fg.onAccent":  func(s *token.Set) *ui.Color { return &s.Color.Fg.OnAccent },
-		"fg.onInverse": func(s *token.Set) *ui.Color { return &s.Color.Fg.OnInverse },
-		"fg.link":      func(s *token.Set) *ui.Color { return &s.Color.Fg.Link },
-		"fg.model":     func(s *token.Set) *ui.Color { return &s.Color.Fg.Model },
-		"fg.modelBand": func(s *token.Set) *ui.Color { return &s.Color.Fg.ModelBand },
+		"fg.default":   func(s *token.Set) *style.Color { return &s.Color.Fg.Default },
+		"fg.muted":     func(s *token.Set) *style.Color { return &s.Color.Fg.Muted },
+		"fg.subtle":    func(s *token.Set) *style.Color { return &s.Color.Fg.Subtle },
+		"fg.disabled":  func(s *token.Set) *style.Color { return &s.Color.Fg.Disabled },
+		"fg.onAccent":  func(s *token.Set) *style.Color { return &s.Color.Fg.OnAccent },
+		"fg.onInverse": func(s *token.Set) *style.Color { return &s.Color.Fg.OnInverse },
+		"fg.link":      func(s *token.Set) *style.Color { return &s.Color.Fg.Link },
+		"fg.model":     func(s *token.Set) *style.Color { return &s.Color.Fg.Model },
+		"fg.modelBand": func(s *token.Set) *style.Color { return &s.Color.Fg.ModelBand },
 
-		"border.default": func(s *token.Set) *ui.Color { return &s.Color.Border.Default },
-		"border.subtle":  func(s *token.Set) *ui.Color { return &s.Color.Border.Subtle },
-		"border.strong":  func(s *token.Set) *ui.Color { return &s.Color.Border.Strong },
-		"border.focus":   func(s *token.Set) *ui.Color { return &s.Color.Border.Focus },
-		"border.card":    func(s *token.Set) *ui.Color { return &s.Color.Border.Card },
-		"border.divider": func(s *token.Set) *ui.Color { return &s.Color.Border.Divider },
+		"border.default": func(s *token.Set) *style.Color { return &s.Color.Border.Default },
+		"border.subtle":  func(s *token.Set) *style.Color { return &s.Color.Border.Subtle },
+		"border.strong":  func(s *token.Set) *style.Color { return &s.Color.Border.Strong },
+		"border.focus":   func(s *token.Set) *style.Color { return &s.Color.Border.Focus },
+		"border.card":    func(s *token.Set) *style.Color { return &s.Color.Border.Card },
+		"border.divider": func(s *token.Set) *style.Color { return &s.Color.Border.Divider },
 
-		"state.hover":            func(s *token.Set) *ui.Color { return &s.Color.State.Hover },
-		"state.pressed":          func(s *token.Set) *ui.Color { return &s.Color.State.Pressed },
-		"state.selected":         func(s *token.Set) *ui.Color { return &s.Color.State.Selected },
-		"state.selectedInactive": func(s *token.Set) *ui.Color { return &s.Color.State.SelectedInactive },
+		"state.hover":            func(s *token.Set) *style.Color { return &s.Color.State.Hover },
+		"state.pressed":          func(s *token.Set) *style.Color { return &s.Color.State.Pressed },
+		"state.selected":         func(s *token.Set) *style.Color { return &s.Color.State.Selected },
+		"state.selectedInactive": func(s *token.Set) *style.Color { return &s.Color.State.SelectedInactive },
 
-		"selection":   func(s *token.Set) *ui.Color { return &s.Color.Selection },
-		"scrim":       func(s *token.Set) *ui.Color { return &s.Color.Scrim },
-		"scrollbar":   func(s *token.Set) *ui.Color { return &s.Color.Scrollbar },
-		"alert":       func(s *token.Set) *ui.Color { return &s.Color.Alert },
-		"close.hover": func(s *token.Set) *ui.Color { return &s.Color.CloseHover },
-		"accent.idle": func(s *token.Set) *ui.Color { return &s.Color.AccentIdle },
+		"selection":   func(s *token.Set) *style.Color { return &s.Color.Selection },
+		"scrim":       func(s *token.Set) *style.Color { return &s.Color.Scrim },
+		"scrollbar":   func(s *token.Set) *style.Color { return &s.Color.Scrollbar },
+		"alert":       func(s *token.Set) *style.Color { return &s.Color.Alert },
+		"close.hover": func(s *token.Set) *style.Color { return &s.Color.CloseHover },
+		"accent.idle": func(s *token.Set) *style.Color { return &s.Color.AccentIdle },
 	}
 	roleTargets := func(name string, get func(*token.Set) *token.Role) {
-		colors[name+".solid"] = func(s *token.Set) *ui.Color { return &get(s).Solid }
-		colors[name+".solidHover"] = func(s *token.Set) *ui.Color { return &get(s).SolidHover }
-		colors[name+".solidPressed"] = func(s *token.Set) *ui.Color { return &get(s).SolidPressed }
-		colors[name+".onSolid"] = func(s *token.Set) *ui.Color { return &get(s).OnSolid }
-		colors[name+".subtle"] = func(s *token.Set) *ui.Color { return &get(s).Subtle }
-		colors[name+".subtleHover"] = func(s *token.Set) *ui.Color { return &get(s).SubtleHover }
-		colors[name+".fg"] = func(s *token.Set) *ui.Color { return &get(s).Fg }
-		colors[name+".border"] = func(s *token.Set) *ui.Color { return &get(s).Border }
+		colors[name+".solid"] = func(s *token.Set) *style.Color { return &get(s).Solid }
+		colors[name+".solidHover"] = func(s *token.Set) *style.Color { return &get(s).SolidHover }
+		colors[name+".solidPressed"] = func(s *token.Set) *style.Color { return &get(s).SolidPressed }
+		colors[name+".onSolid"] = func(s *token.Set) *style.Color { return &get(s).OnSolid }
+		colors[name+".subtle"] = func(s *token.Set) *style.Color { return &get(s).Subtle }
+		colors[name+".subtleHover"] = func(s *token.Set) *style.Color { return &get(s).SubtleHover }
+		colors[name+".fg"] = func(s *token.Set) *style.Color { return &get(s).Fg }
+		colors[name+".border"] = func(s *token.Set) *style.Color { return &get(s).Border }
 	}
 	roleTargets("accent", func(s *token.Set) *token.Role { return &s.Color.Accent })
 	roleTargets("danger", func(s *token.Set) *token.Role { return &s.Color.Danger })
@@ -391,54 +392,54 @@ func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Se
 	roleTargets("success", func(s *token.Set) *token.Role { return &s.Color.Success })
 	roleTargets("info", func(s *token.Set) *token.Role { return &s.Color.Info })
 
-	syntax = map[string]func(*token.Set) *ui.Color{
-		"background":       func(s *token.Set) *ui.Color { return &s.Syntax.Background },
-		"inlineBackground": func(s *token.Set) *ui.Color { return &s.Syntax.InlineBackground },
-		"foreground":       func(s *token.Set) *ui.Color { return &s.Syntax.Foreground },
-		"keyword":          func(s *token.Set) *ui.Color { return &s.Syntax.Keyword },
-		"string":           func(s *token.Set) *ui.Color { return &s.Syntax.String },
-		"number":           func(s *token.Set) *ui.Color { return &s.Syntax.Number },
-		"comment":          func(s *token.Set) *ui.Color { return &s.Syntax.Comment },
-		"function":         func(s *token.Set) *ui.Color { return &s.Syntax.Function },
-		"type":             func(s *token.Set) *ui.Color { return &s.Syntax.Type },
-		"variable":         func(s *token.Set) *ui.Color { return &s.Syntax.Variable },
-		"operator":         func(s *token.Set) *ui.Color { return &s.Syntax.Operator },
-		"punctuation":      func(s *token.Set) *ui.Color { return &s.Syntax.Punctuation },
-		"tag":              func(s *token.Set) *ui.Color { return &s.Syntax.Tag },
-		"attribute":        func(s *token.Set) *ui.Color { return &s.Syntax.Attribute },
-		"constant":         func(s *token.Set) *ui.Color { return &s.Syntax.Constant },
-		"heading":          func(s *token.Set) *ui.Color { return &s.Syntax.Heading },
-		"link":             func(s *token.Set) *ui.Color { return &s.Syntax.Link },
+	syntax = map[string]func(*token.Set) *style.Color{
+		"background":       func(s *token.Set) *style.Color { return &s.Syntax.Background },
+		"inlineBackground": func(s *token.Set) *style.Color { return &s.Syntax.InlineBackground },
+		"foreground":       func(s *token.Set) *style.Color { return &s.Syntax.Foreground },
+		"keyword":          func(s *token.Set) *style.Color { return &s.Syntax.Keyword },
+		"string":           func(s *token.Set) *style.Color { return &s.Syntax.String },
+		"number":           func(s *token.Set) *style.Color { return &s.Syntax.Number },
+		"comment":          func(s *token.Set) *style.Color { return &s.Syntax.Comment },
+		"function":         func(s *token.Set) *style.Color { return &s.Syntax.Function },
+		"type":             func(s *token.Set) *style.Color { return &s.Syntax.Type },
+		"variable":         func(s *token.Set) *style.Color { return &s.Syntax.Variable },
+		"operator":         func(s *token.Set) *style.Color { return &s.Syntax.Operator },
+		"punctuation":      func(s *token.Set) *style.Color { return &s.Syntax.Punctuation },
+		"tag":              func(s *token.Set) *style.Color { return &s.Syntax.Tag },
+		"attribute":        func(s *token.Set) *style.Color { return &s.Syntax.Attribute },
+		"constant":         func(s *token.Set) *style.Color { return &s.Syntax.Constant },
+		"heading":          func(s *token.Set) *style.Color { return &s.Syntax.Heading },
+		"link":             func(s *token.Set) *style.Color { return &s.Syntax.Link },
 	}
-	diff = map[string]func(*token.Set) *ui.Color{
-		"add.bg":   func(s *token.Set) *ui.Color { return &s.Diff.AddBg },
-		"del.bg":   func(s *token.Set) *ui.Color { return &s.Diff.DelBg },
-		"add.fg":   func(s *token.Set) *ui.Color { return &s.Diff.AddFg },
-		"del.fg":   func(s *token.Set) *ui.Color { return &s.Diff.DelFg },
-		"add.word": func(s *token.Set) *ui.Color { return &s.Diff.AddWord },
-		"del.word": func(s *token.Set) *ui.Color { return &s.Diff.DelWord },
-		"gutter":   func(s *token.Set) *ui.Color { return &s.Diff.Gutter },
+	diff = map[string]func(*token.Set) *style.Color{
+		"add.bg":   func(s *token.Set) *style.Color { return &s.Diff.AddBg },
+		"del.bg":   func(s *token.Set) *style.Color { return &s.Diff.DelBg },
+		"add.fg":   func(s *token.Set) *style.Color { return &s.Diff.AddFg },
+		"del.fg":   func(s *token.Set) *style.Color { return &s.Diff.DelFg },
+		"add.word": func(s *token.Set) *style.Color { return &s.Diff.AddWord },
+		"del.word": func(s *token.Set) *style.Color { return &s.Diff.DelWord },
+		"gutter":   func(s *token.Set) *style.Color { return &s.Diff.Gutter },
 	}
-	terminal = map[string]func(*token.Set) *ui.Color{
-		"black":         func(s *token.Set) *ui.Color { return &s.Terminal.Black },
-		"red":           func(s *token.Set) *ui.Color { return &s.Terminal.Red },
-		"green":         func(s *token.Set) *ui.Color { return &s.Terminal.Green },
-		"yellow":        func(s *token.Set) *ui.Color { return &s.Terminal.Yellow },
-		"blue":          func(s *token.Set) *ui.Color { return &s.Terminal.Blue },
-		"magenta":       func(s *token.Set) *ui.Color { return &s.Terminal.Magenta },
-		"cyan":          func(s *token.Set) *ui.Color { return &s.Terminal.Cyan },
-		"white":         func(s *token.Set) *ui.Color { return &s.Terminal.White },
-		"brightBlack":   func(s *token.Set) *ui.Color { return &s.Terminal.BrightBlack },
-		"brightRed":     func(s *token.Set) *ui.Color { return &s.Terminal.BrightRed },
-		"brightGreen":   func(s *token.Set) *ui.Color { return &s.Terminal.BrightGreen },
-		"brightYellow":  func(s *token.Set) *ui.Color { return &s.Terminal.BrightYellow },
-		"brightBlue":    func(s *token.Set) *ui.Color { return &s.Terminal.BrightBlue },
-		"brightMagenta": func(s *token.Set) *ui.Color { return &s.Terminal.BrightMagenta },
-		"brightCyan":    func(s *token.Set) *ui.Color { return &s.Terminal.BrightCyan },
-		"brightWhite":   func(s *token.Set) *ui.Color { return &s.Terminal.BrightWhite },
-		"foreground":    func(s *token.Set) *ui.Color { return &s.Terminal.Foreground },
-		"background":    func(s *token.Set) *ui.Color { return &s.Terminal.Background },
-		"cursor":        func(s *token.Set) *ui.Color { return &s.Terminal.Cursor },
+	terminal = map[string]func(*token.Set) *style.Color{
+		"black":         func(s *token.Set) *style.Color { return &s.Terminal.Black },
+		"red":           func(s *token.Set) *style.Color { return &s.Terminal.Red },
+		"green":         func(s *token.Set) *style.Color { return &s.Terminal.Green },
+		"yellow":        func(s *token.Set) *style.Color { return &s.Terminal.Yellow },
+		"blue":          func(s *token.Set) *style.Color { return &s.Terminal.Blue },
+		"magenta":       func(s *token.Set) *style.Color { return &s.Terminal.Magenta },
+		"cyan":          func(s *token.Set) *style.Color { return &s.Terminal.Cyan },
+		"white":         func(s *token.Set) *style.Color { return &s.Terminal.White },
+		"brightBlack":   func(s *token.Set) *style.Color { return &s.Terminal.BrightBlack },
+		"brightRed":     func(s *token.Set) *style.Color { return &s.Terminal.BrightRed },
+		"brightGreen":   func(s *token.Set) *style.Color { return &s.Terminal.BrightGreen },
+		"brightYellow":  func(s *token.Set) *style.Color { return &s.Terminal.BrightYellow },
+		"brightBlue":    func(s *token.Set) *style.Color { return &s.Terminal.BrightBlue },
+		"brightMagenta": func(s *token.Set) *style.Color { return &s.Terminal.BrightMagenta },
+		"brightCyan":    func(s *token.Set) *style.Color { return &s.Terminal.BrightCyan },
+		"brightWhite":   func(s *token.Set) *style.Color { return &s.Terminal.BrightWhite },
+		"foreground":    func(s *token.Set) *style.Color { return &s.Terminal.Foreground },
+		"background":    func(s *token.Set) *style.Color { return &s.Terminal.Background },
+		"cursor":        func(s *token.Set) *style.Color { return &s.Terminal.Cursor },
 	}
 	return colors, syntax, diff, terminal
 }

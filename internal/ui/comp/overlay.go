@@ -1,6 +1,7 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -10,7 +11,7 @@ import (
 )
 
 type PopoverProps struct {
-	Open *bool
+	Open *ui.Signal[bool]
 	// Trigger builds the anchor. It runs in the current parent, so the
 	// popover appears where the caller placed the trigger.
 	Trigger func()
@@ -19,18 +20,18 @@ type PopoverProps struct {
 	Width float32
 }
 
-func Popover(c *ui.Context, p PopoverProps) ui.Element {
+func Popover(p PopoverProps) ui.Element {
 	if p.Open == nil {
 		return ui.Element{}
 	}
-	anchor := ui.Row(c).Width(0).Height(0)
+	anchor := ui.Row().Style(s.Width(0), s.Height(0))
 	anchor.Children(func() {
 		if p.Trigger != nil {
 			p.Trigger()
 		}
 	})
-	ui.PopoverBase(c, anchor, p.Open, func(panel ui.Element) {
-		panel = MenuPanel(c, panel, p.Width)
+	ui.PopoverBase(anchor, p.Open, func(panel ui.Element) {
+		panel = MenuPanel(panel, p.Width)
 		panel.Children(func() {
 			if p.Build != nil {
 				p.Build(panel)
@@ -48,7 +49,7 @@ type DialogAction struct {
 }
 
 type DialogProps struct {
-	Open  *bool
+	Open  *ui.Signal[bool]
 	Title string
 	Icon  icon.Name
 	Width float32
@@ -59,62 +60,69 @@ type DialogProps struct {
 	A11yName string
 }
 
-func Dialog(c *ui.Context, p DialogProps) ui.Element {
-	t := theme.T(c)
+func Dialog(p DialogProps) ui.Element {
+	t := theme.T()
 	if p.Open == nil {
 		return ui.Element{}
 	}
-	return ui.DialogBase(c, p.Open, func(backdrop, panel ui.Element) {
-		backdrop.Background(t.Color.Scrim)
+	ui.DialogBase(p.Open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(t.Color.Scrim))
 		width := p.Width
 		if width <= 0 {
 			width = 440
 		}
-		panel.Width(width).Padding(t.Space.Px20).Gap(t.Space.Px16).
-			Radius(t.Radius.Panel).Background(t.Color.Bg.Raised).
-			Border(t.Border.Default, t.Color.Border.Default)
+		panel = panel.Style(
+			s.Width(width), s.Padding(t.Space.Px20), s.Gap(t.Space.Px16),
+			s.Radius(t.Radius.Panel), s.Background(t.Color.Bg.Raised),
+			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+		)
 		panel = elevation(panel, t.Elevation.Modal)
 		name := p.A11yName
 		if name == "" {
 			name = p.Title
 		}
 		if name != "" {
-			panel.Label(name)
+			panel = panel.Label(name)
 		}
 		panel.Children(func() {
 			if p.Icon != "" || p.Title != "" {
-				header := ui.Column(c).Gap(t.Space.Px6)
-				_ = header
-				if p.Icon != "" {
-					iconRow := ui.Row(c).Width(t.Size.IconLG * 2).Height(t.Size.IconLG * 2)
-					iconRow.Background(t.Color.Accent.Subtle).Radius(t.Radius.Card).
-						AlignItems(ui.Center).Justify(ui.Center)
-					Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconLG, Color: t.Color.Accent.Fg})
-				}
-				if p.Title != "" {
-					styleText(ui.Text(c, p.Title), t.Text.Title).TextColor(t.Color.Fg.Default)
-				}
+				ui.Column().Style(s.Gap(t.Space.Px6)).Children(func() {
+					if p.Icon != "" {
+						ui.Row().Style(
+							s.Width(t.Size.IconLG*2), s.Height(t.Size.IconLG*2),
+							s.Background(t.Color.Accent.Subtle), s.Radius(t.Radius.Card),
+							s.Align(s.Center), s.Justify(s.Center),
+						).Children(func() {
+							Icon(IconProps{Name: p.Icon, Size: t.Size.IconLG, Color: t.Color.Accent.Fg})
+						})
+					}
+					if p.Title != "" {
+						styleText(ui.Text(p.Title), t.Text.Title).Style(s.TextColor(t.Color.Fg.Default))
+					}
+				})
 			}
 			if p.Body != nil {
 				p.Body()
 			}
 			if len(p.Actions) > 0 {
-				ui.Row(c).Gap(t.Space.Px8).Justify(ui.End).Children(func() {
+				ui.Row().Style(s.Gap(t.Space.Px8), s.Justify(s.End)).Children(func() {
 					for _, action := range p.Actions {
 						a := action
-						btn := Button(c, ButtonProps{Label: a.Label, Variant: a.Variant})
-						if btn.Clicked() && a.OnClick != nil {
-							a.OnClick()
+						btn := Button(ButtonProps{Label: a.Label, Variant: a.Variant})
+						if a.OnClick != nil {
+							btn.OnClick(a.OnClick)
 						}
 					}
 				})
 			}
 		})
 	})
+	// DialogBase draws its own root; nothing else is returned.
+	return ui.Element{}
 }
 
 type AlertDialogProps struct {
-	Open      *bool
+	Open      *ui.Signal[bool]
 	Title     string
 	Message   string
 	Confirm   string
@@ -123,7 +131,7 @@ type AlertDialogProps struct {
 	OnConfirm func()
 }
 
-func AlertDialog(c *ui.Context, p AlertDialogProps) ui.Element {
+func AlertDialog(p AlertDialogProps) ui.Element {
 	confirm, cancel := p.Confirm, p.Cancel
 	if confirm == "" {
 		confirm = locales.DsOk()
@@ -135,22 +143,22 @@ func AlertDialog(c *ui.Context, p AlertDialogProps) ui.Element {
 	if p.Danger {
 		variant = Danger
 	}
-	return Dialog(c, DialogProps{
+	return Dialog(DialogProps{
 		Open:  p.Open,
 		Title: p.Title,
 		Width: 400,
 		Body: func() {
-			t := theme.T(c)
-			styleText(ui.Text(c, p.Message), t.Text.Body).
-				TextColor(t.Color.Fg.Muted).MaxLines(8)
+			t := theme.T()
+			styleText(ui.Text(p.Message), t.Text.Body).
+				Style(s.TextColor(t.Color.Fg.Muted), s.MaxLines(8))
 		},
 		Actions: []DialogAction{
-			{Label: cancel, Variant: Secondary, OnClick: func() { *p.Open = false }},
+			{Label: cancel, Variant: Secondary, OnClick: func() { p.Open.Set(false) }},
 			{Label: confirm, Variant: variant, OnClick: func() {
 				if p.OnConfirm != nil {
 					p.OnConfirm()
 				}
-				*p.Open = false
+				p.Open.Set(false)
 			}},
 		},
 	})
@@ -163,8 +171,8 @@ type ToastProps struct {
 }
 
 // Toast draws a short, inverted message; the shell positions it.
-func Toast(c *ui.Context, p ToastProps) ui.Element {
-	t := theme.T(c)
+func Toast(p ToastProps) ui.Element {
+	t := theme.T()
 	name := p.Icon
 	if name == "" {
 		name = icon.Check
@@ -172,12 +180,10 @@ func Toast(c *ui.Context, p ToastProps) ui.Element {
 			name = icon.Warning
 		}
 	}
-	e := ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).
-		Padding(t.Space.Px8, t.Space.Px16).Radius(t.Radius.Control).
-		Background(t.Color.Bg.Inverse)
+	e := ui.Row().Style(s.Gap(t.Space.Px8), s.Align(s.Center), s.Padding(t.Space.Px8, t.Space.Px16), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Inverse))
 	e.Children(func() {
-		Icon(c, IconProps{Name: name, Size: t.Size.IconSM, Color: t.Color.Fg.OnInverse})
-		styleText(ui.Text(c, p.Text), t.Text.Body).TextColor(t.Color.Fg.OnInverse)
+		Icon(IconProps{Name: name, Size: t.Size.IconSM, Color: t.Color.Fg.OnInverse})
+		styleText(ui.Text(p.Text), t.Text.Body).Style(s.TextColor(t.Color.Fg.OnInverse))
 	})
 	return e
 }
@@ -189,12 +195,12 @@ type MenuAction struct {
 	Disabled  bool
 	Separator bool
 	// Checked, when non-nil, draws the row as a check item.
-	Checked *bool
+	Checked *ui.Signal[bool]
 	OnClick func()
 }
 
 type MenuProps struct {
-	Open    *bool
+	Open    *ui.Signal[bool]
 	Trigger func()
 	Items   []MenuAction
 	Width   float32
@@ -204,9 +210,9 @@ type MenuProps struct {
 	TriggerRadius float32
 }
 
-func Menu(c *ui.Context, p MenuProps) ui.Element {
-	t := theme.T(c)
-	parts := ui.MenuBase(c, p.Open)
+func Menu(p MenuProps) ui.Element {
+	t := theme.T()
+	parts := ui.MenuBase(p.Open)
 	trigger := parts.Trigger
 	height := t.Size.ControlMD
 	if p.TriggerHeight > 0 {
@@ -216,47 +222,47 @@ func Menu(c *ui.Context, p MenuProps) ui.Element {
 	if p.TriggerRadius > 0 {
 		radius = p.TriggerRadius
 	}
-	trigger.Height(height).Padding(0, t.Space.Px8).Radius(radius)
+	trigger = trigger.Style(s.Height(height), s.Padding(0, t.Space.Px8), s.Radius(radius))
 	trigger.Children(func() {
 		if p.Trigger != nil {
 			p.Trigger()
 		}
 	})
 	parts.Popup(func(panel ui.Element) {
-		panel = MenuPanel(c, panel, p.Width)
+		panel = MenuPanel(panel, p.Width)
 		panel.Children(func() {
 			for _, action := range p.Items {
 				if action.Separator {
-					ui.Divider(c).Height(t.Border.Default).MarginY(t.Space.Px4).
-						Background(t.Color.Border.Subtle)
+					ui.Divider().Style(s.Height(t.Border.Default), s.Margin(t.Space.Px4, 0, t.Space.Px4, 0), s.Background(t.Color.Border.Subtle))
 					continue
 				}
 				a := action
 				item := parts.Item()
-				clicked := MenuRow(c, item, MenuRowProps{Disabled: a.Disabled, Build: func() {
+				MenuRow(item, MenuRowProps{Disabled: a.Disabled, OnClick: func() {
+					if a.OnClick != nil {
+						a.OnClick()
+					}
+					if p.Open != nil {
+						p.Open.Set(false)
+					}
+				}, Build: func() {
 					if a.Checked != nil {
-						if *a.Checked {
-							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-						} else {
-							ui.Row(c).Width(t.Size.IconSM)
-						}
+						checked := a.Checked
+						ui.Show(func() bool { return checked.Get() }, func() {
+							Icon(IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						}, func() {
+							ui.Row().Style(s.Width(t.Size.IconSM))
+						})
 					}
 					if a.Icon != "" {
-						Icon(c, IconProps{Name: a.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						Icon(IconProps{Name: a.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
 					}
-					styleText(ui.Text(c, a.Label), t.Text.Body).Grow(1)
+					styleText(ui.Text(a.Label), t.Text.Body).Style(s.Grow(1))
 					if a.Shortcut != "" {
-						styleText(ui.Text(c, a.Shortcut), t.Text.Caption).TextColor(t.Color.Fg.Subtle)
+						styleText(ui.Text(a.Shortcut), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Subtle))
 					}
 				}})
-				if clicked && a.OnClick != nil {
-					a.OnClick()
-					if p.Open != nil {
-						*p.Open = false
-					}
-				}
 			}
-
 		})
 	})
 	return trigger
@@ -267,19 +273,18 @@ type TooltipProps struct {
 	Trigger func()
 }
 
-func Tooltip(c *ui.Context, p TooltipProps) ui.Element {
-	t := theme.T(c)
-	anchor := ui.Row(c)
+func Tooltip(p TooltipProps) ui.Element {
+	t := theme.T()
+	anchor := ui.Row()
 	anchor.Children(func() {
 		if p.Trigger != nil {
 			p.Trigger()
 		}
 	})
-	ui.TooltipBase(c, anchor, func(tip ui.Element) {
-		tip.Padding(t.Space.Px4, t.Space.Px8).Radius(t.Space.Px6).
-			Background(t.Color.Bg.Inverse)
+	ui.TooltipBase(anchor, p.Text, func(tip ui.Element) {
+		tip = tip.Style(s.Padding(t.Space.Px4, t.Space.Px8), s.Radius(t.Space.Px6), s.Background(t.Color.Bg.Inverse))
 		tip.Children(func() {
-			styleText(ui.Text(c, p.Text), t.Text.Caption).TextColor(t.Color.Fg.OnInverse)
+			styleText(ui.Text(p.Text), t.Text.Caption).Style(s.TextColor(t.Color.Fg.OnInverse))
 		})
 	})
 	return anchor

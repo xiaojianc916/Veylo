@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/secret"
 	"veylo/internal/features/models"
+	"veylo/internal/ui/uitest"
 )
 
 func newTestApp(t *testing.T) *App {
@@ -32,7 +32,7 @@ func newTestApp(t *testing.T) *App {
 
 func TestSettingsPagesRender(t *testing.T) {
 	a := newTestApp(t)
-	tt := ui.NewTester(a.View(), 1220, 820)
+	tt := uitest.New(t, a.View(), 1220, 820)
 
 	a.router.Push("/settings/agent")
 	tt.Frame()
@@ -57,6 +57,7 @@ func TestSettingsPagesRender(t *testing.T) {
 	if !tt.HasText("还没有 WorkBuddy 账号。登录后，这里会显示套餐、积分和每日签到。") || !tt.HasText("启用内置反代") {
 		t.Fatalf("proxy texts = %q", tt.Texts())
 	}
+	uitest.Clean(t, tt)
 }
 
 func TestModelEffortFromComposer(t *testing.T) {

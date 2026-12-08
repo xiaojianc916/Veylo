@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/egoist/mygo/ui/markdown"
@@ -16,18 +17,21 @@ import (
 
 type MarkdownProps struct {
 	Source string
-	// Streaming uses the incremental parser for the last, still growing block.
-	Streaming bool
-	OnLink    func(url string)
+	// Done reports whether the reply is complete. The view is built with
+	// markdown.Stream either way: 1.0 keeps one Stream for the whole reply and
+	// lets Done finish it, instead of switching to View and dropping the reveal.
+	Done   func() bool
+	OnLink func(url string)
 }
 
-func MarkdownView(c *ui.Context, p MarkdownProps) ui.Element {
-	t := theme.T(c)
+func MarkdownView(p MarkdownProps) ui.Element {
+	t := theme.T()
 	opts := markdownOptions(t, p.OnLink)
-	if p.Streaming {
-		return markdown.Stream(c, p.Source, opts)
+	done := p.Done
+	if done == nil {
+		done = func() bool { return true }
 	}
-	return markdown.View(c, p.Source, opts)
+	return markdown.Stream(p.Source, done, opts).Element
 }
 
 // markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
@@ -83,53 +87,52 @@ type CodeBlockProps struct {
 	// CollapseAfter hides lines beyond this count; zero means no limit.
 	CollapseAfter int
 	// Expanded is the caller-owned collapse state. Nil disables collapsing.
-	Expanded *bool
+	Expanded *ui.Signal[bool]
 }
 
-func CodeBlock(c *ui.Context, p CodeBlockProps) ui.Element {
-	t := theme.T(c)
+func CodeBlock(p CodeBlockProps) ui.Element {
+	t := theme.T()
 	lines := strings.Split(strings.TrimRight(p.Code, "\n"), "\n")
-	limit := len(lines)
-	collapsed := false
-	if p.CollapseAfter > 0 && p.Expanded != nil && !*p.Expanded && len(lines) > p.CollapseAfter {
-		limit = p.CollapseAfter
-		collapsed = true
-	}
-	block := ui.Column(c).Radius(t.Radius.Control).Background(t.Syntax.Background).
-		Border(t.Border.Default, t.Color.Border.Subtle).Clip()
+	block := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
 	block.Children(func() {
-		header := ui.Row(c).Padding(t.Space.Px6, t.Space.Px12).Gap(t.Space.Px8).
-			AlignItems(ui.Center)
+		header := ui.Row().Style(style.Padding(t.Space.Px6, t.Space.Px12), style.Gap(t.Space.Px8), style.Align(style.Center))
 		_ = header
 		if p.Language != "" {
-			comp.Text(c, comp.TextProps{Text: p.Language, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: p.Language, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
-		ui.Column(c).Padding(t.Space.Px8, t.Space.Px12).Gap(t.Space.Px0)
-		for i := 0; i < limit; i++ {
-			row := ui.Row(c).Gap(t.Space.Px12).AlignItems(ui.Start)
-			if p.ShowLineNumbers {
-				gutter := t.Syntax
-				_ = gutter
-				comp.Text(c, comp.TextProps{
-					Text:  itoa(i + 1),
-					Style: t.Text.Code,
-					Color: t.Color.Fg.Disabled,
-				}).Width(t.Space.Px24)
+		ui.Dynamic(func() {
+			limit := len(lines)
+			collapsed := false
+			if p.CollapseAfter > 0 && p.Expanded != nil && !p.Expanded.Get() && len(lines) > p.CollapseAfter {
+				limit = p.CollapseAfter
+				collapsed = true
 			}
-			comp.Text(c, comp.TextProps{
-				Text:       replaceTabs(lines[i]),
-				Style:      t.Text.Code,
-				Color:      t.Syntax.Foreground,
-				Selectable: true,
+			body := ui.Column().Style(style.Padding(t.Space.Px8, t.Space.Px12), style.Gap(t.Space.Px0))
+			body.Children(func() {
+				for i := 0; i < limit; i++ {
+					row := ui.Row().Style(style.Gap(t.Space.Px12), style.Align(style.Start))
+					_ = row
+					if p.ShowLineNumbers {
+						comp.Text(comp.TextProps{
+							Text:  itoa(i + 1),
+							Style: t.Text.Code,
+							Color: t.Color.Fg.Disabled,
+						}).Style(style.Width(t.Space.Px24))
+					}
+					comp.Text(comp.TextProps{
+						Text:       replaceTabs(lines[i]),
+						Style:      t.Text.Code,
+						Color:      t.Syntax.Foreground,
+						Selectable: true,
+					})
+				}
+				if collapsed && p.Expanded != nil {
+					expanded := p.Expanded
+					comp.Button(comp.ButtonProps{Label: locales.DsShowAllLines(len(lines)), Variant: comp.Ghost, Size: comp.SizeSM}).
+						OnClick(func() { expanded.Set(true) })
+				}
 			})
-			_ = row
-		}
-		if collapsed {
-			btn := comp.Button(c, comp.ButtonProps{Label: locales.DsShowAllLines(len(lines)), Variant: comp.Ghost, Size: comp.SizeSM})
-			if btn.Clicked() && p.Expanded != nil {
-				*p.Expanded = true
-			}
-		}
+		})
 	})
 	return block
 }
@@ -199,15 +202,14 @@ type DiffViewProps struct {
 	ShowLineNumbers bool
 }
 
-func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
-	t := theme.T(c)
+func DiffView(p DiffViewProps) ui.Element {
+	t := theme.T()
 	lines := ParseUnifiedDiff(p.Diff)
 	segments := diffSegments(lines)
-	view := ui.Column(c).Radius(t.Radius.Control).Background(t.Syntax.Background).
-		Border(t.Border.Default, t.Color.Border.Subtle).Clip()
+	view := ui.Column().Style(style.Radius(t.Radius.Control), style.Background(t.Syntax.Background), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Overflow(style.Clip))
 	view.Children(func() {
 		for i, line := range lines {
-			bg := ui.Color{}
+			bg := style.Color{}
 			fg := t.Color.Fg.Muted
 			switch line.Kind {
 			case DiffAdd:
@@ -217,8 +219,7 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 			case DiffHunk:
 				bg, fg = t.Color.Bg.Sunken, t.Color.Fg.Subtle
 			}
-			row := ui.Row(c).Padding(0, t.Space.Px8).Gap(t.Space.Px12).
-				AlignItems(ui.Start).Background(bg)
+			row := ui.Row().Style(style.Padding(0, t.Space.Px8), style.Gap(t.Space.Px12), style.Align(style.Start), style.Background(bg))
 			row.Children(func() {
 				if p.ShowLineNumbers {
 					oldText, newText := "", ""
@@ -228,8 +229,8 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 					if line.NewLine > 0 {
 						newText = itoa(line.NewLine)
 					}
-					comp.Text(c, comp.TextProps{Text: oldText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
-					comp.Text(c, comp.TextProps{Text: newText, Style: t.Text.Code, Color: t.Diff.Gutter}).Width(t.Space.Px24)
+					comp.Text(comp.TextProps{Text: oldText, Style: t.Text.Code, Color: t.Diff.Gutter}).Style(style.Width(t.Space.Px24))
+					comp.Text(comp.TextProps{Text: newText, Style: t.Text.Code, Color: t.Diff.Gutter}).Style(style.Width(t.Space.Px24))
 				}
 				marker := " "
 				switch line.Kind {
@@ -239,13 +240,13 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 					marker = "-"
 				}
 				if segs := segments[i]; len(segs) > 0 {
-					ui.Row(c).Gap(t.Space.Px0).Children(func() {
+					ui.Row().Style(style.Gap(t.Space.Px0)).Children(func() {
 						for idx, seg := range segs {
 							text := seg.text
 							if idx == 0 {
 								text = marker + text
 							}
-							e := comp.Text(c, comp.TextProps{
+							e := comp.Text(comp.TextProps{
 								Text: replaceTabs(text), Style: t.Text.Code, Color: fg, Selectable: true,
 							})
 							if seg.changed {
@@ -253,13 +254,13 @@ func DiffView(c *ui.Context, p DiffViewProps) ui.Element {
 								if line.Kind == DiffDel {
 									word = t.Diff.DelWord
 								}
-								e.Background(word)
+								e.Style(style.Background(word))
 							}
 						}
 					})
 					return
 				}
-				comp.Text(c, comp.TextProps{Text: marker + replaceTabs(line.Text), Style: t.Text.Code, Color: fg, Selectable: true})
+				comp.Text(comp.TextProps{Text: marker + replaceTabs(line.Text), Style: t.Text.Code, Color: fg, Selectable: true})
 			})
 		}
 	})
@@ -399,27 +400,28 @@ type TerminalProps struct {
 
 // TerminalView renders command output, translating ANSI SGR colors into the
 // terminal tokens. Other escape sequences are stripped.
-func TerminalView(c *ui.Context, p TerminalProps) ui.Element {
-	t := theme.T(c)
+func TerminalView(p TerminalProps) ui.Element {
+	t := theme.T()
 	lines := strings.Split(strings.TrimRight(p.Output, "\n"), "\n")
-	view := ui.Column(c).Padding(t.Space.Px8, t.Space.Px12).Gap(t.Space.Px0).
-		Radius(t.Radius.Control).Background(t.Terminal.Background).Clip()
+	view := ui.Column().Style(style.Padding(t.Space.Px8, t.Space.Px12), style.Gap(t.Space.Px0), style.Radius(t.Radius.Control), style.Background(t.Terminal.Background), style.Overflow(style.Clip))
 	view.Children(func() {
 		for _, line := range lines {
 			segments := parseANSI(line, t)
-			row := ui.Row(c).Gap(t.Space.Px0)
+			row := ui.Row().Style(style.Gap(t.Space.Px0))
 			if p.Wrap {
-				row = row.Wrap()
+				row = row.Style(style.Wrap(true))
 			}
 			row.Children(func() {
 				for _, seg := range segments {
 					if seg.Text == "" {
 						continue
 					}
-					e := comp.Text(c, comp.TextProps{Text: replaceTabs(seg.Text), Style: t.Text.Code, Color: seg.Color})
+					attrs := []style.Attr{}
 					if seg.Bold {
-						e.FontWeight(600)
+						attrs = append(attrs, style.FontWeight(600))
 					}
+					comp.Text(comp.TextProps{Text: replaceTabs(seg.Text), Style: t.Text.Code, Color: seg.Color}).
+						Style(attrs...)
 				}
 			})
 		}
@@ -429,7 +431,7 @@ func TerminalView(c *ui.Context, p TerminalProps) ui.Element {
 
 type ansiSegment struct {
 	Text  string
-	Color ui.Color
+	Color style.Color
 	Bold  bool
 }
 
@@ -498,14 +500,14 @@ func applySGR(seg *ansiSegment, params string, t *token.Set) {
 			seg.Color = ansi256(t, atoi(fields[i+2]))
 			i += 2
 		case code == 38 && i+4 < len(fields) && fields[i+1] == "2":
-			seg.Color = ui.RGB(uint8(atoi(fields[i+2])), uint8(atoi(fields[i+3])), uint8(atoi(fields[i+4])))
+			seg.Color = style.RGB(uint8(atoi(fields[i+2])), uint8(atoi(fields[i+3])), uint8(atoi(fields[i+4])))
 			i += 4
 		}
 	}
 }
 
-func ansiColor(t *token.Set, i int) ui.Color {
-	colors := [16]ui.Color{
+func ansiColor(t *token.Set, i int) style.Color {
+	colors := [16]style.Color{
 		t.Terminal.Black, t.Terminal.Red, t.Terminal.Green, t.Terminal.Yellow,
 		t.Terminal.Blue, t.Terminal.Magenta, t.Terminal.Cyan, t.Terminal.White,
 		t.Terminal.BrightBlack, t.Terminal.BrightRed, t.Terminal.BrightGreen, t.Terminal.BrightYellow,
@@ -519,7 +521,7 @@ func ansiColor(t *token.Set, i int) ui.Color {
 
 // ansi256 approximates the 256-color palette: the first sixteen map exactly,
 // the rest to grays or the nearest token hue.
-func ansi256(t *token.Set, n int) ui.Color {
+func ansi256(t *token.Set, n int) style.Color {
 	if n < 16 {
 		return ansiColor(t, n)
 	}
@@ -529,10 +531,10 @@ func ansi256(t *token.Set, n int) ui.Color {
 		g := (n / 6) % 6
 		b := n % 6
 		level := func(v int) uint8 { return uint8(55 + v*40) }
-		return ui.RGB(level(r), level(g), level(b))
+		return style.RGB(level(r), level(g), level(b))
 	}
 	g := uint8(8 + (n-232)*10)
-	return ui.RGB(g, g, g)
+	return style.RGB(g, g, g)
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

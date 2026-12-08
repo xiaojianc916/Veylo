@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 
-	"github.com/egoist/mygo/ui"
-
 	"veylo/internal/contract"
 	usageview "veylo/internal/features/usage/view"
 	"veylo/internal/locales"
@@ -49,21 +47,22 @@ func (a *App) refreshUsageNew() {
 				a.logger.Warn("usage summary", "err", err)
 				return
 			}
-			a.usage.Data = usageview.PageData{
+			data := usageview.PageData{
 				Input: sum.Input, Output: sum.Output, CacheRead: sum.CacheRead,
 				CacheWrite: sum.CacheWrite, Calls: sum.Calls, Days: 30, Cost: sum.Cost,
 			}
 			for _, d := range sum.ByDay {
-				a.usage.Data.Daily = append(a.usage.Data.Daily, usageview.Day{
+				data.Daily = append(data.Daily, usageview.Day{
 					Label: d.Day, Input: d.Input, Output: d.Output,
 					CacheRead: d.CacheRead, CacheWrite: d.CacheWrite, Calls: d.Calls, Cost: d.Cost,
 				})
 			}
 			for _, m := range sum.ByModel {
-				a.usage.Data.Models = append(a.usage.Data.Models, usageview.Model{
+				data.Models = append(data.Models, usageview.Model{
 					Name: m.Model, Input: m.Input, Output: m.Output, Calls: m.Calls, Cost: m.Cost,
 				})
 			}
+			a.usage.View.Data.Set(data)
 			a.usage.Loaded = true
 			a.invalidate()
 		})
@@ -71,17 +70,17 @@ func (a *App) refreshUsageNew() {
 }
 
 // usageSettingsPage renders usage inside the settings frame.
-func (a *App) usageSettingsPage(c *ui.Context) {
+func (a *App) usageSettingsPage() {
 	if a.usageMod == nil {
 		return
 	}
 	if !a.usage.Loaded && !a.usage.Loading {
 		a.refreshUsageNew()
 	}
-	p := &usageview.Page{Data: a.usage.Data, OnRefresh: a.refreshUsageNew}
-	pattern.SettingsPage(c, pattern.SettingsPageProps{
+	data := a.usage.View.Data.Peek()
+	pattern.SettingsPage(pattern.SettingsPageProps{
 		Title:       locales.UsageTitle(),
-		Description: locales.UsageSubtitle(p.Data.Days),
-		Body:        func() { p.Body(c) },
+		Description: locales.UsageSubtitle(data.Days),
+		Body:        func() { a.usage.View.Body() },
 	})
 }

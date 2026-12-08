@@ -92,6 +92,9 @@ func Run(ctx context.Context, opts RunOptions) int {
 	mygo.App.OnLocaleChanged(func(string) {
 		setMenu(a)
 		a.SetWindowTitle(locales.WbAppName())
+		if a.themeRev != nil {
+			a.themeRev.Update(func(n uint64) uint64 { return n + 1 })
+		}
 		// Plugin-visible strings are resolved at load time, so re-read the
 		// manifests for the new language.
 		if a.plugins != nil {

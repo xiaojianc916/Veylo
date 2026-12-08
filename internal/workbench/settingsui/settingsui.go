@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -22,25 +23,73 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// State is the settings page state the app owns. Drafts keep half-typed values
-// between frames; Errors explain rejected input.
+// State is the settings page state the app owns and makes with NewState.
+//
+// The values a control edits are signals: the view runs once, so a half-typed
+// draft or a rejected value updates only what follows it.
 type State struct {
-	Drafts map[string]*string
-	Errors map[string]string
+	// Drafts keeps the text of text, number, list and JSON fields between
+	// edits, keyed by setting.
+	Drafts map[string]*ui.Signal[string]
+	// Bools keeps the switch of a boolean setting, keyed by setting.
+	Bools map[string]*ui.Signal[bool]
+	// Errors keeps the last rejection of a setting's input; "" shows the
+	// control.
+	Errors map[string]*ui.Signal[string]
 }
 
+// NewState returns the settings page state with its signals made.
 func NewState() *State {
-	return &State{Drafts: map[string]*string{}, Errors: map[string]string{}}
+	s := &State{}
+	s.ensure()
+	return s
+}
+
+// ensure makes the maps of a state built as a literal, so a zero State still
+// draws.
+func (s *State) ensure() {
+	if s.Drafts == nil {
+		s.Drafts = map[string]*ui.Signal[string]{}
+	}
+	if s.Bools == nil {
+		s.Bools = map[string]*ui.Signal[bool]{}
+	}
+	if s.Errors == nil {
+		s.Errors = map[string]*ui.Signal[string]{}
+	}
 }
 
 // draft returns the editable text for key, creating it from initial.
-func (s *State) draft(key, initial string) *string {
-	if p, ok := s.Drafts[key]; ok {
-		return p
+func (s *State) draft(key, initial string) *ui.Signal[string] {
+	s.ensure()
+	if sig, ok := s.Drafts[key]; ok {
+		return sig
 	}
-	text := initial
-	s.Drafts[key] = &text
-	return &text
+	sig := ui.NewSignal(initial)
+	s.Drafts[key] = sig
+	return sig
+}
+
+// boolean returns the switch for key, creating it from initial.
+func (s *State) boolean(key string, initial bool) *ui.Signal[bool] {
+	s.ensure()
+	if sig, ok := s.Bools[key]; ok {
+		return sig
+	}
+	sig := ui.NewSignal(initial)
+	s.Bools[key] = sig
+	return sig
+}
+
+// errorOf returns the rejection message for key, "" when the input is valid.
+func (s *State) errorOf(key string) *ui.Signal[string] {
+	s.ensure()
+	if sig, ok := s.Errors[key]; ok {
+		return sig
+	}
+	sig := ui.NewSignal("")
+	s.Errors[key] = sig
+	return sig
 }
 
 type Builder struct {
@@ -55,23 +104,42 @@ type Builder struct {
 	OnChanged func(key string)
 }
 
-func (b *Builder) Page(c *ui.Context, pageID string, title, description string) ui.Element {
-	t := theme.T(c)
+// state returns the builder's state, making a fresh one when the app gave none.
+func (b *Builder) state() *State {
 	if b.State == nil {
 		b.State = NewState()
 	}
-	scroll := ui.Scroll(c).Fill()
+	b.State.ensure()
+	return b.State
+}
+
+// themed runs fn under the theme the page was built with. mygo makes the
+// branches of Show after the page's first run, when the caller's token scope
+// is no longer on the stack.
+func themed(res *theme.Resolved, fn func()) {
+	if res != nil {
+		theme.PushScope(res)
+		defer theme.PopScope()
+	}
+	fn()
+}
+
+func (b *Builder) Page(pageID string, title, description string) ui.Element {
+	t := theme.T()
+	b.state()
+	scroll := ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill))
 	scroll.Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).
-			Gap(t.Space.Px24).Children(func() {
-			ui.Column(c).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
+		ui.Column().Style(
+			style.Width(style.Percent(100)), style.MaxWidth(720), style.Margin(0, style.AutoMargin),
+			style.Padding(28, 32, 56, 32), style.Gap(t.Space.Px24),
+		).Children(func() {
+			ui.Column().Style(style.Gap(t.Space.Px2)).Children(func() {
+				comp.Text(comp.TextProps{Text: title, Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
 				if description != "" {
-					comp.Text(c, comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+					comp.Text(comp.TextProps{Text: description, Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 				}
 			})
-			b.rows(c, pageID)
+			b.rows(pageID)
 		})
 	})
 	return scroll
@@ -79,19 +147,17 @@ func (b *Builder) Page(c *ui.Context, pageID string, title, description string) 
 
 // Body renders only the generated rows of a page, for pages that draw their
 // own header or preview above them.
-func (b *Builder) Body(c *ui.Context, pageID string) ui.Element {
-	t := theme.T(c)
-	if b.State == nil {
-		b.State = NewState()
-	}
-	col := ui.Column(c).Gap(t.Space.Px24)
-	col.Children(func() { b.rows(c, pageID) })
+func (b *Builder) Body(pageID string) ui.Element {
+	t := theme.T()
+	b.state()
+	col := ui.Column().Style(style.Gap(t.Space.Px24))
+	col.Children(func() { b.rows(pageID) })
 	return col
 }
 
 // rows renders the definitions of pageID, grouped by their Group. Each group
 // is one titled card; rows after the first carry the inset divider.
-func (b *Builder) rows(c *ui.Context, pageID string) {
+func (b *Builder) rows(pageID string) {
 	defs := b.Registry.DefinitionsForPage(pageID)
 	var order []string
 	byGroup := map[string][]setting.Definition{}
@@ -103,11 +169,11 @@ func (b *Builder) rows(c *ui.Context, pageID string) {
 	}
 	for _, group := range order {
 		rows := byGroup[group]
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: sectionTitle(group),
 			Build: func() {
 				for i, def := range rows {
-					b.row(c, def, i > 0)
+					b.row(def, i > 0)
 				}
 			},
 		})
@@ -121,8 +187,9 @@ func sectionTitle(group string) string {
 	return group
 }
 
-func (b *Builder) row(c *ui.Context, def setting.Definition, divider bool) {
-	t := theme.T(c)
+func (b *Builder) row(def setting.Definition, divider bool) {
+	t := theme.T()
+	res := theme.Current()
 	ws := setting.Workspace{}
 	if b.Workspace != nil {
 		ws = b.Workspace()
@@ -131,16 +198,21 @@ func (b *Builder) row(c *ui.Context, def setting.Definition, divider bool) {
 	if err != nil {
 		value = def.Default
 	}
-	pattern.SettingsRow(c, pattern.SettingsRowProps{
+	pattern.SettingsRow(pattern.SettingsRowProps{
 		Title:       def.Title,
 		Description: description(def),
 		Divider:     divider,
 		Control: func() {
-			if msg := b.State.Errors[def.Key]; msg != "" {
-				comp.Text(c, comp.TextProps{Text: msg, Style: t.Text.Caption, Color: t.Color.Danger.Fg})
-				return
-			}
-			b.control(c, def, value)
+			rejected := b.state().errorOf(def.Key)
+			ui.Dynamic(func() {
+				themed(res, func() {
+					if msg := rejected.Get(); msg != "" {
+						comp.Text(comp.TextProps{Text: msg, Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+						return
+					}
+					b.control(def, value)
+				})
+			})
 		},
 	})
 }
@@ -153,42 +225,39 @@ func description(def setting.Definition) string {
 }
 
 // control draws the editor for def's kind and stores changes.
-func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
+func (b *Builder) control(def setting.Definition, value any) {
+	st := b.state()
 	switch def.Kind {
 	case setting.KindBool:
 		on, _ := value.(bool)
-		e := comp.Switch(c, comp.SwitchProps{On: &on, A11yName: def.Title})
-		if e.Changed() {
-			b.commit(def, on)
-		}
+		sig := st.boolean(def.Key, on)
+		comp.Switch(comp.SwitchProps{On: sig, A11yName: def.Title}).OnChange(func() {
+			b.commit(def, sig.Peek())
+		})
 	case setting.KindString:
 		if len(def.Options) > 0 {
-			current, _ := value.(string)
+			current := st.draft(def.Key, stringValue(value))
 			options := make([]comp.Option[string], 0, len(def.Options))
 			for _, o := range def.Options {
 				options = append(options, comp.Option[string]{Value: o, Label: optionLabel(def, o)})
 			}
-			comp.Select(c, comp.SelectProps[string]{
-				Selected: &current,
+			comp.Select(comp.SelectProps[string]{
+				Selected: current,
 				Options:  options,
 				A11yName: def.Title,
+			}).OnChange(func() {
+				b.commit(def, current.Peek())
 			})
-			// A select writes through the pointer; the value changes on click.
-			if current != value {
-				b.commit(def, current)
-			}
 			return
 		}
-		draft := b.State.draft(def.Key, stringValue(value))
-		e := comp.Input(c, comp.InputProps{Value: draft, A11yName: def.Title})
-		if e.Changed() {
-			b.commit(def, *draft)
-		}
+		draft := st.draft(def.Key, stringValue(value))
+		comp.Input(comp.InputProps{Value: draft, A11yName: def.Title}).OnChange(func() {
+			b.commit(def, draft.Peek())
+		})
 	case setting.KindInt, setting.KindFloat:
-		draft := b.State.draft(def.Key, stringValue(value))
-		e := comp.Input(c, comp.InputProps{Value: draft, A11yName: def.Title})
-		if e.Changed() {
-			text := strings.TrimSpace(*draft)
+		draft := st.draft(def.Key, stringValue(value))
+		comp.Input(comp.InputProps{Value: draft, A11yName: def.Title}).OnChange(func() {
+			text := strings.TrimSpace(draft.Peek())
 			if def.Kind == setting.KindInt {
 				n, err := strconv.Atoi(text)
 				if err != nil {
@@ -204,20 +273,19 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 				return
 			}
 			b.commit(def, f)
-		}
+		})
 	case setting.KindStringList:
 		list, _ := value.([]string)
-		draft := b.State.draft(def.Key, strings.Join(list, "\n"))
-		e := comp.TextArea(c, comp.TextAreaProps{Value: draft, MinHeight: 88, A11yName: def.Title})
-		if e.Changed() {
+		draft := st.draft(def.Key, strings.Join(list, "\n"))
+		comp.TextArea(comp.TextAreaProps{Value: draft, MinHeight: 88, A11yName: def.Title}).OnChange(func() {
 			var items []string
-			for _, line := range strings.Split(*draft, "\n") {
+			for _, line := range strings.Split(draft.Peek(), "\n") {
 				if item := strings.TrimSpace(line); item != "" {
 					items = append(items, item)
 				}
 			}
 			b.commit(def, items)
-		}
+		})
 	case setting.KindJSON:
 		initial := "{}"
 		if value != nil {
@@ -225,16 +293,15 @@ func (b *Builder) control(c *ui.Context, def setting.Definition, value any) {
 				initial = string(raw)
 			}
 		}
-		text := b.State.draft(def.Key, initial)
-		e := comp.TextArea(c, comp.TextAreaProps{Value: text, MinHeight: 120, A11yName: def.Title})
-		if e.Changed() {
+		text := st.draft(def.Key, initial)
+		comp.TextArea(comp.TextAreaProps{Value: text, MinHeight: 120, A11yName: def.Title}).OnChange(func() {
 			var v any
-			if err := json.Unmarshal([]byte(*text), &v); err != nil {
+			if err := json.Unmarshal([]byte(text.Peek()), &v); err != nil {
 				b.fail(def, locales.WbNotValidJSON())
 				return
 			}
 			b.commit(def, v)
-		}
+		})
 	}
 }
 
@@ -255,14 +322,14 @@ func (b *Builder) commit(def setting.Definition, value any) {
 		b.fail(def, err.Error())
 		return
 	}
-	delete(b.State.Errors, def.Key)
+	b.state().errorOf(def.Key).Set("")
 	if b.OnChanged != nil {
 		b.OnChanged(def.Key)
 	}
 }
 
 func (b *Builder) fail(def setting.Definition, msg string) {
-	b.State.Errors[def.Key] = msg
+	b.state().errorOf(def.Key).Set(msg)
 }
 
 func optionLabel(def setting.Definition, v string) string {

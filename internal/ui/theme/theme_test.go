@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 
 	"veylo/assets"
 	"veylo/internal/ui/theme"
@@ -95,7 +95,7 @@ func TestBuiltinLightMatchesDesign(t *testing.T) {
 	set := res.Tokens
 	checks := []struct {
 		name string
-		got  ui.Color
+		got  s.Color
 		want string
 	}{
 		{"bg.canvas", set.Color.Bg.Canvas, "#ffffff"},
@@ -127,7 +127,7 @@ func TestBuiltinDarkMatchesDesign(t *testing.T) {
 	set := res.Tokens
 	checks := []struct {
 		name string
-		got  ui.Color
+		got  s.Color
 		want string
 	}{
 		{"bg.canvas", set.Color.Bg.Canvas, "#181818"},
@@ -233,7 +233,7 @@ func TestFollowSystemAccent(t *testing.T) {
 	reg := builtinRegistry(t)
 	r := theme.NewResolver(reg)
 	in := theme.Inputs{Mode: theme.ModeLight, FollowSystemAccent: true}
-	in.Prefs.Accent = ui.RGB(200, 40, 120)
+	in.Prefs.Accent = s.RGB(200, 40, 120)
 	withAccent := r.Resolve(in)
 	plain := r.Resolve(theme.Inputs{Mode: theme.ModeLight})
 	if hex(withAccent.Tokens.Color.Accent.Solid) == hex(plain.Tokens.Color.Accent.Solid) {
@@ -248,9 +248,9 @@ func TestFollowSystemAccent(t *testing.T) {
 func TestEnforceContrastRepairsLowText(t *testing.T) {
 	set := &token.Set{
 		Color: token.Colors{
-			Bg:     token.BgColors{Canvas: ui.RGB(255, 255, 255), Surface: ui.RGB(255, 255, 255)},
-			Fg:     token.FgColors{Default: ui.RGB(120, 120, 120), Muted: ui.RGB(180, 180, 180), Subtle: ui.RGB(150, 150, 150)},
-			Border: token.BorderColors{Focus: ui.RGB(200, 200, 200)},
+			Bg:     token.BgColors{Canvas: s.RGB(255, 255, 255), Surface: s.RGB(255, 255, 255)},
+			Fg:     token.FgColors{Default: s.RGB(120, 120, 120), Muted: s.RGB(180, 180, 180), Subtle: s.RGB(150, 150, 150)},
+			Border: token.BorderColors{Focus: s.RGB(200, 200, 200)},
 		},
 	}
 	warnings := theme.EnforceContrast(set, false)
@@ -288,7 +288,7 @@ func TestScopeStack(t *testing.T) {
 	r := theme.NewResolver(reg)
 	light := r.Resolve(theme.Inputs{Mode: theme.ModeLight})
 	dark := r.Resolve(theme.Inputs{Mode: theme.ModeDark})
-	if theme.T(nil) == nil {
+	if theme.T() == nil {
 		t.Fatal("T outside a scope returned nil")
 	}
 	theme.Enter(light)
@@ -297,10 +297,9 @@ func TestScopeStack(t *testing.T) {
 		t.Fatal("Enter did not set the current resolution")
 	}
 	seen := token.Light
-	scope := theme.Scope(nil, dark, func() {
+	_ = theme.Scope(dark, func() {
 		seen = theme.Current().Tokens.Appearance
 	})
-	_ = scope
 	if seen != token.Dark {
 		t.Fatalf("nested scope appearance = %v", seen)
 	}
@@ -310,7 +309,7 @@ func TestScopeStack(t *testing.T) {
 }
 
 // hex renders a color as #rrggbb, or #rrggbbaa when it is not opaque.
-func hex(c ui.Color) string {
+func hex(c s.Color) string {
 	const digits = "0123456789abcdef"
 	b := []byte{'#',
 		digits[c.R>>4], digits[c.R&0xf],
@@ -333,8 +332,8 @@ func mustParse(t *testing.T, fsys fstest.MapFS) *theme.File {
 }
 
 // contrast duplicates the WCAG ratio for test assertions.
-func contrast(a, b ui.Color) float64 {
-	lin := func(c ui.Color) float64 {
+func contrast(a, b s.Color) float64 {
+	lin := func(c s.Color) float64 {
 		v := func(x uint8) float64 {
 			f := float64(x) / 255
 			if f <= 0.04045 {

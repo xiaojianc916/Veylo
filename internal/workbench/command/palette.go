@@ -34,19 +34,18 @@ func (r *Registry) PaletteItems(ctx slot.Context) []icommand.Item {
 	return out
 }
 
-// Palette shows the command palette and returns the chosen command. The
-// caller runs it after Palette returns, so a command that opens a dialog sees
-// a closed palette.
-func Palette(c *ui.Context, r *Registry, ctx slot.Context, st *icommand.State) (Command, bool) {
-	id, chosen := icommand.Palette(c, st, r.PaletteItems(ctx))
-	if !chosen {
-		return Command{}, false
-	}
-	cmd, ok := r.Lookup(id)
-	if !ok {
-		return Command{}, false
-	}
-	return cmd, true
+// Palette shows the command palette; choose runs the chosen command after the
+// palette closes, so a command that opens a dialog sees a closed palette.
+//
+// The items are given as a function: the palette reads them as it opens and as
+// the query changes, so commands registered or disabled since the shell was
+// mounted are shown.
+func Palette(r *Registry, ctx slot.Context, st *icommand.State, choose func(Command)) {
+	icommand.Palette(st, func() []icommand.Item { return r.PaletteItems(ctx) }, func(id string) {
+		if cmd, ok := r.Lookup(id); ok {
+			choose(cmd)
+		}
+	})
 }
 
 func parseAccelerator(accel string) (ui.Modifiers, ui.Key, bool) {

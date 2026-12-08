@@ -17,7 +17,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/egoist/mygo/ui/command"
 	"veylo/internal/agent/core"
@@ -379,7 +378,7 @@ func publicEvent(name string) bool {
 
 // pluginSettingsBody renders the settings plugins declare at the end of the
 // plugins page; a change re-activates the plugins so the new values apply.
-func (a *App) pluginSettingsBody(c *ui.Context) {
+func (a *App) pluginSettingsBody() {
 	if a.settingsReg == nil || a.settingsStore == nil {
 		return
 	}
@@ -399,7 +398,7 @@ func (a *App) pluginSettingsBody(c *ui.Context) {
 			},
 		}
 	}
-	a.pluginSettingsUI.Body(c, "plugins")
+	a.pluginSettingsUI.Body("plugins")
 }
 
 func (a *App) approvePlugin(id string) {
@@ -407,9 +406,9 @@ func (a *App) approvePlugin(id string) {
 		return
 	}
 	if err := a.integrations.ApprovePlugin(context.Background(), id); err != nil {
-		a.int.View.Error = err.Error()
+		a.int.View.Error.Set(err.Error())
 	} else {
-		a.int.View.Message = locales.WbPluginApproved(id)
+		a.int.View.Message.Set(locales.WbPluginApproved(id))
 	}
 	a.refreshIntegrations("plugins")
 	a.invalidate()

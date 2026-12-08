@@ -1,6 +1,7 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/theme"
@@ -20,18 +21,21 @@ const (
 
 // MenuPanel styles the popup a menu or a select opens; callers fill it with
 // MenuRowList.
-func MenuPanel(c *ui.Context, panel ui.Element, width float32) ui.Element {
-	t := theme.T(c)
-	panel.Padding(t.Space.Px4).Radius(t.Radius.Control).
-		Background(t.Color.Bg.Raised).Border(t.Border.Default, t.Color.Border.Default)
+func MenuPanel(panel ui.Element, width float32) ui.Element {
+	t := theme.T()
+	panel = panel.Style(
+		s.Padding(t.Space.Px4), s.Radius(t.Radius.Control),
+		s.Background(t.Color.Bg.Raised),
+		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+	)
 	if width > 0 {
-		panel.Width(width)
+		panel = panel.Style(s.Width(width))
 	}
 	return elevation(panel, t.Elevation.Overlay)
 }
 
-func MenuRowList(c *ui.Context) ui.Element {
-	return ui.Column(c).Gap(MenuRowGap)
+func MenuRowList() ui.Element {
+	return ui.Column().Style(s.Gap(MenuRowGap))
 }
 
 type MenuRowProps struct {
@@ -39,27 +43,28 @@ type MenuRowProps struct {
 	// draws the trailing check inside Build.
 	Chosen   bool
 	Disabled bool
+	OnClick  func()
 	Build    func()
 }
 
-// MenuRow paints one option of a dropdown and reports whether it was clicked
-// this frame.
-func MenuRow(c *ui.Context, row ui.Element, p MenuRowProps) bool {
-	t := theme.T(c)
+// MenuRow paints one option of a dropdown. OnClick runs as it is chosen.
+func MenuRow(row ui.Element, p MenuRowProps) ui.Element {
+	t := theme.T()
+	row = row.Style(
+		s.Height(MenuRowHeight), s.Width(s.Fill), s.Radius(t.Space.Px6),
+		s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
+		s.TextColor(t.Color.Fg.Default),
+		s.Hover(s.Background(t.Color.State.Hover)),
+		s.FocusVisible(s.Background(t.Color.State.SelectedInactive)),
+	)
 	if p.Disabled {
-		row.Disabled(true)
+		row = row.Disabled(true)
 	}
-	row.Height(MenuRowHeight).FillWidth().Radius(t.Space.Px6).
-		Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center)
-	if !p.Disabled {
-		switch {
-		case row.Hovered():
-			row.Background(t.Color.State.Hover)
-		case row.FocusVisible():
-			row.Background(t.Color.State.SelectedInactive)
-		}
+	if p.OnClick != nil && !p.Disabled {
+		row = row.OnClick(p.OnClick)
 	}
-	row.TextColor(t.Color.Fg.Default)
-	row.Children(p.Build)
-	return row.Clicked() && !p.Disabled
+	if p.Build != nil {
+		row.Children(p.Build)
+	}
+	return row
 }

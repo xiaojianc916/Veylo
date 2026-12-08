@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"veylo/internal/kit/jsonx"
 	"veylo/internal/ui/token"
@@ -168,21 +168,21 @@ func (o Overrides) validate(id, where string) error {
 
 // parseColor parses #rgb, #rgba, #rrggbb or #rrggbbaa. It returns an error
 // instead of panicking, unlike ui.Hex.
-func parseColor(s string) (ui.Color, error) {
+func parseColor(s string) (style.Color, error) {
 	s = strings.TrimSpace(s)
 	if len(s) != 4 && len(s) != 5 && len(s) != 7 && len(s) != 9 {
-		return ui.Color{}, fmt.Errorf("invalid color %q", s)
+		return style.Color{}, fmt.Errorf("invalid color %q", s)
 	}
 	if s[0] != '#' {
-		return ui.Color{}, fmt.Errorf("invalid color %q", s)
+		return style.Color{}, fmt.Errorf("invalid color %q", s)
 	}
 	for i := 1; i < len(s); i++ {
 		c := s[i]
 		if !('0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F') {
-			return ui.Color{}, fmt.Errorf("invalid color %q", s)
+			return style.Color{}, fmt.Errorf("invalid color %q", s)
 		}
 	}
-	return ui.Hex(s), nil
+	return style.Hex(s), nil
 }
 
 // overrideKeys returns a sorted list of every overrideable token path, for

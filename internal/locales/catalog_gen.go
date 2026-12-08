@@ -36,7 +36,9 @@ func In(locale string) Messages { return Messages{locale} }
 
 // WbAppName says "Veylo"
 // in the language the app shows.
-func WbAppName() string { return In(i18n.Locale()).WbAppName() }
+func WbAppName() string {
+	return i18n.Say(func(l string) string { return In(l).WbAppName() })
+}
 
 // WbAppName says "Veylo"
 // in the language of msgs.
@@ -46,7 +48,9 @@ func (msgs Messages) WbAppName() string {
 
 // WbToggleSidebar says "Toggle sidebar"
 // in the language the app shows.
-func WbToggleSidebar() string { return In(i18n.Locale()).WbToggleSidebar() }
+func WbToggleSidebar() string {
+	return i18n.Say(func(l string) string { return In(l).WbToggleSidebar() })
+}
 
 // WbToggleSidebar says "Toggle sidebar"
 // in the language of msgs.
@@ -56,7 +60,9 @@ func (msgs Messages) WbToggleSidebar() string {
 
 // WbMinimize says "Minimize"
 // in the language the app shows.
-func WbMinimize() string { return In(i18n.Locale()).WbMinimize() }
+func WbMinimize() string {
+	return i18n.Say(func(l string) string { return In(l).WbMinimize() })
+}
 
 // WbMinimize says "Minimize"
 // in the language of msgs.
@@ -66,7 +72,9 @@ func (msgs Messages) WbMinimize() string {
 
 // WbMaximize says "Maximize"
 // in the language the app shows.
-func WbMaximize() string { return In(i18n.Locale()).WbMaximize() }
+func WbMaximize() string {
+	return i18n.Say(func(l string) string { return In(l).WbMaximize() })
+}
 
 // WbMaximize says "Maximize"
 // in the language of msgs.
@@ -76,7 +84,9 @@ func (msgs Messages) WbMaximize() string {
 
 // WbClose says "Close"
 // in the language the app shows.
-func WbClose() string { return In(i18n.Locale()).WbClose() }
+func WbClose() string {
+	return i18n.Say(func(l string) string { return In(l).WbClose() })
+}
 
 // WbClose says "Close"
 // in the language of msgs.
@@ -86,7 +96,9 @@ func (msgs Messages) WbClose() string {
 
 // WbNewChat says "New chat"
 // in the language the app shows.
-func WbNewChat() string { return In(i18n.Locale()).WbNewChat() }
+func WbNewChat() string {
+	return i18n.Say(func(l string) string { return In(l).WbNewChat() })
+}
 
 // WbNewChat says "New chat"
 // in the language of msgs.
@@ -96,7 +108,9 @@ func (msgs Messages) WbNewChat() string {
 
 // WbWorkspace says "Workspace"
 // in the language the app shows.
-func WbWorkspace() string { return In(i18n.Locale()).WbWorkspace() }
+func WbWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).WbWorkspace() })
+}
 
 // WbWorkspace says "Workspace"
 // in the language of msgs.
@@ -106,7 +120,9 @@ func (msgs Messages) WbWorkspace() string {
 
 // WbReview says "Code review"
 // in the language the app shows.
-func WbReview() string { return In(i18n.Locale()).WbReview() }
+func WbReview() string {
+	return i18n.Say(func(l string) string { return In(l).WbReview() })
+}
 
 // WbReview says "Code review"
 // in the language of msgs.
@@ -116,7 +132,9 @@ func (msgs Messages) WbReview() string {
 
 // WbAutomations says "Automations"
 // in the language the app shows.
-func WbAutomations() string { return In(i18n.Locale()).WbAutomations() }
+func WbAutomations() string {
+	return i18n.Say(func(l string) string { return In(l).WbAutomations() })
+}
 
 // WbAutomations says "Automations"
 // in the language of msgs.
@@ -126,7 +144,9 @@ func (msgs Messages) WbAutomations() string {
 
 // WbProjects says "Projects"
 // in the language the app shows.
-func WbProjects() string { return In(i18n.Locale()).WbProjects() }
+func WbProjects() string {
+	return i18n.Say(func(l string) string { return In(l).WbProjects() })
+}
 
 // WbProjects says "Projects"
 // in the language of msgs.
@@ -136,7 +156,9 @@ func (msgs Messages) WbProjects() string {
 
 // WbSearchThreads says "Search threads"
 // in the language the app shows.
-func WbSearchThreads() string { return In(i18n.Locale()).WbSearchThreads() }
+func WbSearchThreads() string {
+	return i18n.Say(func(l string) string { return In(l).WbSearchThreads() })
+}
 
 // WbSearchThreads says "Search threads"
 // in the language of msgs.
@@ -146,7 +168,9 @@ func (msgs Messages) WbSearchThreads() string {
 
 // WbShowOptions says "Display options"
 // in the language the app shows.
-func WbShowOptions() string { return In(i18n.Locale()).WbShowOptions() }
+func WbShowOptions() string {
+	return i18n.Say(func(l string) string { return In(l).WbShowOptions() })
+}
 
 // WbShowOptions says "Display options"
 // in the language of msgs.
@@ -156,7 +180,9 @@ func (msgs Messages) WbShowOptions() string {
 
 // WbHelpAbout says "Help and about"
 // in the language the app shows.
-func WbHelpAbout() string { return In(i18n.Locale()).WbHelpAbout() }
+func WbHelpAbout() string {
+	return i18n.Say(func(l string) string { return In(l).WbHelpAbout() })
+}
 
 // WbHelpAbout says "Help and about"
 // in the language of msgs.
@@ -166,7 +192,9 @@ func (msgs Messages) WbHelpAbout() string {
 
 // WbSettings says "Settings"
 // in the language the app shows.
-func WbSettings() string { return In(i18n.Locale()).WbSettings() }
+func WbSettings() string {
+	return i18n.Say(func(l string) string { return In(l).WbSettings() })
+}
 
 // WbSettings says "Settings"
 // in the language of msgs.
@@ -176,7 +204,9 @@ func (msgs Messages) WbSettings() string {
 
 // WbBack says "Back"
 // in the language the app shows.
-func WbBack() string { return In(i18n.Locale()).WbBack() }
+func WbBack() string {
+	return i18n.Say(func(l string) string { return In(l).WbBack() })
+}
 
 // WbBack says "Back"
 // in the language of msgs.
@@ -186,7 +216,9 @@ func (msgs Messages) WbBack() string {
 
 // ConvHomeTitle says "Start a new conversation"
 // in the language the app shows.
-func ConvHomeTitle() string { return In(i18n.Locale()).ConvHomeTitle() }
+func ConvHomeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ConvHomeTitle() })
+}
 
 // ConvHomeTitle says "Start a new conversation"
 // in the language of msgs.
@@ -196,7 +228,9 @@ func (msgs Messages) ConvHomeTitle() string {
 
 // ConvHomeSubtitle says "This conversation runs on the Veylo runtime: Plan before execution, structured permissions and rollbackable file chan…"
 // in the language the app shows.
-func ConvHomeSubtitle() string { return In(i18n.Locale()).ConvHomeSubtitle() }
+func ConvHomeSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ConvHomeSubtitle() })
+}
 
 // ConvHomeSubtitle says "This conversation runs on the Veylo runtime: Plan before execution, structured permissions and rollbackable file chan…"
 // in the language of msgs.
@@ -206,7 +240,9 @@ func (msgs Messages) ConvHomeSubtitle() string {
 
 // ConvCannotStart says "Cannot start"
 // in the language the app shows.
-func ConvCannotStart() string { return In(i18n.Locale()).ConvCannotStart() }
+func ConvCannotStart() string {
+	return i18n.Say(func(l string) string { return In(l).ConvCannotStart() })
+}
 
 // ConvCannotStart says "Cannot start"
 // in the language of msgs.
@@ -216,7 +252,9 @@ func (msgs Messages) ConvCannotStart() string {
 
 // ConvToolsUnavailable says "Some tools are unavailable"
 // in the language the app shows.
-func ConvToolsUnavailable() string { return In(i18n.Locale()).ConvToolsUnavailable() }
+func ConvToolsUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolsUnavailable() })
+}
 
 // ConvToolsUnavailable says "Some tools are unavailable"
 // in the language of msgs.
@@ -226,7 +264,9 @@ func (msgs Messages) ConvToolsUnavailable() string {
 
 // ConvTypeToStart says "Type a message below to start."
 // in the language the app shows.
-func ConvTypeToStart() string { return In(i18n.Locale()).ConvTypeToStart() }
+func ConvTypeToStart() string {
+	return i18n.Say(func(l string) string { return In(l).ConvTypeToStart() })
+}
 
 // ConvTypeToStart says "Type a message below to start."
 // in the language of msgs.
@@ -236,7 +276,9 @@ func (msgs Messages) ConvTypeToStart() string {
 
 // ConvCannotContinue says "Cannot continue"
 // in the language the app shows.
-func ConvCannotContinue() string { return In(i18n.Locale()).ConvCannotContinue() }
+func ConvCannotContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ConvCannotContinue() })
+}
 
 // ConvCannotContinue says "Cannot continue"
 // in the language of msgs.
@@ -246,7 +288,9 @@ func (msgs Messages) ConvCannotContinue() string {
 
 // ConvStop says "Stop"
 // in the language the app shows.
-func ConvStop() string { return In(i18n.Locale()).ConvStop() }
+func ConvStop() string {
+	return i18n.Say(func(l string) string { return In(l).ConvStop() })
+}
 
 // ConvStop says "Stop"
 // in the language of msgs.
@@ -256,7 +300,9 @@ func (msgs Messages) ConvStop() string {
 
 // ConvComposerPlaceholder says "Ask me anything, type / for commands"
 // in the language the app shows.
-func ConvComposerPlaceholder() string { return In(i18n.Locale()).ConvComposerPlaceholder() }
+func ConvComposerPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ConvComposerPlaceholder() })
+}
 
 // ConvComposerPlaceholder says "Ask me anything, type / for commands"
 // in the language of msgs.
@@ -266,7 +312,9 @@ func (msgs Messages) ConvComposerPlaceholder() string {
 
 // ConvComposerLabel says "Message"
 // in the language the app shows.
-func ConvComposerLabel() string { return In(i18n.Locale()).ConvComposerLabel() }
+func ConvComposerLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ConvComposerLabel() })
+}
 
 // ConvComposerLabel says "Message"
 // in the language of msgs.
@@ -276,7 +324,9 @@ func (msgs Messages) ConvComposerLabel() string {
 
 // ConvAddAttachment says "Add project or attachment"
 // in the language the app shows.
-func ConvAddAttachment() string { return In(i18n.Locale()).ConvAddAttachment() }
+func ConvAddAttachment() string {
+	return i18n.Say(func(l string) string { return In(l).ConvAddAttachment() })
+}
 
 // ConvAddAttachment says "Add project or attachment"
 // in the language of msgs.
@@ -286,7 +336,9 @@ func (msgs Messages) ConvAddAttachment() string {
 
 // ConvApprovalMode says "Approval mode"
 // in the language the app shows.
-func ConvApprovalMode() string { return In(i18n.Locale()).ConvApprovalMode() }
+func ConvApprovalMode() string {
+	return i18n.Say(func(l string) string { return In(l).ConvApprovalMode() })
+}
 
 // ConvApprovalMode says "Approval mode"
 // in the language of msgs.
@@ -296,7 +348,9 @@ func (msgs Messages) ConvApprovalMode() string {
 
 // ConvModeAsk says "Ask first"
 // in the language the app shows.
-func ConvModeAsk() string { return In(i18n.Locale()).ConvModeAsk() }
+func ConvModeAsk() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAsk() })
+}
 
 // ConvModeAsk says "Ask first"
 // in the language of msgs.
@@ -306,7 +360,9 @@ func (msgs Messages) ConvModeAsk() string {
 
 // ConvModeAskDetail says "Ask before writing files or running commands"
 // in the language the app shows.
-func ConvModeAskDetail() string { return In(i18n.Locale()).ConvModeAskDetail() }
+func ConvModeAskDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAskDetail() })
+}
 
 // ConvModeAskDetail says "Ask before writing files or running commands"
 // in the language of msgs.
@@ -316,7 +372,9 @@ func (msgs Messages) ConvModeAskDetail() string {
 
 // ConvModeAutoEdit says "Approve edits for me"
 // in the language the app shows.
-func ConvModeAutoEdit() string { return In(i18n.Locale()).ConvModeAutoEdit() }
+func ConvModeAutoEdit() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAutoEdit() })
+}
 
 // ConvModeAutoEdit says "Approve edits for me"
 // in the language of msgs.
@@ -326,7 +384,9 @@ func (msgs Messages) ConvModeAutoEdit() string {
 
 // ConvModeAutoEditDetail says "Workspace edits run automatically; other actions still ask"
 // in the language the app shows.
-func ConvModeAutoEditDetail() string { return In(i18n.Locale()).ConvModeAutoEditDetail() }
+func ConvModeAutoEditDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAutoEditDetail() })
+}
 
 // ConvModeAutoEditDetail says "Workspace edits run automatically; other actions still ask"
 // in the language of msgs.
@@ -336,7 +396,9 @@ func (msgs Messages) ConvModeAutoEditDetail() string {
 
 // ConvModeAuto says "Full access"
 // in the language the app shows.
-func ConvModeAuto() string { return In(i18n.Locale()).ConvModeAuto() }
+func ConvModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAuto() })
+}
 
 // ConvModeAuto says "Full access"
 // in the language of msgs.
@@ -346,7 +408,9 @@ func (msgs Messages) ConvModeAuto() string {
 
 // ConvModeAutoDetail says "No approval prompts, full access (irreversible)"
 // in the language the app shows.
-func ConvModeAutoDetail() string { return In(i18n.Locale()).ConvModeAutoDetail() }
+func ConvModeAutoDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModeAutoDetail() })
+}
 
 // ConvModeAutoDetail says "No approval prompts, full access (irreversible)"
 // in the language of msgs.
@@ -356,7 +420,9 @@ func (msgs Messages) ConvModeAutoDetail() string {
 
 // ConvModePlan says "Plan mode"
 // in the language the app shows.
-func ConvModePlan() string { return In(i18n.Locale()).ConvModePlan() }
+func ConvModePlan() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModePlan() })
+}
 
 // ConvModePlan says "Plan mode"
 // in the language of msgs.
@@ -366,7 +432,9 @@ func (msgs Messages) ConvModePlan() string {
 
 // ConvModePlanDetail says "Read-only exploration and a plan before acting"
 // in the language the app shows.
-func ConvModePlanDetail() string { return In(i18n.Locale()).ConvModePlanDetail() }
+func ConvModePlanDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModePlanDetail() })
+}
 
 // ConvModePlanDetail says "Read-only exploration and a plan before acting"
 // in the language of msgs.
@@ -376,7 +444,9 @@ func (msgs Messages) ConvModePlanDetail() string {
 
 // ConvProject says "Project"
 // in the language the app shows.
-func ConvProject() string { return In(i18n.Locale()).ConvProject() }
+func ConvProject() string {
+	return i18n.Say(func(l string) string { return In(l).ConvProject() })
+}
 
 // ConvProject says "Project"
 // in the language of msgs.
@@ -386,7 +456,9 @@ func (msgs Messages) ConvProject() string {
 
 // ConvBranch says "Branch"
 // in the language the app shows.
-func ConvBranch() string { return In(i18n.Locale()).ConvBranch() }
+func ConvBranch() string {
+	return i18n.Say(func(l string) string { return In(l).ConvBranch() })
+}
 
 // ConvBranch says "Branch"
 // in the language of msgs.
@@ -396,7 +468,9 @@ func (msgs Messages) ConvBranch() string {
 
 // ConvSend says "Send"
 // in the language the app shows.
-func ConvSend() string { return In(i18n.Locale()).ConvSend() }
+func ConvSend() string {
+	return i18n.Say(func(l string) string { return In(l).ConvSend() })
+}
 
 // ConvSend says "Send"
 // in the language of msgs.
@@ -406,7 +480,9 @@ func (msgs Messages) ConvSend() string {
 
 // ConvModelMissing says "No model configured"
 // in the language the app shows.
-func ConvModelMissing() string { return In(i18n.Locale()).ConvModelMissing() }
+func ConvModelMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModelMissing() })
+}
 
 // ConvModelMissing says "No model configured"
 // in the language of msgs.
@@ -416,7 +492,9 @@ func (msgs Messages) ConvModelMissing() string {
 
 // ConvChooseModel says "Choose a model"
 // in the language the app shows.
-func ConvChooseModel() string { return In(i18n.Locale()).ConvChooseModel() }
+func ConvChooseModel() string {
+	return i18n.Say(func(l string) string { return In(l).ConvChooseModel() })
+}
 
 // ConvChooseModel says "Choose a model"
 // in the language of msgs.
@@ -426,7 +504,9 @@ func (msgs Messages) ConvChooseModel() string {
 
 // ConvJumpToLatest says "Jump to latest"
 // in the language the app shows.
-func ConvJumpToLatest() string { return In(i18n.Locale()).ConvJumpToLatest() }
+func ConvJumpToLatest() string {
+	return i18n.Say(func(l string) string { return In(l).ConvJumpToLatest() })
+}
 
 // ConvJumpToLatest says "Jump to latest"
 // in the language of msgs.
@@ -436,7 +516,9 @@ func (msgs Messages) ConvJumpToLatest() string {
 
 // ConvReasoning says "Thought"
 // in the language the app shows.
-func ConvReasoning() string { return In(i18n.Locale()).ConvReasoning() }
+func ConvReasoning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvReasoning() })
+}
 
 // ConvReasoning says "Thought"
 // in the language of msgs.
@@ -446,7 +528,9 @@ func (msgs Messages) ConvReasoning() string {
 
 // ConvModelEffort says "Reasoning effort"
 // in the language the app shows.
-func ConvModelEffort() string { return In(i18n.Locale()).ConvModelEffort() }
+func ConvModelEffort() string {
+	return i18n.Say(func(l string) string { return In(l).ConvModelEffort() })
+}
 
 // ConvModelEffort says "Reasoning effort"
 // in the language of msgs.
@@ -456,7 +540,9 @@ func (msgs Messages) ConvModelEffort() string {
 
 // ConvThinking says "Working"
 // in the language the app shows.
-func ConvThinking() string { return In(i18n.Locale()).ConvThinking() }
+func ConvThinking() string {
+	return i18n.Say(func(l string) string { return In(l).ConvThinking() })
+}
 
 // ConvThinking says "Working"
 // in the language of msgs.
@@ -466,7 +552,9 @@ func (msgs Messages) ConvThinking() string {
 
 // ConvToolPending says "Pending"
 // in the language the app shows.
-func ConvToolPending() string { return In(i18n.Locale()).ConvToolPending() }
+func ConvToolPending() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolPending() })
+}
 
 // ConvToolPending says "Pending"
 // in the language of msgs.
@@ -476,7 +564,9 @@ func (msgs Messages) ConvToolPending() string {
 
 // ConvToolRunning says "Running"
 // in the language the app shows.
-func ConvToolRunning() string { return In(i18n.Locale()).ConvToolRunning() }
+func ConvToolRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolRunning() })
+}
 
 // ConvToolRunning says "Running"
 // in the language of msgs.
@@ -486,7 +576,9 @@ func (msgs Messages) ConvToolRunning() string {
 
 // ConvToolDone says "Completed"
 // in the language the app shows.
-func ConvToolDone() string { return In(i18n.Locale()).ConvToolDone() }
+func ConvToolDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolDone() })
+}
 
 // ConvToolDone says "Completed"
 // in the language of msgs.
@@ -496,7 +588,9 @@ func (msgs Messages) ConvToolDone() string {
 
 // ConvToolFailed says "Failed"
 // in the language the app shows.
-func ConvToolFailed() string { return In(i18n.Locale()).ConvToolFailed() }
+func ConvToolFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolFailed() })
+}
 
 // ConvToolFailed says "Failed"
 // in the language of msgs.
@@ -506,7 +600,9 @@ func (msgs Messages) ConvToolFailed() string {
 
 // ConvToolWaiting says "Waiting for output…"
 // in the language the app shows.
-func ConvToolWaiting() string { return In(i18n.Locale()).ConvToolWaiting() }
+func ConvToolWaiting() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolWaiting() })
+}
 
 // ConvToolWaiting says "Waiting for output…"
 // in the language of msgs.
@@ -516,7 +612,9 @@ func (msgs Messages) ConvToolWaiting() string {
 
 // ConvToolNoOutput says "No output."
 // in the language the app shows.
-func ConvToolNoOutput() string { return In(i18n.Locale()).ConvToolNoOutput() }
+func ConvToolNoOutput() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolNoOutput() })
+}
 
 // ConvToolNoOutput says "No output."
 // in the language of msgs.
@@ -526,7 +624,9 @@ func (msgs Messages) ConvToolNoOutput() string {
 
 // ConvToolRead says "Read"
 // in the language the app shows.
-func ConvToolRead() string { return In(i18n.Locale()).ConvToolRead() }
+func ConvToolRead() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolRead() })
+}
 
 // ConvToolRead says "Read"
 // in the language of msgs.
@@ -536,7 +636,9 @@ func (msgs Messages) ConvToolRead() string {
 
 // ConvToolWrite says "Write"
 // in the language the app shows.
-func ConvToolWrite() string { return In(i18n.Locale()).ConvToolWrite() }
+func ConvToolWrite() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolWrite() })
+}
 
 // ConvToolWrite says "Write"
 // in the language of msgs.
@@ -546,7 +648,9 @@ func (msgs Messages) ConvToolWrite() string {
 
 // ConvToolEdit says "Edit"
 // in the language the app shows.
-func ConvToolEdit() string { return In(i18n.Locale()).ConvToolEdit() }
+func ConvToolEdit() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolEdit() })
+}
 
 // ConvToolEdit says "Edit"
 // in the language of msgs.
@@ -556,7 +660,9 @@ func (msgs Messages) ConvToolEdit() string {
 
 // ConvToolShell says "Terminal"
 // in the language the app shows.
-func ConvToolShell() string { return In(i18n.Locale()).ConvToolShell() }
+func ConvToolShell() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolShell() })
+}
 
 // ConvToolShell says "Terminal"
 // in the language of msgs.
@@ -566,7 +672,9 @@ func (msgs Messages) ConvToolShell() string {
 
 // ConvToolGlob says "Find files"
 // in the language the app shows.
-func ConvToolGlob() string { return In(i18n.Locale()).ConvToolGlob() }
+func ConvToolGlob() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolGlob() })
+}
 
 // ConvToolGlob says "Find files"
 // in the language of msgs.
@@ -576,7 +684,9 @@ func (msgs Messages) ConvToolGlob() string {
 
 // ConvToolGrep says "Search"
 // in the language the app shows.
-func ConvToolGrep() string { return In(i18n.Locale()).ConvToolGrep() }
+func ConvToolGrep() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolGrep() })
+}
 
 // ConvToolGrep says "Search"
 // in the language of msgs.
@@ -586,7 +696,9 @@ func (msgs Messages) ConvToolGrep() string {
 
 // ConvToolFetch says "Fetch"
 // in the language the app shows.
-func ConvToolFetch() string { return In(i18n.Locale()).ConvToolFetch() }
+func ConvToolFetch() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolFetch() })
+}
 
 // ConvToolFetch says "Fetch"
 // in the language of msgs.
@@ -596,7 +708,9 @@ func (msgs Messages) ConvToolFetch() string {
 
 // ConvToolSkill says "Skill"
 // in the language the app shows.
-func ConvToolSkill() string { return In(i18n.Locale()).ConvToolSkill() }
+func ConvToolSkill() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolSkill() })
+}
 
 // ConvToolSkill says "Skill"
 // in the language of msgs.
@@ -606,7 +720,9 @@ func (msgs Messages) ConvToolSkill() string {
 
 // ConvToolMemory says "Memory"
 // in the language the app shows.
-func ConvToolMemory() string { return In(i18n.Locale()).ConvToolMemory() }
+func ConvToolMemory() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolMemory() })
+}
 
 // ConvToolMemory says "Memory"
 // in the language of msgs.
@@ -616,7 +732,9 @@ func (msgs Messages) ConvToolMemory() string {
 
 // ConvToolTask says "Subagent"
 // in the language the app shows.
-func ConvToolTask() string { return In(i18n.Locale()).ConvToolTask() }
+func ConvToolTask() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolTask() })
+}
 
 // ConvToolTask says "Subagent"
 // in the language of msgs.
@@ -626,7 +744,9 @@ func (msgs Messages) ConvToolTask() string {
 
 // ConvToolAsk says "Ask"
 // in the language the app shows.
-func ConvToolAsk() string { return In(i18n.Locale()).ConvToolAsk() }
+func ConvToolAsk() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolAsk() })
+}
 
 // ConvToolAsk says "Ask"
 // in the language of msgs.
@@ -636,7 +756,9 @@ func (msgs Messages) ConvToolAsk() string {
 
 // ConvToolPlan says "Plan"
 // in the language the app shows.
-func ConvToolPlan() string { return In(i18n.Locale()).ConvToolPlan() }
+func ConvToolPlan() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolPlan() })
+}
 
 // ConvToolPlan says "Plan"
 // in the language of msgs.
@@ -646,7 +768,9 @@ func (msgs Messages) ConvToolPlan() string {
 
 // ConvToolTodo says "Todos"
 // in the language the app shows.
-func ConvToolTodo() string { return In(i18n.Locale()).ConvToolTodo() }
+func ConvToolTodo() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolTodo() })
+}
 
 // ConvToolTodo says "Todos"
 // in the language of msgs.
@@ -656,7 +780,9 @@ func (msgs Messages) ConvToolTodo() string {
 
 // ConvFailed says "Failed"
 // in the language the app shows.
-func ConvFailed() string { return In(i18n.Locale()).ConvFailed() }
+func ConvFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConvFailed() })
+}
 
 // ConvFailed says "Failed"
 // in the language of msgs.
@@ -666,7 +792,9 @@ func (msgs Messages) ConvFailed() string {
 
 // ConvDone says "Done"
 // in the language the app shows.
-func ConvDone() string { return In(i18n.Locale()).ConvDone() }
+func ConvDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDone() })
+}
 
 // ConvDone says "Done"
 // in the language of msgs.
@@ -676,7 +804,9 @@ func (msgs Messages) ConvDone() string {
 
 // ConvNeedsConfirmation says "Needs your confirmation"
 // in the language the app shows.
-func ConvNeedsConfirmation() string { return In(i18n.Locale()).ConvNeedsConfirmation() }
+func ConvNeedsConfirmation() string {
+	return i18n.Say(func(l string) string { return In(l).ConvNeedsConfirmation() })
+}
 
 // ConvNeedsConfirmation says "Needs your confirmation"
 // in the language of msgs.
@@ -686,7 +816,9 @@ func (msgs Messages) ConvNeedsConfirmation() string {
 
 // ConvNeedsAnswer says "Needs your answer"
 // in the language the app shows.
-func ConvNeedsAnswer() string { return In(i18n.Locale()).ConvNeedsAnswer() }
+func ConvNeedsAnswer() string {
+	return i18n.Say(func(l string) string { return In(l).ConvNeedsAnswer() })
+}
 
 // ConvNeedsAnswer says "Needs your answer"
 // in the language of msgs.
@@ -696,7 +828,9 @@ func (msgs Messages) ConvNeedsAnswer() string {
 
 // ConvBadQuestion says "The question could not be read."
 // in the language the app shows.
-func ConvBadQuestion() string { return In(i18n.Locale()).ConvBadQuestion() }
+func ConvBadQuestion() string {
+	return i18n.Say(func(l string) string { return In(l).ConvBadQuestion() })
+}
 
 // ConvBadQuestion says "The question could not be read."
 // in the language of msgs.
@@ -706,7 +840,9 @@ func (msgs Messages) ConvBadQuestion() string {
 
 // ConvBadPlan says "The plan could not be read."
 // in the language the app shows.
-func ConvBadPlan() string { return In(i18n.Locale()).ConvBadPlan() }
+func ConvBadPlan() string {
+	return i18n.Say(func(l string) string { return In(l).ConvBadPlan() })
+}
 
 // ConvBadPlan says "The plan could not be read."
 // in the language of msgs.
@@ -716,7 +852,9 @@ func (msgs Messages) ConvBadPlan() string {
 
 // ConvReject says "Reject"
 // in the language the app shows.
-func ConvReject() string { return In(i18n.Locale()).ConvReject() }
+func ConvReject() string {
+	return i18n.Say(func(l string) string { return In(l).ConvReject() })
+}
 
 // ConvReject says "Reject"
 // in the language of msgs.
@@ -726,7 +864,9 @@ func (msgs Messages) ConvReject() string {
 
 // ConvApprovePlan says "Approve plan"
 // in the language the app shows.
-func ConvApprovePlan() string { return In(i18n.Locale()).ConvApprovePlan() }
+func ConvApprovePlan() string {
+	return i18n.Say(func(l string) string { return In(l).ConvApprovePlan() })
+}
 
 // ConvApprovePlan says "Approve plan"
 // in the language of msgs.
@@ -736,7 +876,9 @@ func (msgs Messages) ConvApprovePlan() string {
 
 // ConvBadApproval says "The approval could not be read."
 // in the language the app shows.
-func ConvBadApproval() string { return In(i18n.Locale()).ConvBadApproval() }
+func ConvBadApproval() string {
+	return i18n.Say(func(l string) string { return In(l).ConvBadApproval() })
+}
 
 // ConvBadApproval says "The approval could not be read."
 // in the language of msgs.
@@ -746,7 +888,9 @@ func (msgs Messages) ConvBadApproval() string {
 
 // ConvRejectAll says "Reject all"
 // in the language the app shows.
-func ConvRejectAll() string { return In(i18n.Locale()).ConvRejectAll() }
+func ConvRejectAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConvRejectAll() })
+}
 
 // ConvRejectAll says "Reject all"
 // in the language of msgs.
@@ -756,7 +900,9 @@ func (msgs Messages) ConvRejectAll() string {
 
 // ConvAllowAll says "Allow all"
 // in the language the app shows.
-func ConvAllowAll() string { return In(i18n.Locale()).ConvAllowAll() }
+func ConvAllowAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConvAllowAll() })
+}
 
 // ConvAllowAll says "Allow all"
 // in the language of msgs.
@@ -766,7 +912,9 @@ func (msgs Messages) ConvAllowAll() string {
 
 // ConvToggleDock says "Toggle auxiliary panel"
 // in the language the app shows.
-func ConvToggleDock() string { return In(i18n.Locale()).ConvToggleDock() }
+func ConvToggleDock() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToggleDock() })
+}
 
 // ConvToggleDock says "Toggle auxiliary panel"
 // in the language of msgs.
@@ -776,7 +924,9 @@ func (msgs Messages) ConvToggleDock() string {
 
 // ConvThreadActions says "Thread actions"
 // in the language the app shows.
-func ConvThreadActions() string { return In(i18n.Locale()).ConvThreadActions() }
+func ConvThreadActions() string {
+	return i18n.Say(func(l string) string { return In(l).ConvThreadActions() })
+}
 
 // ConvThreadActions says "Thread actions"
 // in the language of msgs.
@@ -786,7 +936,9 @@ func (msgs Messages) ConvThreadActions() string {
 
 // ConvPinThread says "Pin thread"
 // in the language the app shows.
-func ConvPinThread() string { return In(i18n.Locale()).ConvPinThread() }
+func ConvPinThread() string {
+	return i18n.Say(func(l string) string { return In(l).ConvPinThread() })
+}
 
 // ConvPinThread says "Pin thread"
 // in the language of msgs.
@@ -796,7 +948,9 @@ func (msgs Messages) ConvPinThread() string {
 
 // ConvUnpinThread says "Unpin thread"
 // in the language the app shows.
-func ConvUnpinThread() string { return In(i18n.Locale()).ConvUnpinThread() }
+func ConvUnpinThread() string {
+	return i18n.Say(func(l string) string { return In(l).ConvUnpinThread() })
+}
 
 // ConvUnpinThread says "Unpin thread"
 // in the language of msgs.
@@ -806,7 +960,9 @@ func (msgs Messages) ConvUnpinThread() string {
 
 // ConvRename says "Rename"
 // in the language the app shows.
-func ConvRename() string { return In(i18n.Locale()).ConvRename() }
+func ConvRename() string {
+	return i18n.Say(func(l string) string { return In(l).ConvRename() })
+}
 
 // ConvRename says "Rename"
 // in the language of msgs.
@@ -816,7 +972,9 @@ func (msgs Messages) ConvRename() string {
 
 // ConvExportThread says "Export thread"
 // in the language the app shows.
-func ConvExportThread() string { return In(i18n.Locale()).ConvExportThread() }
+func ConvExportThread() string {
+	return i18n.Say(func(l string) string { return In(l).ConvExportThread() })
+}
 
 // ConvExportThread says "Export thread"
 // in the language of msgs.
@@ -826,7 +984,9 @@ func (msgs Messages) ConvExportThread() string {
 
 // ConvDeleteThread says "Delete thread"
 // in the language the app shows.
-func ConvDeleteThread() string { return In(i18n.Locale()).ConvDeleteThread() }
+func ConvDeleteThread() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDeleteThread() })
+}
 
 // ConvDeleteThread says "Delete thread"
 // in the language of msgs.
@@ -836,7 +996,9 @@ func (msgs Messages) ConvDeleteThread() string {
 
 // ConvDockAuxChat says "Side chat"
 // in the language the app shows.
-func ConvDockAuxChat() string { return In(i18n.Locale()).ConvDockAuxChat() }
+func ConvDockAuxChat() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockAuxChat() })
+}
 
 // ConvDockAuxChat says "Side chat"
 // in the language of msgs.
@@ -846,7 +1008,9 @@ func (msgs Messages) ConvDockAuxChat() string {
 
 // ConvDockAuxChatDetail says "Ask about this thread without acting"
 // in the language the app shows.
-func ConvDockAuxChatDetail() string { return In(i18n.Locale()).ConvDockAuxChatDetail() }
+func ConvDockAuxChatDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockAuxChatDetail() })
+}
 
 // ConvDockAuxChatDetail says "Ask about this thread without acting"
 // in the language of msgs.
@@ -856,7 +1020,9 @@ func (msgs Messages) ConvDockAuxChatDetail() string {
 
 // ConvDockFiles says "Files"
 // in the language the app shows.
-func ConvDockFiles() string { return In(i18n.Locale()).ConvDockFiles() }
+func ConvDockFiles() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockFiles() })
+}
 
 // ConvDockFiles says "Files"
 // in the language of msgs.
@@ -866,7 +1032,9 @@ func (msgs Messages) ConvDockFiles() string {
 
 // ConvDockFilesDetail says "Browse the workspace files"
 // in the language the app shows.
-func ConvDockFilesDetail() string { return In(i18n.Locale()).ConvDockFilesDetail() }
+func ConvDockFilesDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockFilesDetail() })
+}
 
 // ConvDockFilesDetail says "Browse the workspace files"
 // in the language of msgs.
@@ -876,7 +1044,9 @@ func (msgs Messages) ConvDockFilesDetail() string {
 
 // ConvDockReview says "Review"
 // in the language the app shows.
-func ConvDockReview() string { return In(i18n.Locale()).ConvDockReview() }
+func ConvDockReview() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockReview() })
+}
 
 // ConvDockReview says "Review"
 // in the language of msgs.
@@ -886,7 +1056,9 @@ func (msgs Messages) ConvDockReview() string {
 
 // ConvDockReviewDetail says "Uncommitted changes and diffs"
 // in the language the app shows.
-func ConvDockReviewDetail() string { return In(i18n.Locale()).ConvDockReviewDetail() }
+func ConvDockReviewDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockReviewDetail() })
+}
 
 // ConvDockReviewDetail says "Uncommitted changes and diffs"
 // in the language of msgs.
@@ -896,7 +1068,9 @@ func (msgs Messages) ConvDockReviewDetail() string {
 
 // ConvDockTerminal says "Terminal"
 // in the language the app shows.
-func ConvDockTerminal() string { return In(i18n.Locale()).ConvDockTerminal() }
+func ConvDockTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockTerminal() })
+}
 
 // ConvDockTerminal says "Terminal"
 // in the language of msgs.
@@ -906,7 +1080,9 @@ func (msgs Messages) ConvDockTerminal() string {
 
 // ConvDockTerminalDetail says "Run one command and read its output"
 // in the language the app shows.
-func ConvDockTerminalDetail() string { return In(i18n.Locale()).ConvDockTerminalDetail() }
+func ConvDockTerminalDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockTerminalDetail() })
+}
 
 // ConvDockTerminalDetail says "Run one command and read its output"
 // in the language of msgs.
@@ -916,7 +1092,9 @@ func (msgs Messages) ConvDockTerminalDetail() string {
 
 // ConvDockBrowser says "Browser"
 // in the language the app shows.
-func ConvDockBrowser() string { return In(i18n.Locale()).ConvDockBrowser() }
+func ConvDockBrowser() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockBrowser() })
+}
 
 // ConvDockBrowser says "Browser"
 // in the language of msgs.
@@ -926,7 +1104,9 @@ func (msgs Messages) ConvDockBrowser() string {
 
 // ConvDockBrowserDetail says "Open a page in the built-in window"
 // in the language the app shows.
-func ConvDockBrowserDetail() string { return In(i18n.Locale()).ConvDockBrowserDetail() }
+func ConvDockBrowserDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockBrowserDetail() })
+}
 
 // ConvDockBrowserDetail says "Open a page in the built-in window"
 // in the language of msgs.
@@ -936,7 +1116,9 @@ func (msgs Messages) ConvDockBrowserDetail() string {
 
 // ConvDockLauncher says "Auxiliary panel launcher"
 // in the language the app shows.
-func ConvDockLauncher() string { return In(i18n.Locale()).ConvDockLauncher() }
+func ConvDockLauncher() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockLauncher() })
+}
 
 // ConvDockLauncher says "Auxiliary panel launcher"
 // in the language of msgs.
@@ -946,7 +1128,9 @@ func (msgs Messages) ConvDockLauncher() string {
 
 // WbDockNewTab says "New tab"
 // in the language the app shows.
-func WbDockNewTab() string { return In(i18n.Locale()).WbDockNewTab() }
+func WbDockNewTab() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockNewTab() })
+}
 
 // WbDockNewTab says "New tab"
 // in the language of msgs.
@@ -956,7 +1140,9 @@ func (msgs Messages) WbDockNewTab() string {
 
 // WbDockCloseTab says "Close tab"
 // in the language the app shows.
-func WbDockCloseTab() string { return In(i18n.Locale()).WbDockCloseTab() }
+func WbDockCloseTab() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockCloseTab() })
+}
 
 // WbDockCloseTab says "Close tab"
 // in the language of msgs.
@@ -966,7 +1152,9 @@ func (msgs Messages) WbDockCloseTab() string {
 
 // WbDockFullscreen says "Full screen"
 // in the language the app shows.
-func WbDockFullscreen() string { return In(i18n.Locale()).WbDockFullscreen() }
+func WbDockFullscreen() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockFullscreen() })
+}
 
 // WbDockFullscreen says "Full screen"
 // in the language of msgs.
@@ -976,7 +1164,9 @@ func (msgs Messages) WbDockFullscreen() string {
 
 // WbDockExitFullscreen says "Exit full screen"
 // in the language the app shows.
-func WbDockExitFullscreen() string { return In(i18n.Locale()).WbDockExitFullscreen() }
+func WbDockExitFullscreen() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockExitFullscreen() })
+}
 
 // WbDockExitFullscreen says "Exit full screen"
 // in the language of msgs.
@@ -986,7 +1176,9 @@ func (msgs Messages) WbDockExitFullscreen() string {
 
 // WbDockNoPanel says "No panel is open"
 // in the language the app shows.
-func WbDockNoPanel() string { return In(i18n.Locale()).WbDockNoPanel() }
+func WbDockNoPanel() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockNoPanel() })
+}
 
 // WbDockNoPanel says "No panel is open"
 // in the language of msgs.
@@ -996,7 +1188,9 @@ func (msgs Messages) WbDockNoPanel() string {
 
 // WbDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
 // in the language the app shows.
-func WbDockNoPanelDetail() string { return In(i18n.Locale()).WbDockNoPanelDetail() }
+func WbDockNoPanelDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockNoPanelDetail() })
+}
 
 // WbDockNoPanelDetail says "Pick one from the plus at the left; it opens here."
 // in the language of msgs.
@@ -1006,7 +1200,9 @@ func (msgs Messages) WbDockNoPanelDetail() string {
 
 // ConvDockAuxHint says "The side chat answers about this thread and changes nothing."
 // in the language the app shows.
-func ConvDockAuxHint() string { return In(i18n.Locale()).ConvDockAuxHint() }
+func ConvDockAuxHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockAuxHint() })
+}
 
 // ConvDockAuxHint says "The side chat answers about this thread and changes nothing."
 // in the language of msgs.
@@ -1016,7 +1212,9 @@ func (msgs Messages) ConvDockAuxHint() string {
 
 // ConvDockAuxPlaceholder says "Ask about this thread…"
 // in the language the app shows.
-func ConvDockAuxPlaceholder() string { return In(i18n.Locale()).ConvDockAuxPlaceholder() }
+func ConvDockAuxPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockAuxPlaceholder() })
+}
 
 // ConvDockAuxPlaceholder says "Ask about this thread…"
 // in the language of msgs.
@@ -1026,7 +1224,9 @@ func (msgs Messages) ConvDockAuxPlaceholder() string {
 
 // ConvDockBrowserPlaceholder says "Type a URL and press Enter"
 // in the language the app shows.
-func ConvDockBrowserPlaceholder() string { return In(i18n.Locale()).ConvDockBrowserPlaceholder() }
+func ConvDockBrowserPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockBrowserPlaceholder() })
+}
 
 // ConvDockBrowserPlaceholder says "Type a URL and press Enter"
 // in the language of msgs.
@@ -1036,7 +1236,9 @@ func (msgs Messages) ConvDockBrowserPlaceholder() string {
 
 // ConvDockGo says "Open"
 // in the language the app shows.
-func ConvDockGo() string { return In(i18n.Locale()).ConvDockGo() }
+func ConvDockGo() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockGo() })
+}
 
 // ConvDockGo says "Open"
 // in the language of msgs.
@@ -1046,7 +1248,9 @@ func (msgs Messages) ConvDockGo() string {
 
 // ConvDockYou says "You"
 // in the language the app shows.
-func ConvDockYou() string { return In(i18n.Locale()).ConvDockYou() }
+func ConvDockYou() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockYou() })
+}
 
 // ConvDockYou says "You"
 // in the language of msgs.
@@ -1056,7 +1260,9 @@ func (msgs Messages) ConvDockYou() string {
 
 // ConvDockAssistant says "Veylo"
 // in the language the app shows.
-func ConvDockAssistant() string { return In(i18n.Locale()).ConvDockAssistant() }
+func ConvDockAssistant() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockAssistant() })
+}
 
 // ConvDockAssistant says "Veylo"
 // in the language of msgs.
@@ -1066,7 +1272,9 @@ func (msgs Messages) ConvDockAssistant() string {
 
 // ConvDockRefresh says "Refresh"
 // in the language the app shows.
-func ConvDockRefresh() string { return In(i18n.Locale()).ConvDockRefresh() }
+func ConvDockRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockRefresh() })
+}
 
 // ConvDockRefresh says "Refresh"
 // in the language of msgs.
@@ -1076,7 +1284,9 @@ func (msgs Messages) ConvDockRefresh() string {
 
 // ConvDockPickProject says "Pick a default workspace in settings, or open a project from a new chat."
 // in the language the app shows.
-func ConvDockPickProject() string { return In(i18n.Locale()).ConvDockPickProject() }
+func ConvDockPickProject() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockPickProject() })
+}
 
 // ConvDockPickProject says "Pick a default workspace in settings, or open a project from a new chat."
 // in the language of msgs.
@@ -1086,7 +1296,9 @@ func (msgs Messages) ConvDockPickProject() string {
 
 // ConvDockChanged says "Uncommitted changes"
 // in the language the app shows.
-func ConvDockChanged() string { return In(i18n.Locale()).ConvDockChanged() }
+func ConvDockChanged() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockChanged() })
+}
 
 // ConvDockChanged says "Uncommitted changes"
 // in the language of msgs.
@@ -1096,7 +1308,9 @@ func (msgs Messages) ConvDockChanged() string {
 
 // ConvDockNotGit says "Not a Git repository"
 // in the language the app shows.
-func ConvDockNotGit() string { return In(i18n.Locale()).ConvDockNotGit() }
+func ConvDockNotGit() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockNotGit() })
+}
 
 // ConvDockNotGit says "Not a Git repository"
 // in the language of msgs.
@@ -1106,7 +1320,9 @@ func (msgs Messages) ConvDockNotGit() string {
 
 // ConvDockNoChanges says "No uncommitted changes."
 // in the language the app shows.
-func ConvDockNoChanges() string { return In(i18n.Locale()).ConvDockNoChanges() }
+func ConvDockNoChanges() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockNoChanges() })
+}
 
 // ConvDockNoChanges says "No uncommitted changes."
 // in the language of msgs.
@@ -1116,7 +1332,9 @@ func (msgs Messages) ConvDockNoChanges() string {
 
 // ConvDockPickDiff says "Pick a changed file to read its diff."
 // in the language the app shows.
-func ConvDockPickDiff() string { return In(i18n.Locale()).ConvDockPickDiff() }
+func ConvDockPickDiff() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockPickDiff() })
+}
 
 // ConvDockPickDiff says "Pick a changed file to read its diff."
 // in the language of msgs.
@@ -1126,7 +1344,9 @@ func (msgs Messages) ConvDockPickDiff() string {
 
 // ConvDockCommandPlaceholder says "Type a command…"
 // in the language the app shows.
-func ConvDockCommandPlaceholder() string { return In(i18n.Locale()).ConvDockCommandPlaceholder() }
+func ConvDockCommandPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockCommandPlaceholder() })
+}
 
 // ConvDockCommandPlaceholder says "Type a command…"
 // in the language of msgs.
@@ -1136,7 +1356,9 @@ func (msgs Messages) ConvDockCommandPlaceholder() string {
 
 // ConvDockRun says "Run"
 // in the language the app shows.
-func ConvDockRun() string { return In(i18n.Locale()).ConvDockRun() }
+func ConvDockRun() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDockRun() })
+}
 
 // ConvDockRun says "Run"
 // in the language of msgs.
@@ -1146,7 +1368,9 @@ func (msgs Messages) ConvDockRun() string {
 
 // DsRemove says "Remove"
 // in the language the app shows.
-func DsRemove() string { return In(i18n.Locale()).DsRemove() }
+func DsRemove() string {
+	return i18n.Say(func(l string) string { return In(l).DsRemove() })
+}
 
 // DsRemove says "Remove"
 // in the language of msgs.
@@ -1156,7 +1380,9 @@ func (msgs Messages) DsRemove() string {
 
 // DsClear says "Clear"
 // in the language the app shows.
-func DsClear() string { return In(i18n.Locale()).DsClear() }
+func DsClear() string {
+	return i18n.Say(func(l string) string { return In(l).DsClear() })
+}
 
 // DsClear says "Clear"
 // in the language of msgs.
@@ -1166,7 +1392,9 @@ func (msgs Messages) DsClear() string {
 
 // DsDismiss says "Dismiss"
 // in the language the app shows.
-func DsDismiss() string { return In(i18n.Locale()).DsDismiss() }
+func DsDismiss() string {
+	return i18n.Say(func(l string) string { return In(l).DsDismiss() })
+}
 
 // DsDismiss says "Dismiss"
 // in the language of msgs.
@@ -1176,7 +1404,9 @@ func (msgs Messages) DsDismiss() string {
 
 // DsOk says "OK"
 // in the language the app shows.
-func DsOk() string { return In(i18n.Locale()).DsOk() }
+func DsOk() string {
+	return i18n.Say(func(l string) string { return In(l).DsOk() })
+}
 
 // DsOk says "OK"
 // in the language of msgs.
@@ -1186,7 +1416,9 @@ func (msgs Messages) DsOk() string {
 
 // DsCancel says "Cancel"
 // in the language the app shows.
-func DsCancel() string { return In(i18n.Locale()).DsCancel() }
+func DsCancel() string {
+	return i18n.Say(func(l string) string { return In(l).DsCancel() })
+}
 
 // DsCancel says "Cancel"
 // in the language of msgs.
@@ -1198,7 +1430,9 @@ func (msgs Messages) DsCancel() string {
 // in the language the app shows.
 //
 // Expand a long code block.
-func DsShowAllLines(count int) string { return In(i18n.Locale()).DsShowAllLines(count) }
+func DsShowAllLines(count int) string {
+	return i18n.Say(func(l string) string { return In(l).DsShowAllLines(count) })
+}
 
 // DsShowAllLines says "Show all {count} lines"
 // in the language of msgs.
@@ -1210,7 +1444,9 @@ func (msgs Messages) DsShowAllLines(count int) string {
 
 // WbMore says "More"
 // in the language the app shows.
-func WbMore() string { return In(i18n.Locale()).WbMore() }
+func WbMore() string {
+	return i18n.Say(func(l string) string { return In(l).WbMore() })
+}
 
 // WbMore says "More"
 // in the language of msgs.
@@ -1220,7 +1456,9 @@ func (msgs Messages) WbMore() string {
 
 // WbNoPageForRoute says "No page for this route"
 // in the language the app shows.
-func WbNoPageForRoute() string { return In(i18n.Locale()).WbNoPageForRoute() }
+func WbNoPageForRoute() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoPageForRoute() })
+}
 
 // WbNoPageForRoute says "No page for this route"
 // in the language of msgs.
@@ -1230,7 +1468,9 @@ func (msgs Messages) WbNoPageForRoute() string {
 
 // WbToggleDockSize says "Toggle dock size"
 // in the language the app shows.
-func WbToggleDockSize() string { return In(i18n.Locale()).WbToggleDockSize() }
+func WbToggleDockSize() string {
+	return i18n.Say(func(l string) string { return In(l).WbToggleDockSize() })
+}
 
 // WbToggleDockSize says "Toggle dock size"
 // in the language of msgs.
@@ -1240,7 +1480,9 @@ func (msgs Messages) WbToggleDockSize() string {
 
 // WbCloseDock says "Close dock"
 // in the language the app shows.
-func WbCloseDock() string { return In(i18n.Locale()).WbCloseDock() }
+func WbCloseDock() string {
+	return i18n.Say(func(l string) string { return In(l).WbCloseDock() })
+}
 
 // WbCloseDock says "Close dock"
 // in the language of msgs.
@@ -1250,7 +1492,9 @@ func (msgs Messages) WbCloseDock() string {
 
 // WbNoPanels says "No panels"
 // in the language the app shows.
-func WbNoPanels() string { return In(i18n.Locale()).WbNoPanels() }
+func WbNoPanels() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoPanels() })
+}
 
 // WbNoPanels says "No panels"
 // in the language of msgs.
@@ -1260,7 +1504,9 @@ func (msgs Messages) WbNoPanels() string {
 
 // WbGeneral says "General"
 // in the language the app shows.
-func WbGeneral() string { return In(i18n.Locale()).WbGeneral() }
+func WbGeneral() string {
+	return i18n.Say(func(l string) string { return In(l).WbGeneral() })
+}
 
 // WbGeneral says "General"
 // in the language of msgs.
@@ -1270,7 +1516,9 @@ func (msgs Messages) WbGeneral() string {
 
 // WbEnterWholeNumber says "Enter a whole number."
 // in the language the app shows.
-func WbEnterWholeNumber() string { return In(i18n.Locale()).WbEnterWholeNumber() }
+func WbEnterWholeNumber() string {
+	return i18n.Say(func(l string) string { return In(l).WbEnterWholeNumber() })
+}
 
 // WbEnterWholeNumber says "Enter a whole number."
 // in the language of msgs.
@@ -1280,7 +1528,9 @@ func (msgs Messages) WbEnterWholeNumber() string {
 
 // WbEnterNumber says "Enter a number."
 // in the language the app shows.
-func WbEnterNumber() string { return In(i18n.Locale()).WbEnterNumber() }
+func WbEnterNumber() string {
+	return i18n.Say(func(l string) string { return In(l).WbEnterNumber() })
+}
 
 // WbEnterNumber says "Enter a number."
 // in the language of msgs.
@@ -1290,7 +1540,9 @@ func (msgs Messages) WbEnterNumber() string {
 
 // WbNotValidJSON says "Not valid JSON."
 // in the language the app shows.
-func WbNotValidJSON() string { return In(i18n.Locale()).WbNotValidJSON() }
+func WbNotValidJSON() string {
+	return i18n.Say(func(l string) string { return In(l).WbNotValidJSON() })
+}
 
 // WbNotValidJSON says "Not valid JSON."
 // in the language of msgs.
@@ -1300,7 +1552,9 @@ func (msgs Messages) WbNotValidJSON() string {
 
 // WbNone says "None"
 // in the language the app shows.
-func WbNone() string { return In(i18n.Locale()).WbNone() }
+func WbNone() string {
+	return i18n.Say(func(l string) string { return In(l).WbNone() })
+}
 
 // WbNone says "None"
 // in the language of msgs.
@@ -1310,7 +1564,9 @@ func (msgs Messages) WbNone() string {
 
 // UsageTitle says "Usage"
 // in the language the app shows.
-func UsageTitle() string { return In(i18n.Locale()).UsageTitle() }
+func UsageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).UsageTitle() })
+}
 
 // UsageTitle says "Usage"
 // in the language of msgs.
@@ -1320,7 +1576,9 @@ func (msgs Messages) UsageTitle() string {
 
 // UsageSubtitle says "Token usage for the last {days} days, by finished Turn"
 // in the language the app shows.
-func UsageSubtitle(days int) string { return In(i18n.Locale()).UsageSubtitle(days) }
+func UsageSubtitle(days int) string {
+	return i18n.Say(func(l string) string { return In(l).UsageSubtitle(days) })
+}
 
 // UsageSubtitle says "Token usage for the last {days} days, by finished Turn"
 // in the language of msgs.
@@ -1330,7 +1588,9 @@ func (msgs Messages) UsageSubtitle(days int) string {
 
 // UsageRefresh says "Refresh"
 // in the language the app shows.
-func UsageRefresh() string { return In(i18n.Locale()).UsageRefresh() }
+func UsageRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).UsageRefresh() })
+}
 
 // UsageRefresh says "Refresh"
 // in the language of msgs.
@@ -1340,7 +1600,9 @@ func (msgs Messages) UsageRefresh() string {
 
 // UsageEmptyTitle says "No usage yet"
 // in the language the app shows.
-func UsageEmptyTitle() string { return In(i18n.Locale()).UsageEmptyTitle() }
+func UsageEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).UsageEmptyTitle() })
+}
 
 // UsageEmptyTitle says "No usage yet"
 // in the language of msgs.
@@ -1350,7 +1612,9 @@ func (msgs Messages) UsageEmptyTitle() string {
 
 // UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends its tokens appear here."
 // in the language the app shows.
-func UsageEmptyDescription() string { return In(i18n.Locale()).UsageEmptyDescription() }
+func UsageEmptyDescription() string {
+	return i18n.Say(func(l string) string { return In(l).UsageEmptyDescription() })
+}
 
 // UsageEmptyDescription says "Send a message in a new conversation; after the Turn ends its tokens appear here."
 // in the language of msgs.
@@ -1360,7 +1624,9 @@ func (msgs Messages) UsageEmptyDescription() string {
 
 // UsageInputTokens says "Input tokens"
 // in the language the app shows.
-func UsageInputTokens() string { return In(i18n.Locale()).UsageInputTokens() }
+func UsageInputTokens() string {
+	return i18n.Say(func(l string) string { return In(l).UsageInputTokens() })
+}
 
 // UsageInputTokens says "Input tokens"
 // in the language of msgs.
@@ -1370,7 +1636,9 @@ func (msgs Messages) UsageInputTokens() string {
 
 // UsageOutputTokens says "Output tokens"
 // in the language the app shows.
-func UsageOutputTokens() string { return In(i18n.Locale()).UsageOutputTokens() }
+func UsageOutputTokens() string {
+	return i18n.Say(func(l string) string { return In(l).UsageOutputTokens() })
+}
 
 // UsageOutputTokens says "Output tokens"
 // in the language of msgs.
@@ -1380,7 +1648,9 @@ func (msgs Messages) UsageOutputTokens() string {
 
 // UsageCalls says "Model calls"
 // in the language the app shows.
-func UsageCalls() string { return In(i18n.Locale()).UsageCalls() }
+func UsageCalls() string {
+	return i18n.Say(func(l string) string { return In(l).UsageCalls() })
+}
 
 // UsageCalls says "Model calls"
 // in the language of msgs.
@@ -1390,7 +1660,9 @@ func (msgs Messages) UsageCalls() string {
 
 // UsageCost says "Cost"
 // in the language the app shows.
-func UsageCost() string { return In(i18n.Locale()).UsageCost() }
+func UsageCost() string {
+	return i18n.Say(func(l string) string { return In(l).UsageCost() })
+}
 
 // UsageCost says "Cost"
 // in the language of msgs.
@@ -1400,7 +1672,9 @@ func (msgs Messages) UsageCost() string {
 
 // UsageByDate says "By date"
 // in the language the app shows.
-func UsageByDate() string { return In(i18n.Locale()).UsageByDate() }
+func UsageByDate() string {
+	return i18n.Say(func(l string) string { return In(l).UsageByDate() })
+}
 
 // UsageByDate says "By date"
 // in the language of msgs.
@@ -1410,7 +1684,9 @@ func (msgs Messages) UsageByDate() string {
 
 // UsageDate says "Date"
 // in the language the app shows.
-func UsageDate() string { return In(i18n.Locale()).UsageDate() }
+func UsageDate() string {
+	return i18n.Say(func(l string) string { return In(l).UsageDate() })
+}
 
 // UsageDate says "Date"
 // in the language of msgs.
@@ -1420,7 +1696,9 @@ func (msgs Messages) UsageDate() string {
 
 // UsageInput says "Input"
 // in the language the app shows.
-func UsageInput() string { return In(i18n.Locale()).UsageInput() }
+func UsageInput() string {
+	return i18n.Say(func(l string) string { return In(l).UsageInput() })
+}
 
 // UsageInput says "Input"
 // in the language of msgs.
@@ -1430,7 +1708,9 @@ func (msgs Messages) UsageInput() string {
 
 // UsageOutput says "Output"
 // in the language the app shows.
-func UsageOutput() string { return In(i18n.Locale()).UsageOutput() }
+func UsageOutput() string {
+	return i18n.Say(func(l string) string { return In(l).UsageOutput() })
+}
 
 // UsageOutput says "Output"
 // in the language of msgs.
@@ -1440,7 +1720,9 @@ func (msgs Messages) UsageOutput() string {
 
 // UsageCacheRead says "Cache read"
 // in the language the app shows.
-func UsageCacheRead() string { return In(i18n.Locale()).UsageCacheRead() }
+func UsageCacheRead() string {
+	return i18n.Say(func(l string) string { return In(l).UsageCacheRead() })
+}
 
 // UsageCacheRead says "Cache read"
 // in the language of msgs.
@@ -1450,7 +1732,9 @@ func (msgs Messages) UsageCacheRead() string {
 
 // UsageCount says "Calls"
 // in the language the app shows.
-func UsageCount() string { return In(i18n.Locale()).UsageCount() }
+func UsageCount() string {
+	return i18n.Say(func(l string) string { return In(l).UsageCount() })
+}
 
 // UsageCount says "Calls"
 // in the language of msgs.
@@ -1460,7 +1744,9 @@ func (msgs Messages) UsageCount() string {
 
 // UsageCostColumn says "Cost"
 // in the language the app shows.
-func UsageCostColumn() string { return In(i18n.Locale()).UsageCostColumn() }
+func UsageCostColumn() string {
+	return i18n.Say(func(l string) string { return In(l).UsageCostColumn() })
+}
 
 // UsageCostColumn says "Cost"
 // in the language of msgs.
@@ -1470,7 +1756,9 @@ func (msgs Messages) UsageCostColumn() string {
 
 // UsageByModel says "By model"
 // in the language the app shows.
-func UsageByModel() string { return In(i18n.Locale()).UsageByModel() }
+func UsageByModel() string {
+	return i18n.Say(func(l string) string { return In(l).UsageByModel() })
+}
 
 // UsageByModel says "By model"
 // in the language of msgs.
@@ -1480,7 +1768,9 @@ func (msgs Messages) UsageByModel() string {
 
 // UsageTodayBadge says "Today {tokens} tokens"
 // in the language the app shows.
-func UsageTodayBadge(tokens string) string { return In(i18n.Locale()).UsageTodayBadge(tokens) }
+func UsageTodayBadge(tokens string) string {
+	return i18n.Say(func(l string) string { return In(l).UsageTodayBadge(tokens) })
+}
 
 // UsageTodayBadge says "Today {tokens} tokens"
 // in the language of msgs.
@@ -1490,7 +1780,9 @@ func (msgs Messages) UsageTodayBadge(tokens string) string {
 
 // ModelTitle says "Models"
 // in the language the app shows.
-func ModelTitle() string { return In(i18n.Locale()).ModelTitle() }
+func ModelTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ModelTitle() })
+}
 
 // ModelTitle says "Models"
 // in the language of msgs.
@@ -1500,7 +1792,9 @@ func (msgs Messages) ModelTitle() string {
 
 // ModelDescription says "Configure model endpoints and API keys; keys go only to the OS keychain and the database stores a reference."
 // in the language the app shows.
-func ModelDescription() string { return In(i18n.Locale()).ModelDescription() }
+func ModelDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDescription() })
+}
 
 // ModelDescription says "Configure model endpoints and API keys; keys go only to the OS keychain and the database stores a reference."
 // in the language of msgs.
@@ -1510,7 +1804,9 @@ func (msgs Messages) ModelDescription() string {
 
 // ModelAdd says "Add model"
 // in the language the app shows.
-func ModelAdd() string { return In(i18n.Locale()).ModelAdd() }
+func ModelAdd() string {
+	return i18n.Say(func(l string) string { return In(l).ModelAdd() })
+}
 
 // ModelAdd says "Add model"
 // in the language of msgs.
@@ -1520,7 +1816,9 @@ func (msgs Messages) ModelAdd() string {
 
 // ModelEmptyTitle says "No models yet"
 // in the language the app shows.
-func ModelEmptyTitle() string { return In(i18n.Locale()).ModelEmptyTitle() }
+func ModelEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ModelEmptyTitle() })
+}
 
 // ModelEmptyTitle says "No models yet"
 // in the language of msgs.
@@ -1530,7 +1828,9 @@ func (msgs Messages) ModelEmptyTitle() string {
 
 // ModelEmptyDescription says "Add an OpenAI-compatible or Anthropic endpoint, enter an API key and start chatting."
 // in the language the app shows.
-func ModelEmptyDescription() string { return In(i18n.Locale()).ModelEmptyDescription() }
+func ModelEmptyDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelEmptyDescription() })
+}
 
 // ModelEmptyDescription says "Add an OpenAI-compatible or Anthropic endpoint, enter an API key and start chatting."
 // in the language of msgs.
@@ -1540,7 +1840,9 @@ func (msgs Messages) ModelEmptyDescription() string {
 
 // ModelConfigured says "Configured models"
 // in the language the app shows.
-func ModelConfigured() string { return In(i18n.Locale()).ModelConfigured() }
+func ModelConfigured() string {
+	return i18n.Say(func(l string) string { return In(l).ModelConfigured() })
+}
 
 // ModelConfigured says "Configured models"
 // in the language of msgs.
@@ -1550,7 +1852,9 @@ func (msgs Messages) ModelConfigured() string {
 
 // ModelDefault says "Default"
 // in the language the app shows.
-func ModelDefault() string { return In(i18n.Locale()).ModelDefault() }
+func ModelDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDefault() })
+}
 
 // ModelDefault says "Default"
 // in the language of msgs.
@@ -1560,7 +1864,9 @@ func (msgs Messages) ModelDefault() string {
 
 // ModelSetDefault says "Set as default"
 // in the language the app shows.
-func ModelSetDefault() string { return In(i18n.Locale()).ModelSetDefault() }
+func ModelSetDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSetDefault() })
+}
 
 // ModelSetDefault says "Set as default"
 // in the language of msgs.
@@ -1570,7 +1876,9 @@ func (msgs Messages) ModelSetDefault() string {
 
 // ModelEdit says "Edit"
 // in the language the app shows.
-func ModelEdit() string { return In(i18n.Locale()).ModelEdit() }
+func ModelEdit() string {
+	return i18n.Say(func(l string) string { return In(l).ModelEdit() })
+}
 
 // ModelEdit says "Edit"
 // in the language of msgs.
@@ -1580,7 +1888,9 @@ func (msgs Messages) ModelEdit() string {
 
 // ModelDelete says "Delete"
 // in the language the app shows.
-func ModelDelete() string { return In(i18n.Locale()).ModelDelete() }
+func ModelDelete() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDelete() })
+}
 
 // ModelDelete says "Delete"
 // in the language of msgs.
@@ -1591,7 +1901,7 @@ func (msgs Messages) ModelDelete() string {
 // ModelMeta says "Context {context} · Max output {max} · Temperature {temp} · {key}"
 // in the language the app shows.
 func ModelMeta(context int, max int, temp float64, key string) string {
-	return In(i18n.Locale()).ModelMeta(context, max, temp, key)
+	return i18n.Say(func(l string) string { return In(l).ModelMeta(context, max, temp, key) })
 }
 
 // ModelMeta says "Context {context} · Max output {max} · Temperature {temp} · {key}"
@@ -1602,7 +1912,9 @@ func (msgs Messages) ModelMeta(context int, max int, temp float64, key string) s
 
 // ModelAddTitle says "Add model"
 // in the language the app shows.
-func ModelAddTitle() string { return In(i18n.Locale()).ModelAddTitle() }
+func ModelAddTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ModelAddTitle() })
+}
 
 // ModelAddTitle says "Add model"
 // in the language of msgs.
@@ -1612,7 +1924,9 @@ func (msgs Messages) ModelAddTitle() string {
 
 // ModelEditTitle says "Edit model"
 // in the language the app shows.
-func ModelEditTitle() string { return In(i18n.Locale()).ModelEditTitle() }
+func ModelEditTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ModelEditTitle() })
+}
 
 // ModelEditTitle says "Edit model"
 // in the language of msgs.
@@ -1622,7 +1936,9 @@ func (msgs Messages) ModelEditTitle() string {
 
 // ModelName says "Name"
 // in the language the app shows.
-func ModelName() string { return In(i18n.Locale()).ModelName() }
+func ModelName() string {
+	return i18n.Say(func(l string) string { return In(l).ModelName() })
+}
 
 // ModelName says "Name"
 // in the language of msgs.
@@ -1632,7 +1948,9 @@ func (msgs Messages) ModelName() string {
 
 // ModelNamePlaceholder says "My model"
 // in the language the app shows.
-func ModelNamePlaceholder() string { return In(i18n.Locale()).ModelNamePlaceholder() }
+func ModelNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ModelNamePlaceholder() })
+}
 
 // ModelNamePlaceholder says "My model"
 // in the language of msgs.
@@ -1642,7 +1960,9 @@ func (msgs Messages) ModelNamePlaceholder() string {
 
 // ModelType says "Type"
 // in the language the app shows.
-func ModelType() string { return In(i18n.Locale()).ModelType() }
+func ModelType() string {
+	return i18n.Say(func(l string) string { return In(l).ModelType() })
+}
 
 // ModelType says "Type"
 // in the language of msgs.
@@ -1652,7 +1972,9 @@ func (msgs Messages) ModelType() string {
 
 // ModelModel says "Model"
 // in the language the app shows.
-func ModelModel() string { return In(i18n.Locale()).ModelModel() }
+func ModelModel() string {
+	return i18n.Say(func(l string) string { return In(l).ModelModel() })
+}
 
 // ModelModel says "Model"
 // in the language of msgs.
@@ -1662,7 +1984,9 @@ func (msgs Messages) ModelModel() string {
 
 // ModelAPIKey says "API Key"
 // in the language the app shows.
-func ModelAPIKey() string { return In(i18n.Locale()).ModelAPIKey() }
+func ModelAPIKey() string {
+	return i18n.Say(func(l string) string { return In(l).ModelAPIKey() })
+}
 
 // ModelAPIKey says "API Key"
 // in the language of msgs.
@@ -1672,7 +1996,9 @@ func (msgs Messages) ModelAPIKey() string {
 
 // ModelAPIKeyHelp says "Leave empty to keep the saved key."
 // in the language the app shows.
-func ModelAPIKeyHelp() string { return In(i18n.Locale()).ModelAPIKeyHelp() }
+func ModelAPIKeyHelp() string {
+	return i18n.Say(func(l string) string { return In(l).ModelAPIKeyHelp() })
+}
 
 // ModelAPIKeyHelp says "Leave empty to keep the saved key."
 // in the language of msgs.
@@ -1682,7 +2008,9 @@ func (msgs Messages) ModelAPIKeyHelp() string {
 
 // ModelDialect says "Tool schema dialect"
 // in the language the app shows.
-func ModelDialect() string { return In(i18n.Locale()).ModelDialect() }
+func ModelDialect() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDialect() })
+}
 
 // ModelDialect says "Tool schema dialect"
 // in the language of msgs.
@@ -1692,7 +2020,9 @@ func (msgs Messages) ModelDialect() string {
 
 // ModelDialectHelp says "The conservative dialect accepts only the common function-calling subset; tools it cannot express are hidden from thi…"
 // in the language the app shows.
-func ModelDialectHelp() string { return In(i18n.Locale()).ModelDialectHelp() }
+func ModelDialectHelp() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDialectHelp() })
+}
 
 // ModelDialectHelp says "The conservative dialect accepts only the common function-calling subset; tools it cannot express are hidden from thi…"
 // in the language of msgs.
@@ -1702,7 +2032,9 @@ func (msgs Messages) ModelDialectHelp() string {
 
 // ModelDialectDefault says "Default (full JSON Schema)"
 // in the language the app shows.
-func ModelDialectDefault() string { return In(i18n.Locale()).ModelDialectDefault() }
+func ModelDialectDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDialectDefault() })
+}
 
 // ModelDialectDefault says "Default (full JSON Schema)"
 // in the language of msgs.
@@ -1712,7 +2044,9 @@ func (msgs Messages) ModelDialectDefault() string {
 
 // ModelDialectConservative says "Conservative (common subset)"
 // in the language the app shows.
-func ModelDialectConservative() string { return In(i18n.Locale()).ModelDialectConservative() }
+func ModelDialectConservative() string {
+	return i18n.Say(func(l string) string { return In(l).ModelDialectConservative() })
+}
 
 // ModelDialectConservative says "Conservative (common subset)"
 // in the language of msgs.
@@ -1722,7 +2056,9 @@ func (msgs Messages) ModelDialectConservative() string {
 
 // ModelContext says "Context"
 // in the language the app shows.
-func ModelContext() string { return In(i18n.Locale()).ModelContext() }
+func ModelContext() string {
+	return i18n.Say(func(l string) string { return In(l).ModelContext() })
+}
 
 // ModelContext says "Context"
 // in the language of msgs.
@@ -1732,7 +2068,9 @@ func (msgs Messages) ModelContext() string {
 
 // ModelMaxOutput says "Max output"
 // in the language the app shows.
-func ModelMaxOutput() string { return In(i18n.Locale()).ModelMaxOutput() }
+func ModelMaxOutput() string {
+	return i18n.Say(func(l string) string { return In(l).ModelMaxOutput() })
+}
 
 // ModelMaxOutput says "Max output"
 // in the language of msgs.
@@ -1742,7 +2080,9 @@ func (msgs Messages) ModelMaxOutput() string {
 
 // ModelTemperature says "Temperature"
 // in the language the app shows.
-func ModelTemperature() string { return In(i18n.Locale()).ModelTemperature() }
+func ModelTemperature() string {
+	return i18n.Say(func(l string) string { return In(l).ModelTemperature() })
+}
 
 // ModelTemperature says "Temperature"
 // in the language of msgs.
@@ -1752,7 +2092,9 @@ func (msgs Messages) ModelTemperature() string {
 
 // ModelCancel says "Cancel"
 // in the language the app shows.
-func ModelCancel() string { return In(i18n.Locale()).ModelCancel() }
+func ModelCancel() string {
+	return i18n.Say(func(l string) string { return In(l).ModelCancel() })
+}
 
 // ModelCancel says "Cancel"
 // in the language of msgs.
@@ -1762,7 +2104,9 @@ func (msgs Messages) ModelCancel() string {
 
 // ModelSave says "Save model"
 // in the language the app shows.
-func ModelSave() string { return In(i18n.Locale()).ModelSave() }
+func ModelSave() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSave() })
+}
 
 // ModelSave says "Save model"
 // in the language of msgs.
@@ -1772,7 +2116,9 @@ func (msgs Messages) ModelSave() string {
 
 // ModelRolesTitle says "Model roles"
 // in the language the app shows.
-func ModelRolesTitle() string { return In(i18n.Locale()).ModelRolesTitle() }
+func ModelRolesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRolesTitle() })
+}
 
 // ModelRolesTitle says "Model roles"
 // in the language of msgs.
@@ -1782,7 +2128,9 @@ func (msgs Messages) ModelRolesTitle() string {
 
 // ModelRolesDescription says "Different jobs can point at different profiles; unset roles follow the default model."
 // in the language the app shows.
-func ModelRolesDescription() string { return In(i18n.Locale()).ModelRolesDescription() }
+func ModelRolesDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRolesDescription() })
+}
 
 // ModelRolesDescription says "Different jobs can point at different profiles; unset roles follow the default model."
 // in the language of msgs.
@@ -1792,7 +2140,9 @@ func (msgs Messages) ModelRolesDescription() string {
 
 // ModelFollowDefault says "Follow default"
 // in the language the app shows.
-func ModelFollowDefault() string { return In(i18n.Locale()).ModelFollowDefault() }
+func ModelFollowDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ModelFollowDefault() })
+}
 
 // ModelFollowDefault says "Follow default"
 // in the language of msgs.
@@ -1802,7 +2152,9 @@ func (msgs Messages) ModelFollowDefault() string {
 
 // ModelRoleMain says "Default model"
 // in the language the app shows.
-func ModelRoleMain() string { return In(i18n.Locale()).ModelRoleMain() }
+func ModelRoleMain() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleMain() })
+}
 
 // ModelRoleMain says "Default model"
 // in the language of msgs.
@@ -1812,7 +2164,9 @@ func (msgs Messages) ModelRoleMain() string {
 
 // ModelRoleMainDescription says "The model new conversations use"
 // in the language the app shows.
-func ModelRoleMainDescription() string { return In(i18n.Locale()).ModelRoleMainDescription() }
+func ModelRoleMainDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleMainDescription() })
+}
 
 // ModelRoleMainDescription says "The model new conversations use"
 // in the language of msgs.
@@ -1822,7 +2176,9 @@ func (msgs Messages) ModelRoleMainDescription() string {
 
 // ModelRoleFast says "Fast tasks"
 // in the language the app shows.
-func ModelRoleFast() string { return In(i18n.Locale()).ModelRoleFast() }
+func ModelRoleFast() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleFast() })
+}
 
 // ModelRoleFast says "Fast tasks"
 // in the language of msgs.
@@ -1832,7 +2188,9 @@ func (msgs Messages) ModelRoleFast() string {
 
 // ModelRoleFastDescription says "Short answers, titles and light rewrites"
 // in the language the app shows.
-func ModelRoleFastDescription() string { return In(i18n.Locale()).ModelRoleFastDescription() }
+func ModelRoleFastDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleFastDescription() })
+}
 
 // ModelRoleFastDescription says "Short answers, titles and light rewrites"
 // in the language of msgs.
@@ -1842,7 +2200,9 @@ func (msgs Messages) ModelRoleFastDescription() string {
 
 // ModelRoleCompact says "Compaction"
 // in the language the app shows.
-func ModelRoleCompact() string { return In(i18n.Locale()).ModelRoleCompact() }
+func ModelRoleCompact() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleCompact() })
+}
 
 // ModelRoleCompact says "Compaction"
 // in the language of msgs.
@@ -1852,7 +2212,9 @@ func (msgs Messages) ModelRoleCompact() string {
 
 // ModelRoleCompactDescription says "Context summaries"
 // in the language the app shows.
-func ModelRoleCompactDescription() string { return In(i18n.Locale()).ModelRoleCompactDescription() }
+func ModelRoleCompactDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleCompactDescription() })
+}
 
 // ModelRoleCompactDescription says "Context summaries"
 // in the language of msgs.
@@ -1862,7 +2224,9 @@ func (msgs Messages) ModelRoleCompactDescription() string {
 
 // ModelRoleSubagent says "Subagents"
 // in the language the app shows.
-func ModelRoleSubagent() string { return In(i18n.Locale()).ModelRoleSubagent() }
+func ModelRoleSubagent() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleSubagent() })
+}
 
 // ModelRoleSubagent says "Subagents"
 // in the language of msgs.
@@ -1872,7 +2236,9 @@ func (msgs Messages) ModelRoleSubagent() string {
 
 // ModelRoleSubagentDescription says "The model subagents use"
 // in the language the app shows.
-func ModelRoleSubagentDescription() string { return In(i18n.Locale()).ModelRoleSubagentDescription() }
+func ModelRoleSubagentDescription() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRoleSubagentDescription() })
+}
 
 // ModelRoleSubagentDescription says "The model subagents use"
 // in the language of msgs.
@@ -1882,7 +2248,9 @@ func (msgs Messages) ModelRoleSubagentDescription() string {
 
 // ModelRolesFootnote says "Roles store only profile IDs; keys still belong to the profile."
 // in the language the app shows.
-func ModelRolesFootnote() string { return In(i18n.Locale()).ModelRolesFootnote() }
+func ModelRolesFootnote() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRolesFootnote() })
+}
 
 // ModelRolesFootnote says "Roles store only profile IDs; keys still belong to the profile."
 // in the language of msgs.
@@ -1892,7 +2260,9 @@ func (msgs Messages) ModelRolesFootnote() string {
 
 // ModelSaved says "Saved"
 // in the language the app shows.
-func ModelSaved() string { return In(i18n.Locale()).ModelSaved() }
+func ModelSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSaved() })
+}
 
 // ModelSaved says "Saved"
 // in the language of msgs.
@@ -1902,7 +2272,9 @@ func (msgs Messages) ModelSaved() string {
 
 // ModelCannotContinue says "Cannot continue"
 // in the language the app shows.
-func ModelCannotContinue() string { return In(i18n.Locale()).ModelCannotContinue() }
+func ModelCannotContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ModelCannotContinue() })
+}
 
 // ModelCannotContinue says "Cannot continue"
 // in the language of msgs.
@@ -1912,7 +2284,9 @@ func (msgs Messages) ModelCannotContinue() string {
 
 // ModelKeyMissing says "No key saved"
 // in the language the app shows.
-func ModelKeyMissing() string { return In(i18n.Locale()).ModelKeyMissing() }
+func ModelKeyMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ModelKeyMissing() })
+}
 
 // ModelKeyMissing says "No key saved"
 // in the language of msgs.
@@ -1922,7 +2296,9 @@ func (msgs Messages) ModelKeyMissing() string {
 
 // ModelKeySaved says "Key saved"
 // in the language the app shows.
-func ModelKeySaved() string { return In(i18n.Locale()).ModelKeySaved() }
+func ModelKeySaved() string {
+	return i18n.Say(func(l string) string { return In(l).ModelKeySaved() })
+}
 
 // ModelKeySaved says "Key saved"
 // in the language of msgs.
@@ -1932,7 +2308,9 @@ func (msgs Messages) ModelKeySaved() string {
 
 // ModelPickerChoose says "Choose a model"
 // in the language the app shows.
-func ModelPickerChoose() string { return In(i18n.Locale()).ModelPickerChoose() }
+func ModelPickerChoose() string {
+	return i18n.Say(func(l string) string { return In(l).ModelPickerChoose() })
+}
 
 // ModelPickerChoose says "Choose a model"
 // in the language of msgs.
@@ -1942,7 +2320,9 @@ func (msgs Messages) ModelPickerChoose() string {
 
 // ModelPickerEmpty says "No models configured"
 // in the language the app shows.
-func ModelPickerEmpty() string { return In(i18n.Locale()).ModelPickerEmpty() }
+func ModelPickerEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ModelPickerEmpty() })
+}
 
 // ModelPickerEmpty says "No models configured"
 // in the language of msgs.
@@ -1952,7 +2332,9 @@ func (msgs Messages) ModelPickerEmpty() string {
 
 // WsUntrustedTitle says "Workspace is not trusted"
 // in the language the app shows.
-func WsUntrustedTitle() string { return In(i18n.Locale()).WsUntrustedTitle() }
+func WsUntrustedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WsUntrustedTitle() })
+}
 
 // WsUntrustedTitle says "Workspace is not trusted"
 // in the language of msgs.
@@ -1962,7 +2344,9 @@ func (msgs Messages) WsUntrustedTitle() string {
 
 // WsUntrustedBody says "You can browse and review files. Running commands requires trusting this folder."
 // in the language the app shows.
-func WsUntrustedBody() string { return In(i18n.Locale()).WsUntrustedBody() }
+func WsUntrustedBody() string {
+	return i18n.Say(func(l string) string { return In(l).WsUntrustedBody() })
+}
 
 // WsUntrustedBody says "You can browse and review files. Running commands requires trusting this folder."
 // in the language of msgs.
@@ -1972,7 +2356,9 @@ func (msgs Messages) WsUntrustedBody() string {
 
 // WsTrust says "Trust and allow commands"
 // in the language the app shows.
-func WsTrust() string { return In(i18n.Locale()).WsTrust() }
+func WsTrust() string {
+	return i18n.Say(func(l string) string { return In(l).WsTrust() })
+}
 
 // WsTrust says "Trust and allow commands"
 // in the language of msgs.
@@ -1982,7 +2368,9 @@ func (msgs Messages) WsTrust() string {
 
 // WsErrorTitle says "Workspace error"
 // in the language the app shows.
-func WsErrorTitle() string { return In(i18n.Locale()).WsErrorTitle() }
+func WsErrorTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WsErrorTitle() })
+}
 
 // WsErrorTitle says "Workspace error"
 // in the language of msgs.
@@ -1992,7 +2380,9 @@ func (msgs Messages) WsErrorTitle() string {
 
 // WsNoWorkspaceTitle says "No workspace selected"
 // in the language the app shows.
-func WsNoWorkspaceTitle() string { return In(i18n.Locale()).WsNoWorkspaceTitle() }
+func WsNoWorkspaceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WsNoWorkspaceTitle() })
+}
 
 // WsNoWorkspaceTitle says "No workspace selected"
 // in the language of msgs.
@@ -2002,7 +2392,9 @@ func (msgs Messages) WsNoWorkspaceTitle() string {
 
 // WsNoWorkspaceBody says "Choose a default workspace in settings, or open a project from a new chat."
 // in the language the app shows.
-func WsNoWorkspaceBody() string { return In(i18n.Locale()).WsNoWorkspaceBody() }
+func WsNoWorkspaceBody() string {
+	return i18n.Say(func(l string) string { return In(l).WsNoWorkspaceBody() })
+}
 
 // WsNoWorkspaceBody says "Choose a default workspace in settings, or open a project from a new chat."
 // in the language of msgs.
@@ -2012,7 +2404,9 @@ func (msgs Messages) WsNoWorkspaceBody() string {
 
 // WsTrusted says "Trusted"
 // in the language the app shows.
-func WsTrusted() string { return In(i18n.Locale()).WsTrusted() }
+func WsTrusted() string {
+	return i18n.Say(func(l string) string { return In(l).WsTrusted() })
+}
 
 // WsTrusted says "Trusted"
 // in the language of msgs.
@@ -2022,7 +2416,9 @@ func (msgs Messages) WsTrusted() string {
 
 // WsFiles says "Files"
 // in the language the app shows.
-func WsFiles() string { return In(i18n.Locale()).WsFiles() }
+func WsFiles() string {
+	return i18n.Say(func(l string) string { return In(l).WsFiles() })
+}
 
 // WsFiles says "Files"
 // in the language of msgs.
@@ -2032,7 +2428,9 @@ func (msgs Messages) WsFiles() string {
 
 // WsReview says "Review"
 // in the language the app shows.
-func WsReview() string { return In(i18n.Locale()).WsReview() }
+func WsReview() string {
+	return i18n.Say(func(l string) string { return In(l).WsReview() })
+}
 
 // WsReview says "Review"
 // in the language of msgs.
@@ -2042,7 +2440,9 @@ func (msgs Messages) WsReview() string {
 
 // WsTerminal says "Terminal"
 // in the language the app shows.
-func WsTerminal() string { return In(i18n.Locale()).WsTerminal() }
+func WsTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).WsTerminal() })
+}
 
 // WsTerminal says "Terminal"
 // in the language of msgs.
@@ -2052,7 +2452,9 @@ func (msgs Messages) WsTerminal() string {
 
 // WsPickFile says "Select a file"
 // in the language the app shows.
-func WsPickFile() string { return In(i18n.Locale()).WsPickFile() }
+func WsPickFile() string {
+	return i18n.Say(func(l string) string { return In(l).WsPickFile() })
+}
 
 // WsPickFile says "Select a file"
 // in the language of msgs.
@@ -2062,7 +2464,9 @@ func (msgs Messages) WsPickFile() string {
 
 // WsLines says "lines"
 // in the language the app shows.
-func WsLines() string { return In(i18n.Locale()).WsLines() }
+func WsLines() string {
+	return i18n.Say(func(l string) string { return In(l).WsLines() })
+}
 
 // WsLines says "lines"
 // in the language of msgs.
@@ -2072,7 +2476,9 @@ func (msgs Messages) WsLines() string {
 
 // WsPreview says "Preview"
 // in the language the app shows.
-func WsPreview() string { return In(i18n.Locale()).WsPreview() }
+func WsPreview() string {
+	return i18n.Say(func(l string) string { return In(l).WsPreview() })
+}
 
 // WsPreview says "Preview"
 // in the language of msgs.
@@ -2082,7 +2488,9 @@ func (msgs Messages) WsPreview() string {
 
 // WsPickFileHint says "Pick a file on the left."
 // in the language the app shows.
-func WsPickFileHint() string { return In(i18n.Locale()).WsPickFileHint() }
+func WsPickFileHint() string {
+	return i18n.Say(func(l string) string { return In(l).WsPickFileHint() })
+}
 
 // WsPickFileHint says "Pick a file on the left."
 // in the language of msgs.
@@ -2092,7 +2500,9 @@ func (msgs Messages) WsPickFileHint() string {
 
 // WsBinary says "Binary file"
 // in the language the app shows.
-func WsBinary() string { return In(i18n.Locale()).WsBinary() }
+func WsBinary() string {
+	return i18n.Say(func(l string) string { return In(l).WsBinary() })
+}
 
 // WsBinary says "Binary file"
 // in the language of msgs.
@@ -2102,7 +2512,9 @@ func (msgs Messages) WsBinary() string {
 
 // WsBinaryHint says "This file has no text preview."
 // in the language the app shows.
-func WsBinaryHint() string { return In(i18n.Locale()).WsBinaryHint() }
+func WsBinaryHint() string {
+	return i18n.Say(func(l string) string { return In(l).WsBinaryHint() })
+}
 
 // WsBinaryHint says "This file has no text preview."
 // in the language of msgs.
@@ -2112,7 +2524,9 @@ func (msgs Messages) WsBinaryHint() string {
 
 // WsPreviewTruncated says "Preview truncated"
 // in the language the app shows.
-func WsPreviewTruncated() string { return In(i18n.Locale()).WsPreviewTruncated() }
+func WsPreviewTruncated() string {
+	return i18n.Say(func(l string) string { return In(l).WsPreviewTruncated() })
+}
 
 // WsPreviewTruncated says "Preview truncated"
 // in the language of msgs.
@@ -2122,7 +2536,9 @@ func (msgs Messages) WsPreviewTruncated() string {
 
 // WsUncommitted says "Uncommitted changes"
 // in the language the app shows.
-func WsUncommitted() string { return In(i18n.Locale()).WsUncommitted() }
+func WsUncommitted() string {
+	return i18n.Say(func(l string) string { return In(l).WsUncommitted() })
+}
 
 // WsUncommitted says "Uncommitted changes"
 // in the language of msgs.
@@ -2132,7 +2548,9 @@ func (msgs Messages) WsUncommitted() string {
 
 // WsNotGit says "Not a Git repository"
 // in the language the app shows.
-func WsNotGit() string { return In(i18n.Locale()).WsNotGit() }
+func WsNotGit() string {
+	return i18n.Say(func(l string) string { return In(l).WsNotGit() })
+}
 
 // WsNotGit says "Not a Git repository"
 // in the language of msgs.
@@ -2142,7 +2560,9 @@ func (msgs Messages) WsNotGit() string {
 
 // WsNoChanges says "No uncommitted changes."
 // in the language the app shows.
-func WsNoChanges() string { return In(i18n.Locale()).WsNoChanges() }
+func WsNoChanges() string {
+	return i18n.Say(func(l string) string { return In(l).WsNoChanges() })
+}
 
 // WsNoChanges says "No uncommitted changes."
 // in the language of msgs.
@@ -2152,7 +2572,9 @@ func (msgs Messages) WsNoChanges() string {
 
 // WsPickChange says "Select a changed file"
 // in the language the app shows.
-func WsPickChange() string { return In(i18n.Locale()).WsPickChange() }
+func WsPickChange() string {
+	return i18n.Say(func(l string) string { return In(l).WsPickChange() })
+}
 
 // WsPickChange says "Select a changed file"
 // in the language of msgs.
@@ -2162,7 +2584,9 @@ func (msgs Messages) WsPickChange() string {
 
 // WsPickChangeHint says "Pick a file to see its diff."
 // in the language the app shows.
-func WsPickChangeHint() string { return In(i18n.Locale()).WsPickChangeHint() }
+func WsPickChangeHint() string {
+	return i18n.Say(func(l string) string { return In(l).WsPickChangeHint() })
+}
 
 // WsPickChangeHint says "Pick a file to see its diff."
 // in the language of msgs.
@@ -2172,7 +2596,9 @@ func (msgs Messages) WsPickChangeHint() string {
 
 // WsCommandOutput says "Command output"
 // in the language the app shows.
-func WsCommandOutput() string { return In(i18n.Locale()).WsCommandOutput() }
+func WsCommandOutput() string {
+	return i18n.Say(func(l string) string { return In(l).WsCommandOutput() })
+}
 
 // WsCommandOutput says "Command output"
 // in the language of msgs.
@@ -2182,7 +2608,9 @@ func (msgs Messages) WsCommandOutput() string {
 
 // WsCommandHint says "The command runs once. Let the agent run anything it must see or approve."
 // in the language the app shows.
-func WsCommandHint() string { return In(i18n.Locale()).WsCommandHint() }
+func WsCommandHint() string {
+	return i18n.Say(func(l string) string { return In(l).WsCommandHint() })
+}
 
 // WsCommandHint says "The command runs once. Let the agent run anything it must see or approve."
 // in the language of msgs.
@@ -2192,7 +2620,9 @@ func (msgs Messages) WsCommandHint() string {
 
 // WsCommandPlaceholder says "Type a command…"
 // in the language the app shows.
-func WsCommandPlaceholder() string { return In(i18n.Locale()).WsCommandPlaceholder() }
+func WsCommandPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).WsCommandPlaceholder() })
+}
 
 // WsCommandPlaceholder says "Type a command…"
 // in the language of msgs.
@@ -2202,7 +2632,9 @@ func (msgs Messages) WsCommandPlaceholder() string {
 
 // WsRun says "Run"
 // in the language the app shows.
-func WsRun() string { return In(i18n.Locale()).WsRun() }
+func WsRun() string {
+	return i18n.Say(func(l string) string { return In(l).WsRun() })
+}
 
 // WsRun says "Run"
 // in the language of msgs.
@@ -2212,7 +2644,9 @@ func (msgs Messages) WsRun() string {
 
 // WsClear says "Clear"
 // in the language the app shows.
-func WsClear() string { return In(i18n.Locale()).WsClear() }
+func WsClear() string {
+	return i18n.Say(func(l string) string { return In(l).WsClear() })
+}
 
 // WsClear says "Clear"
 // in the language of msgs.
@@ -2222,7 +2656,9 @@ func (msgs Messages) WsClear() string {
 
 // WsCommandLabel says "Command"
 // in the language the app shows.
-func WsCommandLabel() string { return In(i18n.Locale()).WsCommandLabel() }
+func WsCommandLabel() string {
+	return i18n.Say(func(l string) string { return In(l).WsCommandLabel() })
+}
 
 // WsCommandLabel says "Command"
 // in the language of msgs.
@@ -2232,7 +2668,9 @@ func (msgs Messages) WsCommandLabel() string {
 
 // IntegPluginsPageTitle says "Plugins"
 // in the language the app shows.
-func IntegPluginsPageTitle() string { return In(i18n.Locale()).IntegPluginsPageTitle() }
+func IntegPluginsPageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IntegPluginsPageTitle() })
+}
 
 // IntegPluginsPageTitle says "Plugins"
 // in the language of msgs.
@@ -2242,7 +2680,9 @@ func (msgs Messages) IntegPluginsPageTitle() string {
 
 // IntegPluginsPageDesc says "Plugins load from disk; official ones are compiled into the binary. Enabling, reloading and permissions are managed h…"
 // in the language the app shows.
-func IntegPluginsPageDesc() string { return In(i18n.Locale()).IntegPluginsPageDesc() }
+func IntegPluginsPageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).IntegPluginsPageDesc() })
+}
 
 // IntegPluginsPageDesc says "Plugins load from disk; official ones are compiled into the binary. Enabling, reloading and permissions are managed h…"
 // in the language of msgs.
@@ -2252,7 +2692,9 @@ func (msgs Messages) IntegPluginsPageDesc() string {
 
 // IntegOpenFolder says "Open folder"
 // in the language the app shows.
-func IntegOpenFolder() string { return In(i18n.Locale()).IntegOpenFolder() }
+func IntegOpenFolder() string {
+	return i18n.Say(func(l string) string { return In(l).IntegOpenFolder() })
+}
 
 // IntegOpenFolder says "Open folder"
 // in the language of msgs.
@@ -2262,7 +2704,9 @@ func (msgs Messages) IntegOpenFolder() string {
 
 // IntegReloadAll says "Reload all"
 // in the language the app shows.
-func IntegReloadAll() string { return In(i18n.Locale()).IntegReloadAll() }
+func IntegReloadAll() string {
+	return i18n.Say(func(l string) string { return In(l).IntegReloadAll() })
+}
 
 // IntegReloadAll says "Reload all"
 // in the language of msgs.
@@ -2272,7 +2716,9 @@ func (msgs Messages) IntegReloadAll() string {
 
 // IntegOfficialSection says "Built-in"
 // in the language the app shows.
-func IntegOfficialSection() string { return In(i18n.Locale()).IntegOfficialSection() }
+func IntegOfficialSection() string {
+	return i18n.Say(func(l string) string { return In(l).IntegOfficialSection() })
+}
 
 // IntegOfficialSection says "Built-in"
 // in the language of msgs.
@@ -2282,7 +2728,9 @@ func (msgs Messages) IntegOfficialSection() string {
 
 // IntegRuntimeSection says "Runtime plugins"
 // in the language the app shows.
-func IntegRuntimeSection() string { return In(i18n.Locale()).IntegRuntimeSection() }
+func IntegRuntimeSection() string {
+	return i18n.Say(func(l string) string { return In(l).IntegRuntimeSection() })
+}
 
 // IntegRuntimeSection says "Runtime plugins"
 // in the language of msgs.
@@ -2292,7 +2740,9 @@ func (msgs Messages) IntegRuntimeSection() string {
 
 // IntegNoPlugins says "No plugins installed"
 // in the language the app shows.
-func IntegNoPlugins() string { return In(i18n.Locale()).IntegNoPlugins() }
+func IntegNoPlugins() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoPlugins() })
+}
 
 // IntegNoPlugins says "No plugins installed"
 // in the language of msgs.
@@ -2302,7 +2752,9 @@ func (msgs Messages) IntegNoPlugins() string {
 
 // IntegNoPluginsHint says "Drop a plugin folder into the plugins directory, then reload."
 // in the language the app shows.
-func IntegNoPluginsHint() string { return In(i18n.Locale()).IntegNoPluginsHint() }
+func IntegNoPluginsHint() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoPluginsHint() })
+}
 
 // IntegNoPluginsHint says "Drop a plugin folder into the plugins directory, then reload."
 // in the language of msgs.
@@ -2312,7 +2764,9 @@ func (msgs Messages) IntegNoPluginsHint() string {
 
 // IntegSettings says "Settings"
 // in the language the app shows.
-func IntegSettings() string { return In(i18n.Locale()).IntegSettings() }
+func IntegSettings() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSettings() })
+}
 
 // IntegSettings says "Settings"
 // in the language of msgs.
@@ -2322,7 +2776,9 @@ func (msgs Messages) IntegSettings() string {
 
 // IntegApprove says "Approve and enable"
 // in the language the app shows.
-func IntegApprove() string { return In(i18n.Locale()).IntegApprove() }
+func IntegApprove() string {
+	return i18n.Say(func(l string) string { return In(l).IntegApprove() })
+}
 
 // IntegApprove says "Approve and enable"
 // in the language of msgs.
@@ -2332,7 +2788,9 @@ func (msgs Messages) IntegApprove() string {
 
 // IntegEnableNamed says "Enable {name}"
 // in the language the app shows.
-func IntegEnableNamed(name string) string { return In(i18n.Locale()).IntegEnableNamed(name) }
+func IntegEnableNamed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnableNamed(name) })
+}
 
 // IntegEnableNamed says "Enable {name}"
 // in the language of msgs.
@@ -2342,7 +2800,9 @@ func (msgs Messages) IntegEnableNamed(name string) string {
 
 // IntegReload says "Reload"
 // in the language the app shows.
-func IntegReload() string { return In(i18n.Locale()).IntegReload() }
+func IntegReload() string {
+	return i18n.Say(func(l string) string { return In(l).IntegReload() })
+}
 
 // IntegReload says "Reload"
 // in the language of msgs.
@@ -2352,7 +2812,9 @@ func (msgs Messages) IntegReload() string {
 
 // IntegOfficialBadge says "Built-in"
 // in the language the app shows.
-func IntegOfficialBadge() string { return In(i18n.Locale()).IntegOfficialBadge() }
+func IntegOfficialBadge() string {
+	return i18n.Say(func(l string) string { return In(l).IntegOfficialBadge() })
+}
 
 // IntegOfficialBadge says "Built-in"
 // in the language of msgs.
@@ -2362,7 +2824,9 @@ func (msgs Messages) IntegOfficialBadge() string {
 
 // IntegNeedsConsentBadge says "Awaiting approval"
 // in the language the app shows.
-func IntegNeedsConsentBadge() string { return In(i18n.Locale()).IntegNeedsConsentBadge() }
+func IntegNeedsConsentBadge() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNeedsConsentBadge() })
+}
 
 // IntegNeedsConsentBadge says "Awaiting approval"
 // in the language of msgs.
@@ -2372,7 +2836,9 @@ func (msgs Messages) IntegNeedsConsentBadge() string {
 
 // IntegNotLoadedBadge says "Not loaded"
 // in the language the app shows.
-func IntegNotLoadedBadge() string { return In(i18n.Locale()).IntegNotLoadedBadge() }
+func IntegNotLoadedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNotLoadedBadge() })
+}
 
 // IntegNotLoadedBadge says "Not loaded"
 // in the language of msgs.
@@ -2383,7 +2849,7 @@ func (msgs Messages) IntegNotLoadedBadge() string {
 // IntegCounts says "{tools} tools · {commands} commands · {panels} panels"
 // in the language the app shows.
 func IntegCounts(tools string, commands string, panels string) string {
-	return In(i18n.Locale()).IntegCounts(tools, commands, panels)
+	return i18n.Say(func(l string) string { return In(l).IntegCounts(tools, commands, panels) })
 }
 
 // IntegCounts says "{tools} tools · {commands} commands · {panels} panels"
@@ -2395,7 +2861,7 @@ func (msgs Messages) IntegCounts(tools string, commands string, panels string) s
 // IntegNeedsConsentList says "This version needs: {perms}"
 // in the language the app shows.
 func IntegNeedsConsentList(perms string) string {
-	return In(i18n.Locale()).IntegNeedsConsentList(perms)
+	return i18n.Say(func(l string) string { return In(l).IntegNeedsConsentList(perms) })
 }
 
 // IntegNeedsConsentList says "This version needs: {perms}"
@@ -2406,7 +2872,9 @@ func (msgs Messages) IntegNeedsConsentList(perms string) string {
 
 // IntegSkillsPageTitle says "Skills"
 // in the language the app shows.
-func IntegSkillsPageTitle() string { return In(i18n.Locale()).IntegSkillsPageTitle() }
+func IntegSkillsPageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSkillsPageTitle() })
+}
 
 // IntegSkillsPageTitle says "Skills"
 // in the language of msgs.
@@ -2416,7 +2884,9 @@ func (msgs Messages) IntegSkillsPageTitle() string {
 
 // IntegSkillsPageDesc says "Skills are SKILL.md prompt packs. A conversation sees their name and description only, and loads the body when needed."
 // in the language the app shows.
-func IntegSkillsPageDesc() string { return In(i18n.Locale()).IntegSkillsPageDesc() }
+func IntegSkillsPageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSkillsPageDesc() })
+}
 
 // IntegSkillsPageDesc says "Skills are SKILL.md prompt packs. A conversation sees their name and description only, and loads the body when needed."
 // in the language of msgs.
@@ -2426,7 +2896,9 @@ func (msgs Messages) IntegSkillsPageDesc() string {
 
 // IntegRefresh says "Refresh"
 // in the language the app shows.
-func IntegRefresh() string { return In(i18n.Locale()).IntegRefresh() }
+func IntegRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).IntegRefresh() })
+}
 
 // IntegRefresh says "Refresh"
 // in the language of msgs.
@@ -2436,7 +2908,9 @@ func (msgs Messages) IntegRefresh() string {
 
 // IntegSkillCount says "{count} skills"
 // in the language the app shows.
-func IntegSkillCount(count string) string { return In(i18n.Locale()).IntegSkillCount(count) }
+func IntegSkillCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegSkillCount(count) })
+}
 
 // IntegSkillCount says "{count} skills"
 // in the language of msgs.
@@ -2446,7 +2920,9 @@ func (msgs Messages) IntegSkillCount(count string) string {
 
 // IntegSkillSearchPlaceholder says "Search name, description or path"
 // in the language the app shows.
-func IntegSkillSearchPlaceholder() string { return In(i18n.Locale()).IntegSkillSearchPlaceholder() }
+func IntegSkillSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSkillSearchPlaceholder() })
+}
 
 // IntegSkillSearchPlaceholder says "Search name, description or path"
 // in the language of msgs.
@@ -2456,7 +2932,9 @@ func (msgs Messages) IntegSkillSearchPlaceholder() string {
 
 // IntegSkillSearchLabel says "Search skills"
 // in the language the app shows.
-func IntegSkillSearchLabel() string { return In(i18n.Locale()).IntegSkillSearchLabel() }
+func IntegSkillSearchLabel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSkillSearchLabel() })
+}
 
 // IntegSkillSearchLabel says "Search skills"
 // in the language of msgs.
@@ -2466,7 +2944,9 @@ func (msgs Messages) IntegSkillSearchLabel() string {
 
 // IntegNoMatchingSkills says "No matching skills"
 // in the language the app shows.
-func IntegNoMatchingSkills() string { return In(i18n.Locale()).IntegNoMatchingSkills() }
+func IntegNoMatchingSkills() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoMatchingSkills() })
+}
 
 // IntegNoMatchingSkills says "No matching skills"
 // in the language of msgs.
@@ -2476,7 +2956,9 @@ func (msgs Messages) IntegNoMatchingSkills() string {
 
 // IntegNoSkillsHint says "Put SKILL.md folders in the user skills directory or the workspace's .veylo/skills."
 // in the language the app shows.
-func IntegNoSkillsHint() string { return In(i18n.Locale()).IntegNoSkillsHint() }
+func IntegNoSkillsHint() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoSkillsHint() })
+}
 
 // IntegNoSkillsHint says "Put SKILL.md folders in the user skills directory or the workspace's .veylo/skills."
 // in the language of msgs.
@@ -2486,7 +2968,9 @@ func (msgs Messages) IntegNoSkillsHint() string {
 
 // IntegView says "View"
 // in the language the app shows.
-func IntegView() string { return In(i18n.Locale()).IntegView() }
+func IntegView() string {
+	return i18n.Say(func(l string) string { return In(l).IntegView() })
+}
 
 // IntegView says "View"
 // in the language of msgs.
@@ -2496,7 +2980,9 @@ func (msgs Messages) IntegView() string {
 
 // IntegCollapse says "Collapse"
 // in the language the app shows.
-func IntegCollapse() string { return In(i18n.Locale()).IntegCollapse() }
+func IntegCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).IntegCollapse() })
+}
 
 // IntegCollapse says "Collapse"
 // in the language of msgs.
@@ -2506,7 +2992,9 @@ func (msgs Messages) IntegCollapse() string {
 
 // IntegEnableSkillNamed says "Enable {name}"
 // in the language the app shows.
-func IntegEnableSkillNamed(name string) string { return In(i18n.Locale()).IntegEnableSkillNamed(name) }
+func IntegEnableSkillNamed(name string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnableSkillNamed(name) })
+}
 
 // IntegEnableSkillNamed says "Enable {name}"
 // in the language of msgs.
@@ -2516,7 +3004,9 @@ func (msgs Messages) IntegEnableSkillNamed(name string) string {
 
 // IntegMCPPageDesc says "MCP servers bring external tools into the same permission and approval pipeline; the server name appears in mcp__<ser…"
 // in the language the app shows.
-func IntegMCPPageDesc() string { return In(i18n.Locale()).IntegMCPPageDesc() }
+func IntegMCPPageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).IntegMCPPageDesc() })
+}
 
 // IntegMCPPageDesc says "MCP servers bring external tools into the same permission and approval pipeline; the server name appears in mcp__<ser…"
 // in the language of msgs.
@@ -2526,7 +3016,9 @@ func (msgs Messages) IntegMCPPageDesc() string {
 
 // IntegAddServer says "Add server"
 // in the language the app shows.
-func IntegAddServer() string { return In(i18n.Locale()).IntegAddServer() }
+func IntegAddServer() string {
+	return i18n.Say(func(l string) string { return In(l).IntegAddServer() })
+}
 
 // IntegAddServer says "Add server"
 // in the language of msgs.
@@ -2536,7 +3028,9 @@ func (msgs Messages) IntegAddServer() string {
 
 // IntegServersSection says "Servers"
 // in the language the app shows.
-func IntegServersSection() string { return In(i18n.Locale()).IntegServersSection() }
+func IntegServersSection() string {
+	return i18n.Say(func(l string) string { return In(l).IntegServersSection() })
+}
 
 // IntegServersSection says "Servers"
 // in the language of msgs.
@@ -2546,7 +3040,9 @@ func (msgs Messages) IntegServersSection() string {
 
 // IntegServerCount says "{count} servers"
 // in the language the app shows.
-func IntegServerCount(count string) string { return In(i18n.Locale()).IntegServerCount(count) }
+func IntegServerCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegServerCount(count) })
+}
 
 // IntegServerCount says "{count} servers"
 // in the language of msgs.
@@ -2556,7 +3052,9 @@ func (msgs Messages) IntegServerCount(count string) string {
 
 // IntegNoServers says "No MCP servers yet"
 // in the language the app shows.
-func IntegNoServers() string { return In(i18n.Locale()).IntegNoServers() }
+func IntegNoServers() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoServers() })
+}
 
 // IntegNoServers says "No MCP servers yet"
 // in the language of msgs.
@@ -2566,7 +3064,9 @@ func (msgs Messages) IntegNoServers() string {
 
 // IntegNoServersHint says "Add a stdio server; its tools connect the next time it starts."
 // in the language the app shows.
-func IntegNoServersHint() string { return In(i18n.Locale()).IntegNoServersHint() }
+func IntegNoServersHint() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoServersHint() })
+}
 
 // IntegNoServersHint says "Add a stdio server; its tools connect the next time it starts."
 // in the language of msgs.
@@ -2576,7 +3076,9 @@ func (msgs Messages) IntegNoServersHint() string {
 
 // IntegEnvVars says "Environment: {keys}"
 // in the language the app shows.
-func IntegEnvVars(keys string) string { return In(i18n.Locale()).IntegEnvVars(keys) }
+func IntegEnvVars(keys string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnvVars(keys) })
+}
 
 // IntegEnvVars says "Environment: {keys}"
 // in the language of msgs.
@@ -2587,7 +3089,7 @@ func (msgs Messages) IntegEnvVars(keys string) string {
 // IntegEnableServerNamed says "Enable {name}"
 // in the language the app shows.
 func IntegEnableServerNamed(name string) string {
-	return In(i18n.Locale()).IntegEnableServerNamed(name)
+	return i18n.Say(func(l string) string { return In(l).IntegEnableServerNamed(name) })
 }
 
 // IntegEnableServerNamed says "Enable {name}"
@@ -2598,7 +3100,9 @@ func (msgs Messages) IntegEnableServerNamed(name string) string {
 
 // IntegEdit says "Edit"
 // in the language the app shows.
-func IntegEdit() string { return In(i18n.Locale()).IntegEdit() }
+func IntegEdit() string {
+	return i18n.Say(func(l string) string { return In(l).IntegEdit() })
+}
 
 // IntegEdit says "Edit"
 // in the language of msgs.
@@ -2608,7 +3112,9 @@ func (msgs Messages) IntegEdit() string {
 
 // IntegDelete says "Delete"
 // in the language the app shows.
-func IntegDelete() string { return In(i18n.Locale()).IntegDelete() }
+func IntegDelete() string {
+	return i18n.Say(func(l string) string { return In(l).IntegDelete() })
+}
 
 // IntegDelete says "Delete"
 // in the language of msgs.
@@ -2618,7 +3124,9 @@ func (msgs Messages) IntegDelete() string {
 
 // IntegAddMCPTitle says "Add MCP server"
 // in the language the app shows.
-func IntegAddMCPTitle() string { return In(i18n.Locale()).IntegAddMCPTitle() }
+func IntegAddMCPTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IntegAddMCPTitle() })
+}
 
 // IntegAddMCPTitle says "Add MCP server"
 // in the language of msgs.
@@ -2628,7 +3136,9 @@ func (msgs Messages) IntegAddMCPTitle() string {
 
 // IntegEditMCPTitle says "Edit MCP server"
 // in the language the app shows.
-func IntegEditMCPTitle() string { return In(i18n.Locale()).IntegEditMCPTitle() }
+func IntegEditMCPTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IntegEditMCPTitle() })
+}
 
 // IntegEditMCPTitle says "Edit MCP server"
 // in the language of msgs.
@@ -2638,7 +3148,9 @@ func (msgs Messages) IntegEditMCPTitle() string {
 
 // IntegFieldName says "Name"
 // in the language the app shows.
-func IntegFieldName() string { return In(i18n.Locale()).IntegFieldName() }
+func IntegFieldName() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldName() })
+}
 
 // IntegFieldName says "Name"
 // in the language of msgs.
@@ -2648,7 +3160,9 @@ func (msgs Messages) IntegFieldName() string {
 
 // IntegFieldNameHelp says "Lowercase letters, digits and hyphens, at most 24 characters."
 // in the language the app shows.
-func IntegFieldNameHelp() string { return In(i18n.Locale()).IntegFieldNameHelp() }
+func IntegFieldNameHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldNameHelp() })
+}
 
 // IntegFieldNameHelp says "Lowercase letters, digits and hyphens, at most 24 characters."
 // in the language of msgs.
@@ -2658,7 +3172,9 @@ func (msgs Messages) IntegFieldNameHelp() string {
 
 // IntegServerNameLabel says "Server name"
 // in the language the app shows.
-func IntegServerNameLabel() string { return In(i18n.Locale()).IntegServerNameLabel() }
+func IntegServerNameLabel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegServerNameLabel() })
+}
 
 // IntegServerNameLabel says "Server name"
 // in the language of msgs.
@@ -2668,7 +3184,9 @@ func (msgs Messages) IntegServerNameLabel() string {
 
 // IntegFieldCommand says "Command"
 // in the language the app shows.
-func IntegFieldCommand() string { return In(i18n.Locale()).IntegFieldCommand() }
+func IntegFieldCommand() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldCommand() })
+}
 
 // IntegFieldCommand says "Command"
 // in the language of msgs.
@@ -2678,7 +3196,9 @@ func (msgs Messages) IntegFieldCommand() string {
 
 // IntegLaunchCommandLabel says "Launch command"
 // in the language the app shows.
-func IntegLaunchCommandLabel() string { return In(i18n.Locale()).IntegLaunchCommandLabel() }
+func IntegLaunchCommandLabel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegLaunchCommandLabel() })
+}
 
 // IntegLaunchCommandLabel says "Launch command"
 // in the language of msgs.
@@ -2688,7 +3208,9 @@ func (msgs Messages) IntegLaunchCommandLabel() string {
 
 // IntegFieldArgs says "Arguments"
 // in the language the app shows.
-func IntegFieldArgs() string { return In(i18n.Locale()).IntegFieldArgs() }
+func IntegFieldArgs() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldArgs() })
+}
 
 // IntegFieldArgs says "Arguments"
 // in the language of msgs.
@@ -2698,7 +3220,9 @@ func (msgs Messages) IntegFieldArgs() string {
 
 // IntegArgsHelp says "One argument per line."
 // in the language the app shows.
-func IntegArgsHelp() string { return In(i18n.Locale()).IntegArgsHelp() }
+func IntegArgsHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegArgsHelp() })
+}
 
 // IntegArgsHelp says "One argument per line."
 // in the language of msgs.
@@ -2708,7 +3232,9 @@ func (msgs Messages) IntegArgsHelp() string {
 
 // IntegArgsLabel says "Arguments"
 // in the language the app shows.
-func IntegArgsLabel() string { return In(i18n.Locale()).IntegArgsLabel() }
+func IntegArgsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegArgsLabel() })
+}
 
 // IntegArgsLabel says "Arguments"
 // in the language of msgs.
@@ -2718,7 +3244,9 @@ func (msgs Messages) IntegArgsLabel() string {
 
 // IntegFieldEnv says "Environment"
 // in the language the app shows.
-func IntegFieldEnv() string { return In(i18n.Locale()).IntegFieldEnv() }
+func IntegFieldEnv() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldEnv() })
+}
 
 // IntegFieldEnv says "Environment"
 // in the language of msgs.
@@ -2728,7 +3256,9 @@ func (msgs Messages) IntegFieldEnv() string {
 
 // IntegEnvHelp says "One KEY=VALUE per line."
 // in the language the app shows.
-func IntegEnvHelp() string { return In(i18n.Locale()).IntegEnvHelp() }
+func IntegEnvHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnvHelp() })
+}
 
 // IntegEnvHelp says "One KEY=VALUE per line."
 // in the language of msgs.
@@ -2738,7 +3268,9 @@ func (msgs Messages) IntegEnvHelp() string {
 
 // IntegEnvLabel says "Environment"
 // in the language the app shows.
-func IntegEnvLabel() string { return In(i18n.Locale()).IntegEnvLabel() }
+func IntegEnvLabel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnvLabel() })
+}
 
 // IntegEnvLabel says "Environment"
 // in the language of msgs.
@@ -2748,7 +3280,9 @@ func (msgs Messages) IntegEnvLabel() string {
 
 // IntegEnable says "Enable"
 // in the language the app shows.
-func IntegEnable() string { return In(i18n.Locale()).IntegEnable() }
+func IntegEnable() string {
+	return i18n.Say(func(l string) string { return In(l).IntegEnable() })
+}
 
 // IntegEnable says "Enable"
 // in the language of msgs.
@@ -2758,7 +3292,9 @@ func (msgs Messages) IntegEnable() string {
 
 // IntegCancel says "Cancel"
 // in the language the app shows.
-func IntegCancel() string { return In(i18n.Locale()).IntegCancel() }
+func IntegCancel() string {
+	return i18n.Say(func(l string) string { return In(l).IntegCancel() })
+}
 
 // IntegCancel says "Cancel"
 // in the language of msgs.
@@ -2768,7 +3304,9 @@ func (msgs Messages) IntegCancel() string {
 
 // IntegSave says "Save"
 // in the language the app shows.
-func IntegSave() string { return In(i18n.Locale()).IntegSave() }
+func IntegSave() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSave() })
+}
 
 // IntegSave says "Save"
 // in the language of msgs.
@@ -2778,7 +3316,9 @@ func (msgs Messages) IntegSave() string {
 
 // IntegAgentsPageTitle says "Subagents"
 // in the language the app shows.
-func IntegAgentsPageTitle() string { return In(i18n.Locale()).IntegAgentsPageTitle() }
+func IntegAgentsPageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).IntegAgentsPageTitle() })
+}
 
 // IntegAgentsPageTitle says "Subagents"
 // in the language of msgs.
@@ -2788,7 +3328,9 @@ func (msgs Messages) IntegAgentsPageTitle() string {
 
 // IntegAgentsPageDesc says "The main agent and subagents share one definition format: built in, the user directory, and the workspace's .veylo/ag…"
 // in the language the app shows.
-func IntegAgentsPageDesc() string { return In(i18n.Locale()).IntegAgentsPageDesc() }
+func IntegAgentsPageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).IntegAgentsPageDesc() })
+}
 
 // IntegAgentsPageDesc says "The main agent and subagents share one definition format: built in, the user directory, and the workspace's .veylo/ag…"
 // in the language of msgs.
@@ -2798,7 +3340,9 @@ func (msgs Messages) IntegAgentsPageDesc() string {
 
 // IntegAgentsSection says "Subagents"
 // in the language the app shows.
-func IntegAgentsSection() string { return In(i18n.Locale()).IntegAgentsSection() }
+func IntegAgentsSection() string {
+	return i18n.Say(func(l string) string { return In(l).IntegAgentsSection() })
+}
 
 // IntegAgentsSection says "Subagents"
 // in the language of msgs.
@@ -2808,7 +3352,9 @@ func (msgs Messages) IntegAgentsSection() string {
 
 // IntegAgentCount says "{count} subagents"
 // in the language the app shows.
-func IntegAgentCount(count string) string { return In(i18n.Locale()).IntegAgentCount(count) }
+func IntegAgentCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegAgentCount(count) })
+}
 
 // IntegAgentCount says "{count} subagents"
 // in the language of msgs.
@@ -2818,7 +3364,9 @@ func (msgs Messages) IntegAgentCount(count string) string {
 
 // IntegNoAgents says "No subagents"
 // in the language the app shows.
-func IntegNoAgents() string { return In(i18n.Locale()).IntegNoAgents() }
+func IntegNoAgents() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoAgents() })
+}
 
 // IntegNoAgents says "No subagents"
 // in the language of msgs.
@@ -2828,7 +3376,9 @@ func (msgs Messages) IntegNoAgents() string {
 
 // IntegNoAgentsHint says "Put Markdown definitions in .veylo/agents, then refresh."
 // in the language the app shows.
-func IntegNoAgentsHint() string { return In(i18n.Locale()).IntegNoAgentsHint() }
+func IntegNoAgentsHint() string {
+	return i18n.Say(func(l string) string { return In(l).IntegNoAgentsHint() })
+}
 
 // IntegNoAgentsHint says "Put Markdown definitions in .veylo/agents, then refresh."
 // in the language of msgs.
@@ -2838,7 +3388,9 @@ func (msgs Messages) IntegNoAgentsHint() string {
 
 // IntegViewPrompt says "View prompt"
 // in the language the app shows.
-func IntegViewPrompt() string { return In(i18n.Locale()).IntegViewPrompt() }
+func IntegViewPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).IntegViewPrompt() })
+}
 
 // IntegViewPrompt says "View prompt"
 // in the language of msgs.
@@ -2848,7 +3400,9 @@ func (msgs Messages) IntegViewPrompt() string {
 
 // IntegReadOnly says "Read-only"
 // in the language the app shows.
-func IntegReadOnly() string { return In(i18n.Locale()).IntegReadOnly() }
+func IntegReadOnly() string {
+	return i18n.Say(func(l string) string { return In(l).IntegReadOnly() })
+}
 
 // IntegReadOnly says "Read-only"
 // in the language of msgs.
@@ -2858,7 +3412,9 @@ func (msgs Messages) IntegReadOnly() string {
 
 // IntegBackground says "Background"
 // in the language the app shows.
-func IntegBackground() string { return In(i18n.Locale()).IntegBackground() }
+func IntegBackground() string {
+	return i18n.Say(func(l string) string { return In(l).IntegBackground() })
+}
 
 // IntegBackground says "Background"
 // in the language of msgs.
@@ -2868,7 +3424,9 @@ func (msgs Messages) IntegBackground() string {
 
 // IntegDisallowedTool says "Disabled {tool}"
 // in the language the app shows.
-func IntegDisallowedTool(tool string) string { return In(i18n.Locale()).IntegDisallowedTool(tool) }
+func IntegDisallowedTool(tool string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegDisallowedTool(tool) })
+}
 
 // IntegDisallowedTool says "Disabled {tool}"
 // in the language of msgs.
@@ -2878,7 +3436,9 @@ func (msgs Messages) IntegDisallowedTool(tool string) string {
 
 // IntegModelFact says "model {model}"
 // in the language the app shows.
-func IntegModelFact(model string) string { return In(i18n.Locale()).IntegModelFact(model) }
+func IntegModelFact(model string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegModelFact(model) })
+}
 
 // IntegModelFact says "model {model}"
 // in the language of msgs.
@@ -2888,7 +3448,9 @@ func (msgs Messages) IntegModelFact(model string) string {
 
 // IntegModeFact says "mode {mode}"
 // in the language the app shows.
-func IntegModeFact(mode string) string { return In(i18n.Locale()).IntegModeFact(mode) }
+func IntegModeFact(mode string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegModeFact(mode) })
+}
 
 // IntegModeFact says "mode {mode}"
 // in the language of msgs.
@@ -2898,7 +3460,9 @@ func (msgs Messages) IntegModeFact(mode string) string {
 
 // IntegMaxSteps says "up to {steps} steps"
 // in the language the app shows.
-func IntegMaxSteps(steps string) string { return In(i18n.Locale()).IntegMaxSteps(steps) }
+func IntegMaxSteps(steps string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegMaxSteps(steps) })
+}
 
 // IntegMaxSteps says "up to {steps} steps"
 // in the language of msgs.
@@ -2908,7 +3472,9 @@ func (msgs Messages) IntegMaxSteps(steps string) string {
 
 // IntegSavedBanner says "Saved"
 // in the language the app shows.
-func IntegSavedBanner() string { return In(i18n.Locale()).IntegSavedBanner() }
+func IntegSavedBanner() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSavedBanner() })
+}
 
 // IntegSavedBanner says "Saved"
 // in the language of msgs.
@@ -2918,7 +3484,9 @@ func (msgs Messages) IntegSavedBanner() string {
 
 // IntegCannotContinue says "Cannot continue"
 // in the language the app shows.
-func IntegCannotContinue() string { return In(i18n.Locale()).IntegCannotContinue() }
+func IntegCannotContinue() string {
+	return i18n.Say(func(l string) string { return In(l).IntegCannotContinue() })
+}
 
 // IntegCannotContinue says "Cannot continue"
 // in the language of msgs.
@@ -2928,7 +3496,9 @@ func (msgs Messages) IntegCannotContinue() string {
 
 // IntegLoading says "Reading…"
 // in the language the app shows.
-func IntegLoading() string { return In(i18n.Locale()).IntegLoading() }
+func IntegLoading() string {
+	return i18n.Say(func(l string) string { return In(l).IntegLoading() })
+}
 
 // IntegLoading says "Reading…"
 // in the language of msgs.
@@ -2938,7 +3508,9 @@ func (msgs Messages) IntegLoading() string {
 
 // IntegStatusDisabled says "Disabled"
 // in the language the app shows.
-func IntegStatusDisabled() string { return In(i18n.Locale()).IntegStatusDisabled() }
+func IntegStatusDisabled() string {
+	return i18n.Say(func(l string) string { return In(l).IntegStatusDisabled() })
+}
 
 // IntegStatusDisabled says "Disabled"
 // in the language of msgs.
@@ -2948,7 +3520,9 @@ func (msgs Messages) IntegStatusDisabled() string {
 
 // IntegStatusFailed says "Connection failed"
 // in the language the app shows.
-func IntegStatusFailed() string { return In(i18n.Locale()).IntegStatusFailed() }
+func IntegStatusFailed() string {
+	return i18n.Say(func(l string) string { return In(l).IntegStatusFailed() })
+}
 
 // IntegStatusFailed says "Connection failed"
 // in the language of msgs.
@@ -2959,7 +3533,7 @@ func (msgs Messages) IntegStatusFailed() string {
 // IntegStatusConnectedTools says "Connected · {count} tools"
 // in the language the app shows.
 func IntegStatusConnectedTools(count string) string {
-	return In(i18n.Locale()).IntegStatusConnectedTools(count)
+	return i18n.Say(func(l string) string { return In(l).IntegStatusConnectedTools(count) })
 }
 
 // IntegStatusConnectedTools says "Connected · {count} tools"
@@ -2970,7 +3544,9 @@ func (msgs Messages) IntegStatusConnectedTools(count string) string {
 
 // IntegStatusConnected says "Connected"
 // in the language the app shows.
-func IntegStatusConnected() string { return In(i18n.Locale()).IntegStatusConnected() }
+func IntegStatusConnected() string {
+	return i18n.Say(func(l string) string { return In(l).IntegStatusConnected() })
+}
 
 // IntegStatusConnected says "Connected"
 // in the language of msgs.
@@ -2980,7 +3556,9 @@ func (msgs Messages) IntegStatusConnected() string {
 
 // IntegStatusDisconnected says "Not connected"
 // in the language the app shows.
-func IntegStatusDisconnected() string { return In(i18n.Locale()).IntegStatusDisconnected() }
+func IntegStatusDisconnected() string {
+	return i18n.Say(func(l string) string { return In(l).IntegStatusDisconnected() })
+}
 
 // IntegStatusDisconnected says "Not connected"
 // in the language of msgs.
@@ -2990,7 +3568,9 @@ func (msgs Messages) IntegStatusDisconnected() string {
 
 // IntegSourceUser says "User"
 // in the language the app shows.
-func IntegSourceUser() string { return In(i18n.Locale()).IntegSourceUser() }
+func IntegSourceUser() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSourceUser() })
+}
 
 // IntegSourceUser says "User"
 // in the language of msgs.
@@ -3000,7 +3580,9 @@ func (msgs Messages) IntegSourceUser() string {
 
 // IntegSourceWorkspace says "Workspace"
 // in the language the app shows.
-func IntegSourceWorkspace() string { return In(i18n.Locale()).IntegSourceWorkspace() }
+func IntegSourceWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSourceWorkspace() })
+}
 
 // IntegSourceWorkspace says "Workspace"
 // in the language of msgs.
@@ -3010,7 +3592,9 @@ func (msgs Messages) IntegSourceWorkspace() string {
 
 // IntegSourceBuiltin says "Built-in"
 // in the language the app shows.
-func IntegSourceBuiltin() string { return In(i18n.Locale()).IntegSourceBuiltin() }
+func IntegSourceBuiltin() string {
+	return i18n.Say(func(l string) string { return In(l).IntegSourceBuiltin() })
+}
 
 // IntegSourceBuiltin says "Built-in"
 // in the language of msgs.
@@ -3020,7 +3604,9 @@ func (msgs Messages) IntegSourceBuiltin() string {
 
 // PrefPageGeneralTitle says "General"
 // in the language the app shows.
-func PrefPageGeneralTitle() string { return In(i18n.Locale()).PrefPageGeneralTitle() }
+func PrefPageGeneralTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageGeneralTitle() })
+}
 
 // PrefPageGeneralTitle says "General"
 // in the language of msgs.
@@ -3030,7 +3616,9 @@ func (msgs Messages) PrefPageGeneralTitle() string {
 
 // PrefPageGeneralDesc says "Workspace, confirmations and notifications"
 // in the language the app shows.
-func PrefPageGeneralDesc() string { return In(i18n.Locale()).PrefPageGeneralDesc() }
+func PrefPageGeneralDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageGeneralDesc() })
+}
 
 // PrefPageGeneralDesc says "Workspace, confirmations and notifications"
 // in the language of msgs.
@@ -3040,7 +3628,9 @@ func (msgs Messages) PrefPageGeneralDesc() string {
 
 // PrefPageAppearanceTitle says "Appearance"
 // in the language the app shows.
-func PrefPageAppearanceTitle() string { return In(i18n.Locale()).PrefPageAppearanceTitle() }
+func PrefPageAppearanceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAppearanceTitle() })
+}
 
 // PrefPageAppearanceTitle says "Appearance"
 // in the language of msgs.
@@ -3050,7 +3640,9 @@ func (msgs Messages) PrefPageAppearanceTitle() string {
 
 // PrefPageAppearanceDesc says "Theme, contrast and accent"
 // in the language the app shows.
-func PrefPageAppearanceDesc() string { return In(i18n.Locale()).PrefPageAppearanceDesc() }
+func PrefPageAppearanceDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAppearanceDesc() })
+}
 
 // PrefPageAppearanceDesc says "Theme, contrast and accent"
 // in the language of msgs.
@@ -3060,7 +3652,9 @@ func (msgs Messages) PrefPageAppearanceDesc() string {
 
 // PrefPageAdvancedTitle says "Advanced"
 // in the language the app shows.
-func PrefPageAdvancedTitle() string { return In(i18n.Locale()).PrefPageAdvancedTitle() }
+func PrefPageAdvancedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAdvancedTitle() })
+}
 
 // PrefPageAdvancedTitle says "Advanced"
 // in the language of msgs.
@@ -3070,7 +3664,9 @@ func (msgs Messages) PrefPageAdvancedTitle() string {
 
 // PrefPageAdvancedDesc says "Interface and archive"
 // in the language the app shows.
-func PrefPageAdvancedDesc() string { return In(i18n.Locale()).PrefPageAdvancedDesc() }
+func PrefPageAdvancedDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAdvancedDesc() })
+}
 
 // PrefPageAdvancedDesc says "Interface and archive"
 // in the language of msgs.
@@ -3080,7 +3676,9 @@ func (msgs Messages) PrefPageAdvancedDesc() string {
 
 // PrefPageAboutTitle says "About"
 // in the language the app shows.
-func PrefPageAboutTitle() string { return In(i18n.Locale()).PrefPageAboutTitle() }
+func PrefPageAboutTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAboutTitle() })
+}
 
 // PrefPageAboutTitle says "About"
 // in the language of msgs.
@@ -3090,7 +3688,9 @@ func (msgs Messages) PrefPageAboutTitle() string {
 
 // PrefPageAboutDesc says "Version, data directory and runtime"
 // in the language the app shows.
-func PrefPageAboutDesc() string { return In(i18n.Locale()).PrefPageAboutDesc() }
+func PrefPageAboutDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAboutDesc() })
+}
 
 // PrefPageAboutDesc says "Version, data directory and runtime"
 // in the language of msgs.
@@ -3100,7 +3700,9 @@ func (msgs Messages) PrefPageAboutDesc() string {
 
 // PrefPageAgentDesc says "Loop, prompt and tool limits"
 // in the language the app shows.
-func PrefPageAgentDesc() string { return In(i18n.Locale()).PrefPageAgentDesc() }
+func PrefPageAgentDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageAgentDesc() })
+}
 
 // PrefPageAgentDesc says "Loop, prompt and tool limits"
 // in the language of msgs.
@@ -3110,7 +3712,9 @@ func (msgs Messages) PrefPageAgentDesc() string {
 
 // PrefPageMemoryTitle says "Memory"
 // in the language the app shows.
-func PrefPageMemoryTitle() string { return In(i18n.Locale()).PrefPageMemoryTitle() }
+func PrefPageMemoryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageMemoryTitle() })
+}
 
 // PrefPageMemoryTitle says "Memory"
 // in the language of msgs.
@@ -3120,7 +3724,9 @@ func (msgs Messages) PrefPageMemoryTitle() string {
 
 // PrefPageMemoryDesc says "Workspace conventions and long-term memory"
 // in the language the app shows.
-func PrefPageMemoryDesc() string { return In(i18n.Locale()).PrefPageMemoryDesc() }
+func PrefPageMemoryDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageMemoryDesc() })
+}
 
 // PrefPageMemoryDesc says "Workspace conventions and long-term memory"
 // in the language of msgs.
@@ -3130,7 +3736,9 @@ func (msgs Messages) PrefPageMemoryDesc() string {
 
 // PrefPagePersonaTitle says "Persona"
 // in the language the app shows.
-func PrefPagePersonaTitle() string { return In(i18n.Locale()).PrefPagePersonaTitle() }
+func PrefPagePersonaTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPagePersonaTitle() })
+}
 
 // PrefPagePersonaTitle says "Persona"
 // in the language of msgs.
@@ -3140,7 +3748,9 @@ func (msgs Messages) PrefPagePersonaTitle() string {
 
 // PrefPagePersonaDesc says "Answer tone and language"
 // in the language the app shows.
-func PrefPagePersonaDesc() string { return In(i18n.Locale()).PrefPagePersonaDesc() }
+func PrefPagePersonaDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPagePersonaDesc() })
+}
 
 // PrefPagePersonaDesc says "Answer tone and language"
 // in the language of msgs.
@@ -3150,7 +3760,9 @@ func (msgs Messages) PrefPagePersonaDesc() string {
 
 // PrefPageCapabilitiesTitle says "Computer control"
 // in the language the app shows.
-func PrefPageCapabilitiesTitle() string { return In(i18n.Locale()).PrefPageCapabilitiesTitle() }
+func PrefPageCapabilitiesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageCapabilitiesTitle() })
+}
 
 // PrefPageCapabilitiesTitle says "Computer control"
 // in the language of msgs.
@@ -3160,7 +3772,9 @@ func (msgs Messages) PrefPageCapabilitiesTitle() string {
 
 // PrefPageCapabilitiesDesc says "Computer and browser control"
 // in the language the app shows.
-func PrefPageCapabilitiesDesc() string { return In(i18n.Locale()).PrefPageCapabilitiesDesc() }
+func PrefPageCapabilitiesDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageCapabilitiesDesc() })
+}
 
 // PrefPageCapabilitiesDesc says "Computer and browser control"
 // in the language of msgs.
@@ -3170,7 +3784,9 @@ func (msgs Messages) PrefPageCapabilitiesDesc() string {
 
 // PrefPageStorageTitle says "Storage"
 // in the language the app shows.
-func PrefPageStorageTitle() string { return In(i18n.Locale()).PrefPageStorageTitle() }
+func PrefPageStorageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageStorageTitle() })
+}
 
 // PrefPageStorageTitle says "Storage"
 // in the language of msgs.
@@ -3180,7 +3796,9 @@ func (msgs Messages) PrefPageStorageTitle() string {
 
 // PrefPageStorageDesc says "Local data directory and archive"
 // in the language the app shows.
-func PrefPageStorageDesc() string { return In(i18n.Locale()).PrefPageStorageDesc() }
+func PrefPageStorageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageStorageDesc() })
+}
 
 // PrefPageStorageDesc says "Local data directory and archive"
 // in the language of msgs.
@@ -3190,7 +3808,9 @@ func (msgs Messages) PrefPageStorageDesc() string {
 
 // PrefThemeTitle says "Theme"
 // in the language the app shows.
-func PrefThemeTitle() string { return In(i18n.Locale()).PrefThemeTitle() }
+func PrefThemeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefThemeTitle() })
+}
 
 // PrefThemeTitle says "Theme"
 // in the language of msgs.
@@ -3200,7 +3820,9 @@ func (msgs Messages) PrefThemeTitle() string {
 
 // PrefThemeDesc says "Follow the system, or pin light / dark."
 // in the language the app shows.
-func PrefThemeDesc() string { return In(i18n.Locale()).PrefThemeDesc() }
+func PrefThemeDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefThemeDesc() })
+}
 
 // PrefThemeDesc says "Follow the system, or pin light / dark."
 // in the language of msgs.
@@ -3210,7 +3832,9 @@ func (msgs Messages) PrefThemeDesc() string {
 
 // PrefGroupTheme says "Theme"
 // in the language the app shows.
-func PrefGroupTheme() string { return In(i18n.Locale()).PrefGroupTheme() }
+func PrefGroupTheme() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupTheme() })
+}
 
 // PrefGroupTheme says "Theme"
 // in the language of msgs.
@@ -3220,7 +3844,9 @@ func (msgs Messages) PrefGroupTheme() string {
 
 // PrefContrastTitle says "Contrast"
 // in the language the app shows.
-func PrefContrastTitle() string { return In(i18n.Locale()).PrefContrastTitle() }
+func PrefContrastTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefContrastTitle() })
+}
 
 // PrefContrastTitle says "Contrast"
 // in the language of msgs.
@@ -3230,7 +3856,9 @@ func (msgs Messages) PrefContrastTitle() string {
 
 // PrefContrastDesc says "Follow the system, or force high contrast on / off."
 // in the language the app shows.
-func PrefContrastDesc() string { return In(i18n.Locale()).PrefContrastDesc() }
+func PrefContrastDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefContrastDesc() })
+}
 
 // PrefContrastDesc says "Follow the system, or force high contrast on / off."
 // in the language of msgs.
@@ -3240,7 +3868,9 @@ func (msgs Messages) PrefContrastDesc() string {
 
 // PrefFollowAccentTitle says "Follow system accent"
 // in the language the app shows.
-func PrefFollowAccentTitle() string { return In(i18n.Locale()).PrefFollowAccentTitle() }
+func PrefFollowAccentTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefFollowAccentTitle() })
+}
 
 // PrefFollowAccentTitle says "Follow system accent"
 // in the language of msgs.
@@ -3250,7 +3880,9 @@ func (msgs Messages) PrefFollowAccentTitle() string {
 
 // PrefFollowAccentDesc says "Use the accent colour the desktop chose."
 // in the language the app shows.
-func PrefFollowAccentDesc() string { return In(i18n.Locale()).PrefFollowAccentDesc() }
+func PrefFollowAccentDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefFollowAccentDesc() })
+}
 
 // PrefFollowAccentDesc says "Use the accent colour the desktop chose."
 // in the language of msgs.
@@ -3260,7 +3892,9 @@ func (msgs Messages) PrefFollowAccentDesc() string {
 
 // PrefWorkspaceTitle says "Default workspace"
 // in the language the app shows.
-func PrefWorkspaceTitle() string { return In(i18n.Locale()).PrefWorkspaceTitle() }
+func PrefWorkspaceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefWorkspaceTitle() })
+}
 
 // PrefWorkspaceTitle says "Default workspace"
 // in the language of msgs.
@@ -3270,7 +3904,9 @@ func (msgs Messages) PrefWorkspaceTitle() string {
 
 // PrefWorkspaceDesc says "The directory new conversations use; empty means unset."
 // in the language the app shows.
-func PrefWorkspaceDesc() string { return In(i18n.Locale()).PrefWorkspaceDesc() }
+func PrefWorkspaceDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefWorkspaceDesc() })
+}
 
 // PrefWorkspaceDesc says "The directory new conversations use; empty means unset."
 // in the language of msgs.
@@ -3280,7 +3916,9 @@ func (msgs Messages) PrefWorkspaceDesc() string {
 
 // PrefGroupWorkspace says "Workspace"
 // in the language the app shows.
-func PrefGroupWorkspace() string { return In(i18n.Locale()).PrefGroupWorkspace() }
+func PrefGroupWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupWorkspace() })
+}
 
 // PrefGroupWorkspace says "Workspace"
 // in the language of msgs.
@@ -3290,7 +3928,9 @@ func (msgs Messages) PrefGroupWorkspace() string {
 
 // PrefConfirmDeleteTitle says "Confirm before deleting"
 // in the language the app shows.
-func PrefConfirmDeleteTitle() string { return In(i18n.Locale()).PrefConfirmDeleteTitle() }
+func PrefConfirmDeleteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefConfirmDeleteTitle() })
+}
 
 // PrefConfirmDeleteTitle says "Confirm before deleting"
 // in the language of msgs.
@@ -3300,7 +3940,9 @@ func (msgs Messages) PrefConfirmDeleteTitle() string {
 
 // PrefConfirmDeleteDesc says "Ask before deleting a conversation or a file."
 // in the language the app shows.
-func PrefConfirmDeleteDesc() string { return In(i18n.Locale()).PrefConfirmDeleteDesc() }
+func PrefConfirmDeleteDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefConfirmDeleteDesc() })
+}
 
 // PrefConfirmDeleteDesc says "Ask before deleting a conversation or a file."
 // in the language of msgs.
@@ -3310,7 +3952,9 @@ func (msgs Messages) PrefConfirmDeleteDesc() string {
 
 // PrefGroupSafety says "Safety"
 // in the language the app shows.
-func PrefGroupSafety() string { return In(i18n.Locale()).PrefGroupSafety() }
+func PrefGroupSafety() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupSafety() })
+}
 
 // PrefGroupSafety says "Safety"
 // in the language of msgs.
@@ -3320,7 +3964,9 @@ func (msgs Messages) PrefGroupSafety() string {
 
 // PrefNotifyDoneTitle says "Notify when a turn finishes"
 // in the language the app shows.
-func PrefNotifyDoneTitle() string { return In(i18n.Locale()).PrefNotifyDoneTitle() }
+func PrefNotifyDoneTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefNotifyDoneTitle() })
+}
 
 // PrefNotifyDoneTitle says "Notify when a turn finishes"
 // in the language of msgs.
@@ -3330,7 +3976,9 @@ func (msgs Messages) PrefNotifyDoneTitle() string {
 
 // PrefNotifyDoneDesc says "Send a system notification when the window is not focused."
 // in the language the app shows.
-func PrefNotifyDoneDesc() string { return In(i18n.Locale()).PrefNotifyDoneDesc() }
+func PrefNotifyDoneDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefNotifyDoneDesc() })
+}
 
 // PrefNotifyDoneDesc says "Send a system notification when the window is not focused."
 // in the language of msgs.
@@ -3340,7 +3988,9 @@ func (msgs Messages) PrefNotifyDoneDesc() string {
 
 // PrefGroupNotify says "Notifications"
 // in the language the app shows.
-func PrefGroupNotify() string { return In(i18n.Locale()).PrefGroupNotify() }
+func PrefGroupNotify() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupNotify() })
+}
 
 // PrefGroupNotify says "Notifications"
 // in the language of msgs.
@@ -3350,7 +4000,9 @@ func (msgs Messages) PrefGroupNotify() string {
 
 // PrefNotifySystemTitle says "Enable system notifications"
 // in the language the app shows.
-func PrefNotifySystemTitle() string { return In(i18n.Locale()).PrefNotifySystemTitle() }
+func PrefNotifySystemTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefNotifySystemTitle() })
+}
 
 // PrefNotifySystemTitle says "Enable system notifications"
 // in the language of msgs.
@@ -3360,7 +4012,9 @@ func (msgs Messages) PrefNotifySystemTitle() string {
 
 // PrefNotifySystemDesc says "Allow Veylo to send notifications."
 // in the language the app shows.
-func PrefNotifySystemDesc() string { return In(i18n.Locale()).PrefNotifySystemDesc() }
+func PrefNotifySystemDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefNotifySystemDesc() })
+}
 
 // PrefNotifySystemDesc says "Allow Veylo to send notifications."
 // in the language of msgs.
@@ -3370,7 +4024,9 @@ func (msgs Messages) PrefNotifySystemDesc() string {
 
 // PrefShowArchivedTitle says "Show archived conversations in the sidebar"
 // in the language the app shows.
-func PrefShowArchivedTitle() string { return In(i18n.Locale()).PrefShowArchivedTitle() }
+func PrefShowArchivedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefShowArchivedTitle() })
+}
 
 // PrefShowArchivedTitle says "Show archived conversations in the sidebar"
 // in the language of msgs.
@@ -3380,7 +4036,9 @@ func (msgs Messages) PrefShowArchivedTitle() string {
 
 // PrefShowArchivedDesc says "Archived conversations are hidden by default."
 // in the language the app shows.
-func PrefShowArchivedDesc() string { return In(i18n.Locale()).PrefShowArchivedDesc() }
+func PrefShowArchivedDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefShowArchivedDesc() })
+}
 
 // PrefShowArchivedDesc says "Archived conversations are hidden by default."
 // in the language of msgs.
@@ -3390,7 +4048,9 @@ func (msgs Messages) PrefShowArchivedDesc() string {
 
 // PrefSlotPrefsTitle says "Exclusive slot choices"
 // in the language the app shows.
-func PrefSlotPrefsTitle() string { return In(i18n.Locale()).PrefSlotPrefsTitle() }
+func PrefSlotPrefsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSlotPrefsTitle() })
+}
 
 // PrefSlotPrefsTitle says "Exclusive slot choices"
 // in the language of msgs.
@@ -3400,7 +4060,9 @@ func (msgs Messages) PrefSlotPrefsTitle() string {
 
 // PrefSlotPrefsDesc says "A JSON map from a slot (or slot/key) to the contribution ID that should win. Unknown IDs fall back to the built-in or…"
 // in the language the app shows.
-func PrefSlotPrefsDesc() string { return In(i18n.Locale()).PrefSlotPrefsDesc() }
+func PrefSlotPrefsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSlotPrefsDesc() })
+}
 
 // PrefSlotPrefsDesc says "A JSON map from a slot (or slot/key) to the contribution ID that should win. Unknown IDs fall back to the built-in or…"
 // in the language of msgs.
@@ -3410,7 +4072,9 @@ func (msgs Messages) PrefSlotPrefsDesc() string {
 
 // PrefGroupInterface says "Interface"
 // in the language the app shows.
-func PrefGroupInterface() string { return In(i18n.Locale()).PrefGroupInterface() }
+func PrefGroupInterface() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupInterface() })
+}
 
 // PrefGroupInterface says "Interface"
 // in the language of msgs.
@@ -3420,7 +4084,9 @@ func (msgs Messages) PrefGroupInterface() string {
 
 // PrefMaxStepsTitle says "Safety turn limit"
 // in the language the app shows.
-func PrefMaxStepsTitle() string { return In(i18n.Locale()).PrefMaxStepsTitle() }
+func PrefMaxStepsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMaxStepsTitle() })
+}
 
 // PrefMaxStepsTitle says "Safety turn limit"
 // in the language of msgs.
@@ -3430,7 +4096,9 @@ func (msgs Messages) PrefMaxStepsTitle() string {
 
 // PrefMaxStepsDesc says "The most model calls one turn may make; the default is 100."
 // in the language the app shows.
-func PrefMaxStepsDesc() string { return In(i18n.Locale()).PrefMaxStepsDesc() }
+func PrefMaxStepsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMaxStepsDesc() })
+}
 
 // PrefMaxStepsDesc says "The most model calls one turn may make; the default is 100."
 // in the language of msgs.
@@ -3440,7 +4108,9 @@ func (msgs Messages) PrefMaxStepsDesc() string {
 
 // PrefCompactMicroTitle says "Micro-compaction threshold"
 // in the language the app shows.
-func PrefCompactMicroTitle() string { return In(i18n.Locale()).PrefCompactMicroTitle() }
+func PrefCompactMicroTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefCompactMicroTitle() })
+}
 
 // PrefCompactMicroTitle says "Micro-compaction threshold"
 // in the language of msgs.
@@ -3450,7 +4120,9 @@ func (msgs Messages) PrefCompactMicroTitle() string {
 
 // PrefCompactMicroDesc says "At this fraction of the context window, old tool output is replaced with placeholders."
 // in the language the app shows.
-func PrefCompactMicroDesc() string { return In(i18n.Locale()).PrefCompactMicroDesc() }
+func PrefCompactMicroDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefCompactMicroDesc() })
+}
 
 // PrefCompactMicroDesc says "At this fraction of the context window, old tool output is replaced with placeholders."
 // in the language of msgs.
@@ -3460,7 +4132,9 @@ func (msgs Messages) PrefCompactMicroDesc() string {
 
 // PrefCompactSummaryTitle says "Summary-compaction threshold"
 // in the language the app shows.
-func PrefCompactSummaryTitle() string { return In(i18n.Locale()).PrefCompactSummaryTitle() }
+func PrefCompactSummaryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefCompactSummaryTitle() })
+}
 
 // PrefCompactSummaryTitle says "Summary-compaction threshold"
 // in the language of msgs.
@@ -3470,7 +4144,9 @@ func (msgs Messages) PrefCompactSummaryTitle() string {
 
 // PrefCompactSummaryDesc says "At this fraction of the context window, the history is summarized."
 // in the language the app shows.
-func PrefCompactSummaryDesc() string { return In(i18n.Locale()).PrefCompactSummaryDesc() }
+func PrefCompactSummaryDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefCompactSummaryDesc() })
+}
 
 // PrefCompactSummaryDesc says "At this fraction of the context window, the history is summarized."
 // in the language of msgs.
@@ -3480,7 +4156,9 @@ func (msgs Messages) PrefCompactSummaryDesc() string {
 
 // PrefGroupLoop says "Loop"
 // in the language the app shows.
-func PrefGroupLoop() string { return In(i18n.Locale()).PrefGroupLoop() }
+func PrefGroupLoop() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupLoop() })
+}
 
 // PrefGroupLoop says "Loop"
 // in the language of msgs.
@@ -3490,7 +4168,9 @@ func (msgs Messages) PrefGroupLoop() string {
 
 // PrefToneTitle says "Tone"
 // in the language the app shows.
-func PrefToneTitle() string { return In(i18n.Locale()).PrefToneTitle() }
+func PrefToneTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefToneTitle() })
+}
 
 // PrefToneTitle says "Tone"
 // in the language of msgs.
@@ -3500,7 +4180,9 @@ func (msgs Messages) PrefToneTitle() string {
 
 // PrefToneDesc says "How detailed and how phrased the answers are."
 // in the language the app shows.
-func PrefToneDesc() string { return In(i18n.Locale()).PrefToneDesc() }
+func PrefToneDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefToneDesc() })
+}
 
 // PrefToneDesc says "How detailed and how phrased the answers are."
 // in the language of msgs.
@@ -3510,7 +4192,9 @@ func (msgs Messages) PrefToneDesc() string {
 
 // PrefGroupAnswer says "Answer"
 // in the language the app shows.
-func PrefGroupAnswer() string { return In(i18n.Locale()).PrefGroupAnswer() }
+func PrefGroupAnswer() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupAnswer() })
+}
 
 // PrefGroupAnswer says "Answer"
 // in the language of msgs.
@@ -3520,7 +4204,9 @@ func (msgs Messages) PrefGroupAnswer() string {
 
 // PrefLanguageTitle says "Interface and answer language"
 // in the language the app shows.
-func PrefLanguageTitle() string { return In(i18n.Locale()).PrefLanguageTitle() }
+func PrefLanguageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLanguageTitle() })
+}
 
 // PrefLanguageTitle says "Interface and answer language"
 // in the language of msgs.
@@ -3530,7 +4216,9 @@ func (msgs Messages) PrefLanguageTitle() string {
 
 // PrefLanguageDesc says "The language the agent answers in by default."
 // in the language the app shows.
-func PrefLanguageDesc() string { return In(i18n.Locale()).PrefLanguageDesc() }
+func PrefLanguageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLanguageDesc() })
+}
 
 // PrefLanguageDesc says "The language the agent answers in by default."
 // in the language of msgs.
@@ -3540,7 +4228,9 @@ func (msgs Messages) PrefLanguageDesc() string {
 
 // PrefMemoryEnabledTitle says "Enable memory"
 // in the language the app shows.
-func PrefMemoryEnabledTitle() string { return In(i18n.Locale()).PrefMemoryEnabledTitle() }
+func PrefMemoryEnabledTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryEnabledTitle() })
+}
 
 // PrefMemoryEnabledTitle says "Enable memory"
 // in the language of msgs.
@@ -3550,7 +4240,9 @@ func (msgs Messages) PrefMemoryEnabledTitle() string {
 
 // PrefMemoryEnabledDesc says "Let the agent keep workspace conventions between conversations."
 // in the language the app shows.
-func PrefMemoryEnabledDesc() string { return In(i18n.Locale()).PrefMemoryEnabledDesc() }
+func PrefMemoryEnabledDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryEnabledDesc() })
+}
 
 // PrefMemoryEnabledDesc says "Let the agent keep workspace conventions between conversations."
 // in the language of msgs.
@@ -3560,7 +4252,9 @@ func (msgs Messages) PrefMemoryEnabledDesc() string {
 
 // PrefGroupMemory says "Memory"
 // in the language the app shows.
-func PrefGroupMemory() string { return In(i18n.Locale()).PrefGroupMemory() }
+func PrefGroupMemory() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupMemory() })
+}
 
 // PrefGroupMemory says "Memory"
 // in the language of msgs.
@@ -3570,7 +4264,9 @@ func (msgs Messages) PrefGroupMemory() string {
 
 // PrefMemoryConfirmTitle says "Confirm before writing"
 // in the language the app shows.
-func PrefMemoryConfirmTitle() string { return In(i18n.Locale()).PrefMemoryConfirmTitle() }
+func PrefMemoryConfirmTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryConfirmTitle() })
+}
 
 // PrefMemoryConfirmTitle says "Confirm before writing"
 // in the language of msgs.
@@ -3580,7 +4276,9 @@ func (msgs Messages) PrefMemoryConfirmTitle() string {
 
 // PrefMemoryConfirmDesc says "Ask before writing a new long-term memory into the workspace."
 // in the language the app shows.
-func PrefMemoryConfirmDesc() string { return In(i18n.Locale()).PrefMemoryConfirmDesc() }
+func PrefMemoryConfirmDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryConfirmDesc() })
+}
 
 // PrefMemoryConfirmDesc says "Ask before writing a new long-term memory into the workspace."
 // in the language of msgs.
@@ -3590,7 +4288,9 @@ func (msgs Messages) PrefMemoryConfirmDesc() string {
 
 // PrefComputerUseTitle says "Computer control"
 // in the language the app shows.
-func PrefComputerUseTitle() string { return In(i18n.Locale()).PrefComputerUseTitle() }
+func PrefComputerUseTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefComputerUseTitle() })
+}
 
 // PrefComputerUseTitle says "Computer control"
 // in the language of msgs.
@@ -3600,7 +4300,9 @@ func (msgs Messages) PrefComputerUseTitle() string {
 
 // PrefComputerUseDesc says "Let it see the screen, move the mouse and type for you."
 // in the language the app shows.
-func PrefComputerUseDesc() string { return In(i18n.Locale()).PrefComputerUseDesc() }
+func PrefComputerUseDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefComputerUseDesc() })
+}
 
 // PrefComputerUseDesc says "Let it see the screen, move the mouse and type for you."
 // in the language of msgs.
@@ -3610,7 +4312,9 @@ func (msgs Messages) PrefComputerUseDesc() string {
 
 // PrefGroupCapabilities says "Capabilities"
 // in the language the app shows.
-func PrefGroupCapabilities() string { return In(i18n.Locale()).PrefGroupCapabilities() }
+func PrefGroupCapabilities() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupCapabilities() })
+}
 
 // PrefGroupCapabilities says "Capabilities"
 // in the language of msgs.
@@ -3620,7 +4324,9 @@ func (msgs Messages) PrefGroupCapabilities() string {
 
 // PrefBrowserControlTitle says "Browser control"
 // in the language the app shows.
-func PrefBrowserControlTitle() string { return In(i18n.Locale()).PrefBrowserControlTitle() }
+func PrefBrowserControlTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefBrowserControlTitle() })
+}
 
 // PrefBrowserControlTitle says "Browser control"
 // in the language of msgs.
@@ -3630,7 +4336,9 @@ func (msgs Messages) PrefBrowserControlTitle() string {
 
 // PrefBrowserControlDesc says "Let the agent open and operate pages in its own browser."
 // in the language the app shows.
-func PrefBrowserControlDesc() string { return In(i18n.Locale()).PrefBrowserControlDesc() }
+func PrefBrowserControlDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefBrowserControlDesc() })
+}
 
 // PrefBrowserControlDesc says "Let the agent open and operate pages in its own browser."
 // in the language of msgs.
@@ -3640,7 +4348,9 @@ func (msgs Messages) PrefBrowserControlDesc() string {
 
 // PrefOptionSystem says "System"
 // in the language the app shows.
-func PrefOptionSystem() string { return In(i18n.Locale()).PrefOptionSystem() }
+func PrefOptionSystem() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOptionSystem() })
+}
 
 // PrefOptionSystem says "System"
 // in the language of msgs.
@@ -3650,7 +4360,9 @@ func (msgs Messages) PrefOptionSystem() string {
 
 // PrefOptionLight says "Light"
 // in the language the app shows.
-func PrefOptionLight() string { return In(i18n.Locale()).PrefOptionLight() }
+func PrefOptionLight() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOptionLight() })
+}
 
 // PrefOptionLight says "Light"
 // in the language of msgs.
@@ -3660,7 +4372,9 @@ func (msgs Messages) PrefOptionLight() string {
 
 // PrefOptionDark says "Dark"
 // in the language the app shows.
-func PrefOptionDark() string { return In(i18n.Locale()).PrefOptionDark() }
+func PrefOptionDark() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOptionDark() })
+}
 
 // PrefOptionDark says "Dark"
 // in the language of msgs.
@@ -3670,7 +4384,9 @@ func (msgs Messages) PrefOptionDark() string {
 
 // PrefOptionOn says "On"
 // in the language the app shows.
-func PrefOptionOn() string { return In(i18n.Locale()).PrefOptionOn() }
+func PrefOptionOn() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOptionOn() })
+}
 
 // PrefOptionOn says "On"
 // in the language of msgs.
@@ -3680,7 +4396,9 @@ func (msgs Messages) PrefOptionOn() string {
 
 // PrefOptionOff says "Off"
 // in the language the app shows.
-func PrefOptionOff() string { return In(i18n.Locale()).PrefOptionOff() }
+func PrefOptionOff() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOptionOff() })
+}
 
 // PrefOptionOff says "Off"
 // in the language of msgs.
@@ -3690,7 +4408,9 @@ func (msgs Messages) PrefOptionOff() string {
 
 // PrefToneDefault says "Default"
 // in the language the app shows.
-func PrefToneDefault() string { return In(i18n.Locale()).PrefToneDefault() }
+func PrefToneDefault() string {
+	return i18n.Say(func(l string) string { return In(l).PrefToneDefault() })
+}
 
 // PrefToneDefault says "Default"
 // in the language of msgs.
@@ -3700,7 +4420,9 @@ func (msgs Messages) PrefToneDefault() string {
 
 // PrefToneConcise says "Concise"
 // in the language the app shows.
-func PrefToneConcise() string { return In(i18n.Locale()).PrefToneConcise() }
+func PrefToneConcise() string {
+	return i18n.Say(func(l string) string { return In(l).PrefToneConcise() })
+}
 
 // PrefToneConcise says "Concise"
 // in the language of msgs.
@@ -3710,7 +4432,9 @@ func (msgs Messages) PrefToneConcise() string {
 
 // PrefToneDetailed says "Detailed"
 // in the language the app shows.
-func PrefToneDetailed() string { return In(i18n.Locale()).PrefToneDetailed() }
+func PrefToneDetailed() string {
+	return i18n.Say(func(l string) string { return In(l).PrefToneDetailed() })
+}
 
 // PrefToneDetailed says "Detailed"
 // in the language of msgs.
@@ -3720,7 +4444,9 @@ func (msgs Messages) PrefToneDetailed() string {
 
 // PrefLangChinese says "简体中文"
 // in the language the app shows.
-func PrefLangChinese() string { return In(i18n.Locale()).PrefLangChinese() }
+func PrefLangChinese() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLangChinese() })
+}
 
 // PrefLangChinese says "简体中文"
 // in the language of msgs.
@@ -3730,7 +4456,9 @@ func (msgs Messages) PrefLangChinese() string {
 
 // PrefLangEnglish says "English"
 // in the language the app shows.
-func PrefLangEnglish() string { return In(i18n.Locale()).PrefLangEnglish() }
+func PrefLangEnglish() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLangEnglish() })
+}
 
 // PrefLangEnglish says "English"
 // in the language of msgs.
@@ -3740,7 +4468,9 @@ func (msgs Messages) PrefLangEnglish() string {
 
 // PrefBuildInfo says "Build information"
 // in the language the app shows.
-func PrefBuildInfo() string { return In(i18n.Locale()).PrefBuildInfo() }
+func PrefBuildInfo() string {
+	return i18n.Say(func(l string) string { return In(l).PrefBuildInfo() })
+}
 
 // PrefBuildInfo says "Build information"
 // in the language of msgs.
@@ -3750,7 +4480,9 @@ func (msgs Messages) PrefBuildInfo() string {
 
 // PrefVersion says "Version"
 // in the language the app shows.
-func PrefVersion() string { return In(i18n.Locale()).PrefVersion() }
+func PrefVersion() string {
+	return i18n.Say(func(l string) string { return In(l).PrefVersion() })
+}
 
 // PrefVersion says "Version"
 // in the language of msgs.
@@ -3760,7 +4492,9 @@ func (msgs Messages) PrefVersion() string {
 
 // PrefDevBuild says "Development build"
 // in the language the app shows.
-func PrefDevBuild() string { return In(i18n.Locale()).PrefDevBuild() }
+func PrefDevBuild() string {
+	return i18n.Say(func(l string) string { return In(l).PrefDevBuild() })
+}
 
 // PrefDevBuild says "Development build"
 // in the language of msgs.
@@ -3770,7 +4504,9 @@ func (msgs Messages) PrefDevBuild() string {
 
 // PrefDataDir says "Data directory"
 // in the language the app shows.
-func PrefDataDir() string { return In(i18n.Locale()).PrefDataDir() }
+func PrefDataDir() string {
+	return i18n.Say(func(l string) string { return In(l).PrefDataDir() })
+}
 
 // PrefDataDir says "Data directory"
 // in the language of msgs.
@@ -3780,7 +4516,9 @@ func (msgs Messages) PrefDataDir() string {
 
 // PrefRuntime says "Runtime"
 // in the language the app shows.
-func PrefRuntime() string { return In(i18n.Locale()).PrefRuntime() }
+func PrefRuntime() string {
+	return i18n.Say(func(l string) string { return In(l).PrefRuntime() })
+}
 
 // PrefRuntime says "Runtime"
 // in the language of msgs.
@@ -3790,7 +4528,9 @@ func (msgs Messages) PrefRuntime() string {
 
 // PrefInterface says "Interface"
 // in the language the app shows.
-func PrefInterface() string { return In(i18n.Locale()).PrefInterface() }
+func PrefInterface() string {
+	return i18n.Say(func(l string) string { return In(l).PrefInterface() })
+}
 
 // PrefInterface says "Interface"
 // in the language of msgs.
@@ -3800,7 +4540,9 @@ func (msgs Messages) PrefInterface() string {
 
 // PrefSystemPromptTitle says "System prompt"
 // in the language the app shows.
-func PrefSystemPromptTitle() string { return In(i18n.Locale()).PrefSystemPromptTitle() }
+func PrefSystemPromptTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSystemPromptTitle() })
+}
 
 // PrefSystemPromptTitle says "System prompt"
 // in the language of msgs.
@@ -3810,7 +4552,9 @@ func (msgs Messages) PrefSystemPromptTitle() string {
 
 // PrefSystemPromptPlaceholder says "Extra instructions appended to every system prompt…"
 // in the language the app shows.
-func PrefSystemPromptPlaceholder() string { return In(i18n.Locale()).PrefSystemPromptPlaceholder() }
+func PrefSystemPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSystemPromptPlaceholder() })
+}
 
 // PrefSystemPromptPlaceholder says "Extra instructions appended to every system prompt…"
 // in the language of msgs.
@@ -3820,7 +4564,9 @@ func (msgs Messages) PrefSystemPromptPlaceholder() string {
 
 // PrefSystemPromptLabel says "System prompt extra"
 // in the language the app shows.
-func PrefSystemPromptLabel() string { return In(i18n.Locale()).PrefSystemPromptLabel() }
+func PrefSystemPromptLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSystemPromptLabel() })
+}
 
 // PrefSystemPromptLabel says "System prompt extra"
 // in the language of msgs.
@@ -3830,7 +4576,9 @@ func (msgs Messages) PrefSystemPromptLabel() string {
 
 // PrefSavePrompt says "Save prompt"
 // in the language the app shows.
-func PrefSavePrompt() string { return In(i18n.Locale()).PrefSavePrompt() }
+func PrefSavePrompt() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSavePrompt() })
+}
 
 // PrefSavePrompt says "Save prompt"
 // in the language of msgs.
@@ -3840,7 +4588,9 @@ func (msgs Messages) PrefSavePrompt() string {
 
 // PrefSystemPromptSaved says "System prompt saved."
 // in the language the app shows.
-func PrefSystemPromptSaved() string { return In(i18n.Locale()).PrefSystemPromptSaved() }
+func PrefSystemPromptSaved() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSystemPromptSaved() })
+}
 
 // PrefSystemPromptSaved says "System prompt saved."
 // in the language of msgs.
@@ -3850,7 +4600,9 @@ func (msgs Messages) PrefSystemPromptSaved() string {
 
 // PrefWorkspaceInstructions says "Workspace instructions"
 // in the language the app shows.
-func PrefWorkspaceInstructions() string { return In(i18n.Locale()).PrefWorkspaceInstructions() }
+func PrefWorkspaceInstructions() string {
+	return i18n.Say(func(l string) string { return In(l).PrefWorkspaceInstructions() })
+}
 
 // PrefWorkspaceInstructions says "Workspace instructions"
 // in the language of msgs.
@@ -3860,7 +4612,9 @@ func (msgs Messages) PrefWorkspaceInstructions() string {
 
 // PrefNoWorkspace says "No workspace selected"
 // in the language the app shows.
-func PrefNoWorkspace() string { return In(i18n.Locale()).PrefNoWorkspace() }
+func PrefNoWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).PrefNoWorkspace() })
+}
 
 // PrefNoWorkspace says "No workspace selected"
 // in the language of msgs.
@@ -3870,7 +4624,9 @@ func (msgs Messages) PrefNoWorkspace() string {
 
 // PrefOpen says "Open"
 // in the language the app shows.
-func PrefOpen() string { return In(i18n.Locale()).PrefOpen() }
+func PrefOpen() string {
+	return i18n.Say(func(l string) string { return In(l).PrefOpen() })
+}
 
 // PrefOpen says "Open"
 // in the language of msgs.
@@ -3880,7 +4636,9 @@ func (msgs Messages) PrefOpen() string {
 
 // PrefCreate says "Create"
 // in the language the app shows.
-func PrefCreate() string { return In(i18n.Locale()).PrefCreate() }
+func PrefCreate() string {
+	return i18n.Say(func(l string) string { return In(l).PrefCreate() })
+}
 
 // PrefCreate says "Create"
 // in the language of msgs.
@@ -3890,7 +4648,9 @@ func (msgs Messages) PrefCreate() string {
 
 // PrefMemoryNotesTitle says "Long-term memory"
 // in the language the app shows.
-func PrefMemoryNotesTitle() string { return In(i18n.Locale()).PrefMemoryNotesTitle() }
+func PrefMemoryNotesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryNotesTitle() })
+}
 
 // PrefMemoryNotesTitle says "Long-term memory"
 // in the language of msgs.
@@ -3900,7 +4660,9 @@ func (msgs Messages) PrefMemoryNotesTitle() string {
 
 // PrefMemoryPlaceholder says "Long-term preferences written into every system prompt…"
 // in the language the app shows.
-func PrefMemoryPlaceholder() string { return In(i18n.Locale()).PrefMemoryPlaceholder() }
+func PrefMemoryPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryPlaceholder() })
+}
 
 // PrefMemoryPlaceholder says "Long-term preferences written into every system prompt…"
 // in the language of msgs.
@@ -3910,7 +4672,9 @@ func (msgs Messages) PrefMemoryPlaceholder() string {
 
 // PrefMemoryLabel says "Long-term memory"
 // in the language the app shows.
-func PrefMemoryLabel() string { return In(i18n.Locale()).PrefMemoryLabel() }
+func PrefMemoryLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemoryLabel() })
+}
 
 // PrefMemoryLabel says "Long-term memory"
 // in the language of msgs.
@@ -3920,7 +4684,9 @@ func (msgs Messages) PrefMemoryLabel() string {
 
 // PrefSaveMemory says "Save memory"
 // in the language the app shows.
-func PrefSaveMemory() string { return In(i18n.Locale()).PrefSaveMemory() }
+func PrefSaveMemory() string {
+	return i18n.Say(func(l string) string { return In(l).PrefSaveMemory() })
+}
 
 // PrefSaveMemory says "Save memory"
 // in the language of msgs.
@@ -3930,7 +4696,9 @@ func (msgs Messages) PrefSaveMemory() string {
 
 // PrefMemorySaved says "Memory saved."
 // in the language the app shows.
-func PrefMemorySaved() string { return In(i18n.Locale()).PrefMemorySaved() }
+func PrefMemorySaved() string {
+	return i18n.Say(func(l string) string { return In(l).PrefMemorySaved() })
+}
 
 // PrefMemorySaved says "Memory saved."
 // in the language of msgs.
@@ -3940,7 +4708,9 @@ func (msgs Messages) PrefMemorySaved() string {
 
 // PrefStorageTitle says "Storage locations"
 // in the language the app shows.
-func PrefStorageTitle() string { return In(i18n.Locale()).PrefStorageTitle() }
+func PrefStorageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefStorageTitle() })
+}
 
 // PrefStorageTitle says "Storage locations"
 // in the language of msgs.
@@ -3950,7 +4720,9 @@ func (msgs Messages) PrefStorageTitle() string {
 
 // PrefDatabase says "Database"
 // in the language the app shows.
-func PrefDatabase() string { return In(i18n.Locale()).PrefDatabase() }
+func PrefDatabase() string {
+	return i18n.Say(func(l string) string { return In(l).PrefDatabase() })
+}
 
 // PrefDatabase says "Database"
 // in the language of msgs.
@@ -3960,7 +4732,9 @@ func (msgs Messages) PrefDatabase() string {
 
 // PrefPluginsDir says "Plugins directory"
 // in the language the app shows.
-func PrefPluginsDir() string { return In(i18n.Locale()).PrefPluginsDir() }
+func PrefPluginsDir() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPluginsDir() })
+}
 
 // PrefPluginsDir says "Plugins directory"
 // in the language of msgs.
@@ -3970,7 +4744,9 @@ func (msgs Messages) PrefPluginsDir() string {
 
 // PrefArtifactsDir says "Tool output archive"
 // in the language the app shows.
-func PrefArtifactsDir() string { return In(i18n.Locale()).PrefArtifactsDir() }
+func PrefArtifactsDir() string {
+	return i18n.Say(func(l string) string { return In(l).PrefArtifactsDir() })
+}
 
 // PrefArtifactsDir says "Tool output archive"
 // in the language of msgs.
@@ -3980,7 +4756,9 @@ func (msgs Messages) PrefArtifactsDir() string {
 
 // PrefStorageNote says "Conversations, events, settings, usage and plugin state all live in one local SQLite file; there is no remote account."
 // in the language the app shows.
-func PrefStorageNote() string { return In(i18n.Locale()).PrefStorageNote() }
+func PrefStorageNote() string {
+	return i18n.Say(func(l string) string { return In(l).PrefStorageNote() })
+}
 
 // PrefStorageNote says "Conversations, events, settings, usage and plugin state all live in one local SQLite file; there is no remote account."
 // in the language of msgs.
@@ -3990,7 +4768,9 @@ func (msgs Messages) PrefStorageNote() string {
 
 // AutoPageTitle says "Automations"
 // in the language the app shows.
-func AutoPageTitle() string { return In(i18n.Locale()).AutoPageTitle() }
+func AutoPageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoPageTitle() })
+}
 
 // AutoPageTitle says "Automations"
 // in the language of msgs.
@@ -4000,7 +4780,9 @@ func (msgs Messages) AutoPageTitle() string {
 
 // AutoPageDesc says "Starts a conversation in a project on a schedule and runs a prompt; the Veylo runtime executes it."
 // in the language the app shows.
-func AutoPageDesc() string { return In(i18n.Locale()).AutoPageDesc() }
+func AutoPageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).AutoPageDesc() })
+}
 
 // AutoPageDesc says "Starts a conversation in a project on a schedule and runs a prompt; the Veylo runtime executes it."
 // in the language of msgs.
@@ -4010,7 +4792,9 @@ func (msgs Messages) AutoPageDesc() string {
 
 // AutoNew says "New automation"
 // in the language the app shows.
-func AutoNew() string { return In(i18n.Locale()).AutoNew() }
+func AutoNew() string {
+	return i18n.Say(func(l string) string { return In(l).AutoNew() })
+}
 
 // AutoNew says "New automation"
 // in the language of msgs.
@@ -4020,7 +4804,9 @@ func (msgs Messages) AutoNew() string {
 
 // AutoEmptyTitle says "No automations yet"
 // in the language the app shows.
-func AutoEmptyTitle() string { return In(i18n.Locale()).AutoEmptyTitle() }
+func AutoEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEmptyTitle() })
+}
 
 // AutoEmptyTitle says "No automations yet"
 // in the language of msgs.
@@ -4030,7 +4816,9 @@ func (msgs Messages) AutoEmptyTitle() string {
 
 // AutoEmptyDesc says "Create a scheduled job that runs a prompt in a project on an interval or every day."
 // in the language the app shows.
-func AutoEmptyDesc() string { return In(i18n.Locale()).AutoEmptyDesc() }
+func AutoEmptyDesc() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEmptyDesc() })
+}
 
 // AutoEmptyDesc says "Create a scheduled job that runs a prompt in a project on an interval or every day."
 // in the language of msgs.
@@ -4040,7 +4828,9 @@ func (msgs Messages) AutoEmptyDesc() string {
 
 // AutoSaved says "Saved"
 // in the language the app shows.
-func AutoSaved() string { return In(i18n.Locale()).AutoSaved() }
+func AutoSaved() string {
+	return i18n.Say(func(l string) string { return In(l).AutoSaved() })
+}
 
 // AutoSaved says "Saved"
 // in the language of msgs.
@@ -4050,7 +4840,9 @@ func (msgs Messages) AutoSaved() string {
 
 // AutoCannotContinue says "Cannot continue"
 // in the language the app shows.
-func AutoCannotContinue() string { return In(i18n.Locale()).AutoCannotContinue() }
+func AutoCannotContinue() string {
+	return i18n.Say(func(l string) string { return In(l).AutoCannotContinue() })
+}
 
 // AutoCannotContinue says "Cannot continue"
 // in the language of msgs.
@@ -4060,7 +4852,9 @@ func (msgs Messages) AutoCannotContinue() string {
 
 // AutoEnabled says "Enabled"
 // in the language the app shows.
-func AutoEnabled() string { return In(i18n.Locale()).AutoEnabled() }
+func AutoEnabled() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEnabled() })
+}
 
 // AutoEnabled says "Enabled"
 // in the language of msgs.
@@ -4070,7 +4864,9 @@ func (msgs Messages) AutoEnabled() string {
 
 // AutoPaused says "Paused"
 // in the language the app shows.
-func AutoPaused() string { return In(i18n.Locale()).AutoPaused() }
+func AutoPaused() string {
+	return i18n.Say(func(l string) string { return In(l).AutoPaused() })
+}
 
 // AutoPaused says "Paused"
 // in the language of msgs.
@@ -4081,7 +4877,7 @@ func (msgs Messages) AutoPaused() string {
 // AutoWorkspaceLine says "Workspace {workspace} · {mode}"
 // in the language the app shows.
 func AutoWorkspaceLine(workspace string, mode string) string {
-	return In(i18n.Locale()).AutoWorkspaceLine(workspace, mode)
+	return i18n.Say(func(l string) string { return In(l).AutoWorkspaceLine(workspace, mode) })
 }
 
 // AutoWorkspaceLine says "Workspace {workspace} · {mode}"
@@ -4092,7 +4888,9 @@ func (msgs Messages) AutoWorkspaceLine(workspace string, mode string) string {
 
 // AutoRunNow says "Run now"
 // in the language the app shows.
-func AutoRunNow() string { return In(i18n.Locale()).AutoRunNow() }
+func AutoRunNow() string {
+	return i18n.Say(func(l string) string { return In(l).AutoRunNow() })
+}
 
 // AutoRunNow says "Run now"
 // in the language of msgs.
@@ -4102,7 +4900,9 @@ func (msgs Messages) AutoRunNow() string {
 
 // AutoEdit says "Edit"
 // in the language the app shows.
-func AutoEdit() string { return In(i18n.Locale()).AutoEdit() }
+func AutoEdit() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEdit() })
+}
 
 // AutoEdit says "Edit"
 // in the language of msgs.
@@ -4112,7 +4912,9 @@ func (msgs Messages) AutoEdit() string {
 
 // AutoDelete says "Delete"
 // in the language the app shows.
-func AutoDelete() string { return In(i18n.Locale()).AutoDelete() }
+func AutoDelete() string {
+	return i18n.Say(func(l string) string { return In(l).AutoDelete() })
+}
 
 // AutoDelete says "Delete"
 // in the language of msgs.
@@ -4122,7 +4924,9 @@ func (msgs Messages) AutoDelete() string {
 
 // AutoEditTitle says "Edit automation"
 // in the language the app shows.
-func AutoEditTitle() string { return In(i18n.Locale()).AutoEditTitle() }
+func AutoEditTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEditTitle() })
+}
 
 // AutoEditTitle says "Edit automation"
 // in the language of msgs.
@@ -4132,7 +4936,9 @@ func (msgs Messages) AutoEditTitle() string {
 
 // AutoFieldTitle says "Title"
 // in the language the app shows.
-func AutoFieldTitle() string { return In(i18n.Locale()).AutoFieldTitle() }
+func AutoFieldTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoFieldTitle() })
+}
 
 // AutoFieldTitle says "Title"
 // in the language of msgs.
@@ -4142,7 +4948,9 @@ func (msgs Messages) AutoFieldTitle() string {
 
 // AutoTitlePlaceholder says "For example: check dependency updates daily"
 // in the language the app shows.
-func AutoTitlePlaceholder() string { return In(i18n.Locale()).AutoTitlePlaceholder() }
+func AutoTitlePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AutoTitlePlaceholder() })
+}
 
 // AutoTitlePlaceholder says "For example: check dependency updates daily"
 // in the language of msgs.
@@ -4152,7 +4960,9 @@ func (msgs Messages) AutoTitlePlaceholder() string {
 
 // AutoFieldPrompt says "Prompt"
 // in the language the app shows.
-func AutoFieldPrompt() string { return In(i18n.Locale()).AutoFieldPrompt() }
+func AutoFieldPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AutoFieldPrompt() })
+}
 
 // AutoFieldPrompt says "Prompt"
 // in the language of msgs.
@@ -4162,7 +4972,9 @@ func (msgs Messages) AutoFieldPrompt() string {
 
 // AutoPromptPlaceholder says "What the agent should do on each run"
 // in the language the app shows.
-func AutoPromptPlaceholder() string { return In(i18n.Locale()).AutoPromptPlaceholder() }
+func AutoPromptPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).AutoPromptPlaceholder() })
+}
 
 // AutoPromptPlaceholder says "What the agent should do on each run"
 // in the language of msgs.
@@ -4172,7 +4984,9 @@ func (msgs Messages) AutoPromptPlaceholder() string {
 
 // AutoFieldWorkspace says "Workspace"
 // in the language the app shows.
-func AutoFieldWorkspace() string { return In(i18n.Locale()).AutoFieldWorkspace() }
+func AutoFieldWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).AutoFieldWorkspace() })
+}
 
 // AutoFieldWorkspace says "Workspace"
 // in the language of msgs.
@@ -4182,7 +4996,9 @@ func (msgs Messages) AutoFieldWorkspace() string {
 
 // AutoFieldSchedule says "Schedule"
 // in the language the app shows.
-func AutoFieldSchedule() string { return In(i18n.Locale()).AutoFieldSchedule() }
+func AutoFieldSchedule() string {
+	return i18n.Say(func(l string) string { return In(l).AutoFieldSchedule() })
+}
 
 // AutoFieldSchedule says "Schedule"
 // in the language of msgs.
@@ -4192,7 +5008,9 @@ func (msgs Messages) AutoFieldSchedule() string {
 
 // AutoEveryInterval says "On an interval"
 // in the language the app shows.
-func AutoEveryInterval() string { return In(i18n.Locale()).AutoEveryInterval() }
+func AutoEveryInterval() string {
+	return i18n.Say(func(l string) string { return In(l).AutoEveryInterval() })
+}
 
 // AutoEveryInterval says "On an interval"
 // in the language of msgs.
@@ -4202,7 +5020,9 @@ func (msgs Messages) AutoEveryInterval() string {
 
 // AutoDaily says "Daily"
 // in the language the app shows.
-func AutoDaily() string { return In(i18n.Locale()).AutoDaily() }
+func AutoDaily() string {
+	return i18n.Say(func(l string) string { return In(l).AutoDaily() })
+}
 
 // AutoDaily says "Daily"
 // in the language of msgs.
@@ -4212,7 +5032,9 @@ func (msgs Messages) AutoDaily() string {
 
 // AutoIntervalHelp says "Interval (minutes, at least 5)"
 // in the language the app shows.
-func AutoIntervalHelp() string { return In(i18n.Locale()).AutoIntervalHelp() }
+func AutoIntervalHelp() string {
+	return i18n.Say(func(l string) string { return In(l).AutoIntervalHelp() })
+}
 
 // AutoIntervalHelp says "Interval (minutes, at least 5)"
 // in the language of msgs.
@@ -4222,7 +5044,9 @@ func (msgs Messages) AutoIntervalHelp() string {
 
 // AutoDailyTimeHelp says "Time of day (HH:MM)"
 // in the language the app shows.
-func AutoDailyTimeHelp() string { return In(i18n.Locale()).AutoDailyTimeHelp() }
+func AutoDailyTimeHelp() string {
+	return i18n.Say(func(l string) string { return In(l).AutoDailyTimeHelp() })
+}
 
 // AutoDailyTimeHelp says "Time of day (HH:MM)"
 // in the language of msgs.
@@ -4232,7 +5056,9 @@ func (msgs Messages) AutoDailyTimeHelp() string {
 
 // AutoFieldMode says "Permission mode"
 // in the language the app shows.
-func AutoFieldMode() string { return In(i18n.Locale()).AutoFieldMode() }
+func AutoFieldMode() string {
+	return i18n.Say(func(l string) string { return In(l).AutoFieldMode() })
+}
 
 // AutoFieldMode says "Permission mode"
 // in the language of msgs.
@@ -4242,7 +5068,9 @@ func (msgs Messages) AutoFieldMode() string {
 
 // AutoCancel says "Cancel"
 // in the language the app shows.
-func AutoCancel() string { return In(i18n.Locale()).AutoCancel() }
+func AutoCancel() string {
+	return i18n.Say(func(l string) string { return In(l).AutoCancel() })
+}
 
 // AutoCancel says "Cancel"
 // in the language of msgs.
@@ -4252,7 +5080,9 @@ func (msgs Messages) AutoCancel() string {
 
 // AutoSave says "Save"
 // in the language the app shows.
-func AutoSave() string { return In(i18n.Locale()).AutoSave() }
+func AutoSave() string {
+	return i18n.Say(func(l string) string { return In(l).AutoSave() })
+}
 
 // AutoSave says "Save"
 // in the language of msgs.
@@ -4262,7 +5092,9 @@ func (msgs Messages) AutoSave() string {
 
 // AutoDailyDefault says "Daily 09:00"
 // in the language the app shows.
-func AutoDailyDefault() string { return In(i18n.Locale()).AutoDailyDefault() }
+func AutoDailyDefault() string {
+	return i18n.Say(func(l string) string { return In(l).AutoDailyDefault() })
+}
 
 // AutoDailyDefault says "Daily 09:00"
 // in the language of msgs.
@@ -4272,7 +5104,9 @@ func (msgs Messages) AutoDailyDefault() string {
 
 // AutoDailyAt says "Daily {time}"
 // in the language the app shows.
-func AutoDailyAt(time_ string) string { return In(i18n.Locale()).AutoDailyAt(time_) }
+func AutoDailyAt(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoDailyAt(time_) })
+}
 
 // AutoDailyAt says "Daily {time}"
 // in the language of msgs.
@@ -4282,7 +5116,9 @@ func (msgs Messages) AutoDailyAt(time_ string) string {
 
 // AutoEveryHours says "Every {count} hours"
 // in the language the app shows.
-func AutoEveryHours(count string) string { return In(i18n.Locale()).AutoEveryHours(count) }
+func AutoEveryHours(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoEveryHours(count) })
+}
 
 // AutoEveryHours says "Every {count} hours"
 // in the language of msgs.
@@ -4292,7 +5128,9 @@ func (msgs Messages) AutoEveryHours(count string) string {
 
 // AutoEveryMinutes says "Every {count} minutes"
 // in the language the app shows.
-func AutoEveryMinutes(count string) string { return In(i18n.Locale()).AutoEveryMinutes(count) }
+func AutoEveryMinutes(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoEveryMinutes(count) })
+}
 
 // AutoEveryMinutes says "Every {count} minutes"
 // in the language of msgs.
@@ -4302,7 +5140,9 @@ func (msgs Messages) AutoEveryMinutes(count string) string {
 
 // AutoModePlan says "Plan"
 // in the language the app shows.
-func AutoModePlan() string { return In(i18n.Locale()).AutoModePlan() }
+func AutoModePlan() string {
+	return i18n.Say(func(l string) string { return In(l).AutoModePlan() })
+}
 
 // AutoModePlan says "Plan"
 // in the language of msgs.
@@ -4312,7 +5152,9 @@ func (msgs Messages) AutoModePlan() string {
 
 // AutoModeAsk says "Ask"
 // in the language the app shows.
-func AutoModeAsk() string { return In(i18n.Locale()).AutoModeAsk() }
+func AutoModeAsk() string {
+	return i18n.Say(func(l string) string { return In(l).AutoModeAsk() })
+}
 
 // AutoModeAsk says "Ask"
 // in the language of msgs.
@@ -4322,7 +5164,9 @@ func (msgs Messages) AutoModeAsk() string {
 
 // AutoModeAutoEdit says "Auto edit"
 // in the language the app shows.
-func AutoModeAutoEdit() string { return In(i18n.Locale()).AutoModeAutoEdit() }
+func AutoModeAutoEdit() string {
+	return i18n.Say(func(l string) string { return In(l).AutoModeAutoEdit() })
+}
 
 // AutoModeAutoEdit says "Auto edit"
 // in the language of msgs.
@@ -4332,7 +5176,9 @@ func (msgs Messages) AutoModeAutoEdit() string {
 
 // AutoModeAuto says "Auto"
 // in the language the app shows.
-func AutoModeAuto() string { return In(i18n.Locale()).AutoModeAuto() }
+func AutoModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).AutoModeAuto() })
+}
 
 // AutoModeAuto says "Auto"
 // in the language of msgs.
@@ -4342,7 +5188,9 @@ func (msgs Messages) AutoModeAuto() string {
 
 // AutoLastRun says "last {time}"
 // in the language the app shows.
-func AutoLastRun(time_ string) string { return In(i18n.Locale()).AutoLastRun(time_) }
+func AutoLastRun(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoLastRun(time_) })
+}
 
 // AutoLastRun says "last {time}"
 // in the language of msgs.
@@ -4352,7 +5200,9 @@ func (msgs Messages) AutoLastRun(time_ string) string {
 
 // AutoNextRun says "next {time}"
 // in the language the app shows.
-func AutoNextRun(time_ string) string { return In(i18n.Locale()).AutoNextRun(time_) }
+func AutoNextRun(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoNextRun(time_) })
+}
 
 // AutoNextRun says "next {time}"
 // in the language of msgs.
@@ -4362,7 +5212,9 @@ func (msgs Messages) AutoNextRun(time_ string) string {
 
 // AutoRunCount says "ran {count} times"
 // in the language the app shows.
-func AutoRunCount(count string) string { return In(i18n.Locale()).AutoRunCount(count) }
+func AutoRunCount(count string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoRunCount(count) })
+}
 
 // AutoRunCount says "ran {count} times"
 // in the language of msgs.
@@ -4372,7 +5224,9 @@ func (msgs Messages) AutoRunCount(count string) string {
 
 // AutoNeverRun says "Never run"
 // in the language the app shows.
-func AutoNeverRun() string { return In(i18n.Locale()).AutoNeverRun() }
+func AutoNeverRun() string {
+	return i18n.Say(func(l string) string { return In(l).AutoNeverRun() })
+}
 
 // AutoNeverRun says "Never run"
 // in the language of msgs.
@@ -4382,7 +5236,9 @@ func (msgs Messages) AutoNeverRun() string {
 
 // AutoErrTitle says "Automation needs a title"
 // in the language the app shows.
-func AutoErrTitle() string { return In(i18n.Locale()).AutoErrTitle() }
+func AutoErrTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrTitle() })
+}
 
 // AutoErrTitle says "Automation needs a title"
 // in the language of msgs.
@@ -4392,7 +5248,9 @@ func (msgs Messages) AutoErrTitle() string {
 
 // AutoErrPrompt says "Automation needs a prompt"
 // in the language the app shows.
-func AutoErrPrompt() string { return In(i18n.Locale()).AutoErrPrompt() }
+func AutoErrPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrPrompt() })
+}
 
 // AutoErrPrompt says "Automation needs a prompt"
 // in the language of msgs.
@@ -4402,7 +5260,9 @@ func (msgs Messages) AutoErrPrompt() string {
 
 // AutoErrWorkspace says "Automation needs a workspace"
 // in the language the app shows.
-func AutoErrWorkspace() string { return In(i18n.Locale()).AutoErrWorkspace() }
+func AutoErrWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrWorkspace() })
+}
 
 // AutoErrWorkspace says "Automation needs a workspace"
 // in the language of msgs.
@@ -4412,7 +5272,9 @@ func (msgs Messages) AutoErrWorkspace() string {
 
 // AutoErrSchedule says "Unknown schedule type {kind}"
 // in the language the app shows.
-func AutoErrSchedule(kind string) string { return In(i18n.Locale()).AutoErrSchedule(kind) }
+func AutoErrSchedule(kind string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrSchedule(kind) })
+}
 
 // AutoErrSchedule says "Unknown schedule type {kind}"
 // in the language of msgs.
@@ -4422,7 +5284,9 @@ func (msgs Messages) AutoErrSchedule(kind string) string {
 
 // AutoErrInterval says "The interval must be at least 5 minutes"
 // in the language the app shows.
-func AutoErrInterval() string { return In(i18n.Locale()).AutoErrInterval() }
+func AutoErrInterval() string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrInterval() })
+}
 
 // AutoErrInterval says "The interval must be at least 5 minutes"
 // in the language of msgs.
@@ -4432,7 +5296,9 @@ func (msgs Messages) AutoErrInterval() string {
 
 // AutoErrMode says "Unknown permission mode {mode}"
 // in the language the app shows.
-func AutoErrMode(mode string) string { return In(i18n.Locale()).AutoErrMode(mode) }
+func AutoErrMode(mode string) string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrMode(mode) })
+}
 
 // AutoErrMode says "Unknown permission mode {mode}"
 // in the language of msgs.
@@ -4442,7 +5308,9 @@ func (msgs Messages) AutoErrMode(mode string) string {
 
 // AutoErrTime says "Time must be HH:MM"
 // in the language the app shows.
-func AutoErrTime() string { return In(i18n.Locale()).AutoErrTime() }
+func AutoErrTime() string {
+	return i18n.Say(func(l string) string { return In(l).AutoErrTime() })
+}
 
 // AutoErrTime says "Time must be HH:MM"
 // in the language of msgs.
@@ -4452,7 +5320,9 @@ func (msgs Messages) AutoErrTime() string {
 
 // WsUntrustedRun says "The workspace is not trusted; trust it before running commands."
 // in the language the app shows.
-func WsUntrustedRun() string { return In(i18n.Locale()).WsUntrustedRun() }
+func WsUntrustedRun() string {
+	return i18n.Say(func(l string) string { return In(l).WsUntrustedRun() })
+}
 
 // WsUntrustedRun says "The workspace is not trusted; trust it before running commands."
 // in the language of msgs.
@@ -4462,7 +5332,9 @@ func (msgs Messages) WsUntrustedRun() string {
 
 // ModelErrNoKey says "{model} has no API key yet; add one in Settings → Models."
 // in the language the app shows.
-func ModelErrNoKey(model string) string { return In(i18n.Locale()).ModelErrNoKey(model) }
+func ModelErrNoKey(model string) string {
+	return i18n.Say(func(l string) string { return In(l).ModelErrNoKey(model) })
+}
 
 // ModelErrNoKey says "{model} has no API key yet; add one in Settings → Models."
 // in the language of msgs.
@@ -4472,7 +5344,9 @@ func (msgs Messages) ModelErrNoKey(model string) string {
 
 // ModelErrNoModelID says "{model} has no model id."
 // in the language the app shows.
-func ModelErrNoModelID(model string) string { return In(i18n.Locale()).ModelErrNoModelID(model) }
+func ModelErrNoModelID(model string) string {
+	return i18n.Say(func(l string) string { return In(l).ModelErrNoModelID(model) })
+}
 
 // ModelErrNoModelID says "{model} has no model id."
 // in the language of msgs.
@@ -4482,7 +5356,9 @@ func (msgs Messages) ModelErrNoModelID(model string) string {
 
 // IntegErrServerName says "Server names may contain lowercase letters, digits and hyphens only, 1–24 characters."
 // in the language the app shows.
-func IntegErrServerName() string { return In(i18n.Locale()).IntegErrServerName() }
+func IntegErrServerName() string {
+	return i18n.Say(func(l string) string { return In(l).IntegErrServerName() })
+}
 
 // IntegErrServerName says "Server names may contain lowercase letters, digits and hyphens only, 1–24 characters."
 // in the language of msgs.
@@ -4492,7 +5368,9 @@ func (msgs Messages) IntegErrServerName() string {
 
 // IntegErrServerCommand says "An MCP server needs a command."
 // in the language the app shows.
-func IntegErrServerCommand() string { return In(i18n.Locale()).IntegErrServerCommand() }
+func IntegErrServerCommand() string {
+	return i18n.Say(func(l string) string { return In(l).IntegErrServerCommand() })
+}
 
 // IntegErrServerCommand says "An MCP server needs a command."
 // in the language of msgs.
@@ -4502,7 +5380,9 @@ func (msgs Messages) IntegErrServerCommand() string {
 
 // IntegErrEnvName says "Invalid environment variable name: {key}"
 // in the language the app shows.
-func IntegErrEnvName(key string) string { return In(i18n.Locale()).IntegErrEnvName(key) }
+func IntegErrEnvName(key string) string {
+	return i18n.Say(func(l string) string { return In(l).IntegErrEnvName(key) })
+}
 
 // IntegErrEnvName says "Invalid environment variable name: {key}"
 // in the language of msgs.
@@ -4512,7 +5392,9 @@ func (msgs Messages) IntegErrEnvName(key string) string {
 
 // IntegServerSaved says "Server saved."
 // in the language the app shows.
-func IntegServerSaved() string { return In(i18n.Locale()).IntegServerSaved() }
+func IntegServerSaved() string {
+	return i18n.Say(func(l string) string { return In(l).IntegServerSaved() })
+}
 
 // IntegServerSaved says "Server saved."
 // in the language of msgs.
@@ -4522,7 +5404,9 @@ func (msgs Messages) IntegServerSaved() string {
 
 // WbPlugins says "Plugins"
 // in the language the app shows.
-func WbPlugins() string { return In(i18n.Locale()).WbPlugins() }
+func WbPlugins() string {
+	return i18n.Say(func(l string) string { return In(l).WbPlugins() })
+}
 
 // WbPlugins says "Plugins"
 // in the language of msgs.
@@ -4532,7 +5416,9 @@ func (msgs Messages) WbPlugins() string {
 
 // WbTerminal says "Command runner"
 // in the language the app shows.
-func WbTerminal() string { return In(i18n.Locale()).WbTerminal() }
+func WbTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).WbTerminal() })
+}
 
 // WbTerminal says "Command runner"
 // in the language of msgs.
@@ -4542,7 +5428,9 @@ func (msgs Messages) WbTerminal() string {
 
 // WbGallery says "Component gallery"
 // in the language the app shows.
-func WbGallery() string { return In(i18n.Locale()).WbGallery() }
+func WbGallery() string {
+	return i18n.Say(func(l string) string { return In(l).WbGallery() })
+}
 
 // WbGallery says "Component gallery"
 // in the language of msgs.
@@ -4552,7 +5440,9 @@ func (msgs Messages) WbGallery() string {
 
 // WbSearchResults says "Search results"
 // in the language the app shows.
-func WbSearchResults() string { return In(i18n.Locale()).WbSearchResults() }
+func WbSearchResults() string {
+	return i18n.Say(func(l string) string { return In(l).WbSearchResults() })
+}
 
 // WbSearchResults says "Search results"
 // in the language of msgs.
@@ -4562,7 +5452,9 @@ func (msgs Messages) WbSearchResults() string {
 
 // WbNoProjects says "No projects yet"
 // in the language the app shows.
-func WbNoProjects() string { return In(i18n.Locale()).WbNoProjects() }
+func WbNoProjects() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoProjects() })
+}
 
 // WbNoProjects says "No projects yet"
 // in the language of msgs.
@@ -4572,7 +5464,9 @@ func (msgs Messages) WbNoProjects() string {
 
 // WbMoreThreads says "Show {count} more conversations"
 // in the language the app shows.
-func WbMoreThreads(count string) string { return In(i18n.Locale()).WbMoreThreads(count) }
+func WbMoreThreads(count string) string {
+	return i18n.Say(func(l string) string { return In(l).WbMoreThreads(count) })
+}
 
 // WbMoreThreads says "Show {count} more conversations"
 // in the language of msgs.
@@ -4582,7 +5476,9 @@ func (msgs Messages) WbMoreThreads(count string) string {
 
 // WbArchived says "Archived"
 // in the language the app shows.
-func WbArchived() string { return In(i18n.Locale()).WbArchived() }
+func WbArchived() string {
+	return i18n.Say(func(l string) string { return In(l).WbArchived() })
+}
 
 // WbArchived says "Archived"
 // in the language of msgs.
@@ -4592,7 +5488,9 @@ func (msgs Messages) WbArchived() string {
 
 // WbNavGeneral says "General"
 // in the language the app shows.
-func WbNavGeneral() string { return In(i18n.Locale()).WbNavGeneral() }
+func WbNavGeneral() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavGeneral() })
+}
 
 // WbNavGeneral says "General"
 // in the language of msgs.
@@ -4602,7 +5500,9 @@ func (msgs Messages) WbNavGeneral() string {
 
 // WbNavAppearance says "Appearance"
 // in the language the app shows.
-func WbNavAppearance() string { return In(i18n.Locale()).WbNavAppearance() }
+func WbNavAppearance() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavAppearance() })
+}
 
 // WbNavAppearance says "Appearance"
 // in the language of msgs.
@@ -4612,7 +5512,9 @@ func (msgs Messages) WbNavAppearance() string {
 
 // WbNavProviders says "Models"
 // in the language the app shows.
-func WbNavProviders() string { return In(i18n.Locale()).WbNavProviders() }
+func WbNavProviders() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavProviders() })
+}
 
 // WbNavProviders says "Models"
 // in the language of msgs.
@@ -4622,7 +5524,9 @@ func (msgs Messages) WbNavProviders() string {
 
 // WbNavRoles says "Model roles"
 // in the language the app shows.
-func WbNavRoles() string { return In(i18n.Locale()).WbNavRoles() }
+func WbNavRoles() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavRoles() })
+}
 
 // WbNavRoles says "Model roles"
 // in the language of msgs.
@@ -4632,7 +5536,9 @@ func (msgs Messages) WbNavRoles() string {
 
 // WbNavAgent says "Agent"
 // in the language the app shows.
-func WbNavAgent() string { return In(i18n.Locale()).WbNavAgent() }
+func WbNavAgent() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavAgent() })
+}
 
 // WbNavAgent says "Agent"
 // in the language of msgs.
@@ -4642,7 +5548,9 @@ func (msgs Messages) WbNavAgent() string {
 
 // WbNavMemory says "Memory"
 // in the language the app shows.
-func WbNavMemory() string { return In(i18n.Locale()).WbNavMemory() }
+func WbNavMemory() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavMemory() })
+}
 
 // WbNavMemory says "Memory"
 // in the language of msgs.
@@ -4652,7 +5560,9 @@ func (msgs Messages) WbNavMemory() string {
 
 // WbNavPersona says "Persona"
 // in the language the app shows.
-func WbNavPersona() string { return In(i18n.Locale()).WbNavPersona() }
+func WbNavPersona() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavPersona() })
+}
 
 // WbNavPersona says "Persona"
 // in the language of msgs.
@@ -4662,7 +5572,9 @@ func (msgs Messages) WbNavPersona() string {
 
 // WbNavSkills says "Skills"
 // in the language the app shows.
-func WbNavSkills() string { return In(i18n.Locale()).WbNavSkills() }
+func WbNavSkills() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavSkills() })
+}
 
 // WbNavSkills says "Skills"
 // in the language of msgs.
@@ -4672,7 +5584,9 @@ func (msgs Messages) WbNavSkills() string {
 
 // WbNavSubagents says "Subagents"
 // in the language the app shows.
-func WbNavSubagents() string { return In(i18n.Locale()).WbNavSubagents() }
+func WbNavSubagents() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavSubagents() })
+}
 
 // WbNavSubagents says "Subagents"
 // in the language of msgs.
@@ -4682,7 +5596,9 @@ func (msgs Messages) WbNavSubagents() string {
 
 // WbNavCapabilities says "Computer control"
 // in the language the app shows.
-func WbNavCapabilities() string { return In(i18n.Locale()).WbNavCapabilities() }
+func WbNavCapabilities() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavCapabilities() })
+}
 
 // WbNavCapabilities says "Computer control"
 // in the language of msgs.
@@ -4692,7 +5608,9 @@ func (msgs Messages) WbNavCapabilities() string {
 
 // WbNavProxy says "Reverse proxy"
 // in the language the app shows.
-func WbNavProxy() string { return In(i18n.Locale()).WbNavProxy() }
+func WbNavProxy() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavProxy() })
+}
 
 // WbNavProxy says "Reverse proxy"
 // in the language of msgs.
@@ -4702,7 +5620,9 @@ func (msgs Messages) WbNavProxy() string {
 
 // WbNavUsage says "Usage"
 // in the language the app shows.
-func WbNavUsage() string { return In(i18n.Locale()).WbNavUsage() }
+func WbNavUsage() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavUsage() })
+}
 
 // WbNavUsage says "Usage"
 // in the language of msgs.
@@ -4712,7 +5632,9 @@ func (msgs Messages) WbNavUsage() string {
 
 // WbNavStorage says "Storage"
 // in the language the app shows.
-func WbNavStorage() string { return In(i18n.Locale()).WbNavStorage() }
+func WbNavStorage() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavStorage() })
+}
 
 // WbNavStorage says "Storage"
 // in the language of msgs.
@@ -4722,7 +5644,9 @@ func (msgs Messages) WbNavStorage() string {
 
 // WbNavAbout says "About"
 // in the language the app shows.
-func WbNavAbout() string { return In(i18n.Locale()).WbNavAbout() }
+func WbNavAbout() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavAbout() })
+}
 
 // WbNavAbout says "About"
 // in the language of msgs.
@@ -4732,7 +5656,9 @@ func (msgs Messages) WbNavAbout() string {
 
 // WbCmdNewDetail says "Start a new conversation"
 // in the language the app shows.
-func WbCmdNewDetail() string { return In(i18n.Locale()).WbCmdNewDetail() }
+func WbCmdNewDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdNewDetail() })
+}
 
 // WbCmdNewDetail says "Start a new conversation"
 // in the language of msgs.
@@ -4742,7 +5668,9 @@ func (msgs Messages) WbCmdNewDetail() string {
 
 // WbCmdSettingsDetail says "General preferences"
 // in the language the app shows.
-func WbCmdSettingsDetail() string { return In(i18n.Locale()).WbCmdSettingsDetail() }
+func WbCmdSettingsDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdSettingsDetail() })
+}
 
 // WbCmdSettingsDetail says "General preferences"
 // in the language of msgs.
@@ -4752,7 +5680,9 @@ func (msgs Messages) WbCmdSettingsDetail() string {
 
 // WbCmdProvidersDetail says "Models and API keys"
 // in the language the app shows.
-func WbCmdProvidersDetail() string { return In(i18n.Locale()).WbCmdProvidersDetail() }
+func WbCmdProvidersDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdProvidersDetail() })
+}
 
 // WbCmdProvidersDetail says "Models and API keys"
 // in the language of msgs.
@@ -4762,7 +5692,9 @@ func (msgs Messages) WbCmdProvidersDetail() string {
 
 // WbCmdAgentTitle says "Veylo settings"
 // in the language the app shows.
-func WbCmdAgentTitle() string { return In(i18n.Locale()).WbCmdAgentTitle() }
+func WbCmdAgentTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdAgentTitle() })
+}
 
 // WbCmdAgentTitle says "Veylo settings"
 // in the language of msgs.
@@ -4772,7 +5704,9 @@ func (msgs Messages) WbCmdAgentTitle() string {
 
 // WbCmdAgentDetail says "Loop, context and tools"
 // in the language the app shows.
-func WbCmdAgentDetail() string { return In(i18n.Locale()).WbCmdAgentDetail() }
+func WbCmdAgentDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdAgentDetail() })
+}
 
 // WbCmdAgentDetail says "Loop, context and tools"
 // in the language of msgs.
@@ -4782,7 +5716,9 @@ func (msgs Messages) WbCmdAgentDetail() string {
 
 // WbCmdPluginsDetail says "Runtime extensions"
 // in the language the app shows.
-func WbCmdPluginsDetail() string { return In(i18n.Locale()).WbCmdPluginsDetail() }
+func WbCmdPluginsDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdPluginsDetail() })
+}
 
 // WbCmdPluginsDetail says "Runtime extensions"
 // in the language of msgs.
@@ -4792,7 +5728,9 @@ func (msgs Messages) WbCmdPluginsDetail() string {
 
 // WbCmdUsageDetail says "Token statistics"
 // in the language the app shows.
-func WbCmdUsageDetail() string { return In(i18n.Locale()).WbCmdUsageDetail() }
+func WbCmdUsageDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdUsageDetail() })
+}
 
 // WbCmdUsageDetail says "Token statistics"
 // in the language of msgs.
@@ -4802,7 +5740,9 @@ func (msgs Messages) WbCmdUsageDetail() string {
 
 // WbCmdProxyDetail says "Account and local proxy"
 // in the language the app shows.
-func WbCmdProxyDetail() string { return In(i18n.Locale()).WbCmdProxyDetail() }
+func WbCmdProxyDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdProxyDetail() })
+}
 
 // WbCmdProxyDetail says "Account and local proxy"
 // in the language of msgs.
@@ -4812,7 +5752,9 @@ func (msgs Messages) WbCmdProxyDetail() string {
 
 // WbCmdAutomationsDetail says "Scheduled jobs"
 // in the language the app shows.
-func WbCmdAutomationsDetail() string { return In(i18n.Locale()).WbCmdAutomationsDetail() }
+func WbCmdAutomationsDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdAutomationsDetail() })
+}
 
 // WbCmdAutomationsDetail says "Scheduled jobs"
 // in the language of msgs.
@@ -4822,7 +5764,9 @@ func (msgs Messages) WbCmdAutomationsDetail() string {
 
 // WbCmdWorkspaceDetail says "Files, preview and Git"
 // in the language the app shows.
-func WbCmdWorkspaceDetail() string { return In(i18n.Locale()).WbCmdWorkspaceDetail() }
+func WbCmdWorkspaceDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdWorkspaceDetail() })
+}
 
 // WbCmdWorkspaceDetail says "Files, preview and Git"
 // in the language of msgs.
@@ -4832,7 +5776,9 @@ func (msgs Messages) WbCmdWorkspaceDetail() string {
 
 // WbCmdReviewDetail says "Git status and diffs"
 // in the language the app shows.
-func WbCmdReviewDetail() string { return In(i18n.Locale()).WbCmdReviewDetail() }
+func WbCmdReviewDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdReviewDetail() })
+}
 
 // WbCmdReviewDetail says "Git status and diffs"
 // in the language of msgs.
@@ -4842,7 +5788,9 @@ func (msgs Messages) WbCmdReviewDetail() string {
 
 // WbCmdTerminalDetail says "Run one shell command"
 // in the language the app shows.
-func WbCmdTerminalDetail() string { return In(i18n.Locale()).WbCmdTerminalDetail() }
+func WbCmdTerminalDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdTerminalDetail() })
+}
 
 // WbCmdTerminalDetail says "Run one shell command"
 // in the language of msgs.
@@ -4852,7 +5800,9 @@ func (msgs Messages) WbCmdTerminalDetail() string {
 
 // WbCmdOpenData says "Open data directory"
 // in the language the app shows.
-func WbCmdOpenData() string { return In(i18n.Locale()).WbCmdOpenData() }
+func WbCmdOpenData() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdOpenData() })
+}
 
 // WbCmdOpenData says "Open data directory"
 // in the language of msgs.
@@ -4862,7 +5812,9 @@ func (msgs Messages) WbCmdOpenData() string {
 
 // WbCmdOpenPlugins says "Open plugins directory"
 // in the language the app shows.
-func WbCmdOpenPlugins() string { return In(i18n.Locale()).WbCmdOpenPlugins() }
+func WbCmdOpenPlugins() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdOpenPlugins() })
+}
 
 // WbCmdOpenPlugins says "Open plugins directory"
 // in the language of msgs.
@@ -4872,7 +5824,9 @@ func (msgs Messages) WbCmdOpenPlugins() string {
 
 // WbCmdChooseWorkspace says "Choose workspace…"
 // in the language the app shows.
-func WbCmdChooseWorkspace() string { return In(i18n.Locale()).WbCmdChooseWorkspace() }
+func WbCmdChooseWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdChooseWorkspace() })
+}
 
 // WbCmdChooseWorkspace says "Choose workspace…"
 // in the language of msgs.
@@ -4882,7 +5836,9 @@ func (msgs Messages) WbCmdChooseWorkspace() string {
 
 // WbCmdToggleDock says "Toggle auxiliary panel"
 // in the language the app shows.
-func WbCmdToggleDock() string { return In(i18n.Locale()).WbCmdToggleDock() }
+func WbCmdToggleDock() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdToggleDock() })
+}
 
 // WbCmdToggleDock says "Toggle auxiliary panel"
 // in the language of msgs.
@@ -4892,7 +5848,9 @@ func (msgs Messages) WbCmdToggleDock() string {
 
 // WbCmdToggleDockDetail says "The panel beside the conversation"
 // in the language the app shows.
-func WbCmdToggleDockDetail() string { return In(i18n.Locale()).WbCmdToggleDockDetail() }
+func WbCmdToggleDockDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdToggleDockDetail() })
+}
 
 // WbCmdToggleDockDetail says "The panel beside the conversation"
 // in the language of msgs.
@@ -4902,7 +5860,9 @@ func (msgs Messages) WbCmdToggleDockDetail() string {
 
 // WbCmdStop says "Stop the current run"
 // in the language the app shows.
-func WbCmdStop() string { return In(i18n.Locale()).WbCmdStop() }
+func WbCmdStop() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdStop() })
+}
 
 // WbCmdStop says "Stop the current run"
 // in the language of msgs.
@@ -4912,7 +5872,9 @@ func (msgs Messages) WbCmdStop() string {
 
 // WbCmdRename says "Rename this conversation…"
 // in the language the app shows.
-func WbCmdRename() string { return In(i18n.Locale()).WbCmdRename() }
+func WbCmdRename() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdRename() })
+}
 
 // WbCmdRename says "Rename this conversation…"
 // in the language of msgs.
@@ -4922,7 +5884,9 @@ func (msgs Messages) WbCmdRename() string {
 
 // WbCmdExport says "Export this conversation as Markdown…"
 // in the language the app shows.
-func WbCmdExport() string { return In(i18n.Locale()).WbCmdExport() }
+func WbCmdExport() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdExport() })
+}
 
 // WbCmdExport says "Export this conversation as Markdown…"
 // in the language of msgs.
@@ -4932,7 +5896,9 @@ func (msgs Messages) WbCmdExport() string {
 
 // WbArchivedEmpty says "No archived conversations"
 // in the language the app shows.
-func WbArchivedEmpty() string { return In(i18n.Locale()).WbArchivedEmpty() }
+func WbArchivedEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WbArchivedEmpty() })
+}
 
 // WbArchivedEmpty says "No archived conversations"
 // in the language of msgs.
@@ -4942,7 +5908,9 @@ func (msgs Messages) WbArchivedEmpty() string {
 
 // WbArchivedEmptyHint says "Choose Archive in a conversation's sidebar menu and it appears here."
 // in the language the app shows.
-func WbArchivedEmptyHint() string { return In(i18n.Locale()).WbArchivedEmptyHint() }
+func WbArchivedEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).WbArchivedEmptyHint() })
+}
 
 // WbArchivedEmptyHint says "Choose Archive in a conversation's sidebar menu and it appears here."
 // in the language of msgs.
@@ -4952,7 +5920,9 @@ func (msgs Messages) WbArchivedEmptyHint() string {
 
 // WbArchivedSection says "Archived conversations"
 // in the language the app shows.
-func WbArchivedSection() string { return In(i18n.Locale()).WbArchivedSection() }
+func WbArchivedSection() string {
+	return i18n.Say(func(l string) string { return In(l).WbArchivedSection() })
+}
 
 // WbArchivedSection says "Archived conversations"
 // in the language of msgs.
@@ -4962,7 +5932,9 @@ func (msgs Messages) WbArchivedSection() string {
 
 // WbOpen says "Open"
 // in the language the app shows.
-func WbOpen() string { return In(i18n.Locale()).WbOpen() }
+func WbOpen() string {
+	return i18n.Say(func(l string) string { return In(l).WbOpen() })
+}
 
 // WbOpen says "Open"
 // in the language of msgs.
@@ -4972,7 +5944,9 @@ func (msgs Messages) WbOpen() string {
 
 // WbRestore says "Restore"
 // in the language the app shows.
-func WbRestore() string { return In(i18n.Locale()).WbRestore() }
+func WbRestore() string {
+	return i18n.Say(func(l string) string { return In(l).WbRestore() })
+}
 
 // WbRestore says "Restore"
 // in the language of msgs.
@@ -4982,7 +5956,9 @@ func (msgs Messages) WbRestore() string {
 
 // WbDeleteConversation says "Delete conversation"
 // in the language the app shows.
-func WbDeleteConversation() string { return In(i18n.Locale()).WbDeleteConversation() }
+func WbDeleteConversation() string {
+	return i18n.Say(func(l string) string { return In(l).WbDeleteConversation() })
+}
 
 // WbDeleteConversation says "Delete conversation"
 // in the language of msgs.
@@ -4992,7 +5968,9 @@ func (msgs Messages) WbDeleteConversation() string {
 
 // WbNoDefaultWorkspace says "No default workspace yet: choose one in Settings → General."
 // in the language the app shows.
-func WbNoDefaultWorkspace() string { return In(i18n.Locale()).WbNoDefaultWorkspace() }
+func WbNoDefaultWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoDefaultWorkspace() })
+}
 
 // WbNoDefaultWorkspace says "No default workspace yet: choose one in Settings → General."
 // in the language of msgs.
@@ -5002,7 +5980,9 @@ func (msgs Messages) WbNoDefaultWorkspace() string {
 
 // WbPluginApproved says "Approved {name}"
 // in the language the app shows.
-func WbPluginApproved(name string) string { return In(i18n.Locale()).WbPluginApproved(name) }
+func WbPluginApproved(name string) string {
+	return i18n.Say(func(l string) string { return In(l).WbPluginApproved(name) })
+}
 
 // WbPluginApproved says "Approved {name}"
 // in the language of msgs.
@@ -5012,7 +5992,9 @@ func (msgs Messages) WbPluginApproved(name string) string {
 
 // WbPluginCommandDetail says "Plugin command"
 // in the language the app shows.
-func WbPluginCommandDetail() string { return In(i18n.Locale()).WbPluginCommandDetail() }
+func WbPluginCommandDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbPluginCommandDetail() })
+}
 
 // WbPluginCommandDetail says "Plugin command"
 // in the language of msgs.
@@ -5022,7 +6004,9 @@ func (msgs Messages) WbPluginCommandDetail() string {
 
 // WbChatUnavailable says "The new conversation engine is unavailable"
 // in the language the app shows.
-func WbChatUnavailable() string { return In(i18n.Locale()).WbChatUnavailable() }
+func WbChatUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).WbChatUnavailable() })
+}
 
 // WbChatUnavailable says "The new conversation engine is unavailable"
 // in the language of msgs.
@@ -5032,7 +6016,9 @@ func (msgs Messages) WbChatUnavailable() string {
 
 // WbNoChatOpen says "No conversation is open"
 // in the language the app shows.
-func WbNoChatOpen() string { return In(i18n.Locale()).WbNoChatOpen() }
+func WbNoChatOpen() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoChatOpen() })
+}
 
 // WbNoChatOpen says "No conversation is open"
 // in the language of msgs.
@@ -5042,7 +6028,9 @@ func (msgs Messages) WbNoChatOpen() string {
 
 // WbConversation says "Conversation"
 // in the language the app shows.
-func WbConversation() string { return In(i18n.Locale()).WbConversation() }
+func WbConversation() string {
+	return i18n.Say(func(l string) string { return In(l).WbConversation() })
+}
 
 // WbConversation says "Conversation"
 // in the language of msgs.
@@ -5052,7 +6040,9 @@ func (msgs Messages) WbConversation() string {
 
 // WbNoModelModule says "The model module is unavailable"
 // in the language the app shows.
-func WbNoModelModule() string { return In(i18n.Locale()).WbNoModelModule() }
+func WbNoModelModule() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoModelModule() })
+}
 
 // WbNoModelModule says "The model module is unavailable"
 // in the language of msgs.
@@ -5062,7 +6052,9 @@ func (msgs Messages) WbNoModelModule() string {
 
 // WbNoModelConfigured says "No model is configured yet"
 // in the language the app shows.
-func WbNoModelConfigured() string { return In(i18n.Locale()).WbNoModelConfigured() }
+func WbNoModelConfigured() string {
+	return i18n.Say(func(l string) string { return In(l).WbNoModelConfigured() })
+}
 
 // WbNoModelConfigured says "No model is configured yet"
 // in the language of msgs.
@@ -5072,7 +6064,9 @@ func (msgs Messages) WbNoModelConfigured() string {
 
 // WbPluginsUpdated says "Plugins updated."
 // in the language the app shows.
-func WbPluginsUpdated() string { return In(i18n.Locale()).WbPluginsUpdated() }
+func WbPluginsUpdated() string {
+	return i18n.Say(func(l string) string { return In(l).WbPluginsUpdated() })
+}
 
 // WbPluginsUpdated says "Plugins updated."
 // in the language of msgs.
@@ -5082,7 +6076,9 @@ func (msgs Messages) WbPluginsUpdated() string {
 
 // WbPluginReloaded says "Plugin reloaded."
 // in the language the app shows.
-func WbPluginReloaded() string { return In(i18n.Locale()).WbPluginReloaded() }
+func WbPluginReloaded() string {
+	return i18n.Say(func(l string) string { return In(l).WbPluginReloaded() })
+}
 
 // WbPluginReloaded says "Plugin reloaded."
 // in the language of msgs.
@@ -5092,7 +6088,9 @@ func (msgs Messages) WbPluginReloaded() string {
 
 // WbAllPluginsReloaded says "All plugins reloaded."
 // in the language the app shows.
-func WbAllPluginsReloaded() string { return In(i18n.Locale()).WbAllPluginsReloaded() }
+func WbAllPluginsReloaded() string {
+	return i18n.Say(func(l string) string { return In(l).WbAllPluginsReloaded() })
+}
 
 // WbAllPluginsReloaded says "All plugins reloaded."
 // in the language of msgs.
@@ -5102,7 +6100,9 @@ func (msgs Messages) WbAllPluginsReloaded() string {
 
 // WbServerDeleted says "Server deleted."
 // in the language the app shows.
-func WbServerDeleted() string { return In(i18n.Locale()).WbServerDeleted() }
+func WbServerDeleted() string {
+	return i18n.Say(func(l string) string { return In(l).WbServerDeleted() })
+}
 
 // WbServerDeleted says "Server deleted."
 // in the language of msgs.
@@ -5112,7 +6112,9 @@ func (msgs Messages) WbServerDeleted() string {
 
 // WbIntegrationsUnavailable says "The integrations module is unavailable"
 // in the language the app shows.
-func WbIntegrationsUnavailable() string { return In(i18n.Locale()).WbIntegrationsUnavailable() }
+func WbIntegrationsUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).WbIntegrationsUnavailable() })
+}
 
 // WbIntegrationsUnavailable says "The integrations module is unavailable"
 // in the language of msgs.
@@ -5122,7 +6124,9 @@ func (msgs Messages) WbIntegrationsUnavailable() string {
 
 // WbInvalidEnv says "Environment variables go one KEY=VALUE per line"
 // in the language the app shows.
-func WbInvalidEnv() string { return In(i18n.Locale()).WbInvalidEnv() }
+func WbInvalidEnv() string {
+	return i18n.Say(func(l string) string { return In(l).WbInvalidEnv() })
+}
 
 // WbInvalidEnv says "Environment variables go one KEY=VALUE per line"
 // in the language of msgs.
@@ -5132,7 +6136,9 @@ func (msgs Messages) WbInvalidEnv() string {
 
 // WbModelNameRequired says "Name and model are required"
 // in the language the app shows.
-func WbModelNameRequired() string { return In(i18n.Locale()).WbModelNameRequired() }
+func WbModelNameRequired() string {
+	return i18n.Say(func(l string) string { return In(l).WbModelNameRequired() })
+}
 
 // WbModelNameRequired says "Name and model are required"
 // in the language of msgs.
@@ -5142,7 +6148,9 @@ func (msgs Messages) WbModelNameRequired() string {
 
 // WbModelSaved says "Model saved."
 // in the language the app shows.
-func WbModelSaved() string { return In(i18n.Locale()).WbModelSaved() }
+func WbModelSaved() string {
+	return i18n.Say(func(l string) string { return In(l).WbModelSaved() })
+}
 
 // WbModelSaved says "Model saved."
 // in the language of msgs.
@@ -5152,7 +6160,9 @@ func (msgs Messages) WbModelSaved() string {
 
 // WbModelDeleted says "Model deleted."
 // in the language the app shows.
-func WbModelDeleted() string { return In(i18n.Locale()).WbModelDeleted() }
+func WbModelDeleted() string {
+	return i18n.Say(func(l string) string { return In(l).WbModelDeleted() })
+}
 
 // WbModelDeleted says "Model deleted."
 // in the language of msgs.
@@ -5162,7 +6172,9 @@ func (msgs Messages) WbModelDeleted() string {
 
 // WbJobStarted says "Started in {thread}."
 // in the language the app shows.
-func WbJobStarted(thread string) string { return In(i18n.Locale()).WbJobStarted(thread) }
+func WbJobStarted(thread string) string {
+	return i18n.Say(func(l string) string { return In(l).WbJobStarted(thread) })
+}
 
 // WbJobStarted says "Started in {thread}."
 // in the language of msgs.
@@ -5172,7 +6184,9 @@ func (msgs Messages) WbJobStarted(thread string) string {
 
 // WbJobSaved says "Saved “{title}”."
 // in the language the app shows.
-func WbJobSaved(title string) string { return In(i18n.Locale()).WbJobSaved(title) }
+func WbJobSaved(title string) string {
+	return i18n.Say(func(l string) string { return In(l).WbJobSaved(title) })
+}
 
 // WbJobSaved says "Saved “{title}”."
 // in the language of msgs.
@@ -5182,7 +6196,9 @@ func (msgs Messages) WbJobSaved(title string) string {
 
 // WbDockNoWorkspace says "No workspace selected"
 // in the language the app shows.
-func WbDockNoWorkspace() string { return In(i18n.Locale()).WbDockNoWorkspace() }
+func WbDockNoWorkspace() string {
+	return i18n.Say(func(l string) string { return In(l).WbDockNoWorkspace() })
+}
 
 // WbDockNoWorkspace says "No workspace selected"
 // in the language of msgs.
@@ -5192,7 +6208,9 @@ func (msgs Messages) WbDockNoWorkspace() string {
 
 // WbJustNow says "just now"
 // in the language the app shows.
-func WbJustNow() string { return In(i18n.Locale()).WbJustNow() }
+func WbJustNow() string {
+	return i18n.Say(func(l string) string { return In(l).WbJustNow() })
+}
 
 // WbJustNow says "just now"
 // in the language of msgs.
@@ -5202,7 +6220,9 @@ func (msgs Messages) WbJustNow() string {
 
 // WbMinutesAgo says "{count} min ago"
 // in the language the app shows.
-func WbMinutesAgo(count string) string { return In(i18n.Locale()).WbMinutesAgo(count) }
+func WbMinutesAgo(count string) string {
+	return i18n.Say(func(l string) string { return In(l).WbMinutesAgo(count) })
+}
 
 // WbMinutesAgo says "{count} min ago"
 // in the language of msgs.
@@ -5212,7 +6232,9 @@ func (msgs Messages) WbMinutesAgo(count string) string {
 
 // WbHoursAgo says "{count} h ago"
 // in the language the app shows.
-func WbHoursAgo(count string) string { return In(i18n.Locale()).WbHoursAgo(count) }
+func WbHoursAgo(count string) string {
+	return i18n.Say(func(l string) string { return In(l).WbHoursAgo(count) })
+}
 
 // WbHoursAgo says "{count} h ago"
 // in the language of msgs.
@@ -5222,7 +6244,9 @@ func (msgs Messages) WbHoursAgo(count string) string {
 
 // WbDaysAgo says "{count} d ago"
 // in the language the app shows.
-func WbDaysAgo(count string) string { return In(i18n.Locale()).WbDaysAgo(count) }
+func WbDaysAgo(count string) string {
+	return i18n.Say(func(l string) string { return In(l).WbDaysAgo(count) })
+}
 
 // WbDaysAgo says "{count} d ago"
 // in the language of msgs.
@@ -5232,7 +6256,9 @@ func (msgs Messages) WbDaysAgo(count string) string {
 
 // ConvElicitationHint says "The MCP server needs this to continue."
 // in the language the app shows.
-func ConvElicitationHint() string { return In(i18n.Locale()).ConvElicitationHint() }
+func ConvElicitationHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConvElicitationHint() })
+}
 
 // ConvElicitationHint says "The MCP server needs this to continue."
 // in the language of msgs.
@@ -5242,7 +6268,9 @@ func (msgs Messages) ConvElicitationHint() string {
 
 // ConvSubmit says "Submit"
 // in the language the app shows.
-func ConvSubmit() string { return In(i18n.Locale()).ConvSubmit() }
+func ConvSubmit() string {
+	return i18n.Say(func(l string) string { return In(l).ConvSubmit() })
+}
 
 // ConvSubmit says "Submit"
 // in the language of msgs.
@@ -5252,7 +6280,9 @@ func (msgs Messages) ConvSubmit() string {
 
 // ConvElicitationYes says "Yes"
 // in the language the app shows.
-func ConvElicitationYes() string { return In(i18n.Locale()).ConvElicitationYes() }
+func ConvElicitationYes() string {
+	return i18n.Say(func(l string) string { return In(l).ConvElicitationYes() })
+}
 
 // ConvElicitationYes says "Yes"
 // in the language of msgs.
@@ -5262,7 +6292,9 @@ func (msgs Messages) ConvElicitationYes() string {
 
 // ConvElicitationNo says "No"
 // in the language the app shows.
-func ConvElicitationNo() string { return In(i18n.Locale()).ConvElicitationNo() }
+func ConvElicitationNo() string {
+	return i18n.Say(func(l string) string { return In(l).ConvElicitationNo() })
+}
 
 // ConvElicitationNo says "No"
 // in the language of msgs.
@@ -5272,7 +6304,9 @@ func (msgs Messages) ConvElicitationNo() string {
 
 // WsDockFiles says "Files"
 // in the language the app shows.
-func WsDockFiles() string { return In(i18n.Locale()).WsDockFiles() }
+func WsDockFiles() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockFiles() })
+}
 
 // WsDockFiles says "Files"
 // in the language of msgs.
@@ -5282,7 +6316,9 @@ func (msgs Messages) WsDockFiles() string {
 
 // WsDockReview says "Review"
 // in the language the app shows.
-func WsDockReview() string { return In(i18n.Locale()).WsDockReview() }
+func WsDockReview() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockReview() })
+}
 
 // WsDockReview says "Review"
 // in the language of msgs.
@@ -5292,7 +6328,9 @@ func (msgs Messages) WsDockReview() string {
 
 // WsDockTerminal says "Terminal"
 // in the language the app shows.
-func WsDockTerminal() string { return In(i18n.Locale()).WsDockTerminal() }
+func WsDockTerminal() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockTerminal() })
+}
 
 // WsDockTerminal says "Terminal"
 // in the language of msgs.
@@ -5302,7 +6340,9 @@ func (msgs Messages) WsDockTerminal() string {
 
 // PlugRetry says "Retry"
 // in the language the app shows.
-func PlugRetry() string { return In(i18n.Locale()).PlugRetry() }
+func PlugRetry() string {
+	return i18n.Say(func(l string) string { return In(l).PlugRetry() })
+}
 
 // PlugRetry says "Retry"
 // in the language of msgs.
@@ -5312,7 +6352,9 @@ func (msgs Messages) PlugRetry() string {
 
 // WsDockTerminalDetail says "Run one command and read its output"
 // in the language the app shows.
-func WsDockTerminalDetail() string { return In(i18n.Locale()).WsDockTerminalDetail() }
+func WsDockTerminalDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockTerminalDetail() })
+}
 
 // WsDockTerminalDetail says "Run one command and read its output"
 // in the language of msgs.
@@ -5322,7 +6364,9 @@ func (msgs Messages) WsDockTerminalDetail() string {
 
 // WsDockCommandPlaceholder says "Type a command…"
 // in the language the app shows.
-func WsDockCommandPlaceholder() string { return In(i18n.Locale()).WsDockCommandPlaceholder() }
+func WsDockCommandPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockCommandPlaceholder() })
+}
 
 // WsDockCommandPlaceholder says "Type a command…"
 // in the language of msgs.
@@ -5332,7 +6376,9 @@ func (msgs Messages) WsDockCommandPlaceholder() string {
 
 // WsDockRun says "Run"
 // in the language the app shows.
-func WsDockRun() string { return In(i18n.Locale()).WsDockRun() }
+func WsDockRun() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockRun() })
+}
 
 // WsDockRun says "Run"
 // in the language of msgs.
@@ -5342,7 +6388,9 @@ func (msgs Messages) WsDockRun() string {
 
 // WsDockClear says "Clear"
 // in the language the app shows.
-func WsDockClear() string { return In(i18n.Locale()).WsDockClear() }
+func WsDockClear() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockClear() })
+}
 
 // WsDockClear says "Clear"
 // in the language of msgs.
@@ -5352,7 +6400,9 @@ func (msgs Messages) WsDockClear() string {
 
 // WsDockRefresh says "Refresh"
 // in the language the app shows.
-func WsDockRefresh() string { return In(i18n.Locale()).WsDockRefresh() }
+func WsDockRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockRefresh() })
+}
 
 // WsDockRefresh says "Refresh"
 // in the language of msgs.
@@ -5362,7 +6412,9 @@ func (msgs Messages) WsDockRefresh() string {
 
 // WsDockPickProject says "Choose a project from a new chat, or set a default in Settings."
 // in the language the app shows.
-func WsDockPickProject() string { return In(i18n.Locale()).WsDockPickProject() }
+func WsDockPickProject() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockPickProject() })
+}
 
 // WsDockPickProject says "Choose a project from a new chat, or set a default in Settings."
 // in the language of msgs.
@@ -5372,7 +6424,9 @@ func (msgs Messages) WsDockPickProject() string {
 
 // WsDockChanged says "Uncommitted changes"
 // in the language the app shows.
-func WsDockChanged() string { return In(i18n.Locale()).WsDockChanged() }
+func WsDockChanged() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockChanged() })
+}
 
 // WsDockChanged says "Uncommitted changes"
 // in the language of msgs.
@@ -5382,7 +6436,9 @@ func (msgs Messages) WsDockChanged() string {
 
 // WsDockNotGit says "Not a Git repository"
 // in the language the app shows.
-func WsDockNotGit() string { return In(i18n.Locale()).WsDockNotGit() }
+func WsDockNotGit() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockNotGit() })
+}
 
 // WsDockNotGit says "Not a Git repository"
 // in the language of msgs.
@@ -5392,7 +6448,9 @@ func (msgs Messages) WsDockNotGit() string {
 
 // WsDockNoChanges says "No uncommitted changes."
 // in the language the app shows.
-func WsDockNoChanges() string { return In(i18n.Locale()).WsDockNoChanges() }
+func WsDockNoChanges() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockNoChanges() })
+}
 
 // WsDockNoChanges says "No uncommitted changes."
 // in the language of msgs.
@@ -5402,7 +6460,9 @@ func (msgs Messages) WsDockNoChanges() string {
 
 // WsDockPickDiff says "Pick a file to see its diff."
 // in the language the app shows.
-func WsDockPickDiff() string { return In(i18n.Locale()).WsDockPickDiff() }
+func WsDockPickDiff() string {
+	return i18n.Say(func(l string) string { return In(l).WsDockPickDiff() })
+}
 
 // WsDockPickDiff says "Pick a file to see its diff."
 // in the language of msgs.
@@ -5412,7 +6472,9 @@ func (msgs Messages) WsDockPickDiff() string {
 
 // PrefGroupSecurity says "Permissions"
 // in the language the app shows.
-func PrefGroupSecurity() string { return In(i18n.Locale()).PrefGroupSecurity() }
+func PrefGroupSecurity() string {
+	return i18n.Say(func(l string) string { return In(l).PrefGroupSecurity() })
+}
 
 // PrefGroupSecurity says "Permissions"
 // in the language of msgs.
@@ -5422,7 +6484,9 @@ func (msgs Messages) PrefGroupSecurity() string {
 
 // PrefRulesTitle says "Permission rules"
 // in the language the app shows.
-func PrefRulesTitle() string { return In(i18n.Locale()).PrefRulesTitle() }
+func PrefRulesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefRulesTitle() })
+}
 
 // PrefRulesTitle says "Permission rules"
 // in the language of msgs.
@@ -5432,7 +6496,9 @@ func (msgs Messages) PrefRulesTitle() string {
 
 // PrefRulesDesc says "Rules such as shell(git status) with allow, ask or deny. Workspace files may only add deny or ask rules."
 // in the language the app shows.
-func PrefRulesDesc() string { return In(i18n.Locale()).PrefRulesDesc() }
+func PrefRulesDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefRulesDesc() })
+}
 
 // PrefRulesDesc says "Rules such as shell(git status) with allow, ask or deny. Workspace files may only add deny or ask rules."
 // in the language of msgs.
@@ -5442,7 +6508,9 @@ func (msgs Messages) PrefRulesDesc() string {
 
 // PrefHooksTitle says "Command hooks"
 // in the language the app shows.
-func PrefHooksTitle() string { return In(i18n.Locale()).PrefHooksTitle() }
+func PrefHooksTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefHooksTitle() })
+}
 
 // PrefHooksTitle says "Command hooks"
 // in the language of msgs.
@@ -5452,7 +6520,9 @@ func (msgs Messages) PrefHooksTitle() string {
 
 // PrefHooksDesc says "Executables that read one JSON request on stdin and write one JSON response on stdout. Only user hooks may block on f…"
 // in the language the app shows.
-func PrefHooksDesc() string { return In(i18n.Locale()).PrefHooksDesc() }
+func PrefHooksDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefHooksDesc() })
+}
 
 // PrefHooksDesc says "Executables that read one JSON request on stdin and write one JSON response on stdout. Only user hooks may block on f…"
 // in the language of msgs.
@@ -5462,7 +6532,9 @@ func (msgs Messages) PrefHooksDesc() string {
 
 // PrefHooksDisabledTitle says "Hook disabled"
 // in the language the app shows.
-func PrefHooksDisabledTitle() string { return In(i18n.Locale()).PrefHooksDisabledTitle() }
+func PrefHooksDisabledTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefHooksDisabledTitle() })
+}
 
 // PrefHooksDisabledTitle says "Hook disabled"
 // in the language of msgs.
@@ -5472,7 +6544,9 @@ func (msgs Messages) PrefHooksDisabledTitle() string {
 
 // PrefHooksDisabledBody says "{id} failed repeatedly and was disabled."
 // in the language the app shows.
-func PrefHooksDisabledBody(id string) string { return In(i18n.Locale()).PrefHooksDisabledBody(id) }
+func PrefHooksDisabledBody(id string) string {
+	return i18n.Say(func(l string) string { return In(l).PrefHooksDisabledBody(id) })
+}
 
 // PrefHooksDisabledBody says "{id} failed repeatedly and was disabled."
 // in the language of msgs.
@@ -5482,7 +6556,9 @@ func (msgs Messages) PrefHooksDisabledBody(id string) string {
 
 // WbForkThread says "Fork conversation"
 // in the language the app shows.
-func WbForkThread() string { return In(i18n.Locale()).WbForkThread() }
+func WbForkThread() string {
+	return i18n.Say(func(l string) string { return In(l).WbForkThread() })
+}
 
 // WbForkThread says "Fork conversation"
 // in the language of msgs.
@@ -5492,7 +6568,9 @@ func (msgs Messages) WbForkThread() string {
 
 // WbCopyMessage says "Copy message"
 // in the language the app shows.
-func WbCopyMessage() string { return In(i18n.Locale()).WbCopyMessage() }
+func WbCopyMessage() string {
+	return i18n.Say(func(l string) string { return In(l).WbCopyMessage() })
+}
 
 // WbCopyMessage says "Copy message"
 // in the language of msgs.
@@ -5502,7 +6580,9 @@ func (msgs Messages) WbCopyMessage() string {
 
 // IntegFieldURL says "Endpoint URL"
 // in the language the app shows.
-func IntegFieldURL() string { return In(i18n.Locale()).IntegFieldURL() }
+func IntegFieldURL() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldURL() })
+}
 
 // IntegFieldURL says "Endpoint URL"
 // in the language of msgs.
@@ -5512,7 +6592,9 @@ func (msgs Messages) IntegFieldURL() string {
 
 // IntegFieldURLHelp says "For a remote Streamable HTTP server, instead of a command."
 // in the language the app shows.
-func IntegFieldURLHelp() string { return In(i18n.Locale()).IntegFieldURLHelp() }
+func IntegFieldURLHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldURLHelp() })
+}
 
 // IntegFieldURLHelp says "For a remote Streamable HTTP server, instead of a command."
 // in the language of msgs.
@@ -5522,7 +6604,9 @@ func (msgs Messages) IntegFieldURLHelp() string {
 
 // IntegTrusted says "Trust server"
 // in the language the app shows.
-func IntegTrusted() string { return In(i18n.Locale()).IntegTrusted() }
+func IntegTrusted() string {
+	return i18n.Say(func(l string) string { return In(l).IntegTrusted() })
+}
 
 // IntegTrusted says "Trust server"
 // in the language of msgs.
@@ -5532,7 +6616,9 @@ func (msgs Messages) IntegTrusted() string {
 
 // IntegTrustedHelp says "Adopt the server’s read-only and destructive annotations."
 // in the language the app shows.
-func IntegTrustedHelp() string { return In(i18n.Locale()).IntegTrustedHelp() }
+func IntegTrustedHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegTrustedHelp() })
+}
 
 // IntegTrustedHelp says "Adopt the server’s read-only and destructive annotations."
 // in the language of msgs.
@@ -5542,7 +6628,9 @@ func (msgs Messages) IntegTrustedHelp() string {
 
 // ConvInterruptedTitle says "The last run was interrupted"
 // in the language the app shows.
-func ConvInterruptedTitle() string { return In(i18n.Locale()).ConvInterruptedTitle() }
+func ConvInterruptedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ConvInterruptedTitle() })
+}
 
 // ConvInterruptedTitle says "The last run was interrupted"
 // in the language of msgs.
@@ -5552,7 +6640,9 @@ func (msgs Messages) ConvInterruptedTitle() string {
 
 // ConvInterruptedBody says "Check the current state before continuing. Approvals from before the restart are not reused."
 // in the language the app shows.
-func ConvInterruptedBody() string { return In(i18n.Locale()).ConvInterruptedBody() }
+func ConvInterruptedBody() string {
+	return i18n.Say(func(l string) string { return In(l).ConvInterruptedBody() })
+}
 
 // ConvInterruptedBody says "Check the current state before continuing. Approvals from before the restart are not reused."
 // in the language of msgs.
@@ -5562,7 +6652,9 @@ func (msgs Messages) ConvInterruptedBody() string {
 
 // ConvContinue says "Continue"
 // in the language the app shows.
-func ConvContinue() string { return In(i18n.Locale()).ConvContinue() }
+func ConvContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ConvContinue() })
+}
 
 // ConvContinue says "Continue"
 // in the language of msgs.
@@ -5572,7 +6664,9 @@ func (msgs Messages) ConvContinue() string {
 
 // ConvToolInterrupted says "Interrupted"
 // in the language the app shows.
-func ConvToolInterrupted() string { return In(i18n.Locale()).ConvToolInterrupted() }
+func ConvToolInterrupted() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolInterrupted() })
+}
 
 // ConvToolInterrupted says "Interrupted"
 // in the language of msgs.
@@ -5582,7 +6676,9 @@ func (msgs Messages) ConvToolInterrupted() string {
 
 // ConvInteractionExpired says "This request expired when the app closed; your answer starts a new turn."
 // in the language the app shows.
-func ConvInteractionExpired() string { return In(i18n.Locale()).ConvInteractionExpired() }
+func ConvInteractionExpired() string {
+	return i18n.Say(func(l string) string { return In(l).ConvInteractionExpired() })
+}
 
 // ConvInteractionExpired says "This request expired when the app closed; your answer starts a new turn."
 // in the language of msgs.
@@ -5592,7 +6688,9 @@ func (msgs Messages) ConvInteractionExpired() string {
 
 // ConvAlwaysAllow says "Always allow"
 // in the language the app shows.
-func ConvAlwaysAllow() string { return In(i18n.Locale()).ConvAlwaysAllow() }
+func ConvAlwaysAllow() string {
+	return i18n.Say(func(l string) string { return In(l).ConvAlwaysAllow() })
+}
 
 // ConvAlwaysAllow says "Always allow"
 // in the language of msgs.
@@ -5602,7 +6700,9 @@ func (msgs Messages) ConvAlwaysAllow() string {
 
 // ConvDenyStop says "Deny and stop"
 // in the language the app shows.
-func ConvDenyStop() string { return In(i18n.Locale()).ConvDenyStop() }
+func ConvDenyStop() string {
+	return i18n.Say(func(l string) string { return In(l).ConvDenyStop() })
+}
 
 // ConvDenyStop says "Deny and stop"
 // in the language of msgs.
@@ -5612,7 +6712,9 @@ func (msgs Messages) ConvDenyStop() string {
 
 // ConvShowAllLines says "Show all {count} lines"
 // in the language the app shows.
-func ConvShowAllLines(count string) string { return In(i18n.Locale()).ConvShowAllLines(count) }
+func ConvShowAllLines(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvShowAllLines(count) })
+}
 
 // ConvShowAllLines says "Show all {count} lines"
 // in the language of msgs.
@@ -5622,7 +6724,9 @@ func (msgs Messages) ConvShowAllLines(count string) string {
 
 // WbMenuFile says "File"
 // in the language the app shows.
-func WbMenuFile() string { return In(i18n.Locale()).WbMenuFile() }
+func WbMenuFile() string {
+	return i18n.Say(func(l string) string { return In(l).WbMenuFile() })
+}
 
 // WbMenuFile says "File"
 // in the language of msgs.
@@ -5632,7 +6736,9 @@ func (msgs Messages) WbMenuFile() string {
 
 // WbMenuView says "View"
 // in the language the app shows.
-func WbMenuView() string { return In(i18n.Locale()).WbMenuView() }
+func WbMenuView() string {
+	return i18n.Say(func(l string) string { return In(l).WbMenuView() })
+}
 
 // WbMenuView says "View"
 // in the language of msgs.
@@ -5642,7 +6748,9 @@ func (msgs Messages) WbMenuView() string {
 
 // WbCommandPalette says "Command Palette…"
 // in the language the app shows.
-func WbCommandPalette() string { return In(i18n.Locale()).WbCommandPalette() }
+func WbCommandPalette() string {
+	return i18n.Say(func(l string) string { return In(l).WbCommandPalette() })
+}
 
 // WbCommandPalette says "Command Palette…"
 // in the language of msgs.
@@ -5652,7 +6760,9 @@ func (msgs Messages) WbCommandPalette() string {
 
 // WbNewThread says "New Thread"
 // in the language the app shows.
-func WbNewThread() string { return In(i18n.Locale()).WbNewThread() }
+func WbNewThread() string {
+	return i18n.Say(func(l string) string { return In(l).WbNewThread() })
+}
 
 // WbNewThread says "New Thread"
 // in the language of msgs.
@@ -5662,7 +6772,9 @@ func (msgs Messages) WbNewThread() string {
 
 // PrefLightThemeTitle says "Light theme"
 // in the language the app shows.
-func PrefLightThemeTitle() string { return In(i18n.Locale()).PrefLightThemeTitle() }
+func PrefLightThemeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLightThemeTitle() })
+}
 
 // PrefLightThemeTitle says "Light theme"
 // in the language of msgs.
@@ -5672,7 +6784,9 @@ func (msgs Messages) PrefLightThemeTitle() string {
 
 // PrefLightThemeDesc says "Used when the interface is light."
 // in the language the app shows.
-func PrefLightThemeDesc() string { return In(i18n.Locale()).PrefLightThemeDesc() }
+func PrefLightThemeDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefLightThemeDesc() })
+}
 
 // PrefLightThemeDesc says "Used when the interface is light."
 // in the language of msgs.
@@ -5682,7 +6796,9 @@ func (msgs Messages) PrefLightThemeDesc() string {
 
 // PrefDarkThemeTitle says "Dark theme"
 // in the language the app shows.
-func PrefDarkThemeTitle() string { return In(i18n.Locale()).PrefDarkThemeTitle() }
+func PrefDarkThemeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefDarkThemeTitle() })
+}
 
 // PrefDarkThemeTitle says "Dark theme"
 // in the language of msgs.
@@ -5692,7 +6808,9 @@ func (msgs Messages) PrefDarkThemeTitle() string {
 
 // PrefDarkThemeDesc says "Used when the interface is dark."
 // in the language the app shows.
-func PrefDarkThemeDesc() string { return In(i18n.Locale()).PrefDarkThemeDesc() }
+func PrefDarkThemeDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefDarkThemeDesc() })
+}
 
 // PrefDarkThemeDesc says "Used when the interface is dark."
 // in the language of msgs.
@@ -5702,7 +6820,9 @@ func (msgs Messages) PrefDarkThemeDesc() string {
 
 // PrefPageShortcutsTitle says "Shortcuts"
 // in the language the app shows.
-func PrefPageShortcutsTitle() string { return In(i18n.Locale()).PrefPageShortcutsTitle() }
+func PrefPageShortcutsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageShortcutsTitle() })
+}
 
 // PrefPageShortcutsTitle says "Shortcuts"
 // in the language of msgs.
@@ -5712,7 +6832,9 @@ func (msgs Messages) PrefPageShortcutsTitle() string {
 
 // PrefPageShortcutsDesc says "Rebind commands; conflicts are shown here."
 // in the language the app shows.
-func PrefPageShortcutsDesc() string { return In(i18n.Locale()).PrefPageShortcutsDesc() }
+func PrefPageShortcutsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefPageShortcutsDesc() })
+}
 
 // PrefPageShortcutsDesc says "Rebind commands; conflicts are shown here."
 // in the language of msgs.
@@ -5722,7 +6844,9 @@ func (msgs Messages) PrefPageShortcutsDesc() string {
 
 // PrefShortcutsTitle says "Keyboard shortcuts"
 // in the language the app shows.
-func PrefShortcutsTitle() string { return In(i18n.Locale()).PrefShortcutsTitle() }
+func PrefShortcutsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefShortcutsTitle() })
+}
 
 // PrefShortcutsTitle says "Keyboard shortcuts"
 // in the language of msgs.
@@ -5732,7 +6856,9 @@ func (msgs Messages) PrefShortcutsTitle() string {
 
 // PrefShortcutsDesc says "One binding per command, such as CmdOrCtrl+K. A duplicate is marked in red."
 // in the language the app shows.
-func PrefShortcutsDesc() string { return In(i18n.Locale()).PrefShortcutsDesc() }
+func PrefShortcutsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefShortcutsDesc() })
+}
 
 // PrefShortcutsDesc says "One binding per command, such as CmdOrCtrl+K. A duplicate is marked in red."
 // in the language of msgs.
@@ -5742,7 +6868,9 @@ func (msgs Messages) PrefShortcutsDesc() string {
 
 // PrefShortcutConflict says "Duplicate binding"
 // in the language the app shows.
-func PrefShortcutConflict() string { return In(i18n.Locale()).PrefShortcutConflict() }
+func PrefShortcutConflict() string {
+	return i18n.Say(func(l string) string { return In(l).PrefShortcutConflict() })
+}
 
 // PrefShortcutConflict says "Duplicate binding"
 // in the language of msgs.
@@ -5752,7 +6880,9 @@ func (msgs Messages) PrefShortcutConflict() string {
 
 // WbCmdPaletteLabel says "Command palette"
 // in the language the app shows.
-func WbCmdPaletteLabel() string { return In(i18n.Locale()).WbCmdPaletteLabel() }
+func WbCmdPaletteLabel() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdPaletteLabel() })
+}
 
 // WbCmdPaletteLabel says "Command palette"
 // in the language of msgs.
@@ -5762,7 +6892,9 @@ func (msgs Messages) WbCmdPaletteLabel() string {
 
 // WbCmdSidebarLabel says "Toggle sidebar"
 // in the language the app shows.
-func WbCmdSidebarLabel() string { return In(i18n.Locale()).WbCmdSidebarLabel() }
+func WbCmdSidebarLabel() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdSidebarLabel() })
+}
 
 // WbCmdSidebarLabel says "Toggle sidebar"
 // in the language of msgs.
@@ -5772,7 +6904,9 @@ func (msgs Messages) WbCmdSidebarLabel() string {
 
 // WbCmdTerminalLabel says "Open terminal"
 // in the language the app shows.
-func WbCmdTerminalLabel() string { return In(i18n.Locale()).WbCmdTerminalLabel() }
+func WbCmdTerminalLabel() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdTerminalLabel() })
+}
 
 // WbCmdTerminalLabel says "Open terminal"
 // in the language of msgs.
@@ -5782,7 +6916,9 @@ func (msgs Messages) WbCmdTerminalLabel() string {
 
 // WbNavAudit says "Audit log"
 // in the language the app shows.
-func WbNavAudit() string { return In(i18n.Locale()).WbNavAudit() }
+func WbNavAudit() string {
+	return i18n.Say(func(l string) string { return In(l).WbNavAudit() })
+}
 
 // WbNavAudit says "Audit log"
 // in the language of msgs.
@@ -5792,7 +6928,9 @@ func (msgs Messages) WbNavAudit() string {
 
 // WbAuditDesc says "Approvals, decisions and their sources for the open conversation."
 // in the language the app shows.
-func WbAuditDesc() string { return In(i18n.Locale()).WbAuditDesc() }
+func WbAuditDesc() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditDesc() })
+}
 
 // WbAuditDesc says "Approvals, decisions and their sources for the open conversation."
 // in the language of msgs.
@@ -5802,7 +6940,9 @@ func (msgs Messages) WbAuditDesc() string {
 
 // WbAuditEmpty says "No decisions yet"
 // in the language the app shows.
-func WbAuditEmpty() string { return In(i18n.Locale()).WbAuditEmpty() }
+func WbAuditEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditEmpty() })
+}
 
 // WbAuditEmpty says "No decisions yet"
 // in the language of msgs.
@@ -5812,7 +6952,9 @@ func (msgs Messages) WbAuditEmpty() string {
 
 // WbAuditEmptyHint says "Send a message that uses a tool and the decisions will appear here."
 // in the language the app shows.
-func WbAuditEmptyHint() string { return In(i18n.Locale()).WbAuditEmptyHint() }
+func WbAuditEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditEmptyHint() })
+}
 
 // WbAuditEmptyHint says "Send a message that uses a tool and the decisions will appear here."
 // in the language of msgs.
@@ -5822,7 +6964,9 @@ func (msgs Messages) WbAuditEmptyHint() string {
 
 // WbAuditAll says "All"
 // in the language the app shows.
-func WbAuditAll() string { return In(i18n.Locale()).WbAuditAll() }
+func WbAuditAll() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditAll() })
+}
 
 // WbAuditAll says "All"
 // in the language of msgs.
@@ -5832,7 +6976,9 @@ func (msgs Messages) WbAuditAll() string {
 
 // WbAuditDecisions says "Decisions"
 // in the language the app shows.
-func WbAuditDecisions() string { return In(i18n.Locale()).WbAuditDecisions() }
+func WbAuditDecisions() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditDecisions() })
+}
 
 // WbAuditDecisions says "Decisions"
 // in the language of msgs.
@@ -5842,7 +6988,9 @@ func (msgs Messages) WbAuditDecisions() string {
 
 // WbAuditInteractions says "Interactions"
 // in the language the app shows.
-func WbAuditInteractions() string { return In(i18n.Locale()).WbAuditInteractions() }
+func WbAuditInteractions() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditInteractions() })
+}
 
 // WbAuditInteractions says "Interactions"
 // in the language of msgs.
@@ -5852,7 +7000,9 @@ func (msgs Messages) WbAuditInteractions() string {
 
 // WbAuditChanges says "Changes"
 // in the language the app shows.
-func WbAuditChanges() string { return In(i18n.Locale()).WbAuditChanges() }
+func WbAuditChanges() string {
+	return i18n.Say(func(l string) string { return In(l).WbAuditChanges() })
+}
 
 // WbAuditChanges says "Changes"
 // in the language of msgs.
@@ -5862,7 +7012,9 @@ func (msgs Messages) WbAuditChanges() string {
 
 // WbErrAuth says "Authentication failed; check the model profile's API key."
 // in the language the app shows.
-func WbErrAuth() string { return In(i18n.Locale()).WbErrAuth() }
+func WbErrAuth() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrAuth() })
+}
 
 // WbErrAuth says "Authentication failed; check the model profile's API key."
 // in the language of msgs.
@@ -5872,7 +7024,9 @@ func (msgs Messages) WbErrAuth() string {
 
 // WbErrInvalid says "The provider rejected the request."
 // in the language the app shows.
-func WbErrInvalid() string { return In(i18n.Locale()).WbErrInvalid() }
+func WbErrInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrInvalid() })
+}
 
 // WbErrInvalid says "The provider rejected the request."
 // in the language of msgs.
@@ -5882,7 +7036,9 @@ func (msgs Messages) WbErrInvalid() string {
 
 // WbErrRateLimited says "Rate limited; try again shortly."
 // in the language the app shows.
-func WbErrRateLimited() string { return In(i18n.Locale()).WbErrRateLimited() }
+func WbErrRateLimited() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrRateLimited() })
+}
 
 // WbErrRateLimited says "Rate limited; try again shortly."
 // in the language of msgs.
@@ -5892,7 +7048,9 @@ func (msgs Messages) WbErrRateLimited() string {
 
 // WbErrServer says "The provider had a server error."
 // in the language the app shows.
-func WbErrServer() string { return In(i18n.Locale()).WbErrServer() }
+func WbErrServer() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrServer() })
+}
 
 // WbErrServer says "The provider had a server error."
 // in the language of msgs.
@@ -5902,7 +7060,9 @@ func (msgs Messages) WbErrServer() string {
 
 // WbErrNetwork says "Network error while contacting the provider."
 // in the language the app shows.
-func WbErrNetwork() string { return In(i18n.Locale()).WbErrNetwork() }
+func WbErrNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrNetwork() })
+}
 
 // WbErrNetwork says "Network error while contacting the provider."
 // in the language of msgs.
@@ -5912,7 +7072,9 @@ func (msgs Messages) WbErrNetwork() string {
 
 // WbErrAPI says "The provider returned an error."
 // in the language the app shows.
-func WbErrAPI() string { return In(i18n.Locale()).WbErrAPI() }
+func WbErrAPI() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrAPI() })
+}
 
 // WbErrAPI says "The provider returned an error."
 // in the language of msgs.
@@ -5922,7 +7084,9 @@ func (msgs Messages) WbErrAPI() string {
 
 // WbErrGeneric says "The turn failed."
 // in the language the app shows.
-func WbErrGeneric() string { return In(i18n.Locale()).WbErrGeneric() }
+func WbErrGeneric() string {
+	return i18n.Say(func(l string) string { return In(l).WbErrGeneric() })
+}
 
 // WbErrGeneric says "The turn failed."
 // in the language of msgs.
@@ -5932,7 +7096,9 @@ func (msgs Messages) WbErrGeneric() string {
 
 // WbEventsTitle says "Session events"
 // in the language the app shows.
-func WbEventsTitle() string { return In(i18n.Locale()).WbEventsTitle() }
+func WbEventsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WbEventsTitle() })
+}
 
 // WbEventsTitle says "Session events"
 // in the language of msgs.
@@ -5942,7 +7108,9 @@ func (msgs Messages) WbEventsTitle() string {
 
 // WbModelRequests says "Model requests"
 // in the language the app shows.
-func WbModelRequests() string { return In(i18n.Locale()).WbModelRequests() }
+func WbModelRequests() string {
+	return i18n.Say(func(l string) string { return In(l).WbModelRequests() })
+}
 
 // WbModelRequests says "Model requests"
 // in the language of msgs.
@@ -5952,7 +7120,9 @@ func (msgs Messages) WbModelRequests() string {
 
 // WbModelRequestsEmpty says "No provider calls yet in this session."
 // in the language the app shows.
-func WbModelRequestsEmpty() string { return In(i18n.Locale()).WbModelRequestsEmpty() }
+func WbModelRequestsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WbModelRequestsEmpty() })
+}
 
 // WbModelRequestsEmpty says "No provider calls yet in this session."
 // in the language of msgs.
@@ -5962,7 +7132,9 @@ func (msgs Messages) WbModelRequestsEmpty() string {
 
 // WbCmdDiagnostics says "Export diagnostics"
 // in the language the app shows.
-func WbCmdDiagnostics() string { return In(i18n.Locale()).WbCmdDiagnostics() }
+func WbCmdDiagnostics() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdDiagnostics() })
+}
 
 // WbCmdDiagnostics says "Export diagnostics"
 // in the language of msgs.
@@ -5972,7 +7144,9 @@ func (msgs Messages) WbCmdDiagnostics() string {
 
 // WbCmdDiagnosticsDetail says "Logs, redacted settings and version"
 // in the language the app shows.
-func WbCmdDiagnosticsDetail() string { return In(i18n.Locale()).WbCmdDiagnosticsDetail() }
+func WbCmdDiagnosticsDetail() string {
+	return i18n.Say(func(l string) string { return In(l).WbCmdDiagnosticsDetail() })
+}
 
 // WbCmdDiagnosticsDetail says "Logs, redacted settings and version"
 // in the language of msgs.
@@ -5982,7 +7156,9 @@ func (msgs Messages) WbCmdDiagnosticsDetail() string {
 
 // WbDiagExported says "Diagnostics written to {path}"
 // in the language the app shows.
-func WbDiagExported(path string) string { return In(i18n.Locale()).WbDiagExported(path) }
+func WbDiagExported(path string) string {
+	return i18n.Say(func(l string) string { return In(l).WbDiagExported(path) })
+}
 
 // WbDiagExported says "Diagnostics written to {path}"
 // in the language of msgs.
@@ -5992,7 +7168,9 @@ func (msgs Messages) WbDiagExported(path string) string {
 
 // IntegPendingConsent says "Awaiting consent"
 // in the language the app shows.
-func IntegPendingConsent() string { return In(i18n.Locale()).IntegPendingConsent() }
+func IntegPendingConsent() string {
+	return i18n.Say(func(l string) string { return In(l).IntegPendingConsent() })
+}
 
 // IntegPendingConsent says "Awaiting consent"
 // in the language of msgs.
@@ -6002,7 +7180,9 @@ func (msgs Messages) IntegPendingConsent() string {
 
 // IntegConsentHint says "Connect this server and show its tools."
 // in the language the app shows.
-func IntegConsentHint() string { return In(i18n.Locale()).IntegConsentHint() }
+func IntegConsentHint() string {
+	return i18n.Say(func(l string) string { return In(l).IntegConsentHint() })
+}
 
 // IntegConsentHint says "Connect this server and show its tools."
 // in the language of msgs.
@@ -6012,7 +7192,9 @@ func (msgs Messages) IntegConsentHint() string {
 
 // DsNoMatches says "No matches"
 // in the language the app shows.
-func DsNoMatches() string { return In(i18n.Locale()).DsNoMatches() }
+func DsNoMatches() string {
+	return i18n.Say(func(l string) string { return In(l).DsNoMatches() })
+}
 
 // DsNoMatches says "No matches"
 // in the language of msgs.
@@ -6022,7 +7204,9 @@ func (msgs Messages) DsNoMatches() string {
 
 // DsMore says "More actions"
 // in the language the app shows.
-func DsMore() string { return In(i18n.Locale()).DsMore() }
+func DsMore() string {
+	return i18n.Say(func(l string) string { return In(l).DsMore() })
+}
 
 // DsMore says "More actions"
 // in the language of msgs.
@@ -6032,7 +7216,9 @@ func (msgs Messages) DsMore() string {
 
 // PrefZoomTitle says "Interface zoom"
 // in the language the app shows.
-func PrefZoomTitle() string { return In(i18n.Locale()).PrefZoomTitle() }
+func PrefZoomTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefZoomTitle() })
+}
 
 // PrefZoomTitle says "Interface zoom"
 // in the language of msgs.
@@ -6042,7 +7228,9 @@ func (msgs Messages) PrefZoomTitle() string {
 
 // PrefZoomDesc says "Scales the whole interface, 0.8 to 1.5; text scale is separate."
 // in the language the app shows.
-func PrefZoomDesc() string { return In(i18n.Locale()).PrefZoomDesc() }
+func PrefZoomDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefZoomDesc() })
+}
 
 // PrefZoomDesc says "Scales the whole interface, 0.8 to 1.5; text scale is separate."
 // in the language of msgs.
@@ -6052,7 +7240,9 @@ func (msgs Messages) PrefZoomDesc() string {
 
 // IntegFieldOAuthURL says "OAuth token URL"
 // in the language the app shows.
-func IntegFieldOAuthURL() string { return In(i18n.Locale()).IntegFieldOAuthURL() }
+func IntegFieldOAuthURL() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldOAuthURL() })
+}
 
 // IntegFieldOAuthURL says "OAuth token URL"
 // in the language of msgs.
@@ -6062,7 +7252,9 @@ func (msgs Messages) IntegFieldOAuthURL() string {
 
 // IntegFieldOAuthURLHelp says "For a remote server that requires OAuth; leave empty for none."
 // in the language the app shows.
-func IntegFieldOAuthURLHelp() string { return In(i18n.Locale()).IntegFieldOAuthURLHelp() }
+func IntegFieldOAuthURLHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldOAuthURLHelp() })
+}
 
 // IntegFieldOAuthURLHelp says "For a remote server that requires OAuth; leave empty for none."
 // in the language of msgs.
@@ -6072,7 +7264,9 @@ func (msgs Messages) IntegFieldOAuthURLHelp() string {
 
 // IntegFieldOAuthClient says "OAuth client ID"
 // in the language the app shows.
-func IntegFieldOAuthClient() string { return In(i18n.Locale()).IntegFieldOAuthClient() }
+func IntegFieldOAuthClient() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldOAuthClient() })
+}
 
 // IntegFieldOAuthClient says "OAuth client ID"
 // in the language of msgs.
@@ -6082,7 +7276,9 @@ func (msgs Messages) IntegFieldOAuthClient() string {
 
 // IntegFieldOAuthSecret says "OAuth client secret"
 // in the language the app shows.
-func IntegFieldOAuthSecret() string { return In(i18n.Locale()).IntegFieldOAuthSecret() }
+func IntegFieldOAuthSecret() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldOAuthSecret() })
+}
 
 // IntegFieldOAuthSecret says "OAuth client secret"
 // in the language of msgs.
@@ -6092,7 +7288,9 @@ func (msgs Messages) IntegFieldOAuthSecret() string {
 
 // IntegFieldOAuthScopes says "OAuth scopes"
 // in the language the app shows.
-func IntegFieldOAuthScopes() string { return In(i18n.Locale()).IntegFieldOAuthScopes() }
+func IntegFieldOAuthScopes() string {
+	return i18n.Say(func(l string) string { return In(l).IntegFieldOAuthScopes() })
+}
 
 // IntegFieldOAuthScopes says "OAuth scopes"
 // in the language of msgs.
@@ -6102,7 +7300,9 @@ func (msgs Messages) IntegFieldOAuthScopes() string {
 
 // IntegOAuthScopesHelp says "Space-separated scopes."
 // in the language the app shows.
-func IntegOAuthScopesHelp() string { return In(i18n.Locale()).IntegOAuthScopesHelp() }
+func IntegOAuthScopesHelp() string {
+	return i18n.Say(func(l string) string { return In(l).IntegOAuthScopesHelp() })
+}
 
 // IntegOAuthScopesHelp says "Space-separated scopes."
 // in the language of msgs.

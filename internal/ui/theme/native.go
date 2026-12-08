@@ -3,6 +3,7 @@ package theme
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/token"
@@ -60,7 +61,7 @@ const defaultFocusRingWidth float32 = 2
 
 // overState composites a translucent state color onto its background so the
 // native theme, which has opaque hover faces, sees the color a user sees.
-func overState(state, bg ui.Color) ui.Color {
+func overState(state, bg style.Color) style.Color {
 	if state.A == 255 {
 		return state
 	}

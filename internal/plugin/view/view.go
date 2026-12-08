@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	sdk "veylo/sdk/api"
 	"veylo/sdk/uischema"
 )
@@ -53,56 +55,124 @@ type Options struct {
 
 // Form holds the values the user typed into a panel, keyed by node ID. The
 // host owns them: typing never calls the plugin, only an action does.
+//
+// The signals are what the widgets edit, on the UI thread. The values map is
+// the snapshot a plugin call reads from another goroutine, kept in step by the
+// controls' OnChange handlers and by SetText and SetChecked.
 type Form struct {
-	mu     sync.Mutex
-	text   map[string]*string
-	checks map[string]*bool
+	mu       sync.Mutex
+	text     map[string]*ui.Signal[string]
+	checks   map[string]*ui.Signal[bool]
+	snapshot map[string]string
 }
 
 // NewForm returns an empty form.
 func NewForm() *Form {
-	return &Form{text: map[string]*string{}, checks: map[string]*bool{}}
+	return &Form{
+		text:     map[string]*ui.Signal[string]{},
+		checks:   map[string]*ui.Signal[bool]{},
+		snapshot: map[string]string{},
+	}
 }
 
 func newForm() *Form { return NewForm() }
 
-// Text returns the value of a text node, creating it from the node's default.
-func (f *Form) Text(n uischema.Node) *string {
+// Text returns the signal behind a text node, created from the node's default
+// the first time, or from a value set before it was made.
+func (f *Form) Text(n uischema.Node) *ui.Signal[string] {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if v, ok := f.text[n.ID]; ok {
-		return v
+	if sig, ok := f.text[n.ID]; ok {
+		return sig
 	}
-	value := n.Value
-	f.text[n.ID] = &value
-	return &value
+	value, seen := f.snapshot[n.ID]
+	if !seen {
+		value = n.Value
+	}
+	sig := ui.NewSignal(value)
+	f.text[n.ID] = sig
+	f.snapshot[n.ID] = value
+	return sig
 }
 
-// Checked returns the value of a checkbox, creating it from the node's default.
-func (f *Form) Checked(n uischema.Node) *bool {
+// Checked returns the signal behind a checkbox, created from the node's
+// default the first time.
+func (f *Form) Checked(n uischema.Node) *ui.Signal[bool] {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if v, ok := f.checks[n.ID]; ok {
-		return v
+	if sig, ok := f.checks[n.ID]; ok {
+		return sig
 	}
-	value := n.Checked
-	f.checks[n.ID] = &value
-	return &value
+	value, seen := f.snapshot[n.ID]
+	checked := n.Checked
+	if seen {
+		checked = value == "true"
+	}
+	sig := ui.NewSignal(checked)
+	f.checks[n.ID] = sig
+	f.snapshot[n.ID] = checkedValue(checked)
+	return sig
+}
+
+// SetText records a text value from code, as a plugin default or a test.
+func (f *Form) SetText(n uischema.Node, value string) {
+	f.Text(n).Set(value)
+	f.mu.Lock()
+	f.snapshot[n.ID] = value
+	f.mu.Unlock()
+}
+
+// SetChecked records a checkbox value from code.
+func (f *Form) SetChecked(n uischema.Node, checked bool) {
+	f.Checked(n).Set(checked)
+	f.mu.Lock()
+	f.snapshot[n.ID] = checkedValue(checked)
+	f.mu.Unlock()
+}
+
+// syncText copies a text signal's value into the plugin-facing snapshot after
+// the user typed. It runs on the UI thread, from the control's OnChange.
+func (f *Form) syncText(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if sig, ok := f.text[id]; ok {
+		f.snapshot[id] = sig.Peek()
+	}
+}
+
+// syncCheck copies a checkbox signal's value into the snapshot.
+func (f *Form) syncCheck(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if sig, ok := f.checks[id]; ok {
+		f.snapshot[id] = checkedValue(sig.Peek())
+	}
+}
+
+// setValue records a value for a node, updating its widget if it has one.
+func (f *Form) setValue(id, value string) {
+	f.mu.Lock()
+	f.snapshot[id] = value
+	sig := f.text[id]
+	f.mu.Unlock()
+	if sig != nil {
+		sig.Set(value)
+	}
+}
+
+func checkedValue(checked bool) string {
+	if checked {
+		return "true"
+	}
+	return "false"
 }
 
 func (f *Form) values() map[string]string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := map[string]string{}
-	for id, v := range f.text {
-		out[id] = *v
-	}
-	for id, v := range f.checks {
-		if *v {
-			out[id] = "true"
-		} else {
-			out[id] = "false"
-		}
+	out := make(map[string]string, len(f.snapshot))
+	for id, v := range f.snapshot {
+		out[id] = v
 	}
 	return out
 }
@@ -155,6 +225,10 @@ type Model struct {
 	now      func() time.Time
 	onChange func()
 
+	// revision wakes the panels' dynamic bodies: it changes whenever a
+	// snapshot does, so a panel redraws without the window rebuilding its view.
+	revision *ui.Signal[int]
+
 	mu     sync.Mutex
 	panels map[string]*Panel
 }
@@ -162,7 +236,8 @@ type Model struct {
 func New(o Options) *Model {
 	m := &Model{
 		host: o.Host, post: o.Post, run: o.Run, now: o.Now, onChange: o.OnChanged,
-		panels: map[string]*Panel{},
+		revision: ui.NewSignal(0),
+		panels:   map[string]*Panel{},
 	}
 	if m.post == nil {
 		m.post = func(fn func()) { fn() }
@@ -180,6 +255,16 @@ func (m *Model) changed() {
 	if m.onChange != nil {
 		m.onChange()
 	}
+}
+
+// revise wakes the panels reading the model, on the UI thread: a call may set
+// a panel's snapshot from the plugin host's goroutine.
+func (m *Model) revise() {
+	m.post(m.bumpRevision)
+}
+
+func (m *Model) bumpRevision() {
+	m.revision.Update(func(n int) int { return n + 1 })
 }
 
 // Key names a panel: <plugin>/<panel>.
@@ -240,6 +325,7 @@ func (m *Model) Reload(key string) {
 	gen := p.generation
 	pluginID, panelID := p.PluginID, p.ID
 	m.mu.Unlock()
+	m.revise()
 
 	m.run(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), PanelDeadline)
@@ -292,6 +378,7 @@ func (m *Model) Action(key, nodeID string, node uischema.Node) {
 	gen := p.generation
 	pluginID := p.PluginID
 	m.mu.Unlock()
+	m.revise()
 
 	m.run(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), PanelDeadline)
@@ -310,6 +397,7 @@ func (m *Model) Retry(key string) {
 		p.notice = ""
 	}
 	m.mu.Unlock()
+	m.revise()
 	m.Reload(key)
 }
 
@@ -350,15 +438,12 @@ func (m *Model) Invalidate(pluginID, panelID string) {
 // SetForm records a typed value without calling the plugin.
 func (m *Model) SetForm(key, nodeID, value string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	p, ok := m.panels[key]
+	m.mu.Unlock()
 	if !ok {
 		return
 	}
-	v := value
-	p.Form.mu.Lock()
-	p.Form.text[nodeID] = &v
-	p.Form.mu.Unlock()
+	p.Form.setValue(nodeID, value)
 }
 
 func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
@@ -386,6 +471,7 @@ func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 			trailing = false
 		}
 		m.mu.Unlock()
+		m.bumpRevision()
 		if trailing && !p.paused {
 			m.Reload(key)
 		}
@@ -408,6 +494,7 @@ func (m *Model) finish(key string, gen int, res sdk.PanelResult, err error) {
 	p.failures = 0
 	p.err = ""
 	m.mu.Unlock()
+	m.bumpRevision()
 	if trailing {
 		m.Reload(key)
 	}

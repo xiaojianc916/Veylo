@@ -1,8 +1,6 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"veylo/internal/features/conversation"
 	"veylo/internal/ui/comp"
 
@@ -10,8 +8,8 @@ import (
 	"veylo/internal/ui/pattern"
 )
 
-func (a *App) archivedPage(c *ui.Context) {
-	a.settingsPage(c, locales.WbArchived(), func() {
+func (a *App) archivedPage() {
+	a.settingsPage(locales.WbArchived(), func() {
 		var archived []conversation.Thread
 		for _, thread := range a.chat.Threads {
 			if thread.Archived {
@@ -19,32 +17,32 @@ func (a *App) archivedPage(c *ui.Context) {
 			}
 		}
 		if len(archived) == 0 {
-			pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() {
-				pattern.EmptyState(c, pattern.EmptyStateProps{
+			pattern.SettingsSection(pattern.SettingsSectionProps{Build: func() {
+				pattern.EmptyState(pattern.EmptyStateProps{
 					Icon: "archive", Title: locales.WbArchivedEmpty(),
 					Description: locales.WbArchivedEmptyHint(),
 				})
 			}})
 			return
 		}
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{Title: locales.WbArchivedSection(), Build: func() {
+		pattern.SettingsSection(pattern.SettingsSectionProps{Title: locales.WbArchivedSection(), Build: func() {
 			for i, thread := range archived {
 				thread := thread
 				if i > 0 {
-					pattern.SettingsDivider(c)
+					pattern.SettingsDivider()
 				}
 				detail := relativeTime(thread.UpdatedAt)
 				if thread.Workspace != "" {
 					detail = shortPath(string(thread.Workspace)) + " · " + detail
 				}
-				pattern.SettingsRow(c, pattern.SettingsRowProps{
+				pattern.SettingsRow(pattern.SettingsRowProps{
 					Title: thread.Title, Description: detail,
 					Control: func() {
-						shellButton(c, locales.WbOpen(), "", comp.Ghost, func() { a.OpenChat(string(thread.ID), true) })
-						shellButton(c, locales.WbRestore(), "", comp.Secondary, func() {
+						shellButton(locales.WbOpen(), "", comp.Ghost, func() { a.OpenChat(string(thread.ID), true) })
+						shellButton(locales.WbRestore(), "", comp.Secondary, func() {
 							a.SetThreadArchived(string(thread.ID), false)
 						})
-						shellIconButton(c, "", "trash", locales.WbDeleteConversation(), 28, false, func() {
+						shellIconButton("", "trash", locales.WbDeleteConversation(), 28, false, func() {
 							a.requestAction("delete", string(thread.ID), 0)
 						})
 					},

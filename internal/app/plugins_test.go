@@ -11,7 +11,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/tool"
 	"veylo/internal/base/secret"
@@ -141,7 +144,7 @@ func TestPluginFolderIsOpenedFromTheDataDirectory(t *testing.T) {
 func TestGalleryIsADevRoute(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/gallery")
-	tt := ui.NewTester(a.View(), 1400, 900)
+	tt := uitest.New(t, a.View(), 1400, 900)
 	if !tt.HasText("Containers") || !tt.HasText("Patterns") {
 		t.Fatalf("gallery texts = %q", tt.Texts())
 	}
@@ -173,7 +176,7 @@ func TestPluginSettingsRenderOnThePluginsPage(t *testing.T) {
 	// The plugins page renders this body below its list; render it directly
 	// here because the list loads asynchronously.
 	theme.Enter(a.uiTheme.Resolve(theme.Inputs{Mode: theme.ModeLight}))
-	tt := ui.NewTester(func(c *ui.Context) { a.pluginSettingsBody(c) }, 900, 700)
+	tt := uitest.New(t, func() { a.pluginSettingsBody() }, 900, 700)
 	if !tt.HasText("Snippets kept") {
 		t.Fatalf("plugin settings texts = %q", tt.Texts())
 	}
@@ -238,7 +241,7 @@ func TestRoutePagesComeFromTheSlot(t *testing.T) {
 func TestSettingsSidebarComesFromTheSlot(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings/general")
-	tt := ui.NewTester(a.View(), 1200, 800)
+	tt := uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("返回") || !tt.HasText("通用") || !tt.HasText("外观") {
 		t.Fatalf("settings sidebar texts = %q", tt.Texts())
 	}

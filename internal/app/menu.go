@@ -58,6 +58,6 @@ func setMenu(a *App) {
 
 func (a *App) GoHome() { a.router.Push("/") }
 
-func (a *App) OpenPalette() { a.palette.Open = true }
+func (a *App) OpenPalette() { a.palette.Open.Set(true) }
 
 func (a *App) OpenSettings() { a.router.Push("/settings/general") }

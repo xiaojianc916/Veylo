@@ -3,7 +3,7 @@ module veylo
 go 1.27.3
 
 require (
-	github.com/egoist/mygo v0.11.1
+	github.com/egoist/mygo v1.0.0-beta.6
 	golang.org/x/sys v0.50.0
 	golang.org/x/tools v0.53.0
 	modernc.org/sqlite v1.64.0

@@ -1,6 +1,10 @@
 package settings
 
-import "veylo/internal/features/models"
+import (
+	"github.com/egoist/mygo/ui"
+
+	"veylo/internal/features/models"
+)
 
 // State is the models feature's view state: the settings page's model form
 // plus the cached list the composer and palette read every frame. Only the UI
@@ -11,5 +15,5 @@ type State struct {
 	Profiles []models.Profile
 	Roles    map[models.Role]string
 	ActiveID string
-	MenuOpen bool
+	MenuOpen *ui.Signal[bool]
 }

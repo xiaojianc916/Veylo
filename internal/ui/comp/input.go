@@ -1,13 +1,14 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/theme"
 )
 
 type InputProps struct {
-	Value       *string
+	Value       *ui.Signal[string]
 	Placeholder string
 	Disabled    bool
 	// Invalid marks the field as failing validation.
@@ -16,43 +17,36 @@ type InputProps struct {
 	A11yName string
 }
 
-func Input(c *ui.Context, p InputProps) ui.Element {
-	t := theme.T(c)
-	e := ui.TextInputBase(c, p.Value)
+func Input(p InputProps) ui.Element {
+	t := theme.T()
+	e := ui.TextInputBase(p.Value).Placeholder(p.Placeholder)
 	if p.Disabled {
-		e = e.Disabled(true)
+		e.Element = e.Element.Disabled(true)
 	}
-	st := StateOf(e)
-	e = e.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body)).
-		Padding(0, t.Space.Px12).Radius(t.Radius.Control).
-		FontSize(t.Text.Body.Size).FontWeight(t.Text.Body.Weight).
-		TextColor(t.Color.Fg.Default).
-		Placeholder(p.Placeholder).
-		PlaceholderColor(t.Color.Fg.Disabled)
-	border := t.Color.Border.Default
-	switch {
-	case p.Invalid:
-		border = t.Color.Danger.Solid
-	case p.Disabled:
-		border = t.Color.Border.Subtle
-	case st.Focused:
-		border = t.Color.Border.Focus
-	case st.Hovered:
-		border = t.Color.Border.Strong
+	if p.Invalid {
+		e.Element = e.Element.Invalid(true)
 	}
-	bg := t.Color.Bg.Input
-	if p.Disabled {
-		bg = t.Color.Bg.Sunken
-	}
-	e = e.Background(bg).Border(t.Border.Default, border)
+	e.Element = e.Element.
+		Style(s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body))).
+		Style(s.Padding(0, t.Space.Px12), s.Radius(t.Radius.Control),
+			s.FontSize(t.Text.Body.Size), s.FontWeight(t.Text.Body.Weight),
+			s.TextColor(t.Color.Fg.Default),
+			s.PlaceholderColor(t.Color.Fg.Disabled),
+			s.Background(t.Color.Bg.Input),
+			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+			s.Hover(s.BorderColor(t.Color.Border.Strong)),
+			s.FocusVisible(s.BorderColor(t.Color.Border.Focus)),
+			s.Invalid(s.BorderColor(t.Color.Danger.Solid)),
+			s.Disabled(s.Background(t.Color.Bg.Sunken), s.BorderColor(t.Color.Border.Subtle)),
+		)
 	if p.A11yName != "" {
-		e = e.Label(p.A11yName)
+		e.Element = e.Element.Label(p.A11yName)
 	}
-	return e
+	return e.Element
 }
 
 type TextAreaProps struct {
-	Value       *string
+	Value       *ui.Signal[string]
 	Placeholder string
 	Disabled    bool
 	MinHeight   float32
@@ -64,107 +58,105 @@ type TextAreaProps struct {
 	Bare bool
 }
 
-func TextArea(c *ui.Context, p TextAreaProps) ui.Element {
-	t := theme.T(c)
+func TextArea(p TextAreaProps) ui.Element {
+	t := theme.T()
 	min := p.MinHeight
 	if min <= 0 {
 		min = t.Space.Px64 + t.Space.Px24
 	}
-	e := ui.TextAreaBase(c, p.Value)
+	e := ui.TextAreaBase(p.Value).Placeholder(p.Placeholder)
 	if p.Disabled {
-		e = e.Disabled(true)
+		e.Element = e.Element.Disabled(true)
+	}
+	if p.Invalid {
+		e.Element = e.Element.Invalid(true)
 	}
 	if p.Bare {
-		e = e.MinHeight(min).Padding(t.Space.Px16, t.Space.Px12, 0, t.Space.Px12).
-			FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
-			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
-			PlaceholderColor(t.Color.Fg.Subtle).Background(ui.Transparent)
+		e.Element = e.Element.Style(
+			s.MinHeight(min), s.Padding(t.Space.Px16, t.Space.Px12, 0, t.Space.Px12),
+			s.FontSize(t.Text.Body.Size), s.LineHeight(t.Text.Body.LineHeight),
+			s.TextColor(t.Color.Fg.Default),
+			s.PlaceholderColor(t.Color.Fg.Subtle), s.Background(s.Transparent),
+			s.BorderWidth(0),
+		)
 	} else {
-		st := StateOf(e)
-		border := t.Color.Border.Default
-		switch {
-		case p.Invalid:
-			border = t.Color.Danger.Border
-		case st.Focused:
-			border = t.Color.Border.Focus
-		case st.Hovered:
-			border = t.Color.Border.Strong
-		}
-		width := t.Border.Default
-		if st.Focused {
-			width = t.Border.Strong
-		}
-		e = e.MinHeight(min).Padding(t.Space.Px8, t.Space.Px12).Radius(t.Radius.Control).
-			FontSize(t.Text.Body.Size).LineHeight(t.Text.Body.LineHeight).
-			TextColor(t.Color.Fg.Default).Placeholder(p.Placeholder).
-			PlaceholderColor(t.Color.Fg.Disabled).Background(t.Color.Bg.Input).
-			Border(width, border)
+		e.Element = e.Element.Style(
+			s.MinHeight(min), s.Padding(t.Space.Px8, t.Space.Px12), s.Radius(t.Radius.Control),
+			s.FontSize(t.Text.Body.Size), s.LineHeight(t.Text.Body.LineHeight),
+			s.TextColor(t.Color.Fg.Default),
+			s.PlaceholderColor(t.Color.Fg.Disabled), s.Background(t.Color.Bg.Input),
+			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+			s.Hover(s.BorderColor(t.Color.Border.Strong)),
+			s.FocusVisible(s.BorderColor(t.Color.Border.Focus), s.BorderWidth(t.Border.Strong)),
+			s.Invalid(s.BorderColor(t.Color.Danger.Border)),
+		)
 	}
 	if p.A11yName != "" {
-		e = e.Label(p.A11yName)
+		e.Element = e.Element.Label(p.A11yName)
 	}
-	return e
+	return e.Element
 }
 
 type SwitchProps struct {
-	On       *bool
+	On       *ui.Signal[bool]
 	Disabled bool
 	A11yName string
 }
 
 // Switch is a toggle. mygo draws it with the native theme's accent, which the
 // resolver already set from the token set.
-func Switch(c *ui.Context, p SwitchProps) ui.Element {
-	e := ui.Switch(c, p.On)
+func Switch(p SwitchProps) ui.Element {
+	e := ui.Switch(p.On, p.A11yName)
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
-	if p.A11yName != "" {
-		e = e.Label(p.A11yName)
+	if p.A11yName == "" {
+		// The label given Switch is drawn and read; an unnamed switch would
+		// otherwise carry no accessible name.
 	}
 	return e
 }
 
 type CheckboxProps struct {
-	Checked  *bool
+	Checked  *ui.Signal[bool]
 	Label    string
 	Disabled bool
 }
 
-func Checkbox(c *ui.Context, p CheckboxProps) ui.Element {
-	t := theme.T(c)
-	e := ui.Checkbox(c, p.Checked, p.Label)
+func Checkbox(p CheckboxProps) ui.Element {
+	t := theme.T()
+	e := ui.Checkbox(p.Checked, p.Label).Style(s.FontSize(t.Text.Body.Size), s.TextColor(t.Color.Fg.Default))
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
-	return e.FontSize(t.Text.Body.Size).TextColor(t.Color.Fg.Default)
+	return e
 }
 
 type RadioProps[T comparable] struct {
-	Selected *T
+	Selected *ui.Signal[T]
 	Value    T
 	Label    string
 	Disabled bool
 }
 
-func Radio[T comparable](c *ui.Context, p RadioProps[T]) ui.Element {
-	t := theme.T(c)
-	e := ui.Radio(c, p.Selected, p.Value, p.Label)
+func Radio[T comparable](p RadioProps[T]) ui.Element {
+	t := theme.T()
+	e := ui.Radio(p.Selected, p.Value, p.Label).Style(s.FontSize(t.Text.Body.Size), s.TextColor(t.Color.Fg.Default))
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
-	return e.FontSize(t.Text.Body.Size).TextColor(t.Color.Fg.Default)
+	return e
 }
 
 type SliderProps struct {
-	Value    *float64
+	Value    *ui.Signal[float64]
 	Min, Max float64
 	Disabled bool
 	A11yName string
 }
 
-func Slider(c *ui.Context, p SliderProps) ui.Element {
-	e := ui.Slider(c, p.Value, p.Min, p.Max)
+func Slider(p SliderProps) ui.Element {
+	e := ui.Slider(p.Value, p.Min, p.Max)
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
@@ -175,20 +167,21 @@ func Slider(c *ui.Context, p SliderProps) ui.Element {
 }
 
 type SegmentedProps struct {
-	Selected *int
+	Selected *ui.Signal[int]
 	Labels   []string
 	Disabled bool
 	A11yName string
 }
 
-func Segmented(c *ui.Context, p SegmentedProps) ui.Element {
-	t := theme.T(c)
-	e := ui.Segmented(c, p.Selected, p.Labels...)
+func Segmented(p SegmentedProps) ui.Element {
+	t := theme.T()
+	e := ui.Segmented(p.Selected, p.Labels...)
 	if p.Disabled {
-		e = e.Disabled(true)
+		e.Element = e.Element.Disabled(true)
 	}
 	if p.A11yName != "" {
-		e = e.Label(p.A11yName)
+		e.Element = e.Element.Label(p.A11yName)
 	}
-	return e.Height(heightForSize(t, t.Size.ControlSM+4, t.Text.Label)).Radius(t.Radius.Control)
+	e.Element = e.Element.Style(s.Height(heightForSize(t, t.Size.ControlSM+4, t.Text.Label)), s.Radius(t.Radius.Control))
+	return e.Element
 }

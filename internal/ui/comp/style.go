@@ -1,70 +1,28 @@
 // Package comp is the design system's component layer.
 //
 // Components expose a Props struct with a sensible zero value and return
-// ui.Element, so callers keep layout modifiers and event queries. Styling is a
-// pure function of tokens, variant and state; interaction and accessibility
-// come from mygo's Base elements.
+// ui.Element, so callers keep layout modifiers and event handlers. Styling is
+// a pure function of tokens, variant and state; hover, press, focus and
+// disabled looks are style states, so the engine repaints them without the
+// view running again. Interaction and accessibility come from mygo's Base
+// elements.
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/token"
 )
 
-// State is the visual state of a control in this frame.
-type State struct {
-	Hovered  bool
-	Pressed  bool
-	Focused  bool
-	Disabled bool
-}
-
-// StateOf reads the state from an element. Call it after building the Base,
-// before styling.
-func StateOf(e ui.Element) State {
-	return State{
-		Hovered:  e.Hovered(),
-		Pressed:  e.Pressed(),
-		Focused:  e.FocusVisible(),
-		Disabled: e.IsDisabled(),
-	}
-}
-
-type style struct {
-	bg          ui.Color
-	fg          ui.Color
-	border      ui.Color
-	borderWidth float32
-	radius      float32
-}
-
-// apply writes s onto e. A zero background leaves the element transparent,
-// which is what Ghost variants want.
-func (s style) apply(e ui.Element) ui.Element {
-	if s.bg.A != 0 || s.bg != (ui.Color{}) {
-		e = e.Background(s.bg)
-	}
-	if s.fg != (ui.Color{}) {
-		e = e.TextColor(s.fg)
-	}
-	if s.borderWidth > 0 && s.border != (ui.Color{}) {
-		e = e.Border(s.borderWidth, s.border)
-	} else {
-		e = e.BorderWidth(0)
-	}
-	e = e.Radius(s.radius)
-	return e
-}
-
 // blend asks what a translucent overlay looks like over base, for native
 // widgets that need an opaque fill.
-func blend(over, base ui.Color) ui.Color {
-	if over.A == 255 {
+func blend(over, base s.Color) s.Color {
+	if !over.IsSet() || over.A == 255 {
 		return over
 	}
 	t := float32(over.A) / 255
-	return ui.RGBA(
+	return s.RGBA(
 		uint8(float32(over.R)*t+float32(base.R)*(1-t)),
 		uint8(float32(over.G)*t+float32(base.G)*(1-t)),
 		uint8(float32(over.B)*t+float32(base.B)*(1-t)),
@@ -72,11 +30,69 @@ func blend(over, base ui.Color) ui.Color {
 	)
 }
 
+// elevation adds a token shadow to e.
 func elevation(e ui.Element, sh token.Shadow) ui.Element {
 	if sh == (token.Shadow{}) {
 		return e
 	}
-	return e.Shadow(sh.X, sh.Y, sh.Blur, sh.Spread, sh.Color)
+	return e.Style(s.Shadow(s.BoxShadow{X: sh.X, Y: sh.Y, Blur: sh.Blur, Spread: sh.Spread, Color: sh.Color}))
+}
+
+// buttonAttrs is the whole visual matrix of a button: every variant in every
+// state. It is a pure function so the matrix can be table-tested.
+func buttonAttrs(t *token.Set, v Variant) []s.Attr {
+	radius := s.Radius(t.Radius.Control)
+	switch v {
+	case Primary:
+		return []s.Attr{
+			s.Background(t.Color.Accent.Solid), s.TextColor(t.Color.Accent.OnSolid),
+			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Accent.Solid),
+			radius,
+			s.Hover(s.Background(t.Color.Accent.SolidHover)),
+			s.Pressed(s.Background(t.Color.Accent.SolidPressed)),
+			s.FocusVisible(s.BorderColor(t.Color.Border.Focus), s.BorderWidth(t.Border.Strong)),
+			s.Disabled(s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Disabled), s.BorderColor(t.Color.Border.Subtle)),
+		}
+	case Danger:
+		return []s.Attr{
+			s.Background(t.Color.Danger.Solid), s.TextColor(t.Color.Danger.OnSolid),
+			s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Danger.Solid),
+			radius,
+			s.Hover(s.Background(t.Color.Danger.SolidHover)),
+			s.Pressed(s.Background(t.Color.Danger.SolidPressed)),
+			s.FocusVisible(s.BorderColor(t.Color.Border.Focus), s.BorderWidth(t.Border.Strong)),
+			s.Disabled(s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Disabled), s.BorderColor(t.Color.Border.Subtle)),
+		}
+	case Ghost:
+		return []s.Attr{
+			s.TextColor(t.Color.Fg.Default),
+			radius,
+			s.Hover(s.Background(t.Color.State.Hover)),
+			s.Pressed(s.Background(t.Color.State.Pressed)),
+			s.FocusVisible(s.BorderWidth(t.Border.Strong), s.BorderColor(t.Color.Border.Focus)),
+			s.Disabled(s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Disabled)),
+		}
+	}
+	return []s.Attr{
+		s.Background(t.Color.Bg.Surface), s.TextColor(t.Color.Fg.Default),
+		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+		radius,
+		s.Hover(s.Background(blend(t.Color.State.Hover, t.Color.Bg.Surface))),
+		s.Pressed(s.Background(blend(t.Color.State.Pressed, t.Color.Bg.Surface))),
+		s.FocusVisible(s.BorderColor(t.Color.Border.Focus), s.BorderWidth(t.Border.Strong)),
+		s.Disabled(s.Background(t.Color.Bg.Sunken), s.TextColor(t.Color.Fg.Disabled), s.BorderColor(t.Color.Border.Subtle)),
+	}
+}
+
+// buttonFg is the ink a button's label and glyph take when no state applies.
+func buttonFg(t *token.Set, v Variant) s.Color {
+	switch v {
+	case Primary:
+		return t.Color.Accent.OnSolid
+	case Danger:
+		return t.Color.Danger.OnSolid
+	}
+	return t.Color.Fg.Default
 }
 
 // heightForSize returns the control height for a size, raised to fit scaled

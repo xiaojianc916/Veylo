@@ -1,7 +1,7 @@
 {
   "dependencies": {},
   "devDependencies": {
-    "mygo-cli": "0.11.1"
+    "mygo-cli": "1.0.0-beta.6"
   },
   "scripts": {
     "dev": "mygo dev",

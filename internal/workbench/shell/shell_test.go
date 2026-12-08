@@ -5,6 +5,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	
+
+	"veylo/internal/ui/uitest"
+
 	"veylo/assets"
 	"veylo/internal/contract"
 	"veylo/internal/locales"
@@ -42,32 +46,32 @@ func TestShellRendersSlots(t *testing.T) {
 	}
 	mustAdd(slot.Contribution{
 		ID: "conv.list", Slot: contract.SlotSidebarSection,
-		Render: func(c *ui.Context, sc slot.Context) ui.Element {
-			return ui.Text(c, "Thread list")
+		Render: func(sc slot.Context) ui.Element {
+			return ui.Text("Thread list")
 		},
 	})
 	mustAdd(slot.Contribution{
 		ID: "pref.footer", Slot: contract.SlotSidebarFooter,
-		Render: func(c *ui.Context, sc slot.Context) ui.Element {
-			return ui.Text(c, "Settings")
+		Render: func(sc slot.Context) ui.Element {
+			return ui.Text("Settings")
 		},
 	})
 	mustAdd(slot.Contribution{
 		ID: "conv.page.home", Slot: contract.SlotRoutePage, Key: "/",
-		Render: func(c *ui.Context, sc slot.Context) ui.Element {
-			return ui.Text(c, "Home page")
+		Render: func(sc slot.Context) ui.Element {
+			return ui.Text("Home page")
 		},
 	})
 	mustAdd(slot.Contribution{
 		ID: "ws.files", Slot: contract.SlotDockPanel, Title: "Files",
-		Render: func(c *ui.Context, sc slot.Context) ui.Element {
-			return ui.Text(c, "File tree")
+		Render: func(sc slot.Context) ui.Element {
+			return ui.Text("File tree")
 		},
 	})
 	mustAdd(slot.Contribution{
 		ID: "models.status", Slot: contract.SlotStatusbarItem, Group: "trailing",
-		Render: func(c *ui.Context, sc slot.Context) ui.Element {
-			return ui.Text(c, "gpt-4")
+		Render: func(sc slot.Context) ui.Element {
+			return ui.Text("gpt-4")
 		},
 	})
 
@@ -83,7 +87,7 @@ func TestShellRendersSlots(t *testing.T) {
 		},
 		Context: func() slot.Context { return slot.Context{} },
 	}
-	tt := ui.NewTester(s.View, 1200, 800)
+	tt := uitest.New(t, s.View, 1200, 800)
 	for _, want := range []string{"Veylo Test", "Thread list", "Settings", "Home page", "Files", "gpt-4"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -100,9 +104,121 @@ func TestShellShowsEmptyPageForUnknownRoute(t *testing.T) {
 		Title: "T", State: state, Router: route.New("/nowhere"),
 		Slots: slots, Resolver: theme.NewResolver(reg),
 	}
-	tt := ui.NewTester(s.View, 800, 600)
+	tt := uitest.New(t, s.View, 800, 600)
 	if !tt.HasText("No page for this route") {
 		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
+// TestShellFollowsStateChanges checks the retained regions: the sidebar, dock
+// and status bar are made again when the app writes a field and bumps Rev, and
+// the dock card stays up in full screen.
+func TestShellFollowsStateChanges(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	for _, id := range []contract.SlotID{
+		contract.SlotSidebarSection, contract.SlotSidebarFooter,
+		contract.SlotDockPanel, contract.SlotRoutePage,
+	} {
+		if err := slots.Declare(id, slot.Spec{}); err != nil {
+			t.Fatalf("Declare %s: %v", id, err)
+		}
+	}
+	if err := slots.Declare(contract.SlotStatusbarItem, slot.Spec{
+		Groups: []string{contract.GroupLeading, contract.GroupTrailing},
+	}); err != nil {
+		t.Fatalf("Declare statusbar: %v", err)
+	}
+	for _, c := range []slot.Contribution{
+		{ID: "conv.list", Slot: contract.SlotSidebarSection, Render: func(slot.Context) ui.Element {
+			return ui.Text("Thread list")
+		}},
+		{ID: "conv.page.home", Slot: contract.SlotRoutePage, Key: "/", Render: func(slot.Context) ui.Element {
+			return ui.Text("Home page")
+		}},
+		{ID: "ws.files", Slot: contract.SlotDockPanel, Title: "Files", Render: func(slot.Context) ui.Element {
+			return ui.Text("File tree")
+		}},
+		{ID: "models.status", Slot: contract.SlotStatusbarItem, Group: contract.GroupTrailing, Render: func(slot.Context) ui.Element {
+			return ui.Text("gpt-4")
+		}},
+	} {
+		if err := slots.Add(c); err != nil {
+			t.Fatalf("Add %s: %v", c.ID, err)
+		}
+	}
+	state := &shell.State{
+		SidebarOpen: true, DockOpen: true, Statusbar: true,
+		DockTabs: []string{"ws.files"}, ActiveDockTab: 0,
+	}
+	s := &shell.Shell{
+		Title: "Veylo Test", State: state, Router: route.New("/"), Slots: slots,
+		Resolver: theme.NewResolver(reg),
+		Inputs:   func() theme.Inputs { return theme.Inputs{Mode: theme.ModeLight} },
+	}
+	tt := uitest.New(t, s.View, 1200, 800)
+	fallbacks := theme.FallbackHits
+	if !tt.HasText("Thread list") || !tt.HasText("File tree") || !tt.HasText("gpt-4") {
+		t.Fatalf("regions missing at mount: %q", tt.Texts())
+	}
+
+	state.SidebarOpen = false
+	state.Refresh()
+	tt.Frame()
+	if tt.HasText("Thread list") {
+		t.Fatalf("sidebar stayed after hiding it: %q", tt.Texts())
+	}
+
+	state.DockFullscreen = true
+	state.Refresh()
+	tt.Frame()
+	if !tt.HasText("File tree") {
+		t.Fatalf("dock missing in full screen: %q", tt.Texts())
+	}
+
+	state.Statusbar = false
+	state.Refresh()
+	tt.Frame()
+	if tt.HasText("gpt-4") {
+		t.Fatalf("status bar stayed after hiding it: %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Fatalf("untracked signal reads: %v", u)
+	}
+	if got := theme.FallbackHits; got != fallbacks {
+		t.Fatalf("regions were made outside the theme scope (%d fallback hits)", got-fallbacks)
+	}
+}
+
+// TestShellPageFollowsTheRoute checks that the page area follows the router
+// without the view running again.
+func TestShellPageFollowsTheRoute(t *testing.T) {
+	reg, _ := theme.NewRegistry(assets.Themes())
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	_ = slots.Add(slot.Contribution{
+		ID: "conv.page.home", Slot: contract.SlotRoutePage, Key: "/",
+		Render: func(slot.Context) ui.Element { return ui.Text("Home page") },
+	})
+	router := route.New("/")
+	state := &shell.State{}
+	s := &shell.Shell{Title: "T", State: state, Router: router, Slots: slots, Resolver: theme.NewResolver(reg)}
+	tt := uitest.New(t, s.View, 800, 600)
+	if !tt.HasText("Home page") {
+		t.Fatalf("home page missing: %q", tt.Texts())
+	}
+	router.Push("/nowhere")
+	tt.Frame()
+	if !tt.HasText("No page for this route") {
+		t.Fatalf("page did not follow the route: %q", tt.Texts())
+	}
+	router.Push("/")
+	tt.Frame()
+	if !tt.HasText("Home page") {
+		t.Fatalf("page did not return home: %q", tt.Texts())
 	}
 }
 
@@ -114,14 +230,14 @@ func TestShellDockOpensPanesFromTheLauncher(t *testing.T) {
 		label := name
 		_ = slots.Add(slot.Contribution{
 			ID: "ws." + label, Slot: contract.SlotDockPanel, Title: label,
-			Render: func(c *ui.Context, sc slot.Context) ui.Element {
-				return ui.Text(c, "panel:"+label)
+			Render: func(sc slot.Context) ui.Element {
+				return ui.Text("panel:" + label)
 			},
 		})
 	}
 	state := &shell.State{DockOpen: true}
 	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
-	tt := ui.NewTester(s.View, 1200, 800)
+	tt := uitest.New(t, s.View, 1200, 800)
 
 	if len(state.DockTabs) != 0 {
 		t.Fatalf("dock opened with tabs: %v", state.DockTabs)

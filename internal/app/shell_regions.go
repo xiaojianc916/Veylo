@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/contract"
@@ -102,18 +103,22 @@ func (a *App) initShell() {
 		Resolver:  a.uiTheme,
 		InputsFor: a.chatThemeInputs,
 		Context:   a.slotContext,
-		ChromeStart: func(c *ui.Context) {
-			shellIconButton(c, "", "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
+		ChromeStart: func() {
+			// The key is stable for automation and tests: the chrome is remade
+			// as the shell's state changes.
+			shellIconButton("app.sidebar", "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
 				a.shellState.SidebarOpen = !a.shellState.SidebarOpen
+				a.shellState.Refresh()
+				a.invalidate()
 			})
 		},
 		ChromeEnd: a.windowControls,
 		// A pane the shell opens from its launcher or add menu has the same
 		// first-use load as a shortcut that reaches the app directly.
 		OnDockTabOpen: a.loadDockPanel,
-		Overlays: func(c *ui.Context) {
-			a.commandPalette(c)
-			a.dialogs(c)
+		Overlays: func() {
+			a.commandPalette()
+			a.dialogs()
 		},
 	}
 }
@@ -129,7 +134,7 @@ func (a *App) slotContext() slot.Context {
 	if a.chat.Thread != "" {
 		values[contract.CtxThreadActive] = "true"
 	}
-	if a.chat.View.Busy {
+	if a.chat.View.Busy.Peek() {
 		values[contract.CtxThreadRunning] = "true"
 	}
 	if a.chat.Thread == "" {
@@ -138,11 +143,11 @@ func (a *App) slotContext() slot.Context {
 	if a.defaultWorkspace() != "" {
 		values[contract.CtxWorkspaceOpen] = "true"
 	}
-	values[contract.CtxWorkspaceGit] = boolString(a.ws.View.IsGit)
+	values[contract.CtxWorkspaceGit] = boolString(a.ws.View.IsGit.Peek())
 	if a.ws.Workspace.Trusted {
 		values[contract.CtxWorkspaceTrust] = "true"
 	}
-	values[contract.CtxComposerFocused] = boolString(a.chat.View.ComposerFocused)
+	values[contract.CtxComposerFocused] = boolString(a.chat.View.ComposerFocused.Peek())
 	if strings.TrimSpace(a.chat.Draft) != "" {
 		values[contract.CtxComposerEmpty] = "false"
 	} else {
@@ -177,34 +182,32 @@ func (a *App) syncShellState() {
 // registerAppRoutePages registers one page per route. A key ending in "/*"
 // matches its prefix, so a detail page does not need a contribution per ID.
 func (a *App) registerAppRoutePages() {
-	add := func(key string, rank int, render func(*ui.Context)) {
+	add := func(key string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
 			ID: "app.page." + slug(key), Slot: contract.SlotRoutePage, Key: key,
 			Rank: rank, Source: slot.Builtin,
-			Render: func(c *ui.Context, _ slot.Context) ui.Element {
-				render(c)
+			Render: func(_ slot.Context) ui.Element {
+				render()
 				return ui.Element{}
 			},
 		})
 	}
-	add("/", 10, a.chatHome)
-	add("/chat", 11, a.chatHome)
-	add("/chat/*", 12, func(c *ui.Context) {
-		a.chatThread(c, strings.TrimPrefix(a.router.Path(), "/chat/"))
-	})
-	add("/threads/*", 13, func(c *ui.Context) {
-		a.chatThread(c, strings.TrimPrefix(a.router.Path(), "/threads/"))
-	})
+	// The route pages only draw. Their models are prepared in tick, outside
+	// the view body, because preparing writes signals.
+	add("/", 10, a.drawChatHome)
+	add("/chat", 11, a.drawChatHome)
+	add("/chat/*", 12, a.drawChatThread)
+	add("/threads/*", 13, a.drawChatThread)
 	add("/settings", 19, a.settingsRoutePage)
 	add("/settings/*", 20, a.settingsRoutePage)
-	add("/plugins", 30, func(c *ui.Context) { a.integrationsNewPage(c, "plugins") })
-	add("/automations", 31, func(c *ui.Context) { a.automationsNewPage(c) })
-	add("/workspace", 32, func(c *ui.Context) { a.workspacePage(c, 0) })
-	add("/review", 33, func(c *ui.Context) { a.workspacePage(c, 1) })
-	add("/terminal", 34, func(c *ui.Context) { a.workspacePage(c, 2) })
+	add("/plugins", 30, func() { a.integrationsNewPage("plugins") })
+	add("/automations", 31, func() { a.automationsNewPage() })
+	add("/workspace", 32, func() { a.workspacePage(0) })
+	add("/review", 33, func() { a.workspacePage(1) })
+	add("/terminal", 34, func() { a.workspacePage(2) })
 	if mygo.IsDev() {
-		add("/gallery", 40, func(c *ui.Context) {
-			(&gallery.Gallery{Resolver: a.uiTheme}).View(c)
+		add("/gallery", 40, func() {
+			(&gallery.Gallery{Resolver: a.uiTheme}).View()
 		})
 	}
 	add("*", 90, a.notFoundPage)
@@ -220,7 +223,7 @@ func slug(key string) string {
 	return out
 }
 
-func (a *App) settingsRoutePage(c *ui.Context) {
+func (a *App) settingsRoutePage() {
 	section := strings.TrimPrefix(a.router.Path(), "/settings/")
 	section = strings.Split(section, "/")[0]
 	if section == "" {
@@ -229,73 +232,73 @@ func (a *App) settingsRoutePage(c *ui.Context) {
 	ctx := a.slotContext()
 	for _, page := range a.slots.Contributions(contract.SlotSettingsPage, ctx) {
 		if page.Key == section && page.Render != nil {
-			page.Render(c, ctx)
+			page.Render(ctx)
 			return
 		}
 	}
-	pattern.EmptyState(c, pattern.EmptyStateProps{
+	pattern.EmptyState(pattern.EmptyStateProps{
 		Icon: "settings", Title: locales.WbNoPageForRoute(), Description: section,
 	})
 }
 
-func (a *App) notFoundPage(c *ui.Context) {
-	ui.Column(c).Fill().Center().Children(func() {
-		ui.Text(c, "Page not found").FontSize(18).Bold()
-		if ui.Button(c, "Go home").Clicked() {
+func (a *App) notFoundPage() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Text("Page not found").Style(s.FontSize(18), s.FontWeight(s.Bold))
+		ui.Button("Go home").OnClick(func() {
 			a.router.Push("/")
-		}
+		})
 	})
 }
 
 // registerAppSettingsPages registers the pages the app itself owns. Feature and
 // bundled pages register their own.
 func (a *App) registerAppSettingsPages() {
-	add := func(section, title, icon, group string, rank int, render func(*ui.Context)) {
+	add := func(section, title, icon, group string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
 			ID: "app.settings." + section, Slot: contract.SlotSettingsPage, Key: section,
 			Title: title, Icon: icon, Group: group, Rank: rank, Source: slot.Builtin,
-			Render: func(c *ui.Context, _ slot.Context) ui.Element {
-				render(c)
+			Render: func(_ slot.Context) ui.Element {
+				render()
 				return ui.Element{}
 			},
 		})
 	}
-	add("providers", locales.WbNavProviders(), "sparkles", contract.GroupSettingsApp, 60, func(c *ui.Context) {
-		if !a.renderModelsSettingsPage(c, "providers") {
-			a.missingPage(c, "providers")
+	add("providers", locales.WbNavProviders(), "sparkles", contract.GroupSettingsApp, 60, func() {
+		if !a.renderModelsSettingsPage("providers") {
+			a.missingPage("providers")
 		}
 	})
-	add("roles", locales.WbNavRoles(), "cpu", contract.GroupSettingsApp, 70, func(c *ui.Context) {
-		if !a.renderModelsSettingsPage(c, "roles") {
-			a.missingPage(c, "roles")
+	add("roles", locales.WbNavRoles(), "cpu", contract.GroupSettingsApp, 70, func() {
+		if !a.renderModelsSettingsPage("roles") {
+			a.missingPage("roles")
 		}
 	})
-	add("plugins", locales.WbPlugins(), "plugins", contract.GroupSettingsExtensions, 10, func(c *ui.Context) {
-		if !a.renderIntegrationsPage(c, "plugins") {
-			a.missingPage(c, "plugins")
+	add("plugins", locales.WbPlugins(), "plugins", contract.GroupSettingsExtensions, 10, func() {
+		if !a.renderIntegrationsPage("plugins") {
+			a.missingPage("plugins")
 		}
 	})
-	add("skills", locales.WbNavSkills(), "package", contract.GroupSettingsExtensions, 20, func(c *ui.Context) {
-		if !a.renderIntegrationsPage(c, "skills") {
-			a.missingPage(c, "skills")
+	add("skills", locales.WbNavSkills(), "package", contract.GroupSettingsExtensions, 20, func() {
+		if !a.renderIntegrationsPage("skills") {
+			a.missingPage("skills")
 		}
 	})
-	add("mcp", "MCP", "plug", contract.GroupSettingsExtensions, 30, func(c *ui.Context) {
-		if !a.renderIntegrationsPage(c, "mcp") {
-			a.missingPage(c, "mcp")
+	add("mcp", "MCP", "plug", contract.GroupSettingsExtensions, 30, func() {
+		if !a.renderIntegrationsPage("mcp") {
+			a.missingPage("mcp")
 		}
 	})
-	add("subagents", locales.WbNavSubagents(), "cpu", contract.GroupSettingsExtensions, 40, func(c *ui.Context) {
-		if !a.renderIntegrationsPage(c, "subagents") {
-			a.missingPage(c, "subagents")
+	add("subagents", locales.WbNavSubagents(), "cpu", contract.GroupSettingsExtensions, 40, func() {
+		if !a.renderIntegrationsPage("subagents") {
+			a.missingPage("subagents")
 		}
 	})
 	add("usage", locales.WbNavUsage(), "chart", contract.GroupSettingsSystem, 10, a.usageSettingsPage)
 	add("archived", locales.WbArchived(), "archive", contract.GroupSettingsSystem, 20, a.archivedPage)
 }
 
-func (a *App) missingPage(c *ui.Context, section string) {
-	pattern.EmptyState(c, pattern.EmptyStateProps{
+func (a *App) missingPage(section string) {
+	pattern.EmptyState(pattern.EmptyStateProps{
 		Icon: "settings", Title: locales.WbNoPageForRoute(), Description: section,
 	})
 }
@@ -318,15 +321,15 @@ func (a *App) registerSidebarContributions() {
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.sidebar.settings", Slot: contract.SlotSidebarSection,
 		When: "settings.open", Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			a.settingsSidebar(c)
+		Render: func(_ slot.Context) ui.Element {
+			a.settingsSidebar()
 			return ui.Element{}
 		},
 	})
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.footer.help", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			shellIconButton(c, "", "help", locales.WbHelpAbout(), shell.IconButton,
+		Render: func(_ slot.Context) ui.Element {
+			shellIconButton("", "help", locales.WbHelpAbout(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings/about"), func() {
 					a.router.Push("/settings/about")
 				})
@@ -335,8 +338,8 @@ func (a *App) registerSidebarContributions() {
 	})
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.footer.settings", Slot: contract.SlotSidebarFooter, Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			shellIconButton(c, "app.settings", "settings", locales.WbSettings(), shell.IconButton,
+		Render: func(_ slot.Context) ui.Element {
+			shellIconButton("app.settings", "settings", locales.WbSettings(), shell.IconButton,
 				strings.HasPrefix(a.router.Path(), "/settings"), func() {
 					a.router.Push("/settings/general")
 				})
@@ -348,12 +351,12 @@ func (a *App) registerSidebarContributions() {
 // registerDockContributions puts every dock panel in shell.dock.panel. Plugin
 // panels are added and removed as plugins change.
 func (a *App) registerDockContributions() {
-	add := func(id, title, iconName string, rank int, render func(*ui.Context)) {
+	add := func(id, title, iconName string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
 			ID: id, Slot: contract.SlotDockPanel, Title: title, Icon: iconName, Rank: rank,
 			When: "dock.surface", Source: slot.Builtin,
-			Render: func(c *ui.Context, _ slot.Context) ui.Element {
-				render(c)
+			Render: func(_ slot.Context) ui.Element {
+				render()
 				return ui.Element{}
 			},
 		})

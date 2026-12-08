@@ -4,6 +4,7 @@ package app
 // literals live here, and every value comes from the resolved token set.
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/comp"
@@ -12,41 +13,46 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, onClick func()) ui.Element {
-	t := theme.T(c)
+func shellButton(label, iconName string, variant comp.Variant, onClick func()) ui.Element {
+	t := theme.T()
 	textColor := t.Color.Fg.Default
-	bg := ui.Transparent
+	b := ui.ButtonBase().Style(
+		s.Height(t.Size.ControlMD), s.Radius(t.Radius.Control),
+		s.Padding(0, t.Space.Px12), s.Gap(t.Space.Px6),
+		s.Align(s.Center), s.AlignSelf(s.Start),
+	).Label(label)
 	switch variant {
 	case comp.Primary:
-		bg = t.Color.Accent.Solid
 		textColor = t.Color.Accent.OnSolid
+		b = b.Style(
+			s.Background(t.Color.Accent.Solid),
+			s.Hover(s.Background(t.Color.Accent.SolidHover)),
+			s.Pressed(s.Background(t.Color.Accent.SolidPressed)),
+		)
 	case comp.Secondary:
-		bg = t.Color.Bg.Sunken
+		b = b.Style(
+			s.Background(t.Color.Bg.Sunken),
+			s.Hover(s.Background(t.Color.State.Hover)),
+			s.Pressed(s.Background(t.Color.State.Pressed)),
+		)
 	case comp.Danger:
-		bg = t.Color.Danger.Subtle
 		textColor = t.Color.Danger.Fg
-	}
-	b := ui.ButtonBase(c).Height(t.Size.ControlMD).Radius(t.Radius.Control).
-		Padding(0, t.Space.Px12).Gap(t.Space.Px6).
-		AlignItems(ui.Center).AlignSelf(ui.Start).Label(label)
-	switch {
-	case b.Hovered() && variant == comp.Ghost:
-		b.Background(t.Color.State.Hover)
-	case b.Hovered() && variant == comp.Primary:
-		b.Background(t.Color.Accent.SolidHover)
-	case b.Hovered() && variant == comp.Secondary:
-		b.Background(t.Color.State.Hover)
-	case bg != ui.Transparent:
-		b.Background(bg)
-	}
-	if b.IsDisabled() {
-		b.Opacity(0.45)
+		b = b.Style(
+			s.Background(t.Color.Danger.Subtle),
+			s.Hover(s.Background(t.Color.Danger.SubtleHover)),
+			s.Pressed(s.Background(t.Color.Danger.SubtleHover)),
+		)
+	default:
+		b = b.Style(
+			s.Hover(s.Background(t.Color.State.Hover)),
+			s.Pressed(s.Background(t.Color.State.Pressed)),
+		)
 	}
 	b.Children(func() {
 		if iconName != "" {
-			ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(textColor)
+			ui.Icon(iconset.SVG(iconset.Name(iconName))).Style(s.FontSize(t.Size.IconMD), s.TextColor(textColor))
 		}
-		ui.Text(c, label).FontSize(t.Text.Body.Size).TextColor(textColor)
+		ui.Text(label).Style(s.FontSize(t.Text.Body.Size), s.TextColor(textColor))
 	})
 	if onClick != nil {
 		b.OnClick(onClick)
@@ -56,22 +62,31 @@ func shellButton(c *ui.Context, label, iconName string, variant comp.Variant, on
 
 // size is a shell metric, not a design token, because the title bar and
 // sidebar pick their own density.
-func shellIconButton(c *ui.Context, key, iconName, label string, size float32, active bool, onClick func()) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c)
+func shellIconButton(key, iconName, label string, size float32, active bool, onClick func()) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase()
 	if key != "" {
 		b = b.Key(key)
 	}
-	b = b.Size(size, size).Radius(t.Radius.Control).Center().Label(label)
-	if active || b.Hovered() {
-		b.Background(t.Color.State.SelectedInactive)
+	b = b.Style(
+		s.Width(size), s.Height(size), s.Radius(t.Radius.Control),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Hover(s.Background(t.Color.State.SelectedInactive)),
+		s.Pressed(s.Background(t.Color.State.Selected)),
+	).Label(label)
+	if active {
+		b = b.Style(s.Background(t.Color.State.SelectedInactive))
 	}
 	color := t.Color.Fg.Muted
-	if active || b.Hovered() {
+	if active {
 		color = t.Color.Fg.Default
 	}
 	b.Children(func() {
-		ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(color)
+		icon := ui.Icon(iconset.SVG(iconset.Name(iconName))).Style(s.FontSize(t.Size.IconMD), s.TextColor(color))
+		if !active {
+			icon = icon.Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
+		}
+		_ = icon
 	})
 	if onClick != nil {
 		b.OnClick(onClick)
@@ -79,21 +94,30 @@ func shellIconButton(c *ui.Context, key, iconName, label string, size float32, a
 	return b
 }
 
-func shellNavRow(c *ui.Context, label, iconName string, active bool, onClick func()) ui.Element {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
-		Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(label)
-	if active || b.Hovered() {
-		b.Background(t.Color.State.SelectedInactive)
+func shellNavRow(label, iconName string, active bool, onClick func()) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Group().Style(
+		s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
+		s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
+		s.Hover(s.Background(t.Color.State.SelectedInactive)),
+		s.Pressed(s.Background(t.Color.State.Selected)),
+	).Label(label)
+	if active {
+		b = b.Style(s.Background(t.Color.State.SelectedInactive))
 	}
 	color := t.Color.Fg.Muted
-	if active || b.Hovered() {
+	if active {
 		color = t.Color.Fg.Default
 	}
 	b.Children(func() {
-		ui.Icon(c, iconset.SVG(iconset.Name(iconName))).FontSize(t.Size.IconMD).TextColor(color)
-		ui.Text(c, label).FontSize(t.Text.Label.Size).FontWeight(t.Text.Label.Weight).
-			TextColor(color).Grow(1).SingleLine()
+		icon := ui.Icon(iconset.SVG(iconset.Name(iconName))).Style(s.FontSize(t.Size.IconMD), s.TextColor(color))
+		text := ui.Text(label).Style(s.FontSize(t.Text.Label.Size), s.FontWeight(s.Weight(t.Text.Label.Weight)), s.TextColor(color), s.Grow(1), s.SingleLine(true))
+		if !active {
+			icon = icon.Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
+			text = text.Style(s.GroupHover(s.TextColor(t.Color.Fg.Default)))
+		}
+		_ = icon
+		_ = text
 	})
 	if onClick != nil {
 		b.OnClick(onClick)

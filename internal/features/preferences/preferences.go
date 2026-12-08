@@ -135,14 +135,20 @@ type Module struct {
 	deps    Deps
 	builder *settingsui.Builder
 
-	systemPrompt    string
-	memoryNotes     string
+	// systemPrompt and memoryNotes are the text areas' caller-owned values;
+	// the pages bind them, so typing needs no rebuild.
+	systemPrompt    *ui.Signal[string]
+	memoryNotes     *ui.Signal[string]
 	pageMessageText string
 }
 
 // New returns the module. Call Register before the registry freezes.
 func New(deps Deps) *Module {
-	return &Module{deps: deps}
+	return &Module{
+		deps:         deps,
+		systemPrompt: ui.NewSignal(""),
+		memoryNotes:  ui.NewSignal(""),
+	}
 }
 
 func (m *Module) Name() string { return "preferences" }
@@ -322,14 +328,14 @@ func (m *Module) Contribute(r *workbench.Registry) {
 			ID: "preferences." + p.ID, Slot: contract.SlotSettingsPage, Key: p.ID,
 			Title: p.Title, Icon: p.Icon, Group: p.Group, Rank: p.Rank,
 			Source: workbench.Builtin,
-			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-				return m.Page(c, p.ID)
+			Render: func(sc workbench.SlotContext) ui.Element {
+				return m.Page(p.ID)
 			},
 		})
 	}
 }
 
-func (m *Module) Page(c *ui.Context, id string) ui.Element {
+func (m *Module) Page(id string) ui.Element {
 	if m.builder == nil {
 		m.builder = &settingsui.Builder{
 			Registry: m.deps.Registry, Store: m.deps.Store,
@@ -345,23 +351,23 @@ func (m *Module) Page(c *ui.Context, id string) ui.Element {
 	}
 	switch id {
 	case PageAbout:
-		return m.aboutPage(c, info)
+		return m.aboutPage(info)
 	case PageAgent:
-		return m.agentPage(c, info)
+		return m.agentPage(info)
 	case PageMemory:
-		return m.memoryPage(c, info)
+		return m.memoryPage(info)
 	case PageStorage:
-		return m.storagePage(c, info)
+		return m.storagePage(info)
 	}
-	return m.builder.Page(c, id, info.Title, info.Description)
+	return m.builder.Page(id, info.Title, info.Description)
 }
 
-func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
-	return m.pageFrame(c, info, func() {
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+func (m *Module) aboutPage(info PageInfo) ui.Element {
+	return m.pageFrame(info, func() {
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: locales.PrefBuildInfo(),
 			Build: func() {
-				pattern.KeyValue(c, pattern.KeyValueProps{Rows: []pattern.KeyValueRow{
+				pattern.KeyValue(pattern.KeyValueProps{Rows: []pattern.KeyValueRow{
 					{Key: locales.PrefVersion(), Value: orDefault(m.deps.Version, locales.PrefDevBuild())},
 					{Key: locales.PrefDataDir(), Value: orDefault(m.deps.DataDir, "—")},
 					{Key: locales.PrefRuntime(), Value: runtime.Version() + " · " + runtime.GOOS + "/" + runtime.GOARCH},
@@ -374,8 +380,8 @@ func (m *Module) aboutPage(c *ui.Context, info PageInfo) ui.Element {
 
 // pageFrame is pattern.SettingsPage so every preference page measures like the
 // bundled pages.
-func (m *Module) pageFrame(c *ui.Context, info PageInfo, body func()) ui.Element {
-	return pattern.SettingsPage(c, pattern.SettingsPageProps{
+func (m *Module) pageFrame(info PageInfo, body func()) ui.Element {
+	return pattern.SettingsPage(pattern.SettingsPageProps{
 		Title:       info.Title,
 		Description: info.Description,
 		Body:        body,

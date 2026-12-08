@@ -3,7 +3,10 @@ package pattern_test
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/assets"
 	"veylo/internal/ui/icon"
@@ -19,8 +22,8 @@ func TestToolbarOverflowHidesAndReveals(t *testing.T) {
 	res := theme.NewResolver(reg).Resolve(theme.Inputs{Mode: theme.ModeLight})
 	theme.Enter(res)
 	clicked := ""
-	tt := ui.NewTester(func(c *ui.Context) {
-		pattern.Toolbar(c, pattern.ToolbarProps{
+	tt := uitest.New(t, func() {
+		pattern.Toolbar(pattern.ToolbarProps{
 			Max: 1, MoreLabel: "More actions",
 			Items: []pattern.ToolbarItem{
 				{Icon: icon.Copy, Label: "Copy", A11yName: "Copy", OnClick: func() { clicked = "copy" }},

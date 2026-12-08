@@ -47,10 +47,13 @@ type Deps struct {
 type Module struct {
 	deps Deps
 
-	mu         sync.Mutex
-	profiles   []Profile
-	active     string
-	pickerOpen bool
+	mu       sync.Mutex
+	profiles []Profile
+	active   string
+
+	// picker is the composer's model menu; its signals are written on the UI
+	// thread as the profiles reload.
+	picker *view.Picker
 
 	// limiters are the per-profile request budgets shared by every session.
 	limMu    sync.Mutex
@@ -63,10 +66,18 @@ type Module struct {
 }
 
 func New(deps Deps) *Module {
-	return &Module{
+	m := &Module{
 		deps: deps, limiters: map[string]*llm.Limiter{},
 		factories: map[string]ProviderFactory{},
+		picker:    view.NewPicker(),
 	}
+	m.picker.OnSelect = func(id string) {
+		// The choice shows at once; the store write stays off the UI thread and
+		// the next reload puts the same value back.
+		m.picker.ActiveID.Set(id)
+		go func() { _ = m.SetActive(context.Background(), id) }()
+	}
+	return m
 }
 
 func (m *Module) Name() string { return "models" }
@@ -110,22 +121,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 		ID: "models.picker", Slot: contract.SlotComposerToolbar,
 		Group: contract.GroupTrailing, Rank: 10, When: "thread.active",
 		Source: workbench.Builtin,
-		Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-			m.mu.Lock()
-			profiles := append([]Profile(nil), m.profiles...)
-			active := m.active
-			m.mu.Unlock()
-			options := make([]view.Option, 0, len(profiles))
-			for _, p := range profiles {
-				options = append(options, view.Option{ID: p.ID, Name: p.Name, Detail: p.Model, Tools: p.Caps.Tools})
-			}
-			picker := &view.Picker{
-				Options: options, ActiveID: active, Open: &m.pickerOpen,
-				OnSelect: func(id string) {
-					go func() { _ = m.SetActive(context.Background(), id) }()
-				},
-			}
-			return picker.View(c)
+		Render: func(sc workbench.SlotContext) ui.Element {
+			return m.picker.View()
 		},
 	})
 	_ = err
@@ -141,7 +138,19 @@ func (m *Module) Reload(ctx context.Context) error {
 	m.profiles = profiles
 	m.active = active
 	m.mu.Unlock()
+	m.publishPicker(profiles, active)
 	return nil
+}
+
+// publishPicker gives the composer's menu what it offers. Reload runs on the
+// UI thread, so the write is safe there.
+func (m *Module) publishPicker(profiles []Profile, active string) {
+	options := make([]view.Option, 0, len(profiles))
+	for _, p := range profiles {
+		options = append(options, view.Option{ID: p.ID, Name: p.Name, Detail: p.Model, Tools: p.Caps.Tools})
+	}
+	m.picker.Options.Set(options)
+	m.picker.ActiveID.Set(active)
 }
 
 // Cached returns the last loaded profiles and active ID, for UI frames that

@@ -151,7 +151,7 @@ the import rule holds, and both suites pass.
 ## Locales (plan §3.11)
 
 `mygo.json` declares `internal/locales` with `en` as the source; `en.json` and
-`zh-Hans.json` hold 509 messages and `mygo generate` writes `catalog_gen.go`.
+`zh-Hans.json` hold 606 messages and `mygo generate` writes `catalog_gen.go`.
 The shell chrome, sidebar, settings navigation, conversation home/composer/
 cards, the workspace file/review/terminal panes, the whole extension management
 surface (`/plugins`, `/settings/skills`, `/settings/mcp`, `/settings/subagents`)
@@ -384,6 +384,17 @@ Deviations from the plan, and why:
 
 - `go vet ./...`: green.
 - `go test ./...`: green.
+- `go tool mygo vet`: 0 findings (MyGo 1.0 signal rules: reads in a view body,
+  element creation in handlers, writes outside handlers/bindings).
+- UI tests assert the same rules at run time through `internal/ui/uitest`:
+  `uitest.New` fails the test on `tt.Untracked()`, `tt.OwnedWrites()` or
+  `tt.StaticEffects()`. All 22 UI test files (89 testers, none left on the raw
+  `ui.NewTester`) are clean; injecting a stray
+  `Get()` into a view body makes the assertion fail with its file and line.
+- `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...`: 0 findings.
+- `VEYLO_E2E=1 go test -tags e2e ./e2e`: both window tests pass against the real
+  app with 0 `mygo:` runtime warnings.
+- `go tool mygo build`: builds `Veylo.exe` and the setup exe on 1.0.0-beta.6.
 - `go run ./scripts/archcheck -strict`: green with no baseline file. The claim
   in the previous revision that it was green was wrong: `ui/theme`'s
   `FallbackHits` counter and five dock copy keys used the conversation prefix.
@@ -394,7 +405,7 @@ Deviations from the plan, and why:
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
 - `go.work` joins the root module and `sdk/` in one workspace (plan layout);
   `go.mod` keeps the `replace`, so a `GOWORK=off` build still resolves the SDK.
-- `go tool mygo i18n check`: green (604 messages, en source, zh-Hans), and the
+- `go tool mygo i18n check`: green (606 messages, en source, zh-Hans), and the
   hard coverage gates (`internal/locales` and `bundled/workbuddy` tests) pass.
 - Rust: `cargo build --release --target wasm32-wasip1` builds the PDK and the
   example. On this machine the configured rustup mirror (tuna) has no
@@ -679,3 +690,35 @@ each is bound by an external API, an unavailable OS, release infrastructure, or
 a platform not present here. The PowerShell AST helper is implemented and
 verified on Windows, with the conservative tokenizer as its documented
 fallback.
+
+## MyGo 1.0 migration (2026-12-08)
+
+`github.com/egoist/mygo` and `mygo-cli` are at `1.0.0-beta.6`, and every view
+follows the retained, signal-driven model from
+<https://mygo.run/zh/docs/ui/migration>. See ADR 0020 for the decisions; the
+mechanical evidence is:
+
+- `go tool mygo migrate-ui -write .` rewrote 82 files and left 873
+  `// TODO(mygo 1.0)` markers; the count is now 0 — each marker was replaced by
+  real 1.0 semantics (signals, `ui.Dynamic`/`Show`/`For`/`DynamicOn`, style
+  states, handlers), not deleted.
+- No `ui.Context` parameters, `ui.Local`, `ui.Handle`, `ui.ListState`,
+  `ui.Modal`, chained style setters or `Clicked()/Hovered()/Pressed()` remain.
+- `App.view` writes nothing: `tick` (queued UI work, route preparation, shell
+  visibility) runs inside
+  `ui.Watch(func() uint64 { return a.uiRev.Get() }, …)`, and every route is
+  split into a `prepare*` half that writes signals and a draw-only half. This
+  was found by running the real window, not by the compiler: the first version
+  put `tick` in the view body and the engine reported
+  "writes a signal while a component's body … runs" plus
+  "reads a signal outside any binding".
+- Verification: `go build ./...`, `go vet ./...`, `go tool mygo vet` (0),
+  `staticcheck` (0), `archcheck -strict` (0), `go test ./...`, the two window
+  e2e tests (0 runtime warnings), `mygo generate` idempotent, `mygo i18n check`
+  (606), SDK vet/test/wasip1 build, `scripts/buildplugins` (4 examples) and
+  `mygo build` (Veylo.exe + setup exe). `-race` still cannot link on this
+  Windows host and stays a CI gate.
+- The UI tests now assert the retained model at run time (`internal/ui/uitest`),
+  which is stricter than `mygo vet`: it found two violations the static check
+  passed — the workspace tree read `Entries` inside `Show`'s mount body, and the
+  model settings page read its banner text at mount. Both are `ui.Dynamic` now.

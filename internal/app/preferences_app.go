@@ -32,11 +32,17 @@ func (a *App) preferencesChanged(key string) {
 		if a.win != nil {
 			a.applyTheme()
 		}
+		if a.themeRev != nil {
+			a.themeRev.Update(func(n uint64) uint64 { return n + 1 })
+		}
+		if a.uiCtx != nil && a.uiZoom > 0 {
+			a.uiCtx.SetZoom(a.uiZoom)
+		}
 	case key == preferences.KeyWorkspace:
 		a.prefState.Workspace = a.prefString(preferences.KeyWorkspace, "")
 		a.homeWorkspace = a.prefState.Workspace
 	case key == preferences.KeyShowArchived:
-		a.showArchived = a.prefBool(preferences.KeyShowArchived, false)
+		a.showArchived.Set(a.prefBool(preferences.KeyShowArchived, false))
 	case key == preferences.KeySlotPrefs:
 		a.reloadSlotPreferences()
 	}

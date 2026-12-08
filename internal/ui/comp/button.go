@@ -1,6 +1,7 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/icon"
@@ -42,21 +43,20 @@ type ButtonProps struct {
 	Grow     bool
 }
 
-func Button(c *ui.Context, p ButtonProps) ui.Element {
-	t := theme.T(c)
+func Button(p ButtonProps) ui.Element {
+	t := theme.T()
 	labelStyle, height, pad, iconSize := buttonMetrics(t, p.Size)
 
-	e := ui.ButtonBase(c)
+	e := ui.ButtonBase().Style(buttonAttrs(t, p.Variant)...)
+	e = e.Style(
+		s.Height(height), s.Padding(0, pad), s.Gap(t.Space.Px6),
+		s.Align(s.Center), s.Justify(s.Center), s.Radius(t.Radius.Control),
+	)
+	if p.Grow {
+		e = e.Style(s.Grow(1))
+	}
 	if p.Disabled || p.Loading {
 		e = e.Disabled(true)
-	}
-	st := StateOf(e)
-	style := buttonStyle(t, p.Variant, st)
-	e = style.apply(e)
-	e = e.Height(height).Padding(0, pad).Gap(t.Space.Px6).
-		AlignItems(ui.Center).Justify(ui.Center).Radius(t.Radius.Control)
-	if p.Grow {
-		e = e.Grow(1)
 	}
 	// Only name the button when the visible label is absent or different;
 	// a duplicate accessibility label would double the text node and confuse
@@ -66,18 +66,19 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 	} else if p.Label == "" && p.Icon != "" {
 		e = e.Label(string(p.Icon))
 	}
-	noteMissingA11y(e, string(p.Icon), p.Label, p.A11yName)
+	noteMissingA11y(string(p.Icon), p.Label, p.A11yName)
+	fg := buttonFg(t, p.Variant)
 	e.Children(func() {
 		if p.Loading {
-			Spinner(c, SpinnerProps{Size: iconSize})
+			Spinner(SpinnerProps{Size: iconSize})
 		} else if p.Icon != "" {
-			Icon(c, IconProps{Name: p.Icon, Size: iconSize})
+			Icon(IconProps{Name: p.Icon, Size: iconSize, Color: fg})
 		}
 		if p.Label != "" {
-			styleText(ui.Text(c, p.Label), labelStyle)
+			styleText(ui.Text(p.Label), labelStyle).Style(s.TextColor(fg))
 		}
 		if p.Trailing != "" {
-			Icon(c, IconProps{Name: p.Trailing, Size: iconSize})
+			Icon(IconProps{Name: p.Trailing, Size: iconSize, Color: fg})
 		}
 	})
 	return e
@@ -98,57 +99,6 @@ func buttonMetrics(t *token.Set, s Size) (token.TextStyle, float32, float32, flo
 	return t.Text.Body, heightForSize(t, t.Size.ControlMD, t.Text.Body), t.Space.Px12, buttonIconSize
 }
 
-// buttonStyle is the whole visual matrix of a button: every variant in every
-// state. It is a pure function so the matrix can be table-tested.
-func buttonStyle(t *token.Set, v Variant, s State) style {
-	if s.Disabled {
-		return style{
-			bg:          t.Color.Bg.Sunken,
-			fg:          t.Color.Fg.Disabled,
-			border:      t.Color.Border.Subtle,
-			borderWidth: t.Border.Default,
-			radius:      t.Radius.Control,
-		}
-	}
-	var base, hover, pressed, fg, border ui.Color
-	switch v {
-	case Primary:
-		base, hover, pressed = t.Color.Accent.Solid, t.Color.Accent.SolidHover, t.Color.Accent.SolidPressed
-		fg = t.Color.Accent.OnSolid
-		border = base
-	case Danger:
-		base, hover, pressed = t.Color.Danger.Solid, t.Color.Danger.SolidHover, t.Color.Danger.SolidPressed
-		fg = t.Color.Danger.OnSolid
-		border = base
-	case Ghost:
-		base, hover, pressed = ui.Color{}, t.Color.State.Hover, t.Color.State.Pressed
-		fg = t.Color.Fg.Default
-		border = ui.Color{}
-	default:
-		base = t.Color.Bg.Surface
-		hover = blend(t.Color.State.Hover, t.Color.Bg.Surface)
-		pressed = blend(t.Color.State.Pressed, t.Color.Bg.Surface)
-		fg = t.Color.Fg.Default
-		border = t.Color.Border.Default
-	}
-	bg := base
-	switch {
-	case s.Pressed:
-		bg = pressed
-	case s.Hovered:
-		bg = hover
-	}
-	out := style{bg: bg, fg: fg, border: border, radius: t.Radius.Control}
-	if border.A != 0 {
-		out.borderWidth = t.Border.Default
-	}
-	if s.Focused {
-		out.border = t.Color.Border.Focus
-		out.borderWidth = t.Border.Strong
-	}
-	return out
-}
-
 type IconButtonProps struct {
 	Icon     icon.Name
 	Size     Size
@@ -160,24 +110,23 @@ type IconButtonProps struct {
 
 // IconButton is a square icon-only button. Its glyph stays at the fixed icon
 // size at every hit-area size.
-func IconButton(c *ui.Context, p IconButtonProps) ui.Element {
-	t := theme.T(c)
+func IconButton(p IconButtonProps) ui.Element {
+	t := theme.T()
 	_, height, _, _ := buttonMetrics(t, p.Size)
 	if p.Size == SizeSM {
 		height = t.Size.HitTarget
 	}
-	e := ui.ButtonBase(c)
+	e := ui.ButtonBase().Style(buttonAttrs(t, p.Variant)...)
+	e = e.Style(
+		s.Width(height), s.Height(height), s.Align(s.Center), s.Justify(s.Center),
+		s.Radius(t.Radius.Control),
+	).Label(p.A11yName)
 	if p.Disabled {
 		e = e.Disabled(true)
 	}
-	st := StateOf(e)
-	style := buttonStyle(t, p.Variant, st)
-	e = style.apply(e)
-	e = e.Width(height).Height(height).AlignItems(ui.Center).Justify(ui.Center).
-		Radius(t.Radius.Control).Label(p.A11yName)
-	noteMissingA11y(e, string(p.Icon), "", p.A11yName)
+	noteMissingA11y(string(p.Icon), "", p.A11yName)
 	e.Children(func() {
-		Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: style.fg})
+		Icon(IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: buttonFg(t, p.Variant)})
 	})
 	return e
 }

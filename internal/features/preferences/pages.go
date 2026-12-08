@@ -23,39 +23,40 @@ func (m *Module) loadCustom(ctx context.Context) {
 		return
 	}
 	if value, err := setting.GetString(ctx, m.deps.Store, setting.Workspace{}, KeySystemPrompt); err == nil {
-		m.systemPrompt = value
+		m.systemPrompt.Set(value)
 	}
 	if value, err := setting.GetString(ctx, m.deps.Store, setting.Workspace{}, KeyMemoryNotes); err == nil {
-		m.memoryNotes = value
+		m.memoryNotes.Set(value)
 	}
 }
 
-func (m *Module) agentPage(c *ui.Context, info PageInfo) ui.Element {
-	t := theme.T(c)
-	return m.pageFrame(c, info, func() {
-		m.builder.Body(c, PageAgent)
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+func (m *Module) agentPage(info PageInfo) ui.Element {
+	t := theme.T()
+	return m.pageFrame(info, func() {
+		m.builder.Body(PageAgent)
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: locales.PrefSystemPromptTitle(),
 			Build: func() {
-				pattern.SettingsBlock(c, func() {
-					comp.TextArea(c, comp.TextAreaProps{
-						Value: &m.systemPrompt, MinHeight: t.Space.Px64 + t.Space.Px24,
+				pattern.SettingsBlock(func() {
+					comp.TextArea(comp.TextAreaProps{
+						Value: m.systemPrompt, MinHeight: t.Space.Px64 + t.Space.Px24,
 						Placeholder: locales.PrefSystemPromptPlaceholder(), A11yName: locales.PrefSystemPromptLabel(),
 					})
-					ui.Row(c).Children(func() {
-						if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefSavePrompt(), Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
-							m.saveCustom(KeySystemPrompt, m.systemPrompt, locales.PrefSystemPromptSaved())
-						}
+					ui.Row().Children(func() {
+						comp.Button(comp.ButtonProps{Label: locales.PrefSavePrompt(), Variant: comp.Primary, Size: comp.SizeSM}).
+							OnClick(func() {
+								m.saveCustom(KeySystemPrompt, m.systemPrompt.Get(), locales.PrefSystemPromptSaved())
+							})
 					})
 				})
 			},
 		})
-		m.pageMessage(c)
+		m.pageMessage()
 	})
 }
 
-func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
-	t := theme.T(c)
+func (m *Module) memoryPage(info PageInfo) ui.Element {
+	t := theme.T()
 	workspace := ""
 	if m.deps.Workspace != nil {
 		workspace = m.deps.Workspace().Root
@@ -68,52 +69,57 @@ func (m *Module) memoryPage(c *ui.Context, info PageInfo) ui.Element {
 			exists = true
 		}
 	}
-	return m.pageFrame(c, info, func() {
-		m.builder.Body(c, PageMemory)
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+	return m.pageFrame(info, func() {
+		m.builder.Body(PageMemory)
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: locales.PrefWorkspaceInstructions(),
 			Build: func() {
-				pattern.SettingsRow(c, pattern.SettingsRowProps{
+				pattern.SettingsRow(pattern.SettingsRowProps{
 					Title: "AGENTS.md", Description: orDefault(agentsPath, locales.PrefNoWorkspace()),
 					Control: func() {
 						label := locales.PrefOpen()
 						if !exists {
 							label = locales.PrefCreate()
 						}
-						if btn := comp.Button(c, comp.ButtonProps{Label: label, Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM}); btn.Clicked() && workspace != "" {
-							if !exists {
-								_ = os.MkdirAll(workspace, 0o755)
-								_ = os.WriteFile(agentsPath, []byte("# Workspace instructions\n\n"), 0o644)
-							}
-							_ = mygo.Shell.OpenPath(agentsPath)
-						}
+						comp.Button(comp.ButtonProps{Label: label, Icon: icon.Folder, Variant: comp.Secondary, Size: comp.SizeSM}).
+							OnClick(func() {
+								if workspace == "" {
+									return
+								}
+								if !exists {
+									_ = os.MkdirAll(workspace, 0o755)
+									_ = os.WriteFile(agentsPath, []byte("# Workspace instructions\n\n"), 0o644)
+								}
+								_ = mygo.Shell.OpenPath(agentsPath)
+							})
 					},
 				})
 			},
 		})
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: locales.PrefMemoryNotesTitle(),
 			Build: func() {
-				pattern.SettingsBlock(c, func() {
-					comp.TextArea(c, comp.TextAreaProps{
-						Value: &m.memoryNotes, MinHeight: t.Space.Px64,
+				pattern.SettingsBlock(func() {
+					comp.TextArea(comp.TextAreaProps{
+						Value: m.memoryNotes, MinHeight: t.Space.Px64,
 						Placeholder: locales.PrefMemoryPlaceholder(), A11yName: locales.PrefMemoryLabel(),
 					})
-					ui.Row(c).Children(func() {
-						if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefSaveMemory(), Variant: comp.Primary, Size: comp.SizeSM}); btn.Clicked() {
-							m.saveCustom(KeyMemoryNotes, m.memoryNotes, locales.PrefMemorySaved())
-						}
+					ui.Row().Children(func() {
+						comp.Button(comp.ButtonProps{Label: locales.PrefSaveMemory(), Variant: comp.Primary, Size: comp.SizeSM}).
+							OnClick(func() {
+								m.saveCustom(KeyMemoryNotes, m.memoryNotes.Get(), locales.PrefMemorySaved())
+							})
 					})
 				})
 			},
 		})
-		m.pageMessage(c)
+		m.pageMessage()
 	})
 }
 
-func (m *Module) storagePage(c *ui.Context, info PageInfo) ui.Element {
-	t := theme.T(c)
-	return m.pageFrame(c, info, func() {
+func (m *Module) storagePage(info PageInfo) ui.Element {
+	t := theme.T()
+	return m.pageFrame(info, func() {
 		rows := []struct {
 			title string
 			path  string
@@ -123,23 +129,22 @@ func (m *Module) storagePage(c *ui.Context, info PageInfo) ui.Element {
 			{locales.PrefPluginsDir(), filepath.Join(m.deps.DataDir, "plugins")},
 			{locales.PrefArtifactsDir(), filepath.Join(m.deps.DataDir, "artifacts")},
 		}
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{
+		pattern.SettingsSection(pattern.SettingsSectionProps{
 			Title: locales.PrefStorageTitle(),
 			Build: func() {
 				for i, row := range rows {
 					row := row
-					pattern.SettingsRow(c, pattern.SettingsRowProps{
+					pattern.SettingsRow(pattern.SettingsRowProps{
 						Title: row.title, Description: row.path, Divider: i > 0,
 						Control: func() {
-							if btn := comp.Button(c, comp.ButtonProps{Label: locales.PrefOpen(), Icon: icon.Folder, Variant: comp.Ghost, Size: comp.SizeSM}); btn.Clicked() {
-								_ = mygo.Shell.OpenPath(row.path)
-							}
+							comp.Button(comp.ButtonProps{Label: locales.PrefOpen(), Icon: icon.Folder, Variant: comp.Ghost, Size: comp.SizeSM}).
+								OnClick(func() { _ = mygo.Shell.OpenPath(row.path) })
 						},
 					})
 				}
 			},
 		})
-		comp.Text(c, comp.TextProps{
+		comp.Text(comp.TextProps{
 			Text:  locales.PrefStorageNote(),
 			Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
 		})
@@ -160,10 +165,10 @@ func (m *Module) saveCustom(key, value, message string) {
 	}
 }
 
-func (m *Module) pageMessage(c *ui.Context) {
+func (m *Module) pageMessage() {
 	if m.pageMessageText == "" {
 		return
 	}
-	t := theme.T(c)
-	comp.Text(c, comp.TextProps{Text: m.pageMessageText, Style: t.Text.Caption, Color: t.Color.Success.Fg})
+	t := theme.T()
+	comp.Text(comp.TextProps{Text: m.pageMessageText, Style: t.Text.Caption, Color: t.Color.Success.Fg})
 }

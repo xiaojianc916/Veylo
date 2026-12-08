@@ -1,6 +1,7 @@
 package comp
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/ui/icon"
@@ -16,7 +17,7 @@ type Option[T comparable] struct {
 
 // SelectProps configures Select. The zero value selects nothing.
 type SelectProps[T comparable] struct {
-	Selected    *T
+	Selected    *ui.Signal[T]
 	Options     []Option[T]
 	Placeholder string
 	Disabled    bool
@@ -25,66 +26,74 @@ type SelectProps[T comparable] struct {
 
 // Select is a dropdown choosing one value. The trigger looks like an input;
 // the popup looks like a menu.
-func Select[T comparable](c *ui.Context, p SelectProps[T]) ui.Element {
-	t := theme.T(c)
-	sel := ui.SelectBase(c, p.Selected)
+func Select[T comparable](p SelectProps[T]) ui.Element {
+	t := theme.T()
+	if p.Selected == nil {
+		var zero T
+		p.Selected = ui.NewSignal(zero)
+	}
+	sel := ui.SelectBase(p.Selected)
+	trigger := sel.Trigger.Style(
+		s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body)),
+		s.Padding(0, t.Space.Px12), s.Radius(t.Radius.Control),
+		s.Background(t.Color.Bg.Surface),
+		s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+		s.Gap(t.Space.Px8), s.Align(s.Center),
+		s.Hover(s.BorderColor(t.Color.Border.Strong)),
+		s.FocusVisible(s.BorderColor(t.Color.Border.Focus)),
+	)
 	if p.Disabled {
-		sel.Trigger.Disabled(true)
+		trigger = trigger.Disabled(true)
 	}
-	st := StateOf(sel.Trigger)
-	border := t.Color.Border.Default
-	if st.Focused {
-		border = t.Color.Border.Focus
-	} else if st.Hovered {
-		border = t.Color.Border.Strong
-	}
-	sel.Trigger.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body)).
-		Padding(0, t.Space.Px12).Radius(t.Radius.Control).
-		Background(t.Color.Bg.Surface).Border(t.Border.Default, border).
-		Gap(t.Space.Px8).AlignItems(ui.Center)
-	sel.Trigger.Children(func() {
-		label := p.Placeholder
-		color := t.Color.Fg.Disabled
-		selectedIcon := icon.Name("")
-		for _, o := range p.Options {
-			if p.Selected != nil && o.Value == *p.Selected {
-				label = o.Label
-				color = t.Color.Fg.Default
-				selectedIcon = o.Icon
-				break
-			}
-		}
-		if selectedIcon != "" {
-			Icon(c, IconProps{Name: selectedIcon, Size: t.Size.IconSM})
-		}
-		styleText(ui.Text(c, label), t.Text.Body).Grow(1).TextColor(color)
-		Icon(c, IconProps{Name: icon.Chevron, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-	})
 	if p.A11yName != "" {
-		sel.Trigger.Label(p.A11yName)
+		trigger = trigger.Label(p.A11yName)
 	}
+	trigger.Children(func() {
+		ui.Dynamic(func() {
+			selected := p.Selected.Get()
+			label := p.Placeholder
+			color := t.Color.Fg.Disabled
+			selectedIcon := icon.Name("")
+			for _, o := range p.Options {
+				if o.Value == selected {
+					label = o.Label
+					color = t.Color.Fg.Default
+					selectedIcon = o.Icon
+					break
+				}
+			}
+			if selectedIcon != "" {
+				Icon(IconProps{Name: selectedIcon, Size: t.Size.IconSM})
+			}
+			styleText(ui.Text(label), t.Text.Body).Style(s.Grow(1), s.TextColor(color))
+			Icon(IconProps{Name: icon.Chevron, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+		})
+	})
 
 	sel.Popup(func(panel ui.Element) {
-		panel = MenuPanel(c, panel, 0)
+		panel = MenuPanel(panel, 0)
 		panel.Children(func() {
-			rows := MenuRowList(c)
-			rows.Children(func() {
-				for _, o := range p.Options {
-					option := o
-					chosen := p.Selected != nil && option.Value == *p.Selected
-					row := sel.Item(option.Value)
-					MenuRow(c, row, MenuRowProps{Chosen: chosen, Disabled: option.Disabled, Build: func() {
-						if option.Icon != "" {
-							Icon(c, IconProps{Name: option.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-						}
-						styleText(ui.Text(c, option.Label), t.Text.Body).Grow(1)
-						if chosen {
-							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-						}
-					}})
-				}
+			ui.Dynamic(func() {
+				selected := p.Selected.Get()
+				rows := MenuRowList()
+				rows.Children(func() {
+					for _, o := range p.Options {
+						option := o
+						chosen := option.Value == selected
+						row := sel.Item(option.Value)
+						MenuRow(row, MenuRowProps{Chosen: chosen, Disabled: option.Disabled, Build: func() {
+							if option.Icon != "" {
+								Icon(IconProps{Name: option.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+							}
+							styleText(ui.Text(option.Label), t.Text.Body).Style(s.Grow(1))
+							if chosen {
+								Icon(IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+							}
+						}})
+					}
+				})
 			})
 		})
 	})
-	return sel.Trigger
+	return trigger
 }

@@ -6,6 +6,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	
+
+	"veylo/internal/ui/uitest"
+
 	"veylo/internal/contract"
 	"veylo/internal/workbench/slot"
 )
@@ -184,13 +188,13 @@ func TestSlowRenderContributionIsReported(t *testing.T) {
 	reported := ""
 	reg.ReportRender(func(id string, _ time.Duration) { reported = id })
 	contrib := slot.Contribution{
-		ID: "test.slow", Render: func(*ui.Context, slot.Context) ui.Element {
+		ID: "test.slow", Render: func(slot.Context) ui.Element {
 			time.Sleep(3 * time.Millisecond)
 			return ui.Element{}
 		},
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		reg.RenderOne(c, contrib, slot.Context{})
+	tt := uitest.New(t, func() {
+		reg.RenderOne(contrib, slot.Context{})
 	}, 100, 100)
 	tt.Frame()
 	if reported != "test.slow" {

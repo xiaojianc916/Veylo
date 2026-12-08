@@ -3,6 +3,7 @@ package comp
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -14,11 +15,14 @@ import (
 // typing edits it, choosing an option replaces it, and an option not in the
 // list is allowed (a combobox, not a strict select).
 type ComboboxProps struct {
-	Value       *string
+	Value       *ui.Signal[string]
 	Options     []Option[string]
 	Placeholder string
 	A11yName    string
 	Disabled    bool
+	// Open, when non-nil, is the caller-owned state of the suggestion menu. A
+	// caller that keeps the menu across rebuilds should pass its signal.
+	Open *ui.Signal[bool]
 	// EmptyLabel is shown when nothing matches; empty uses the design system's
 	// default sentence.
 	EmptyLabel string
@@ -27,74 +31,72 @@ type ComboboxProps struct {
 // Combobox is an input with a filtered menu of suggestions. The menu opens on
 // focus and while typing; the caller owns the value, the component owns only
 // the open state.
-func Combobox(c *ui.Context, p ComboboxProps) ui.Element {
-	t := theme.T(c)
+func Combobox(p ComboboxProps) ui.Element {
+	t := theme.T()
 	if p.Value == nil {
-		empty := new(string)
-		p.Value = empty
+		p.Value = ui.NewSignal("")
 	}
-	input := Input(c, InputProps{
+	input := Input(InputProps{
 		Value: p.Value, Placeholder: p.Placeholder, A11yName: p.A11yName, Disabled: p.Disabled,
 	})
 	if p.Disabled {
 		return input
 	}
-	open := ui.Local(input, "combobox-open", func() bool { return false })
-	st := StateOf(input)
-	if st.Focused && !*open {
-		*open = true
+	open := p.Open
+	if open == nil {
+		open = ui.NewSignal(false)
 	}
-	if !st.Focused {
-		*open = false
-	}
-	if !*open {
-		return input
-	}
-	query := strings.ToLower(strings.TrimSpace(*p.Value))
-	var matches []Option[string]
-	for _, o := range p.Options {
-		if o.Disabled {
-			continue
+	input = input.OnFocus(func(focused bool) {
+		if focused {
+			open.Set(true)
 		}
-		if query == "" || strings.Contains(strings.ToLower(o.Label), query) {
-			matches = append(matches, o)
-			if len(matches) >= 8 {
-				break
-			}
-		}
-	}
-	ui.PopoverBase(c, input, open, func(panel ui.Element) {
-		panel.AttachTo(input, ui.AnchorBottomStart, ui.AnchorTopStart)
-		panel = MenuPanel(c, panel, 0)
+	})
+	ui.PopoverBase(input, open, func(panel ui.Element) {
+		panel = MenuPanel(panel, 0)
 		panel.Children(func() {
-			if len(matches) == 0 {
-				label := p.EmptyLabel
-				if label == "" {
-					label = locales.DsNoMatches()
-				}
-				styleText(ui.Text(c, label), t.Text.Caption).TextColor(t.Color.Fg.Subtle)
-				return
-			}
-			rows := MenuRowList(c)
-			rows.Children(func() {
-				for _, o := range matches {
-					option := o
-					row := ui.ButtonBase(c).FillWidth().Label(option.Label)
-					chosen := option.Label == *p.Value
-					clicked := MenuRow(c, row, MenuRowProps{Chosen: chosen, Build: func() {
-						if option.Icon != "" {
-							Icon(c, IconProps{Name: option.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+			ui.Dynamic(func() {
+				value := p.Value.Get()
+				query := strings.ToLower(strings.TrimSpace(value))
+				var matches []Option[string]
+				for _, o := range p.Options {
+					if o.Disabled {
+						continue
+					}
+					if query == "" || strings.Contains(strings.ToLower(o.Label), query) {
+						matches = append(matches, o)
+						if len(matches) >= 8 {
+							break
 						}
-						styleText(ui.Text(c, option.Label), t.Text.Body).Grow(1)
-						if chosen {
-							Icon(c, IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Default})
-						}
-					}})
-					if clicked {
-						*p.Value = option.Label
-						*open = false
 					}
 				}
+				if len(matches) == 0 {
+					label := p.EmptyLabel
+					if label == "" {
+						label = locales.DsNoMatches()
+					}
+					styleText(ui.Text(label), t.Text.Caption).Style(s.TextColor(t.Color.Fg.Subtle))
+					return
+				}
+				rows := MenuRowList()
+				rows.Children(func() {
+					for _, o := range matches {
+						option := o
+						row := ui.ButtonBase().Style(s.Width(s.Fill)).Label(option.Label)
+						chosen := option.Label == value
+						MenuRow(row, MenuRowProps{Chosen: chosen, Build: func() {
+							if option.Icon != "" {
+								Icon(IconProps{Name: option.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+							}
+							styleText(ui.Text(option.Label), t.Text.Body).Style(s.Grow(1))
+							if chosen {
+								Icon(IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Default})
+							}
+						}, OnClick: func() {
+							p.Value.Set(option.Label)
+							open.Set(false)
+						}})
+					}
+				})
 			})
 		})
 	})

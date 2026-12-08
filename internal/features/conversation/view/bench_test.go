@@ -7,7 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/session"
@@ -29,17 +32,16 @@ func longReply() string {
 // BenchmarkLongReplyFrame measures a whole conversation frame with a 50k-token
 // reply: the timeline virtualizes the blocks, so only the visible rows build.
 func BenchmarkLongReplyFrame(b *testing.B) {
-	draft := ""
 	text := longReply()
-	m := &view.Model{
-		Title: "Long reply", Draft: &draft, Mode: "auto", ModelName: "fake",
-		List: &ui.ListState{FollowEnd: true},
-		Projection: session.Projection{Messages: []core.Message{{
-			ID: "a1", Role: core.RoleAssistant,
-			Parts: []core.Part{{Kind: core.PartText, Text: text}},
-		}}},
-	}
-	tt := ui.NewTester(m.Conversation, 1200, 900)
+	m := view.NewModel()
+	m.Title.Set("Long reply")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{{
+		ID: "a1", Role: core.RoleAssistant,
+		Parts: []core.Part{{Kind: core.PartText, Text: text}},
+	}}})
+	tt := uitest.New(b, m.Conversation, 1200, 900)
 	tt.Frame() // settle layout and the list's visible range
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -52,16 +54,15 @@ func BenchmarkLongReplyFrame(b *testing.B) {
 // generous 16ms ceiling so a loaded machine does not fail the suite, and logs
 // the measured p95.
 func TestLongReplyFrameP95(t *testing.T) {
-	draft := ""
-	m := &view.Model{
-		Title: "Long reply", Draft: &draft, Mode: "auto", ModelName: "fake",
-		List: &ui.ListState{FollowEnd: true},
-		Projection: session.Projection{Messages: []core.Message{{
-			ID: "a1", Role: core.RoleAssistant,
-			Parts: []core.Part{{Kind: core.PartText, Text: longReply()}},
-		}}},
-	}
-	tt := ui.NewTester(m.Conversation, 1200, 900)
+	m := view.NewModel()
+	m.Title.Set("Long reply")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{{
+		ID: "a1", Role: core.RoleAssistant,
+		Parts: []core.Part{{Kind: core.PartText, Text: longReply()}},
+	}}})
+	tt := uitest.New(t, m.Conversation, 1200, 900)
 	tt.Frame()
 	const frames = 100
 	durations := make([]time.Duration, frames)

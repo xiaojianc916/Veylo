@@ -12,6 +12,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	
+
+	"veylo/internal/ui/uitest"
+
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/session"
 	"veylo/internal/features/conversation/view"
@@ -33,8 +37,9 @@ func approvalInteraction(t *testing.T) core.Interaction {
 }
 
 func TestHomeRendersComposer(t *testing.T) {
-	m := &view.Model{Draft: new(string), Mode: "ask"}
-	tt := ui.NewTester(m.Home, 900, 700)
+	m := view.NewModel()
+	m.Mode.Set("ask")
+	tt := uitest.New(t, m.Home, 900, 700)
 	for _, want := range []string{"请求批准", "消息", "发送"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -43,26 +48,26 @@ func TestHomeRendersComposer(t *testing.T) {
 }
 
 func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
-	draft := ""
 	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"path":"a"}`)}
 	result := core.ToolResult{CallID: call.ID, Content: []core.Part{{Kind: core.PartText, Text: "file body"}}}
-	m := &view.Model{
-		Title: "Test thread", Draft: &draft, Mode: "auto", ModelName: "fake",
-		Projection: session.Projection{
-			Messages: []core.Message{
-				{Role: core.RoleUser, ID: "u1", Parts: []core.Part{{Kind: core.PartText, Text: "hello there"}}},
-				{Role: core.RoleAssistant, ID: "a1", Parts: []core.Part{
-					{Kind: core.PartText, Text: "reading the file"},
-					{Kind: core.PartToolCall, Call: &call},
-					{Kind: core.PartToolResult, Result: &result},
-				}},
-				{Role: core.RoleAssistant, ID: "a2", Parts: []core.Part{{Kind: core.PartText, Text: "all done"}}},
-			},
+	m := view.NewModel()
+	m.Title.Set("Test thread")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{
+		Messages: []core.Message{
+			{Role: core.RoleUser, ID: "u1", Parts: []core.Part{{Kind: core.PartText, Text: "hello there"}}},
+			{Role: core.RoleAssistant, ID: "a1", Parts: []core.Part{
+				{Kind: core.PartText, Text: "reading the file"},
+				{Kind: core.PartToolCall, Call: &call},
+				{Kind: core.PartToolResult, Result: &result},
+			}},
+			{Role: core.RoleAssistant, ID: "a2", Parts: []core.Part{{Kind: core.PartText, Text: "all done"}}},
 		},
-		Live: &session.LiveState{Text: "streaming tail"},
-		Busy: false,
-	}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	})
+	m.Live.Set(&session.LiveState{Text: "streaming tail"})
+	m.Busy.Set(false)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	for _, want := range []string{"Test thread", "hello there", "reading the file", "读取", "已执行", "all done"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -71,18 +76,17 @@ func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
 }
 
 func TestInteractionCardAnswers(t *testing.T) {
-	draft := ""
 	in := approvalInteraction(t)
-	m := &view.Model{
-		Title: "T", Draft: &draft, Projection: session.Projection{Pending: []core.Interaction{in}},
-	}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Pending: []core.Interaction{in}})
 	var got core.Response
 	var gotID core.InteractionID
 	m.OnRespond = func(id core.InteractionID, resp core.Response) {
 		gotID = id
 		got = resp
 	}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("需要你的确认") || !tt.HasText("全部允许") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -107,56 +111,55 @@ func TestInteractionCardAnswers(t *testing.T) {
 // timeline: the scroll container spans the whole card, so a wheel in either
 // side gutter moves the transcript, not only in the centered reading column.
 func TestTimelineScrollsFromEitherGutter(t *testing.T) {
-	draft := ""
-	m := &view.Model{Draft: &draft, List: &ui.ListState{FollowEnd: true}}
+	m := view.NewModel()
+	var msgs []core.Message
 	for i := 0; i < 40; i++ {
 		n := strconv.Itoa(i)
-		m.Projection.Messages = append(m.Projection.Messages,
+		msgs = append(msgs,
 			core.Message{Role: core.RoleUser, ID: "u" + n, Parts: []core.Part{{Kind: core.PartText, Text: "question " + n}}},
 			core.Message{Role: core.RoleAssistant, ID: "a" + n, Parts: []core.Part{{Kind: core.PartText, Text: strings.Repeat("answer ", 20)}}},
 		)
 	}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	m.Projection.Set(session.Projection{Messages: msgs})
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	tt.Frame()
-	if !m.List.AtEnd() {
+	if m.Scroll.Y()+1 < m.Scroll.MaxY() {
 		t.Fatal("list did not start at its end")
 	}
-	tt.Scroll(40, 300, 0, -240)
+	tt.Scroll(ui.Point{X: 40, Y: 300}, 0, -240)
 	tt.Frame()
-	if m.List.AtEnd() {
+	if m.Scroll.Y()+1 >= m.Scroll.MaxY() {
 		t.Fatal("the left gutter did not scroll the timeline")
 	}
-	m.List.ScrollToEnd()
+	m.Scroll.ScrollTo(0, m.Scroll.MaxY())
 	tt.Frame()
-	tt.Scroll(860, 300, 0, -240)
+	tt.Scroll(ui.Point{X: 860, Y: 300}, 0, -240)
 	tt.Frame()
-	if m.List.AtEnd() {
+	if m.Scroll.Y()+1 >= m.Scroll.MaxY() {
 		t.Fatal("the right gutter did not scroll the timeline")
 	}
 }
 
 func TestEmptyThreadShowsPrompt(t *testing.T) {
-	draft := ""
-	m := &view.Model{Title: "Empty", Draft: &draft, Empty: "还没有消息"}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	m := view.NewModel()
+	m.Title.Set("Empty")
+	m.Empty.Set("还没有消息")
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("还没有消息") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
 
 func TestComposerModelPicker(t *testing.T) {
-	draft := ""
-	open := false
 	selected := ""
-	m := &view.Model{
-		Draft: &draft, Mode: "ask", ModelMenuOpen: &open,
-		Models: []view.ModelOption{
-			{ID: "a", Name: "GPT", Detail: "gpt-x", Active: true},
-			{ID: "b", Name: "Claude", Detail: "claude-x"},
-		},
-		OnModelSelect: func(id string) { selected = id },
-	}
-	tt := ui.NewTester(m.Home, 900, 700)
+	m := view.NewModel()
+	m.Mode.Set("ask")
+	m.Models.Set([]view.ModelOption{
+		{ID: "a", Name: "GPT", Detail: "gpt-x", Active: true},
+		{ID: "b", Name: "Claude", Detail: "claude-x"},
+	})
+	m.OnModelSelect = func(id string) { selected = id }
+	tt := uitest.New(t, m.Home, 900, 700)
 	if !tt.HasText("GPT") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -177,13 +180,14 @@ func TestComposerModelPicker(t *testing.T) {
 }
 
 func TestQuestionCardAnswersWithOption(t *testing.T) {
-	draft := ""
 	payload, _ := json.Marshal(core.QuestionRequest{Question: "Ship it?", Options: []string{"yes", "no"}})
 	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionQuestion, Payload: payload}
-	m := &view.Model{Title: "T", Draft: &draft, Projection: session.Projection{Pending: []core.Interaction{in}}}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Pending: []core.Interaction{in}})
 	var got core.Response
 	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("需要你的回答") || !tt.HasText("Ship it?") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -199,13 +203,14 @@ func TestQuestionCardAnswersWithOption(t *testing.T) {
 }
 
 func TestPlanReviewCardApproves(t *testing.T) {
-	draft := ""
 	payload, _ := json.Marshal(core.PlanReviewRequest{Plan: "1. read\n2. write"})
 	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionPlanReview, Payload: payload}
-	m := &view.Model{Title: "T", Draft: &draft, Projection: session.Projection{Pending: []core.Interaction{in}}}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Pending: []core.Interaction{in}})
 	var got core.Response
 	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("批准计划") || !tt.HasText("1. read") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -221,9 +226,10 @@ func TestPlanReviewCardApproves(t *testing.T) {
 }
 
 func TestNoticeBannerIsNonFatal(t *testing.T) {
-	draft := ""
-	m := &view.Model{Title: "T", Draft: &draft, Notice: "tool shell is unavailable for model x"}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Notice.Set("tool shell is unavailable for model x")
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("部分工具不可用") || !tt.HasText("tool shell is unavailable for model x") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -233,13 +239,17 @@ func TestNoticeBannerIsNonFatal(t *testing.T) {
 // anything yet is visible: without the row the transcript looks unchanged while
 // retries back off, which reads as a dropped message.
 func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
-	draft := ""
-	m := &view.Model{Title: "T", Draft: &draft, Busy: true}
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Busy.Set(true)
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
 	if !tt.HasText("工作中") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	m.Live = &session.LiveState{Text: "partial"}
+	m.Live.Set(&session.LiveState{Text: "partial"})
+	// The list lays out what changed one frame after the signal does.
+	tt.Frame()
 	tt.Frame()
 	if tt.HasText("工作中") || !tt.HasText("partial") {
 		t.Fatalf("texts = %q", tt.Texts())
@@ -250,19 +260,17 @@ func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
 // card: the message and its fields render, and submitting sends the values back
 // as an ElicitationResponse.
 func TestElicitationCardAcceptsDefaults(t *testing.T) {
-	draft := ""
 	payload, _ := json.Marshal(core.ElicitationRequest{
 		Server: "fake", Message: "Which name?",
 		Fields: []core.ElicitationField{{Name: "name", Title: "Name", Kind: "string", Required: true, Default: "Ada"}},
 	})
 	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionElicitation, Payload: payload}
-	m := &view.Model{
-		Title: "T", Draft: &draft, Drafts: view.NewInteractionDrafts(),
-		Projection: session.Projection{Pending: []core.Interaction{in}},
-	}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Pending: []core.Interaction{in}})
 	var got core.Response
 	m.OnRespond = func(_ core.InteractionID, resp core.Response) { got = resp }
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	if !tt.HasText("Which name?") || !tt.HasText("MCP 服务器需要这些信息才能继续。") || !tt.HasText("提交") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
@@ -282,19 +290,17 @@ func TestElicitationCardAcceptsDefaults(t *testing.T) {
 // TestElicitationCardRequiresRequiredFields checks submit stays disabled until
 // a required field has a value.
 func TestElicitationCardRequiresRequiredFields(t *testing.T) {
-	draft := ""
 	payload, _ := json.Marshal(core.ElicitationRequest{
 		Message: "Which name?",
 		Fields:  []core.ElicitationField{{Name: "name", Title: "Name", Required: true}},
 	})
 	in := core.Interaction{ID: core.NewInteractionID(), Kind: core.InteractionElicitation, Payload: payload}
-	m := &view.Model{
-		Title: "T", Draft: &draft, Drafts: view.NewInteractionDrafts(),
-		Projection: session.Projection{Pending: []core.Interaction{in}},
-	}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Pending: []core.Interaction{in}})
 	answered := false
 	m.OnRespond = func(core.InteractionID, core.Response) { answered = true }
-	tt := ui.NewTester(m.Conversation, 900, 700)
+	tt := uitest.New(t, m.Conversation, 900, 700)
 	_ = tt.Click("提交")
 	tt.Frame()
 	if answered {
@@ -303,51 +309,48 @@ func TestElicitationCardRequiresRequiredFields(t *testing.T) {
 }
 
 func TestComposerModelSelectorPages(t *testing.T) {
-	draft := ""
-	open := false
-	pane := ""
-	idx := 2.0
 	effort := ""
 	selected := ""
-	m := &view.Model{
-		Draft: &draft, Mode: "ask", ModelMenuOpen: &open,
-		ModelPane: &pane, ModelEffortIdx: &idx, ModelBand: "High",
-		Models: []view.ModelOption{
-			{ID: "ds", Name: "DeepSeek-V4.1-Flash", Active: true,
-				Efforts: []string{"none", "low", "high", "max"}},
-			{ID: "glm", Name: "GLM-5.2", Efforts: []string{"high", "xhigh"}},
-		},
-		OnModelSelect: func(id string) { selected = id },
-		OnModelEffort: func(e string) { effort = e },
-	}
-	tt := ui.NewTester(m.Home, 900, 700)
+	m := view.NewModel()
+	m.Mode.Set("ask")
+	m.ModelPane.Set("band")
+	m.ModelEffortIdx.Set(2)
+	m.ModelBand.Set("High")
+	m.Models.Set([]view.ModelOption{
+		{ID: "ds", Name: "DeepSeek-V4.1-Flash", Active: true,
+			Efforts: []string{"none", "low", "high", "max"}},
+		{ID: "glm", Name: "GLM-5.2", Efforts: []string{"high", "xhigh"}},
+	})
+	m.OnModelSelect = func(id string) { selected = id }
+	m.OnModelEffort = func(e string) { effort = e }
+	tt := uitest.New(t, m.Home, 900, 700)
 	if err := tt.Click("选择模型"); err != nil {
 		t.Fatalf("Click chip: %v", err)
 	}
 	tt.Frame()
-	if !open || pane != "band" {
-		t.Fatalf("after open: open=%v pane=%q", open, pane)
+	if !m.ModelMenuOpen.Get() || m.ModelPane.Get() != "band" {
+		t.Fatalf("after open: open=%v pane=%q", m.ModelMenuOpen.Get(), m.ModelPane.Get())
 	}
 	head, ok := tt.AccessByRole(ui.RoleButton, "DeepSeek-V4.1-Flash")
 	if !ok {
 		t.Fatalf("no head button: %+v", tt.AccessAll())
 	}
-	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: head.Bounds.X + head.Bounds.W/2, Y: head.Bounds.Y + head.Bounds.H/2})
 	tt.Frame()
-	if pane != "list" {
-		t.Fatalf("after head click: pane=%q", pane)
+	if m.ModelPane.Get() != "list" {
+		t.Fatalf("after head click: pane=%q", m.ModelPane.Get())
 	}
 	if !tt.HasText("GLM-5.2") {
 		t.Fatalf("list texts = %q", tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if !open || pane != "band" {
-		t.Fatalf("after escape: open=%v pane=%q", open, pane)
+	if !m.ModelMenuOpen.Get() || m.ModelPane.Get() != "band" {
+		t.Fatalf("after escape: open=%v pane=%q", m.ModelMenuOpen.Get(), m.ModelPane.Get())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if open {
+	if m.ModelMenuOpen.Get() {
 		t.Fatal("escape on the rail did not close the card")
 	}
 
@@ -361,10 +364,10 @@ func TestComposerModelSelectorPages(t *testing.T) {
 	if !ok {
 		t.Fatalf("no rail: %+v", tt.AccessAll())
 	}
-	tt.ClickAt(rail.Bounds.X+rail.Bounds.W-2, rail.Bounds.Y+rail.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: rail.Bounds.X + rail.Bounds.W - 2, Y: rail.Bounds.Y + rail.Bounds.H/2})
 	tt.Frame()
-	if effort != "max" || idx != 3 {
-		t.Fatalf("rail pick: effort=%q idx=%v", effort, idx)
+	if effort != "max" || m.ModelEffortIdx.Get() != 3 {
+		t.Fatalf("rail pick: effort=%q idx=%v", effort, m.ModelEffortIdx.Get())
 	}
 
 	// A model row chooses and closes the card.
@@ -372,13 +375,13 @@ func TestComposerModelSelectorPages(t *testing.T) {
 	if !ok {
 		t.Fatalf("no head button: %+v", tt.AccessAll())
 	}
-	tt.ClickAt(head.Bounds.X+head.Bounds.W/2, head.Bounds.Y+head.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: head.Bounds.X + head.Bounds.W/2, Y: head.Bounds.Y + head.Bounds.H/2})
 	tt.Frame()
 	if err := tt.Click("GLM-5.2"); err != nil {
 		t.Fatalf("Click model: %v", err)
 	}
 	tt.Frame()
-	if selected != "glm" || open {
-		t.Fatalf("choice: selected=%q open=%v", selected, open)
+	if selected != "glm" || m.ModelMenuOpen.Get() {
+		t.Fatalf("choice: selected=%q open=%v", selected, m.ModelMenuOpen.Get())
 	}
 }

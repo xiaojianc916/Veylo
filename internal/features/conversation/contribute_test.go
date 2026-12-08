@@ -3,7 +3,10 @@ package conversation_test
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/contract"
 	"veylo/internal/features/conversation"
@@ -15,8 +18,8 @@ import (
 // registers its sidebar section and side-chat pane, with their When conditions.
 func TestContributeOwnsItsRegions(t *testing.T) {
 	m := conversation.New(conversation.Deps{
-		Sidebar:  func() *convview.Sidebar { return &convview.Sidebar{Projects: "p"} },
-		SideChat: func() *convview.SideChat { return &convview.SideChat{Draft: new(string)} },
+		Sidebar:  func() *convview.Sidebar { s := convview.NewSidebar(); s.Projects = "p"; return s },
+		SideChat: func() *convview.SideChat { return convview.NewSideChat() },
 	})
 	reg := slot.New()
 	if err := reg.Declare(contract.SlotSidebarSection, slot.Spec{}); err != nil {
@@ -38,8 +41,15 @@ func TestContributeOwnsItsRegions(t *testing.T) {
 	if dock[0].When != "dock.surface" {
 		t.Fatalf("when = %q", dock[0].When)
 	}
-	// The renderer is the module's own view, not an app callback.
-	if el := dock[0].Render(nil, slot.ContextFrom("", "", map[string]string{"dock.surface": "true", "settings.open": "false"})); el != (ui.Element{}) {
-		t.Fatalf("render = %+v", el)
+	// The renderer is the module's own view, not an app callback: it makes
+	// the pane's elements inside a window.
+	if dock[0].Render == nil {
+		t.Fatal("dock panel has no renderer")
+	}
+	tt := uitest.New(t, func() {
+		dock[0].Render(slot.ContextFrom("", "", map[string]string{"dock.surface": "true", "settings.open": "false"}))
+	}, 600, 400)
+	if !tt.HasText(convview.DockChatTitle()) {
+		t.Fatalf("side-chat texts = %q", tt.Texts())
 	}
 }

@@ -8,6 +8,7 @@
 package dock
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -58,23 +59,27 @@ type Panel struct {
 	Title string
 	Icon  icon.Name
 	// Build fills the panel body.
-	Build func(c *ui.Context)
+	Build func()
 	// Offer hides the panel from the launcher and the new-tab menu when
 	// false: a panel that only code opens.
 	Offer bool
 }
 
-// State is the dock's view state. The app owns it.
+// State is the dock's view state. The app owns it and makes it with NewState.
+//
+// The fields the view reads as they change are signals: the view runs once per
+// mount, so a tab switched or a menu opened updates only what follows the
+// signal.
 type State struct {
 	// Open is whether the dock card shows at all.
 	Open bool
 	// Fullscreen widens the card over the conversation card.
-	Fullscreen bool
+	Fullscreen *ui.Signal[bool]
 	// Active is the panel drawn in the body; "" shows the launcher.
-	Active Kind
+	Active *ui.Signal[Kind]
 	// Tabs are the panels opened so far, in strip order.
-	Tabs     []Kind
-	MenuOpen bool
+	Tabs     *ui.Signal[[]Kind]
+	MenuOpen *ui.Signal[bool]
 
 	// OnOpen opens a panel as a tab (from the launcher or the menu).
 	OnOpen func(kind Kind)
@@ -87,9 +92,42 @@ type State struct {
 	OnClosePanel       func()
 }
 
+// NewState returns the dock state with its signals made.
+func NewState() *State {
+	s := &State{}
+	s.ensure()
+	return s
+}
+
+// ensure makes the signals of a state built as a literal, so a zero State
+// still draws.
+func (s *State) ensure() {
+	if s.Fullscreen == nil {
+		s.Fullscreen = ui.NewSignal(false)
+	}
+	if s.Active == nil {
+		s.Active = ui.NewSignal[Kind]("")
+	}
+	if s.Tabs == nil {
+		s.Tabs = ui.NewSignalFunc[[]Kind](nil, nil)
+	}
+	if s.MenuOpen == nil {
+		s.MenuOpen = ui.NewSignal(false)
+	}
+}
+
 type Model struct {
 	State  *State
 	Panels []Panel
+
+	// theme is the resolved theme the view was built under, re-entered for
+	// the branches mygo makes after the first build.
+	theme *theme.Resolved
+}
+
+// NewModel returns a dock drawing panels, with the state signals made.
+func NewModel(panels []Panel) *Model {
+	return &Model{State: NewState(), Panels: panels}
 }
 
 // Offered returns the panels the launcher and the menu may show.
@@ -112,27 +150,48 @@ func (m *Model) panel(kind Kind) (Panel, bool) {
 	return Panel{}, false
 }
 
+// themed runs fn under the theme the view was built with. mygo makes the
+// branches of Show, the rows of For and popup panes after the view's first
+// run, when the caller's token scope is no longer on the stack.
+func (m *Model) themed(fn func()) {
+	if m.theme != nil {
+		theme.PushScope(m.theme)
+		defer theme.PopScope()
+	}
+	fn()
+}
+
 // View draws the dock card: the strip and the active body, or the launcher
 // when nothing is open yet.
-func (m *Model) View(c *ui.Context) {
+func (m *Model) View() {
 	if m.State == nil {
 		return
 	}
+	m.State.ensure()
+	m.theme = theme.Current()
 	s := m.State
-	t := theme.T(c)
-	ui.Column(c).Fill().Background(t.Color.Bg.Canvas).Children(func() {
-		if len(s.Tabs) == 0 || s.Active == "" {
-			m.launcher(c)
-			return
-		}
-		m.strip(c)
-		body := ui.Box(c).Grow(1).Clip()
-		body.Children(func() {
-			if active, ok := m.panel(s.Active); ok && active.Build != nil {
-				active.Build(c)
-				return
-			}
-			m.empty(c)
+	t := theme.T()
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Color.Bg.Canvas)).Children(func() {
+		ui.Show(func() bool {
+			return len(s.Tabs.Get()) == 0 || s.Active.Get() == ""
+		}, func() {
+			m.themed(m.launcher)
+		}, func() {
+			m.themed(func() {
+				m.strip()
+				body := ui.Box().Style(style.Grow(1), style.Overflow(style.Clip))
+				body.Children(func() {
+					ui.Dynamic(func() {
+						m.themed(func() {
+							if active, ok := m.panel(s.Active.Get()); ok && active.Build != nil {
+								active.Build()
+								return
+							}
+							m.empty()
+						})
+					})
+				})
+			})
 		})
 	})
 }
@@ -140,196 +199,226 @@ func (m *Model) View(c *ui.Context) {
 // strip draws the tab row: the open tabs, then the add and full-screen
 // controls. Full screen drops the close control because the card is the only
 // thing on the window then.
-func (m *Model) strip(c *ui.Context) {
+func (m *Model) strip() {
 	s := m.State
-	t := theme.T(c)
+	t := theme.T()
 	left := Radius - 4
-	right := Radius
-	if !s.Fullscreen {
-		right = Radius + Control + 4
-	}
-	row := ui.Row(c).Height(TabStripHeight).FillWidth().
-		Padding(0, right, 0, left).Gap(t.Space.Px4).AlignItems(ui.Center).
-		Border(1, t.Color.Border.Subtle)
+	row := ui.Row().Style(
+		style.Height(TabStripHeight), style.Width(style.Fill),
+		// The strip keeps room for the close control unless the card fills the
+		// window.
+		style.Padding(func() style.Edges {
+			right := float32(Radius)
+			if !s.Fullscreen.Get() {
+				right = Radius + Control + 4
+			}
+			return style.Pad(0, right, 0, left)
+		}),
+		style.Gap(t.Space.Px4), style.Align(style.Center),
+		style.BorderWidth(1), style.BorderColor(t.Color.Border.Subtle),
+	)
 	row.Children(func() {
-		tabs := ui.Row(c).Grow(1).Gap(t.Space.Px4).AlignItems(ui.Center).ClipX()
+		tabs := ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1))
 		tabs.Children(func() {
-			for _, kind := range s.Tabs {
-				panel, ok := m.panel(kind)
-				if !ok {
-					continue
-				}
-				m.tab(c, panel)
-			}
+			ui.Row().Style(style.Gap(t.Space.Px4), style.Align(style.Center)).Children(func() {
+				ui.For(s.Tabs, func(kind Kind) Kind { return kind }, func(kind Kind) {
+					m.themed(func() {
+						if panel, ok := m.panel(kind); ok {
+							m.tab(panel)
+						}
+					})
+				})
+			})
 		})
-		ui.Spacer(c)
-		m.iconControl(c, icon.Plus, locales.WbDockNewTab(), s.MenuOpen, func() {
-			s.MenuOpen = !s.MenuOpen
+		ui.Spacer()
+		add := m.iconControl(icon.Plus, locales.WbDockNewTab(), s.MenuOpen, func() {
+			s.MenuOpen.Set(!s.MenuOpen.Peek())
 		})
+		m.themed(func() { m.newTabMenu(add) })
 		full := s.Fullscreen
-		name := locales.WbDockFullscreen()
-		if full {
-			name = locales.WbDockExitFullscreen()
-		}
-		glyph := icon.Maximize2
-		if full {
-			glyph = icon.Minimize2
-		}
-		m.iconControl(c, glyph, name, false, func() {
-			if s.OnToggleFullscreen != nil {
-				s.OnToggleFullscreen()
-			}
+		ui.Show(full, func() {
+			m.themed(func() {
+				m.iconControl(icon.Minimize2, locales.WbDockExitFullscreen(), nil, func() {
+					if s.OnToggleFullscreen != nil {
+						s.OnToggleFullscreen()
+					}
+				})
+			})
+		}, func() {
+			m.themed(func() {
+				m.iconControl(icon.Maximize2, locales.WbDockFullscreen(), nil, func() {
+					if s.OnToggleFullscreen != nil {
+						s.OnToggleFullscreen()
+					}
+				})
+			})
 		})
 		if s.OnClosePanel != nil {
-			m.iconControl(c, icon.Close, locales.WbCloseDock(), false, s.OnClosePanel)
+			m.iconControl(icon.Close, locales.WbCloseDock(), nil, s.OnClosePanel)
 		}
 	})
-	m.newTabMenu(c)
 }
 
-// newTabMenu floats the offered panels above the strip.
-func (m *Model) newTabMenu(c *ui.Context) {
+// newTabMenu floats the offered panels below the strip's add control.
+func (m *Model) newTabMenu(anchor ui.Element) {
 	s := m.State
-	if !s.MenuOpen {
-		return
-	}
-	t := theme.T(c)
-	anchor := ui.Box(c).Width(0).Height(0)
-	anchor.Children(func() {
-		btn := ui.ButtonBase(c).Size(Control, Control)
-		btn.OnClick(func() { s.MenuOpen = false })
-	})
-	ui.PopoverBase(c, anchor, &s.MenuOpen, func(panel ui.Element) {
-		panel = comp.MenuPanel(c, panel, 180)
-		panel.Children(func() {
-			for _, offer := range m.Offered() {
-				offer := offer
-				row := ui.ButtonBase(c).Label(offer.Title)
-				clicked := comp.MenuRow(c, row, comp.MenuRowProps{Build: func() {
-					comp.Icon(c, comp.IconProps{Name: offer.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-					comp.Text(c, comp.TextProps{Text: offer.Title, Style: t.Text.Body, Color: t.Color.Fg.Default}).Grow(1)
-				}})
-				if clicked {
-					s.MenuOpen = false
-					if s.OnOpen != nil {
-						s.OnOpen(offer.Kind)
-					}
-				}
-			}
+	t := theme.T()
+	ui.PopoverBase(anchor, s.MenuOpen, func(panel ui.Element) {
+		m.themed(func() {
+			panel = comp.MenuPanel(panel, 180)
+			panel.Children(func() {
+				ui.For(m.Offered(), func(p Panel) Kind { return p.Kind }, func(offer Panel) {
+					m.themed(func() {
+						row := ui.ButtonBase().Label(offer.Title)
+						comp.MenuRow(row, comp.MenuRowProps{
+							OnClick: func() {
+								s.MenuOpen.Set(false)
+								if s.OnOpen != nil {
+									s.OnOpen(offer.Kind)
+								}
+							},
+							Build: func() {
+								comp.Icon(comp.IconProps{Name: offer.Icon, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+								comp.Text(comp.TextProps{Text: offer.Title, Style: t.Text.Body, Color: t.Color.Fg.Default}).Style(style.Grow(1))
+							},
+						})
+					})
+				})
+			})
 		})
 	})
 }
 
 // tab draws one tab: its glyph over a close cross, then the title.
-func (m *Model) tab(c *ui.Context, panel Panel) {
+func (m *Model) tab(panel Panel) {
 	s := m.State
-	t := theme.T(c)
-	active := s.Active == panel.Kind
-	button := ui.ButtonBase(c).Height(TabHeight).MaxWidth(TabMaxWidth).
-		Radius(t.Space.Px4).Padding(0, t.Space.Px6).
-		Gap(t.Space.Px2).AlignItems(ui.Center).Label(panel.Title)
-	// The chosen tab takes the selected-inactive face, not the raised surface:
-	// in the light set those two are the same color as the card, and a tab that
-	// cannot be told from the strip behind it is not a tab.
-	if active {
-		button.Background(t.Color.State.SelectedInactive)
-	} else if button.Hovered() {
-		button.Background(t.Color.State.Hover)
-	}
-	closing := false
-	button.Children(func() {
-		// The cross replaces the glyph under the pointer: an idle strip is icons
-		// and titles only.
-		if s.OnClose != nil && button.Hovered() {
-			close := ui.ButtonBase(c).Size(IconSize+2, IconSize+2).Radius(t.Space.Px2).
-				Center().Label(locales.WbCloseDock())
-			close.Children(func() {
-				comp.Icon(c, comp.IconProps{Name: icon.X, Size: IconSize - 2, Color: t.Color.Fg.Muted})
-			})
-			if close.Clicked() {
-				closing = true
-			}
-		} else {
-			comp.Icon(c, comp.IconProps{Name: panel.Icon, Size: IconSize, Color: t.Color.Fg.Muted})
+	t := theme.T()
+	active := func() bool { return s.Active.Get() == panel.Kind }
+	button := ui.ButtonBase().Style(
+		style.Height(TabHeight), style.MaxWidth(TabMaxWidth), style.Radius(t.Space.Px4),
+		style.Padding(0, t.Space.Px6), style.Gap(t.Space.Px2), style.Align(style.Center),
+		style.Hover(style.Background(t.Color.State.Hover)),
+		// The chosen tab takes the selected-inactive face, not the raised
+		// surface: in the light set those two are the same color as the card,
+		// and a tab that cannot be told from the strip behind it is not a tab.
+		// It keeps that face under the pointer too.
+		style.When(active,
+			style.Background(t.Color.State.SelectedInactive),
+			style.Hover(style.Background(t.Color.State.SelectedInactive)),
+		),
+	).Label(panel.Title)
+	hovered := ui.NewSignal(false)
+	button.OnHover(func(in bool) { hovered.Set(in) })
+	button.OnClick(func() {
+		if s.OnSelect != nil {
+			s.OnSelect(panel.Kind)
 		}
-		ui.Text(c, panel.Title).FontSize(12).TextColor(t.Color.Fg.Default).MaxLines(1)
 	})
-	if closing {
-		if s.OnClose != nil {
-			s.OnClose(panel.Kind)
-		}
-		return
-	}
-	if button.Clicked() && s.OnSelect != nil {
-		s.OnSelect(panel.Kind)
-	}
+	button.Children(func() {
+		// The cross replaces the glyph under the pointer: an idle strip is
+		// icons and titles only.
+		ui.Show(func() bool { return s.OnClose != nil && hovered.Get() }, func() {
+			close := ui.ButtonBase().Style(
+				style.Width(IconSize+2), style.Height(IconSize+2), style.Radius(t.Space.Px2),
+				style.Align(style.Center), style.Justify(style.Center),
+			).Label(locales.WbCloseDock())
+			close.Children(func() {
+				comp.Icon(comp.IconProps{Name: icon.X, Size: IconSize - 2, Color: t.Color.Fg.Muted})
+			})
+			close.OnClick(func() {
+				if s.OnClose != nil {
+					s.OnClose(panel.Kind)
+				}
+			})
+		}, func() {
+			comp.Icon(comp.IconProps{Name: panel.Icon, Size: IconSize}).
+				Style(style.When(active, style.TextColor(t.Color.Fg.Default)))
+		})
+		ui.Text(panel.Title).Style(
+			style.FontSize(12), style.MaxLines(1),
+			style.TextColor(t.Color.Fg.Muted),
+			style.When(active, style.TextColor(t.Color.Fg.Default)),
+		)
+	})
 }
 
-func (m *Model) iconControl(c *ui.Context, name icon.Name, label string, active bool, onClick func()) {
-	t := theme.T(c)
-	b := ui.ButtonBase(c).Size(Control, Control).Radius(t.Space.Px6).Center().Label(label)
-	ink := t.Color.Fg.Muted
-	switch {
-	case active:
-		b.Background(t.Color.State.SelectedInactive)
-		ink = t.Color.Fg.Default
-	case b.Hovered():
-		b.Background(t.Color.State.Hover)
-		ink = t.Color.Fg.Default
+// iconControl draws a square control of the strip. active, when non-nil, marks
+// it as the open one, as the add control is while its menu shows.
+func (m *Model) iconControl(name icon.Name, label string, active *ui.Signal[bool], onClick func()) ui.Element {
+	t := theme.T()
+	attrs := []style.Attr{
+		style.Width(Control), style.Height(Control), style.Radius(t.Space.Px6),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.Hover(style.Background(t.Color.State.Hover)),
 	}
+	if active != nil {
+		attrs = append(attrs, style.When(active,
+			style.Background(t.Color.State.SelectedInactive),
+			style.Hover(style.Background(t.Color.State.SelectedInactive)),
+		))
+	}
+	b := ui.ButtonBase().Style(attrs...).Label(label)
 	b.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: name, Size: t.Size.IconMD, Color: ink})
+		glyph := comp.Icon(comp.IconProps{Name: name, Size: t.Size.IconMD})
+		if active != nil {
+			glyph.Style(style.When(active, style.TextColor(t.Color.Fg.Default)))
+		}
 	})
 	if onClick != nil {
 		b.OnClick(onClick)
 	}
+	return b
 }
 
 // launcher lists the offered panels, one row per panel. Every row keeps the
 // soft face so the column reads as a list of choices rather than loose text;
 // the row under the pointer takes the stronger one.
-func (m *Model) launcher(c *ui.Context) {
+func (m *Model) launcher() {
 	s := m.State
-	t := theme.T(c)
+	t := theme.T()
 	offers := m.Offered()
 	if len(offers) == 0 {
-		m.empty(c)
+		m.empty()
 		return
 	}
-	wrapper := ui.Column(c).Fill().Justify(ui.Center)
+	wrapper := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Justify(style.Center))
 	wrapper.Children(func() {
-		column := ui.Column(c).FillWidth().MaxWidth(LauncherWidth).Margin(0, ui.Auto).
-			Padding(0, t.Space.Px16).Gap(t.Space.Px8)
+		column := ui.Column().Style(
+			style.Width(style.Fill), style.MaxWidth(LauncherWidth), style.Margin(0, style.AutoMargin),
+			style.Padding(0, t.Space.Px16), style.Gap(t.Space.Px8),
+		)
 		column.Children(func() {
-			for _, offer := range offers {
-				offer := offer
-				row := ui.ButtonBase(c).Height(LauncherRow).FillWidth().
-					Radius(t.Space.Px8).Padding(0, t.Space.Px12).
-					Gap(t.Space.Px12).AlignItems(ui.Center).Justify(ui.Start).Label(offer.Title)
-				if row.Hovered() || row.Pressed() {
-					row.Background(t.Color.State.SelectedInactive)
-				} else {
-					row.Background(t.Color.Bg.Sunken)
-				}
-				row.Children(func() {
-					ink := t.Color.Fg.Muted
-					if row.Hovered() {
-						ink = t.Color.Fg.Default
-					}
-					comp.Icon(c, comp.IconProps{Name: offer.Icon, Size: t.Size.IconMD, Color: ink})
-					ui.Text(c, offer.Title).FontSize(14).TextColor(t.Color.Fg.Default).MaxLines(1)
-					ui.Spacer(c)
+			ui.For(offers, func(p Panel) Kind { return p.Kind }, func(offer Panel) {
+				m.themed(func() {
+					hovered := ui.NewSignal(false)
+					row := ui.ButtonBase().Style(
+						style.Height(LauncherRow), style.Width(style.Fill), style.Radius(t.Space.Px8),
+						style.Padding(0, t.Space.Px12), style.Gap(t.Space.Px12),
+						style.Align(style.Center), style.Justify(style.Start),
+						style.Background(t.Color.Bg.Sunken),
+						style.Hover(style.Background(t.Color.State.SelectedInactive)),
+						style.Pressed(style.Background(t.Color.State.SelectedInactive)),
+					).Label(offer.Title)
+					row.OnHover(func(in bool) { hovered.Set(in) })
+					row.Children(func() {
+						comp.Icon(comp.IconProps{Name: offer.Icon, Size: t.Size.IconMD}).
+							Style(style.When(hovered, style.TextColor(t.Color.Fg.Default)))
+						ui.Text(offer.Title).Style(style.FontSize(14), style.TextColor(t.Color.Fg.Default), style.MaxLines(1))
+						ui.Spacer()
+					})
+					row.OnClick(func() {
+						if s.OnOpen != nil {
+							s.OnOpen(offer.Kind)
+						}
+					})
 				})
-				if row.Clicked() && s.OnOpen != nil {
-					s.OnOpen(offer.Kind)
-				}
-			}
+			})
 		})
 	})
 }
 
-func (m *Model) empty(c *ui.Context) {
-	pattern.EmptyState(c, pattern.EmptyStateProps{
+func (m *Model) empty() {
+	pattern.EmptyState(pattern.EmptyStateProps{
 		Icon:        icon.PanelRight,
 		Title:       locales.WbDockNoPanel(),
 		Description: locales.WbDockNoPanelDetail(),

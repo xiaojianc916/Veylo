@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	icommand "github.com/egoist/mygo/ui/command"
@@ -27,7 +28,13 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// State is the shell state the app owns. It lives on the UI thread.
+// State is the shell state the app owns. It lives on the UI thread; make it
+// with NewState.
+//
+// The fields stay plain values the app reads and writes as before. The one
+// exception is DockWidth, which the split follows as a signal, and Rev, which
+// tells the view that a field changed: a view runs once per mount, so the
+// regions state decides follow Rev.
 type State struct {
 	SidebarOpen bool
 	// ExpandedGroups remembers which sidebar groups the user expanded, keyed
@@ -38,8 +45,8 @@ type State struct {
 	// a detour through a route without a dock does not forget the intent.
 	DockWanted     bool
 	DockFullscreen bool
-	// DockWidth is the resizable dock width.
-	DockWidth float32
+	// DockWidth is the resizable dock width in DIPs, followed by the split.
+	DockWidth *ui.Signal[float32]
 	// DockTabs are the panes the user opened, by contribution ID, in tab
 	// order. An empty list shows the launcher.
 	DockTabs []string
@@ -48,22 +55,58 @@ type State struct {
 	ActiveDockTab int
 	// Statusbar shows the bottom strip when true.
 	Statusbar bool
+	// Rev changes whenever a field above changes: the app bumps it through
+	// Refresh (its per-frame invalidate does), and the shell's regions are made
+	// again so they read the new values.
+	Rev *ui.Signal[uint64]
+}
+
+// NewState returns the shell state with its signals made.
+func NewState() *State {
+	s := &State{ExpandedGroups: map[string]bool{}}
+	s.ensure()
+	return s
+}
+
+// ensure makes the signals and maps of a state built as a literal, so a zero
+// State still draws.
+func (s *State) ensure() {
+	if s.ExpandedGroups == nil {
+		s.ExpandedGroups = map[string]bool{}
+	}
+	if s.DockWidth == nil {
+		s.DockWidth = ui.NewSignal[float32](DockWidth)
+	}
+	if s.Rev == nil {
+		s.Rev = ui.NewSignal[uint64](0)
+	}
+}
+
+// Refresh tells the shell's regions that a field of the state changed. Call it
+// from a handler after writing one; the app's invalidate does too.
+func (s *State) Refresh() {
+	s.ensure()
+	s.Rev.Update(func(n uint64) uint64 { return n + 1 })
 }
 
 // OpenDockTab opens a pane in the dock, or focuses it when it is already open.
 func (s *State) OpenDockTab(id string) {
+	s.ensure()
 	for i, tab := range s.DockTabs {
 		if tab == id {
 			s.ActiveDockTab = i
+			s.Refresh()
 			return
 		}
 	}
 	s.DockTabs = append(s.DockTabs, id)
 	s.ActiveDockTab = len(s.DockTabs) - 1
+	s.Refresh()
 }
 
 // closeDockTab removes a pane and keeps its neighbour selected.
 func (s *State) closeDockTab(id string) {
+	s.ensure()
 	for i, tab := range s.DockTabs {
 		if tab != id {
 			continue
@@ -72,6 +115,7 @@ func (s *State) closeDockTab(id string) {
 		if s.ActiveDockTab > i || s.ActiveDockTab == len(s.DockTabs) {
 			s.ActiveDockTab--
 		}
+		s.Refresh()
 		return
 	}
 }
@@ -84,70 +128,98 @@ type Shell struct {
 	Resolver *theme.Resolver
 	Commands *command.Registry
 	Dispatch *dispatch.Dispatcher
-	// Inputs returns the current theme inputs. It runs once per frame.
+	// Inputs returns the current theme inputs.
 	Inputs func() theme.Inputs
 	// InputsFor is Inputs when the caller needs the frame's context (the
 	// system's dark mode, the desktop preferences). It wins over Inputs.
-	InputsFor func(c *ui.Context) theme.Inputs
+	InputsFor func() theme.Inputs
 	// Context returns the values slot expressions read.
 	Context func() slot.Context
 	// ChromeStart builds the controls at the left of the title bar; nil leaves
 	// the title centered between two equal spacers.
-	ChromeStart func(c *ui.Context)
+	ChromeStart func()
 	// ChromeEnd builds the window controls at the right of the title bar.
-	ChromeEnd func(c *ui.Context)
+	ChromeEnd func()
 	// OnDockTabOpen runs when the user opens a pane from the dock's launcher
 	// or add menu, so the app can load that pane's data.
 	OnDockTabOpen func(id string)
 	// Overlays builds dialogs, popovers and toasts after the shell.
-	Overlays func(c *ui.Context)
+	Overlays func()
 	// Palette is the command palette state. Nil disables the palette.
 	Palette *icommand.State
 
-	footerMore bool
-	dockAdd    bool
+	footerMore *ui.Signal[bool]
+	dockAdd    *ui.Signal[bool]
 }
 
-func (s *Shell) View(c *ui.Context) {
+// ensure makes the shell's own open signals, so a Shell built as a literal
+// still shows its menus.
+func (s *Shell) ensure() {
+	if s.footerMore == nil {
+		s.footerMore = ui.NewSignal(false)
+	}
+	if s.dockAdd == nil {
+		s.dockAdd = ui.NewSignal(false)
+	}
+}
+
+func (s *Shell) View() {
 	if s.Slots == nil || s.Resolver == nil || s.State == nil || s.Router == nil {
 		return
 	}
-	s.Router.Sync()
-	res := s.Resolver.BeginResolved(c, s.currentInputs(c))
+	s.State.ensure()
+	s.ensure()
+	// The page follows the router's own signal; Sync only announces the path to
+	// the subscribers once as the shell mounts, so it is not a binding.
+	ui.Untrack(func() struct{} {
+		s.Router.Sync()
+		return struct{}{}
+	})
+	// The theme inputs are read once as the shell mounts; the regions settle
+	// their own scope when they are made again.
+	res := s.Resolver.BeginResolved(ui.Untrack(s.currentInputs))
 	defer theme.Exit()
 	t := res.Tokens
 
-	root := ui.Column(c).Fill().Background(t.Color.Bg.Sunken)
+	root := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(t.Color.Bg.Sunken))
 	root.Children(func() {
-		s.chrome(c)
-		body := ui.Row(c).Grow(1).AlignItems(ui.Stretch)
+		s.chrome()
+		body := ui.Row().Style(style.Grow(1), style.Align(style.Stretch))
 		body.Children(func() {
-			if s.State.SidebarOpen {
-				s.sidebar(c)
-			}
-			s.content(c)
+			s.sidebarRegion()
+			s.content()
 		})
-		if s.State.Statusbar {
-			s.statusbar(c)
-		}
+		s.statusbarRegion()
 		if s.Overlays != nil {
-			s.Overlays(c)
+			s.Overlays()
 		}
-		if s.Palette != nil && s.Commands != nil && s.Palette.Open {
-			if cmd, chosen := command.Palette(c, s.Commands, s.currentContext(), s.Palette); chosen {
+		if s.Palette != nil && s.Commands != nil {
+			// The palette is always mounted and shows while its Open signal is
+			// true; a choice closes it before the command runs, so a command
+			// that opens a dialog sees a closed palette.
+			command.Palette(s.Commands, s.currentContext(), s.Palette, func(cmd command.Command) {
 				if cmd.Run != nil {
 					_ = cmd.Run(context.Background(), command.Args{})
 				}
-			}
+			})
 		}
 	})
 }
 
-func (s *Shell) currentInputs(c *ui.Context) theme.Inputs {
+// themed runs fn under the theme resolved from the current inputs. mygo makes
+// the branches of Show, the rows of For and the body of Dynamic after the
+// view's first run, when the caller's token scope is no longer on the stack.
+func (s *Shell) themed(fn func()) {
+	theme.PushScope(s.Resolver.Resolve(s.currentInputs()))
+	defer theme.PopScope()
+	fn()
+}
+
+func (s *Shell) currentInputs() theme.Inputs {
 	var in theme.Inputs
 	switch {
 	case s.InputsFor != nil:
-		in = s.InputsFor(c)
+		in = s.InputsFor()
 	case s.Inputs != nil:
 		in = s.Inputs()
 	}
@@ -162,146 +234,204 @@ func (s *Shell) currentContext() slot.Context {
 	return s.Context()
 }
 
+// gapStart is the main card's inset from the window's start edge: the sidebar
+// carries it while it shows. It reads Rev, so a binding following it reads the
+// state the app changed.
+func (s *Shell) gapStart() float32 {
+	s.State.Rev.Get()
+	if s.State.SidebarOpen {
+		return 0
+	}
+	return OuterGap
+}
+
 // chrome draws the 36 DIP title bar. The app supplies the leading and trailing
 // controls; the title stays centered when neither pushes it.
-func (s *Shell) chrome(c *ui.Context) {
-	t := theme.T(c)
-	bar := ui.Row(c).Height(ChromeHeight).AlignItems(ui.Center).
-		Background(t.Color.Bg.Sunken).DragWindow()
+func (s *Shell) chrome() {
+	t := theme.T()
+	bar := ui.Row().Style(style.Height(ChromeHeight), style.Align(style.Center), style.Background(t.Color.Bg.Sunken)).DragWindow()
 	bar.Children(func() {
 		if s.ChromeStart != nil {
-			lead := ui.Row(c).Grow(1).Padding(0, 12).AlignItems(ui.Center)
+			lead := ui.Row().Style(style.Grow(1), style.Padding(0, 12), style.Align(style.Center))
 			lead.Children(func() {
-				s.ChromeStart(c)
+				s.ChromeStart()
 				if s.Title != "" {
-					comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
+					comp.Text(comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Style(style.Grow(1))
 				} else {
-					ui.Spacer(c).Grow(1)
+					ui.Spacer().Style(style.Grow(1))
 				}
 			})
 		} else {
-			ui.Row(c).Width(72) // keeps the title centered next to the controls
-			comp.Text(c, comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Grow(1)
-			ui.Row(c).Width(72)
+			ui.Row().Style(style.Width(72)) // keeps the title centered next to the controls
+			comp.Text(comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Style(style.Grow(1))
+			ui.Row().Style(style.Width(72))
 		}
 		if s.ChromeEnd != nil {
-			s.ChromeEnd(c)
+			s.ChromeEnd()
 		}
 	})
 }
 
-func (s *Shell) sidebar(c *ui.Context) {
-	t := theme.T(c)
-	col := ui.Column(c).Width(SidebarWidth).FillHeight()
+// sidebarRegion makes the sidebar again as the state changes, so the app can
+// show and hide it by writing SidebarOpen and bumping Rev.
+func (s *Shell) sidebarRegion() {
+	ui.Dynamic(func() {
+		s.State.Rev.Get()
+		if s.State.SidebarOpen {
+			s.themed(s.sidebar)
+		}
+	})
+}
+
+func (s *Shell) sidebar() {
+	t := theme.T()
+	col := ui.Column().Style(style.Width(SidebarWidth), style.Height(style.Fill))
 	col.Children(func() {
-		ui.Column(c).Grow(1).Padding(0, 4).Gap(t.Space.Px2).Children(func() {
-			for _, e := range s.Slots.Render(c, contract.SlotSidebarSection, s.currentContext()) {
+		ui.Column().Style(style.Grow(1), style.Padding(0, 4), style.Gap(t.Space.Px2)).Children(func() {
+			for _, e := range s.Slots.Render(contract.SlotSidebarSection, s.currentContext()) {
 				_ = e
 			}
 		})
 		footer := s.Slots.Contributions(contract.SlotSidebarFooter, s.currentContext())
 		shown, overflow := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: SidebarFooterOverflow}, footer)
-		row := ui.Row(c).Padding(0, 8, 8, 8).Gap(t.Space.Px2).AlignItems(ui.Center)
+		row := ui.Row().Style(style.Padding(0, 8, 8, 8), style.Gap(t.Space.Px2), style.Align(style.Center))
 		row.Children(func() {
 			for _, contrib := range shown {
 				if contrib.Render != nil {
-					s.Slots.RenderOne(c, contrib, s.currentContext())
+					s.Slots.RenderOne(contrib, s.currentContext())
 				}
 			}
 			if len(overflow) > 0 {
-				btn := comp.IconButton(c, comp.IconButtonProps{Icon: icon.More, Variant: comp.Ghost, A11yName: locales.WbMore()})
-				if btn.Clicked() {
-					s.footerMore = !s.footerMore
-				}
-				if s.footerMore {
-					ui.PopoverBase(c, btn, &s.footerMore, func(panel ui.Element) {
-						panel = comp.MenuPanel(c, panel, 0)
+				btn := comp.IconButton(comp.IconButtonProps{Icon: icon.More, Variant: comp.Ghost, A11yName: locales.WbMore()})
+				btn.OnClick(func() {
+					s.footerMore.Set(!s.footerMore.Peek())
+				})
+				ui.PopoverBase(btn, s.footerMore, func(panel ui.Element) {
+					s.themed(func() {
+						panel = comp.MenuPanel(panel, 0)
 						panel.Children(func() {
 							for _, contrib := range overflow {
 								if contrib.Render != nil {
-									s.Slots.RenderOne(c, contrib, s.currentContext())
+									s.Slots.RenderOne(contrib, s.currentContext())
 								}
 							}
 						})
 					})
-				}
+				})
 			}
 		})
 	})
 }
 
-func (s *Shell) content(c *ui.Context) {
-	t := theme.T(c)
-	gapStart := float32(0)
-	if !s.State.SidebarOpen {
-		gapStart = OuterGap
-	}
-	if !s.State.DockOpen {
-		s.mainCard(c, gapStart, OuterGap)
-		return
-	}
-	if s.State.DockFullscreen {
-		box := ui.Box(c).Grow(1).Padding(0, OuterGap, OuterGap, gapStart)
-		box.Children(func() {
-			card := ui.Box(c).Fill().Radius(MainRadius).Clip().Background(t.Color.Bg.Canvas)
-			card.Children(func() { s.dock(c) })
-		})
-		return
-	}
-	if s.State.DockWidth <= 0 {
-		s.State.DockWidth = 560
-	}
-	ui.Split(c, &s.State.DockWidth, func() {
-		s.mainCard(c, gapStart, 0)
+// content lays out the main card and the dock as the state says. The branches
+// follow Rev but are made again only when the shape actually changes, so the
+// page in the main card keeps its state while an unrelated invalidate bumps
+// Rev.
+func (s *Shell) content() {
+	ui.Show(func() bool {
+		s.State.Rev.Get()
+		return !s.State.DockOpen
 	}, func() {
-		box := ui.Box(c).Fill().Padding(0, OuterGap, OuterGap, 0)
-		box.Children(func() {
-			card := ui.Box(c).Fill().Radius(MainRadius).Clip().Background(t.Color.Bg.Canvas)
-			card.Children(func() { s.dock(c) })
+		s.themed(func() { s.mainCard(s.gapStart, OuterGap) })
+	}, func() {
+		ui.Show(func() bool {
+			s.State.Rev.Get()
+			return !s.State.DockFullscreen
+		}, func() {
+			s.themed(s.splitContent)
+		}, func() {
+			s.themed(s.fullscreenContent)
 		})
-	}).SplitGap(OuterGap).SplitSecond().SplitLimits(ui.SplitLimits{
+	})
+}
+
+func (s *Shell) splitContent() {
+	ui.Split(s.State.DockWidth, func() {
+		s.themed(func() { s.mainCard(s.gapStart, 0) })
+	}, func() {
+		s.themed(s.splitDock)
+	}).Second().Gap(OuterGap).Limits(ui.SplitLimits{
 		FirstMin:  DockMainMinWidth,
 		SecondMin: DockMinWidth,
 		SecondMax: DockMaxWidth,
-	}).Fill()
+	}).Style(style.Width(style.Fill), style.Height(style.Fill))
 }
 
-func (s *Shell) mainCard(c *ui.Context, start, end float32) {
-	t := theme.T(c)
-	box := ui.Box(c).Grow(1).Padding(0, end, OuterGap, start)
+func (s *Shell) mainCard(start func() float32, end float32) {
+	t := theme.T()
+	box := ui.Box().Style(style.Grow(1), style.Padding(func() style.Edges {
+		return style.Pad(0, end, OuterGap, start())
+	}))
 	box.Children(func() {
-		card := ui.Box(c).Fill().Radius(MainRadius).Clip().Background(t.Color.Bg.Canvas)
-		card.Children(func() { s.page(c) })
+		card := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(MainRadius), style.Overflow(style.Clip), style.Background(t.Color.Bg.Canvas))
+		card.Children(func() { s.page() })
+	})
+}
+
+// splitDock fills the split's second pane with the dock card.
+func (s *Shell) splitDock() {
+	box := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, OuterGap, OuterGap, 0))
+	box.Children(func() { s.dockCard() })
+}
+
+// fullscreenContent widens the dock card over the conversation card.
+func (s *Shell) fullscreenContent() {
+	box := ui.Box().Style(style.Grow(1), style.Padding(func() style.Edges {
+		return style.Pad(0, OuterGap, OuterGap, s.gapStart())
+	}))
+	box.Children(func() { s.dockCard() })
+}
+
+func (s *Shell) dockCard() {
+	t := theme.T()
+	card := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(MainRadius), style.Overflow(style.Clip), style.Background(t.Color.Bg.Canvas))
+	card.Children(func() { s.dockRegion() })
+}
+
+// dockRegion makes the dock again as the state changes; the dock keeps the
+// panes the slots offer, which change as plugins come and go.
+func (s *Shell) dockRegion() {
+	ui.Dynamic(func() {
+		s.State.Rev.Get()
+		s.themed(s.dock)
 	})
 }
 
 // page draws the contribution registered for the current path. An exact key
 // wins; a key ending in "/*" matches its prefix (so a feature can register
 // /chat/* once); "*" is the fallback page.
-func (s *Shell) page(c *ui.Context) {
+func (s *Shell) page() {
+	ui.DynamicOn(func() string {
+		return s.Router.PathTracked()
+	}, func(path string) {
+		s.themed(func() { s.pageFor(path) })
+	})
+}
+
+func (s *Shell) pageFor(path string) {
+	path = route.RouteFor(path)
 	ctx := s.currentContext()
-	path := route.RouteFor(s.Router.Path())
 	list := s.Slots.Contributions(contract.SlotRoutePage, ctx)
 	for _, contrib := range list {
 		if contrib.Key == path && contrib.Render != nil {
-			s.Slots.RenderOne(c, contrib, ctx)
+			s.Slots.RenderOne(contrib, ctx)
 			return
 		}
 	}
 	for _, contrib := range list {
 		if strings.HasSuffix(contrib.Key, "/*") &&
 			strings.HasPrefix(path, strings.TrimSuffix(contrib.Key, "*")) && contrib.Render != nil {
-			s.Slots.RenderOne(c, contrib, ctx)
+			s.Slots.RenderOne(contrib, ctx)
 			return
 		}
 	}
 	for _, contrib := range list {
 		if contrib.Key == "*" && contrib.Render != nil {
-			s.Slots.RenderOne(c, contrib, ctx)
+			s.Slots.RenderOne(contrib, ctx)
 			return
 		}
 	}
-	pattern.EmptyState(c, pattern.EmptyStateProps{
+	pattern.EmptyState(pattern.EmptyStateProps{
 		Icon:        icon.File,
 		Title:       locales.WbNoPageForRoute(),
 		Description: path,
@@ -310,7 +440,7 @@ func (s *Shell) page(c *ui.Context) {
 
 // dock draws the auxiliary dock. The strip lists the panes the user opened, not
 // every pane the slots offer; the launcher and the add menu supply panes.
-func (s *Shell) dock(c *ui.Context) {
+func (s *Shell) dock() {
 	panels := s.Slots.Contributions(contract.SlotDockPanel, s.currentContext())
 	byID := make(map[string]slot.Contribution, len(panels))
 	for _, p := range panels {
@@ -318,25 +448,26 @@ func (s *Shell) dock(c *ui.Context) {
 	}
 	s.syncDockTabs(byID)
 
-	col := ui.Column(c).Fill()
+	col := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	col.Children(func() {
-		s.dockStrip(c, panels, byID)
+		s.dockStrip(panels, byID)
 		if len(s.State.DockTabs) == 0 {
-			s.dockLauncher(c, panels)
+			s.dockLauncher(panels)
 			return
 		}
 		active := byID[s.State.DockTabs[s.State.ActiveDockTab]]
 		if active.Render == nil {
 			return
 		}
-		ui.Box(c).Grow(1).Clip().Children(func() {
-			s.Slots.RenderOne(c, active, s.currentContext())
+		ui.Box().Style(style.Grow(1), style.Overflow(style.Clip)).Children(func() {
+			s.Slots.RenderOne(active, s.currentContext())
 		})
 	})
 }
 
 // syncDockTabs drops tabs whose pane went away (a plugin unloaded) and keeps
-// the selection on a real tab. No tabs mean the launcher.
+// the selection on a real tab. No tabs mean the launcher. It runs as the dock
+// is made, on the values the state already holds.
 func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
 	kept := s.State.DockTabs[:0]
 	for _, id := range s.State.DockTabs {
@@ -355,156 +486,165 @@ func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
 
 // dockStrip draws the tab strip with the dock's own toggle at the trailing
 // edge; with no pane open the strip holds only the toggle.
-func (s *Shell) dockStrip(c *ui.Context, panels []slot.Contribution, byID map[string]slot.Contribution) {
-	t := theme.T(c)
-	strip := ui.Row(c).Height(DockTabsHeight).FillWidth().
-		Padding(0, t.Space.Px16, 0, t.Space.Px12).Gap(t.Space.Px4).AlignItems(ui.Center)
+func (s *Shell) dockStrip(panels []slot.Contribution, byID map[string]slot.Contribution) {
+	t := theme.T()
+	strip := ui.Row().Style(style.Height(DockTabsHeight), style.Width(style.Fill), style.Padding(0, t.Space.Px16, 0, t.Space.Px12), style.Gap(t.Space.Px4), style.Align(style.Center))
 	strip.Children(func() {
 		if len(s.State.DockTabs) == 0 {
-			ui.Row(c).Grow(1)
+			ui.Row().Style(style.Grow(1))
 		} else {
-			ui.ScrollHorizontal(c).Grow(1).Children(func() {
-				ui.Row(c).Gap(t.Space.Px4).AlignItems(ui.Center).Children(func() {
+			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1)).Children(func() {
+				ui.Row().Style(style.Gap(t.Space.Px4), style.Align(style.Center)).Children(func() {
 					for i, id := range s.State.DockTabs {
-						s.dockTab(c, i, byID[id])
+						s.dockTab(i, byID[id])
 					}
 				})
 			})
-			s.dockAddButton(c, panels)
-			s.dockFullscreenButton(c)
+			s.dockAddButton(panels)
+			s.dockFullscreenButton()
 		}
-		toggle := comp.IconButton(c, comp.IconButtonProps{
+		toggle := comp.IconButton(comp.IconButtonProps{
 			Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
 			A11yName: locales.WbCloseDock(),
 		})
-		if toggle.Clicked() {
+		toggle.OnClick(func() {
 			s.State.DockOpen = false
-		}
+			s.State.Refresh()
+		})
 	})
 }
 
-func (s *Shell) dockTab(c *ui.Context, index int, p slot.Contribution) {
-	t := theme.T(c)
+func (s *Shell) dockTab(index int, p slot.Contribution) {
+	t := theme.T()
 	title := tabLabel(p)
 	active := s.State.ActiveDockTab == index
-	row := ui.Row(c).Height(DockTabHeight).MinWidth(DockTabMinWidth).MaxWidth(DockTabMaxWidth).
-		Radius(t.Space.Px6).Padding(0, t.Space.Px2).Gap(t.Space.Px2).AlignItems(ui.Center)
-	switch {
-	case active:
-		row.Background(t.Color.State.SelectedInactive)
-	case row.Hovered():
-		row.Background(t.Color.State.Hover)
+	color := t.Color.Fg.Muted
+	if active {
+		color = t.Color.Fg.Default
 	}
+	attrs := []style.Attr{
+		style.Height(DockTabHeight), style.MinWidth(DockTabMinWidth), style.MaxWidth(DockTabMaxWidth),
+		style.Radius(t.Space.Px6), style.Padding(0, t.Space.Px2), style.Gap(t.Space.Px2), style.Align(style.Center),
+		style.Hover(style.Background(t.Color.State.Hover)),
+	}
+	if active {
+		// The chosen tab keeps its face under the pointer: hover never hides the
+		// selection.
+		attrs = append(attrs,
+			style.Background(t.Color.State.SelectedInactive),
+			style.Hover(style.Background(t.Color.State.SelectedInactive)),
+		)
+	}
+	row := ui.Row().Style(attrs...)
+	hovered := ui.NewSignal(false)
+	row.OnHover(func(in bool) { hovered.Set(in) })
 	row.Children(func() {
-		color := t.Color.Fg.Muted
-		if active {
-			color = t.Color.Fg.Default
-		}
-		selectTab := ui.ButtonBase(c).Height(DockTabHeight).Grow(1).Radius(t.Space.Px4).
-			Padding(0, t.Space.Px4).Gap(t.Space.Px4).AlignItems(ui.Center).Label(title)
+		selectTab := ui.ButtonBase().Style(style.Height(DockTabHeight), style.Grow(1), style.Radius(t.Space.Px4), style.Padding(0, t.Space.Px4), style.Gap(t.Space.Px4), style.Align(style.Center)).Label(title)
 		selectTab.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM, Color: color})
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label, Color: color, MaxLines: 1})
+			comp.Icon(comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM, Color: color})
+			comp.Text(comp.TextProps{Text: title, Style: t.Text.Label, Color: color, MaxLines: 1})
 		})
-		if selectTab.Clicked() {
+		selectTab.OnClick(func() {
 			s.State.ActiveDockTab = index
-		}
-		if row.Hovered() {
-			closeTab := ui.ButtonBase(c).Size(DockTabClose, DockTabClose).
-				Radius(t.Space.Px4).Center().Label(locales.WbDockCloseTab())
+			s.State.Refresh()
+		})
+		// The cross appears under the pointer: an idle strip is icons and
+		// titles only.
+		ui.Show(hovered, func() {
+			closeTab := ui.ButtonBase().Style(style.Width(DockTabClose), style.Height(DockTabClose), style.Radius(t.Space.Px4), style.Align(style.Center), style.Justify(style.Center)).Label(locales.WbDockCloseTab())
 			closeTab.Children(func() {
-				comp.Icon(c, comp.IconProps{Name: icon.Close, Size: t.Size.IconSM, Color: color})
+				comp.Icon(comp.IconProps{Name: icon.Close, Size: t.Size.IconSM, Color: color})
 			})
-			if closeTab.Clicked() {
+			closeTab.OnClick(func() {
 				s.State.closeDockTab(p.ID)
-			}
-		}
+			})
+		})
 	})
 }
 
-func (s *Shell) dockAddButton(c *ui.Context, panels []slot.Contribution) {
-	t := theme.T(c)
-	btn := comp.IconButton(c, comp.IconButtonProps{
+func (s *Shell) dockAddButton(panels []slot.Contribution) {
+	t := theme.T()
+	btn := comp.IconButton(comp.IconButtonProps{
 		Icon: icon.Plus, Size: comp.SizeSM, Variant: comp.Ghost,
 		A11yName: locales.WbDockNewTab(),
 	})
-	if btn.Clicked() {
-		s.dockAdd = !s.dockAdd
-	}
-	if !s.dockAdd {
-		return
-	}
-	open := make(map[string]bool, len(s.State.DockTabs))
-	for _, id := range s.State.DockTabs {
-		open[id] = true
-	}
-	ui.PopoverBase(c, btn, &s.dockAdd, func(panel ui.Element) {
-		panel = comp.MenuPanel(c, panel, 0)
-		panel.Children(func() {
-			list := comp.MenuRowList(c)
-			list.Children(func() {
-				for _, p := range panels {
-					if open[p.ID] {
-						continue
+	btn.OnClick(func() {
+		s.dockAdd.Set(!s.dockAdd.Peek())
+	})
+	ui.PopoverBase(btn, s.dockAdd, func(panel ui.Element) {
+		s.themed(func() {
+			open := make(map[string]bool, len(s.State.DockTabs))
+			for _, id := range s.State.DockTabs {
+				open[id] = true
+			}
+			panel = comp.MenuPanel(panel, 0)
+			panel.Children(func() {
+				list := comp.MenuRowList()
+				list.Children(func() {
+					for _, p := range panels {
+						if open[p.ID] {
+							continue
+						}
+						p := p
+						title := tabLabel(p)
+						row := ui.ButtonBase().Label(title)
+						comp.MenuRow(row, comp.MenuRowProps{
+							OnClick: func() {
+								s.dockAdd.Set(false)
+								s.openDockTab(p.ID)
+							},
+							Build: func() {
+								comp.Icon(comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM})
+								comp.Text(comp.TextProps{Text: title, Style: t.Text.Label})
+							},
+						})
 					}
-					p := p
-					title := tabLabel(p)
-					row := ui.ButtonBase(c).Label(title)
-					row.Children(func() {
-						comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconSM})
-						comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Label})
-					})
-					if comp.MenuRow(c, row, comp.MenuRowProps{}) {
-						s.dockAdd = false
-						s.openDockTab(p.ID)
-					}
-				}
+				})
 			})
 		})
 	})
 }
 
-func (s *Shell) dockFullscreenButton(c *ui.Context) {
+func (s *Shell) dockFullscreenButton() {
 	name := icon.Maximize2
 	label := locales.WbDockFullscreen()
 	if s.State.DockFullscreen {
 		name = icon.Minimize2
 		label = locales.WbDockExitFullscreen()
 	}
-	btn := comp.IconButton(c, comp.IconButtonProps{
+	btn := comp.IconButton(comp.IconButtonProps{
 		Icon: name, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: label,
 	})
-	if btn.Clicked() {
+	btn.OnClick(func() {
 		s.State.DockFullscreen = !s.State.DockFullscreen
-	}
+		s.State.Refresh()
+	})
 }
 
-func (s *Shell) dockLauncher(c *ui.Context, panels []slot.Contribution) {
-	t := theme.T(c)
+func (s *Shell) dockLauncher(panels []slot.Contribution) {
+	t := theme.T()
 	if len(panels) == 0 {
-		pattern.EmptyState(c, pattern.EmptyStateProps{Icon: icon.Component, Title: locales.WbNoPanels()})
+		pattern.EmptyState(pattern.EmptyStateProps{Icon: icon.Component, Title: locales.WbNoPanels()})
 		return
 	}
-	ui.Column(c).Fill().Center().Padding(t.Space.Px24).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(DockLauncherWidth).Gap(t.Space.Px2).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Padding(t.Space.Px24)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(DockLauncherWidth), style.Gap(t.Space.Px2)).Children(func() {
 			for _, p := range panels {
 				p := p
 				title := tabLabel(p)
-				row := ui.ButtonBase(c).Height(DockLauncherRowHeight).FillWidth().
-					Radius(t.Radius.Control).Padding(t.Space.Px8, t.Space.Px12).
-					Gap(t.Space.Px12).AlignItems(ui.Center).Label(title)
-				if row.Hovered() {
-					row.Background(t.Color.State.Hover)
-				} else {
-					row.Background(t.Color.Bg.Shelf)
-				}
+				row := ui.ButtonBase().Style(style.Height(DockLauncherRowHeight), style.Width(style.Fill), style.Radius(t.Radius.Control), style.Padding(t.Space.Px8, t.Space.Px12), style.Gap(t.Space.Px12), style.Align(style.Center)).Label(title)
+				row.Style(
+					style.Background(t.Color.Bg.Shelf),
+					style.Hover(style.Background(t.Color.State.Hover)),
+					style.Pressed(style.Background(t.Color.State.Hover)),
+				)
 				row.Children(func() {
-					comp.Icon(c, comp.IconProps{Name: dockIcon(p), Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
-					comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Body, MaxLines: 1})
+					comp.Icon(comp.IconProps{Name: dockIcon(p), Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+					comp.Text(comp.TextProps{Text: title, Style: t.Text.Body, MaxLines: 1})
 				})
-				if row.Clicked() {
+				row.OnClick(func() {
 					s.openDockTab(p.ID)
-				}
+				})
 			}
 		})
 	})
@@ -539,8 +679,19 @@ func tabLabel(c slot.Contribution) string {
 	return c.ID
 }
 
-func (s *Shell) statusbar(c *ui.Context) {
-	t := theme.T(c)
+// statusbarRegion makes the status bar again as the state changes, so the app
+// can show and hide it by writing Statusbar and bumping Rev.
+func (s *Shell) statusbarRegion() {
+	ui.Dynamic(func() {
+		s.State.Rev.Get()
+		if s.State.Statusbar {
+			s.themed(s.statusbar)
+		}
+	})
+}
+
+func (s *Shell) statusbar() {
+	t := theme.T()
 	items := s.Slots.Contributions(contract.SlotStatusbarItem, s.currentContext())
 	split := func(group string) []slot.Contribution {
 		var out []slot.Contribution
@@ -551,27 +702,26 @@ func (s *Shell) statusbar(c *ui.Context) {
 		}
 		return out
 	}
-	bar := ui.Row(c).Height(StatusBarHeight).Padding(0, 12).Gap(t.Space.Px12).
-		AlignItems(ui.Center).Background(t.Color.Bg.Sunken)
+	bar := ui.Row().Style(style.Height(StatusBarHeight), style.Padding(0, 12), style.Gap(t.Space.Px12), style.Align(style.Center), style.Background(t.Color.Bg.Sunken))
 	bar.Children(func() {
 		leading, overflowLeading := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: StatusBarOverflow}, split(contract.GroupLeading))
 		for _, contrib := range leading {
 			if contrib.Render != nil {
-				s.Slots.RenderOne(c, contrib, s.currentContext())
+				s.Slots.RenderOne(contrib, s.currentContext())
 			}
 		}
 		if len(overflowLeading) > 0 {
-			comp.Text(c, comp.TextProps{Text: "+" + itoa(len(overflowLeading)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: "+" + itoa(len(overflowLeading)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
-		ui.Row(c).Grow(1)
+		ui.Row().Style(style.Grow(1))
 		trailing, overflowTrailing := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: StatusBarOverflow}, split(contract.GroupTrailing))
 		for _, contrib := range trailing {
 			if contrib.Render != nil {
-				s.Slots.RenderOne(c, contrib, s.currentContext())
+				s.Slots.RenderOne(contrib, s.currentContext())
 			}
 		}
 		if len(overflowTrailing) > 0 {
-			comp.Text(c, comp.TextProps{Text: "+" + itoa(len(overflowTrailing)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: "+" + itoa(len(overflowTrailing)), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 		}
 	})
 }

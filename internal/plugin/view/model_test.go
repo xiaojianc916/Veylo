@@ -76,7 +76,7 @@ func TestActionSendsFormAndReplacesTree(t *testing.T) {
 	key := view.Key("fixture.demo", "fixture.panel")
 	m.Open("fixture.demo", "fixture.panel")
 	panel, _ := m.Panel(key)
-	*panel.Form.Text(uischema.Node{Type: uischema.Input, ID: "name"}) = "typed"
+	panel.Form.SetText(uischema.Node{Type: uischema.Input, ID: "name"}, "typed")
 	m.SetForm(key, "extra", "value")
 	m.Action(key, "go", uischema.Node{ID: "go", Action: &uischema.Action{Kind: "click"}})
 	if len(fake.actions) != 1 {

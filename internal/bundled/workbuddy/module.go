@@ -22,7 +22,7 @@ type Module struct {
 func NewModule(deps Deps, uiDeps UIDeps) *Module {
 	svc := New(deps)
 	extensionCatalog, _ := newCatalog()
-	ui := &UI{svc: svc, deps: uiDeps, catalog: extensionCatalog}
+	ui := &UI{svc: svc, deps: uiDeps, catalog: extensionCatalog, state: newPageState()}
 	svc.deps.EmitLogin = ui.HandleLogin
 	return &Module{Service: svc, UI: ui}
 }
@@ -40,8 +40,8 @@ func (m *Module) Contribute(r *workbench.Registry) {
 		Title: m.UI.Title(), Icon: "component",
 		Group: contract.GroupSettingsExtensions, Rank: 60,
 		Source: workbench.Bundled,
-		Render: func(c *ui.Context, _ workbench.SlotContext) ui.Element {
-			m.UI.Page(c, "proxy")
+		Render: func(_ workbench.SlotContext) ui.Element {
+			m.UI.Page("proxy")
 			return ui.Element{}
 		},
 	})

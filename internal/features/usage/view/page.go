@@ -1,10 +1,11 @@
-// Package view renders the usage page and the status bar badge. It is a pure
-// function of copied data, so a frame never queries the database.
+// Package view renders the usage page and the status bar badge. It draws the
+// data the page's signal carries, so a frame never queries the database.
 package view
 
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/contract"
@@ -48,80 +49,108 @@ type PageData struct {
 	Updated                              string
 }
 
+// Page is the usage page. Data is the app-owned signal: the loader builds a
+// PageData off the UI thread and sets it there, and the tables follow.
 type Page struct {
-	Data      PageData
+	Data      *ui.Signal[PageData]
 	OnRefresh func()
+}
+
+// NewPage returns the page with its data signal made.
+func NewPage(data PageData) *Page {
+	p := &Page{Data: ui.NewSignalFunc(data, nil)}
+	return p
+}
+
+// ensure makes the data signal a zero Page lacks, so a struct literal works as
+// well as NewPage.
+func (p *Page) ensure() {
+	if p.Data == nil {
+		p.Data = ui.NewSignalFunc(PageData{}, nil)
+	}
 }
 
 // View uses the settings page frame so the usage page lines up with the rest of
 // settings.
-func (p *Page) View(c *ui.Context) {
-	t := theme.T(c)
-	pattern.SettingsPage(c, pattern.SettingsPageProps{
-		Title:       locales.UsageTitle(),
-		Description: locales.UsageSubtitle(p.Data.Days),
+func (p *Page) View() {
+	p.ensure()
+	pattern.SettingsPage(pattern.SettingsPageProps{
+		Title: locales.UsageTitle(),
+		// The window size is a constant of the page, not of its data: read it
+		// once, so a refresh does not remount the frame.
+		Description: locales.UsageSubtitle(p.Data.Peek().Days),
 		Action: func() {
-			refresh := comp.Button(c, comp.ButtonProps{Label: locales.UsageRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
-			if refresh.Clicked() && p.OnRefresh != nil {
-				p.OnRefresh()
-			}
+			refresh := comp.Button(comp.ButtonProps{Label: locales.UsageRefresh(), Icon: icon.Refresh, Variant: comp.Secondary, Size: comp.SizeSM})
+			refresh.OnClick(func() {
+				if p.OnRefresh != nil {
+					p.OnRefresh()
+				}
+			})
 		},
-		Body: func() {
-			_ = t
-			p.Body(c)
-		},
+		Body: p.Body,
 	})
 }
 
 // Body renders the stats and tables without the page frame, so the settings
 // usage section can embed them in its own column.
-func (p *Page) Body(c *ui.Context) {
-	t := theme.T(c)
-	if p.Data.Calls == 0 {
-		pattern.SettingsSection(c, pattern.SettingsSectionProps{Build: func() {
-			pattern.EmptyState(c, pattern.EmptyStateProps{
+func (p *Page) Body() {
+	p.ensure()
+	ui.Dynamic(func() {
+		p.body(p.Data.Get())
+	})
+}
+
+func (p *Page) body(data PageData) {
+	t := theme.T()
+	if data.Calls == 0 {
+		pattern.SettingsSection(pattern.SettingsSectionProps{Build: func() {
+			pattern.EmptyState(pattern.EmptyStateProps{
 				Icon: icon.Chart, Title: locales.UsageEmptyTitle(),
 				Description: locales.UsageEmptyDescription(),
 			})
 		}})
 		return
 	}
-	pattern.SettingsCard(c, func() {
-		ui.Row(c).Gap(t.Space.Px16).Wrap().Padding(pattern.SettingsRowPaddingY, pattern.SettingsRowPaddingX).Children(func() {
-			stat(c, locales.UsageInputTokens(), formatTokens(p.Data.Input))
-			stat(c, locales.UsageOutputTokens(), formatTokens(p.Data.Output))
-			stat(c, locales.UsageCalls(), formatTokens(p.Data.Calls))
-			if p.Data.Cost > 0 {
-				stat(c, locales.UsageCost(), fmt.Sprintf("%.2f", p.Data.Cost))
+	pattern.SettingsCard(func() {
+		ui.Row().Style(s.Gap(t.Space.Px16), s.Wrap(true), s.Padding(pattern.SettingsRowPaddingY, pattern.SettingsRowPaddingX)).Children(func() {
+			stat(locales.UsageInputTokens(), formatTokens(data.Input))
+			stat(locales.UsageOutputTokens(), formatTokens(data.Output))
+			stat(locales.UsageCalls(), formatTokens(data.Calls))
+			if data.Cost > 0 {
+				stat(locales.UsageCost(), fmt.Sprintf("%.2f", data.Cost))
 			}
 		})
-		pattern.SettingsDivider(c)
-		table(c, locales.UsageByDate(), func() {
-			tableHeader(c, locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
-			for _, day := range p.Data.Daily {
-				row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px6, pattern.SettingsRowPaddingX)
+		pattern.SettingsDivider()
+		table(locales.UsageByDate(), func() {
+			tableHeader(locales.UsageDate(), locales.UsageInput(), locales.UsageOutput(), locales.UsageCacheRead(), locales.UsageCount(), locales.UsageCostColumn())
+			for _, day := range data.Daily {
+				// Panels keep values written once, and the card is made anew
+				// whenever the data signal changes, so a plain row is enough.
+				day := day
+				row := ui.Row().Style(s.Gap(t.Space.Px8), s.Padding(t.Space.Px6, pattern.SettingsRowPaddingX))
 				row.Children(func() {
-					cell(c, day.Label, dayCol, ui.Start)
-					cell(c, formatTokens(day.Input), numCol, ui.End)
-					cell(c, formatTokens(day.Output), numCol, ui.End)
-					cell(c, formatTokens(day.CacheRead), numCol, ui.End)
-					cell(c, formatTokens(day.Calls), callsCol, ui.End)
-					cell(c, formatCost(day.Cost), numCol, ui.End)
+					cell(day.Label, dayCol, s.Start)
+					cell(formatTokens(day.Input), numCol, s.End)
+					cell(formatTokens(day.Output), numCol, s.End)
+					cell(formatTokens(day.CacheRead), numCol, s.End)
+					cell(formatTokens(day.Calls), callsCol, s.End)
+					cell(formatCost(day.Cost), numCol, s.End)
 				})
 			}
 		})
-		if len(p.Data.Models) > 0 {
-			pattern.SettingsDivider(c)
-			table(c, locales.UsageByModel(), func() {
-				for i, model := range p.Data.Models {
+		if len(data.Models) > 0 {
+			pattern.SettingsDivider()
+			table(locales.UsageByModel(), func() {
+				for i, model := range data.Models {
+					model := model
 					if i > 0 {
-						pattern.SettingsDivider(c)
+						pattern.SettingsDivider()
 					}
-					row := ui.Row(c).Gap(t.Space.Px8).Padding(t.Space.Px6, pattern.SettingsRowPaddingX).AlignItems(ui.Center)
+					row := ui.Row().Style(s.Gap(t.Space.Px8), s.Padding(t.Space.Px6, pattern.SettingsRowPaddingX), s.Align(s.Center))
 					row.Children(func() {
-						cell(c, model.Name, 0, ui.Start)
-						ui.Spacer(c)
-						comp.Text(c, comp.TextProps{
+						cell(model.Name, 0, s.Start)
+						ui.Spacer()
+						comp.Text(comp.TextProps{
 							Text: fmt.Sprintf("%s in · %s out · %s calls%s",
 								formatTokens(model.Input), formatTokens(model.Output),
 								formatTokens(model.Calls), costSuffix(model.Cost)),
@@ -134,70 +163,83 @@ func (p *Page) Body(c *ui.Context) {
 	})
 }
 
-func stat(c *ui.Context, label, value string) {
-	t := theme.T(c)
-	ui.Column(c).Gap(t.Space.Px2).Children(func() {
-		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-		comp.Text(c, comp.TextProps{Text: value, Style: t.Text.Title, Color: t.Color.Fg.Default})
+func stat(label, value string) {
+	t := theme.T()
+	ui.Column().Style(s.Gap(t.Space.Px2)).Children(func() {
+		comp.Text(comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+		comp.Text(comp.TextProps{Text: value, Style: t.Text.Title, Color: t.Color.Fg.Default})
 	})
 }
 
-func table(c *ui.Context, title string, build func()) {
-	t := theme.T(c)
-	ui.Column(c).Padding(t.Space.Px8, 0, t.Space.Px4, 0).Gap(t.Space.Px2).Children(func() {
-		comp.Text(c, comp.TextProps{Text: title, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).
-			FontSize(11).FontWeight(600).Padding(t.Space.Px6, pattern.SettingsRowPaddingX)
+func table(title string, build func()) {
+	t := theme.T()
+	ui.Column().Style(s.Padding(t.Space.Px8, 0, t.Space.Px4, 0), s.Gap(t.Space.Px2)).Children(func() {
+		comp.Text(comp.TextProps{Text: title, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).
+			Style(s.FontSize(11), s.FontWeight(600), s.Padding(t.Space.Px6, pattern.SettingsRowPaddingX))
 		build()
 	})
 }
 
-func tableHeader(c *ui.Context, labels ...string) {
-	t := theme.T(c)
+func tableHeader(labels ...string) {
+	t := theme.T()
 	widths := []float32{dayCol, numCol, numCol, numCol, callsCol, numCol}
-	row := ui.Row(c).Gap(t.Space.Px8).Padding(0, t.Space.Px8)
+	row := ui.Row().Style(s.Gap(t.Space.Px8), s.Padding(0, t.Space.Px8))
 	row.Children(func() {
 		for i, label := range labels {
 			width := float32(0)
 			if i < len(widths) {
 				width = widths[i]
 			}
-			comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).
-				Width(width)
+			comp.Text(comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).
+				Style(s.Width(width))
 		}
 	})
 }
 
-func cell(c *ui.Context, text string, width float32, align ui.Align) {
-	t := theme.T(c)
-	e := comp.Text(c, comp.TextProps{Text: text, Style: t.Text.Body, Color: t.Color.Fg.Default})
+func cell(text string, width float32, align s.Alignment) {
+	t := theme.T()
+	e := comp.Text(comp.TextProps{Text: text, Style: t.Text.Body, Color: t.Color.Fg.Default})
 	if width > 0 {
-		e = e.Width(width)
+		e = e.Style(s.Width(width))
 	}
-	e.TextAlign(align)
+	e.Style(s.TextAlign(align))
 }
 
-// StatusBadge is the status bar's today total.
+// StatusBadge is the status bar's today total. Tokens is the app-owned signal:
+// the usage module publishes each recorded turn to it.
 type StatusBadge struct {
-	Tokens  contract.TokenUsage
+	Tokens  *ui.Signal[contract.TokenUsage]
 	OnClick func()
 }
 
-func (b *StatusBadge) View(c *ui.Context) ui.Element {
-	t := theme.T(c)
-	label := locales.UsageTodayBadge(formatTokens(b.Tokens.InputTokens + b.Tokens.OutputTokens))
-	btn := ui.ButtonBase(c).Height(t.Size.HitTarget).Padding(0, t.Space.Px6).
-		Radius(t.Space.Px4).Label(label)
-	btn.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: icon.Chart, Size: t.Size.IconSM})
-		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+func (b *StatusBadge) View() ui.Element {
+	t := theme.T()
+	if b.Tokens == nil {
+		b.Tokens = ui.NewSignal(contract.TokenUsage{})
+	}
+	tokens := b.Tokens
+	badge := ui.ButtonBase().Style(s.Height(t.Size.HitTarget), s.Padding(0, t.Space.Px6), s.Radius(t.Space.Px4),
+		s.TextColor(t.Color.Fg.Muted),
+		s.Hover(s.Background(t.Color.State.Hover)),
+		s.Pressed(s.Background(t.Color.State.Pressed)),
+	)
+	badge.Children(func() {
+		comp.Icon(comp.IconProps{Name: icon.Chart, Size: t.Size.IconSM})
+		ui.Dynamic(func() {
+			comp.Text(comp.TextProps{Text: badgeLabel(tokens.Get()), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+		})
 	})
-	if btn.Hovered() {
-		btn.Background(t.Color.State.Hover)
+	badge.Label(func() string { return badgeLabel(tokens.Get()) })
+	if b.OnClick != nil {
+		badge.OnClick(b.OnClick)
 	}
-	if btn.Clicked() && b.OnClick != nil {
-		b.OnClick()
-	}
-	return btn
+	return badge
+}
+
+// badgeLabel reads the total in a binding, so the accessible name and the text
+// follow it.
+func badgeLabel(usage contract.TokenUsage) string {
+	return locales.UsageTodayBadge(formatTokens(usage.InputTokens + usage.OutputTokens))
 }
 
 func formatTokens(n int) string {

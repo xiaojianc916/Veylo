@@ -29,7 +29,21 @@ func New(initial string) *Router {
 	return r
 }
 
-func (r *Router) Path() string { return r.router.Path() }
+// Path returns the current path. It does not follow the router: views read it
+// in their body, which runs once. A binding that must follow navigation reads
+// PathTracked instead.
+func (r *Router) Path() string {
+	var path string
+	ui.Untrack(func() struct{} {
+		path = r.router.Path()
+		return struct{}{}
+	})
+	return path
+}
+
+// PathTracked returns the current path as a tracked read, for the binding that
+// remakes a page as navigation changes.
+func (r *Router) PathTracked() string { return r.router.Path() }
 
 // Push navigates to path, adding a history entry.
 func (r *Router) Push(path string) {

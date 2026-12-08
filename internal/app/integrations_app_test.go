@@ -7,7 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+
+	
+
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/integrations"
 	integrationsview "veylo/internal/features/integrations/view"
@@ -74,7 +77,7 @@ Ship it.
 	a.refreshIntegrations("skills")
 	waitIntegrations(t, a, "skills")
 	a.router.Push("/settings/skills")
-	tt := ui.NewTester(a.View(), 1280, 900)
+	tt := uitest.New(t, a.View(), 1280, 900)
 	for _, want := range []string{"技能", "review", "deploy", "Review a workspace change", "工作区", "用户"} {
 		if !tt.HasText(want) {
 			t.Errorf("skills missing %q in %q", want, tt.Texts())
@@ -126,6 +129,8 @@ Ship it.
 		}
 	}
 
+	a.refreshIntegrations("plugins")
+	waitIntegrations(t, a, "plugins")
 	a.router.Push("/settings/plugins")
 	tt.Frame()
 	for _, want := range []string{"插件", "运行时插件", "未安装插件"} {
@@ -137,7 +142,7 @@ Ship it.
 
 func TestSaveMCPForm(t *testing.T) {
 	a := newTestApp(t)
-	a.saveMCP(integrationsview.MCPForm{
+	a.saveMCP(integrationsview.MCPFormValues{
 		Name: "local", Command: "local-mcp", Args: "--stdio\n--verbose",
 		Env: "TOKEN=abc\nMODE=test", Enabled: true,
 	})
@@ -160,9 +165,9 @@ func TestSaveMCPForm(t *testing.T) {
 		t.Fatalf("server = %+v", server)
 	}
 	// A malformed environment line is rejected before touching the database.
-	a.int.View.MCPFormOpen = true
-	a.saveMCP(integrationsview.MCPForm{Name: "bad", Command: "bad", Env: "NO_EQUALS", Enabled: true})
-	if a.int.View.Error == "" {
+	a.int.View.MCPFormOpen.Set(true)
+	a.saveMCP(integrationsview.MCPFormValues{Name: "bad", Command: "bad", Env: "NO_EQUALS", Enabled: true})
+	if a.int.View.Error.Peek() == "" {
 		t.Fatal("malformed env accepted")
 	}
 	if list, _ := a.integrations.ListMCPServers(context.Background()); len(list) != 1 {

@@ -68,6 +68,7 @@ func (m *Module) record(ctx context.Context, r Record) error {
 	m.today = m.today.Add(r.Usage)
 	m.hasToday = true
 	m.mu.Unlock()
+	m.publishToday()
 	if m.deps.OnChanged != nil {
 		m.deps.OnChanged()
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -22,7 +23,7 @@ import (
 func (a *App) loadDockPanel(id string) {
 	switch {
 	case strings.HasPrefix(id, "workspace.dock."):
-		if a.wsMod != nil && (!a.ws.Loaded || a.ws.View.Root == "") {
+		if a.wsMod != nil && (!a.ws.Loaded || a.ws.View.Root.Peek() == "") {
 			a.ws.Loaded = false
 			a.ensureWorkspace()
 		}
@@ -31,28 +32,27 @@ func (a *App) loadDockPanel(id string) {
 
 // dockBrowser opens a page in a web view: the address bar above, the page
 // below. The view itself is made by the window, because a page needs one.
-func (a *App) dockBrowser(c *ui.Context) {
-	t := theme.T(c)
-	ui.Column(c).Fill().Padding(t.Space.Px12).Gap(t.Space.Px8).Children(func() {
-		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Children(func() {
-			field := ui.TextInputBase(c, &a.dockURL).Height(t.Size.ControlMD).Grow(1).
-				Padding(0, t.Space.Px8).FontSize(t.Text.Body.Size).Radius(t.Radius.Control).
-				Background(t.Color.Bg.Input).Border(t.Border.Default, t.Color.Border.Default).
-				Placeholder(locales.ConvDockBrowserPlaceholder()).
-				PlaceholderColor(t.Color.Fg.Subtle).Label(locales.ConvDockBrowser())
-			if field.Focused() {
-				field.Border(t.Border.Default, t.Color.Border.Focus)
-			}
-			field.OnSubmit(func() { a.openDockBrowser(a.dockURL) })
-			if open := comp.Button(c, comp.ButtonProps{Label: locales.ConvDockGo(), Size: comp.SizeSM, Variant: comp.Secondary}); open.Clicked() {
-				a.openDockBrowser(a.dockURL)
-			}
+func (a *App) dockBrowser() {
+	t := theme.T()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(t.Space.Px12), s.Gap(t.Space.Px8)).Children(func() {
+		ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center)).Children(func() {
+			field := ui.TextInputBase(a.dockURL).Placeholder(locales.ConvDockBrowserPlaceholder())
+			field.Element = field.Element.Style(
+				s.Height(t.Size.ControlMD), s.Grow(1), s.Padding(0, t.Space.Px8),
+				s.FontSize(t.Text.Body.Size), s.Radius(t.Radius.Control),
+				s.Background(t.Color.Bg.Input),
+				s.BorderWidth(t.Border.Default), s.BorderColor(t.Color.Border.Default),
+				s.PlaceholderColor(t.Color.Fg.Subtle),
+			).Label(locales.ConvDockBrowser())
+			field.OnSubmit(func() { a.openDockBrowser(a.dockURL.Get()) })
+			comp.Button(comp.ButtonProps{Label: locales.ConvDockGo(), Size: comp.SizeSM, Variant: comp.Secondary}).
+				OnClick(func() { a.openDockBrowser(a.dockURL.Get()) })
 		})
 		if a.dockPage != nil {
-			ui.WebView(c, a.dockPage).Grow(1).Radius(t.Radius.Card).Clip()
+			ui.WebView(a.dockPage).Style(s.Grow(1), s.Radius(t.Radius.Card), s.Overflow(s.Clip))
 			return
 		}
-		pattern.EmptyState(c, pattern.EmptyStateProps{
+		pattern.EmptyState(pattern.EmptyStateProps{
 			Icon: iconset.Globe, Title: locales.ConvDockBrowser(), Description: locales.ConvDockBrowserPlaceholder(),
 		})
 	})
@@ -68,7 +68,7 @@ func (a *App) openDockBrowser(raw string) {
 	if !strings.Contains(url, "://") {
 		url = "https://" + url
 	}
-	a.dockURL = url
+	a.dockURL.Set(url)
 	if a.dockPage == nil {
 		if a.win == nil {
 			return

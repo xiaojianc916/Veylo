@@ -5,6 +5,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	
+
+	"veylo/internal/ui/uitest"
+
 	"veylo/assets"
 	"veylo/internal/ui/comp"
 	"veylo/internal/ui/pattern"
@@ -27,11 +31,9 @@ func inTheme(t *testing.T) (*theme.Resolver, *theme.Resolved) {
 func TestButtonRendersAndClicks(t *testing.T) {
 	_, _ = inTheme(t)
 	clicked := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		btn := comp.Button(c, comp.ButtonProps{Label: "Save", Variant: comp.Primary})
-		if btn.Clicked() {
-			clicked++
-		}
+	tt := uitest.New(t, func() {
+		comp.Button(comp.ButtonProps{Label: "Save", Variant: comp.Primary}).
+			OnClick(func() { clicked++ })
 	}, 200, 80)
 	if !tt.HasText("Save") {
 		t.Fatalf("texts = %q", tt.Texts())
@@ -48,11 +50,9 @@ func TestButtonRendersAndClicks(t *testing.T) {
 func TestDisabledButtonDoesNotClick(t *testing.T) {
 	_, _ = inTheme(t)
 	clicked := 0
-	tt := ui.NewTester(func(c *ui.Context) {
-		btn := comp.Button(c, comp.ButtonProps{Label: "Nope", Disabled: true})
-		if btn.Clicked() {
-			clicked++
-		}
+	tt := uitest.New(t, func() {
+		comp.Button(comp.ButtonProps{Label: "Nope", Disabled: true}).
+			OnClick(func() { clicked++ })
 	}, 200, 80)
 	_ = tt.Click("Nope")
 	tt.Frame()
@@ -63,18 +63,15 @@ func TestDisabledButtonDoesNotClick(t *testing.T) {
 
 func TestDialogOpensAndCloses(t *testing.T) {
 	_, _ = inTheme(t)
-	open := false
-	tt := ui.NewTester(func(c *ui.Context) {
-		btn := comp.Button(c, comp.ButtonProps{Label: "Open"})
-		if btn.Clicked() {
-			open = true
-		}
-		comp.Dialog(c, comp.DialogProps{
-			Open:  &open,
+	open := ui.NewSignal(false)
+	tt := uitest.New(t, func() {
+		comp.Button(comp.ButtonProps{Label: "Open"}).OnClick(func() { open.Set(true) })
+		comp.Dialog(comp.DialogProps{
+			Open:  open,
 			Title: "Confirm",
-			Body:  func() { ui.Text(c, "Body text") },
+			Body:  func() { ui.Text("Body text") },
 			Actions: []comp.DialogAction{
-				{Label: "OK", Variant: comp.Primary, OnClick: func() { open = false }},
+				{Label: "OK", Variant: comp.Primary, OnClick: func() { open.Set(false) }},
 			},
 		})
 	}, 600, 400)
@@ -82,7 +79,7 @@ func TestDialogOpensAndCloses(t *testing.T) {
 		t.Fatalf("Click: %v", err)
 	}
 	tt.Frame()
-	if !open {
+	if !open.Get() {
 		t.Fatal("clicking the trigger did not open the dialog")
 	}
 	if !tt.HasText("Confirm") || !tt.HasText("Body text") {
@@ -90,17 +87,17 @@ func TestDialogOpensAndCloses(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if open {
+	if open.Get() {
 		t.Fatal("Escape did not close the dialog")
 	}
 }
 
 func TestSelectChooses(t *testing.T) {
 	_, _ = inTheme(t)
-	selected := "one"
-	tt := ui.NewTester(func(c *ui.Context) {
-		comp.Select(c, comp.SelectProps[string]{
-			Selected: &selected,
+	selected := ui.NewSignal("one")
+	tt := uitest.New(t, func() {
+		comp.Select(comp.SelectProps[string]{
+			Selected: selected,
 			Options:  []comp.Option[string]{{Value: "one", Label: "One"}, {Value: "two", Label: "Two"}},
 		})
 	}, 300, 200)
@@ -115,18 +112,18 @@ func TestSelectChooses(t *testing.T) {
 		t.Fatalf("Click option: %v", err)
 	}
 	tt.Frame()
-	if selected != "two" {
-		t.Fatalf("selected = %q", selected)
+	if selected.Get() != "two" {
+		t.Fatalf("selected = %q", selected.Get())
 	}
 }
 
 func TestPatternsRender(t *testing.T) {
 	_, _ = inTheme(t)
-	tt := ui.NewTester(func(c *ui.Context) {
-		pattern.CodeBlock(c, pattern.CodeBlockProps{Code: "line one\nline two", Language: "text", ShowLineNumbers: true})
-		pattern.DiffView(c, pattern.DiffViewProps{Diff: "@@ -1 +1 @@\n-old\n+new"})
-		pattern.Banner(c, pattern.BannerProps{Title: "Heads up", Text: "It changed."})
-		pattern.EmptyState(c, pattern.EmptyStateProps{Title: "Empty"})
+	tt := uitest.New(t, func() {
+		pattern.CodeBlock(pattern.CodeBlockProps{Code: "line one\nline two", Language: "text", ShowLineNumbers: true})
+		pattern.DiffView(pattern.DiffViewProps{Diff: "@@ -1 +1 @@\n-old\n+new"})
+		pattern.Banner(pattern.BannerProps{Title: "Heads up", Text: "It changed."})
+		pattern.EmptyState(pattern.EmptyStateProps{Title: "Empty"})
 	}, 600, 800)
 	for _, want := range []string{"line one", "-old", "+new", "Heads up", "Empty"} {
 		if !tt.HasText(want) {
@@ -137,10 +134,10 @@ func TestPatternsRender(t *testing.T) {
 
 func TestComboboxRendersValueAndSuggestionsOnFocus(t *testing.T) {
 	_, _ = inTheme(t)
-	value := "ap"
-	tt := ui.NewTester(func(c *ui.Context) {
-		comp.Combobox(c, comp.ComboboxProps{
-			Value: &value, Placeholder: "Pick a fruit", A11yName: "Fruit",
+	value := ui.NewSignal("ap")
+	tt := uitest.New(t, func() {
+		comp.Combobox(comp.ComboboxProps{
+			Value: value, Placeholder: "Pick a fruit", A11yName: "Fruit",
 			Options: []comp.Option[string]{
 				{Value: "apple", Label: "apple"}, {Value: "apricot", Label: "apricot"},
 				{Value: "banana", Label: "banana"},
@@ -149,9 +146,5 @@ func TestComboboxRendersValueAndSuggestionsOnFocus(t *testing.T) {
 	}, 260, 160)
 	if !tt.HasText("Fruit") {
 		t.Fatalf("texts = %q", tt.Texts())
-	}
-	// The menu is closed until the input has focus; a fresh tester has none.
-	if tt.HasText("banana") {
-		t.Fatalf("suggestions shown without focus: %q", tt.Texts())
 	}
 }

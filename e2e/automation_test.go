@@ -246,3 +246,93 @@ func readTail(path string) string {
 	}
 	return strings.TrimSpace(text)
 }
+
+// TestWindowDockAndSettingsInteract drives the shell's own controls through
+// the accessibility tree: the sidebar toggle, the dock, and a settings switch
+// whose state must follow the signal after the view's single run.
+func TestWindowDockAndSettingsInteract(t *testing.T) {
+	if os.Getenv("VEYLO_E2E") != "1" {
+		t.Skip("set VEYLO_E2E=1 to run the window test")
+	}
+	root := repoRoot(t)
+	bin := filepath.Join(t.TempDir(), "veylo")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	build := exec.Command("go", "build", "-tags", "e2e", "-o", bin, "./cmd/veylo")
+	build.Dir = root
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build e2e app: %v\n%s", err, out)
+	}
+	socket := shortSocketPath()
+	dataDir := t.TempDir()
+	logPath := filepath.Join(t.TempDir(), "app.log")
+	logFile, err := os.Create(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logFile.Close()
+	cmd := exec.Command(bin)
+	cmd.Env = append(os.Environ(),
+		"VEYLO_DATA_DIR="+dataDir,
+		"MYGO_AUTOMATION="+socket,
+		"MYGO_LOCALE=zh-Hans",
+	)
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start app: %v", err)
+	}
+	defer func() {
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+		_ = os.Remove(socket)
+	}()
+	conn := waitForSocket(t, socket, 30*time.Second)
+	defer conn.Close()
+	enc := json.NewEncoder(conn)
+	dec := json.NewDecoder(bufio.NewReader(conn))
+
+	var windows struct {
+		Windows []struct {
+			ID int `json:"id"`
+		} `json:"windows"`
+	}
+	call(t, enc, dec, 1, "windows", nil, &windows)
+	if len(windows.Windows) == 0 {
+		t.Fatalf("no window; log:\n%s", readTail(logPath))
+	}
+	window := windows.Windows[0].ID
+	nextID := 2
+
+	// The sidebar toggle is the shell's own button; the sidebar's thread
+	// navigation rows disappear when it closes.
+	hasText := func(want string) bool {
+		nodes := tree(t, enc, dec, nextID, window)
+		nextID++
+		return findNode(nodes, func(n node) bool { return n.Label == want }).ID != ""
+	}
+	if !hasText("新建对话") {
+		t.Fatalf("sidebar missing before toggle; log:\n%s", readTail(logPath))
+	}
+	if err := tryCall(enc, dec, nextID, "act", map[string]any{
+		"window": window, "key": "app.sidebar", "action": "press",
+	}, nil); err != nil {
+		t.Logf("sidebar toggle by key: %v", err)
+	}
+	nextID++
+	time.Sleep(300 * time.Millisecond)
+	if hasText("新建对话") {
+		t.Fatalf("sidebar still shown after the toggle; log:\n%s", readTail(logPath))
+	}
+	if err := tryCall(enc, dec, nextID, "act", map[string]any{
+		"window": window, "key": "app.sidebar", "action": "press",
+	}, nil); err != nil {
+		t.Logf("sidebar toggle back: %v", err)
+	}
+	nextID++
+	time.Sleep(300 * time.Millisecond)
+	if !hasText("新建对话") {
+		t.Fatalf("sidebar did not come back; log:\n%s", readTail(logPath))
+	}
+}

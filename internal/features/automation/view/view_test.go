@@ -6,7 +6,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/ui"
+	
+	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/automation/view"
 )
@@ -29,13 +30,13 @@ func TestMain(m *testing.M) {
 }
 
 func TestListAndEmpty(t *testing.T) {
-	m := &view.Model{}
-	tt := ui.NewTester(m.Page, 900, 700)
+	m := view.NewModel()
+	tt := uitest.New(t, m.Page, 900, 700)
 	if !tt.HasText("还没有自动化") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	m.Jobs = []view.Job{sampleJob()}
-	tt = ui.NewTester(m.Page, 900, 700)
+	m.Jobs.Set([]view.Job{sampleJob()})
+	tt.Frame()
 	for _, want := range []string{"Daily check", "每 30 分钟", "已启用", "已运行 2 次", "立即运行", "编辑", "删除"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -44,11 +45,12 @@ func TestListAndEmpty(t *testing.T) {
 }
 
 func TestRunAndEdit(t *testing.T) {
-	m := &view.Model{Jobs: []view.Job{sampleJob()}}
 	ran, edited := "", ""
+	m := view.NewModel()
+	m.Jobs.Set([]view.Job{sampleJob()})
 	m.OnRun = func(id string) { ran = id }
 	m.OnEdit = func(job view.Job) { edited = job.ID }
-	tt := ui.NewTester(m.Page, 900, 700)
+	tt := uitest.New(t, m.Page, 900, 700)
 	if err := tt.Click("立即运行"); err != nil {
 		t.Fatalf("Click run: %v", err)
 	}
@@ -66,16 +68,15 @@ func TestRunAndEdit(t *testing.T) {
 }
 
 func TestFormSaves(t *testing.T) {
-	m := &view.Model{
-		FormOpen: true,
-		Form: view.Form{
-			Title: "Nightly", Prompt: "Do it", Workspace: "/w",
-			Schedule: 0, Interval: "60", Mode: 2,
-		},
-	}
-	var saved view.Form
-	m.OnSave = func(form view.Form) { saved = form }
-	tt := ui.NewTester(m.Page, 900, 800)
+	m := view.NewModel()
+	m.FormOpen.Set(true)
+	m.Form.SetValues(view.FormValues{
+		Title: "Nightly", Prompt: "Do it", Workspace: "/w",
+		Schedule: 0, Interval: "60", Mode: 2,
+	})
+	var saved view.FormValues
+	m.OnSave = func(form view.FormValues) { saved = form }
+	tt := uitest.New(t, m.Page, 900, 800)
 	for _, want := range []string{"新建自动化", "标题", "提示词", "按间隔", "间隔（分钟，至少 5）"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -91,9 +92,52 @@ func TestFormSaves(t *testing.T) {
 }
 
 func TestDailyForm(t *testing.T) {
-	m := &view.Model{FormOpen: true, Form: view.Form{Schedule: 1, DailyTime: "08:30"}}
-	tt := ui.NewTester(m.Page, 900, 800)
+	m := view.NewModel()
+	m.FormOpen.Set(true)
+	m.Form.SetValues(view.FormValues{Schedule: 1, DailyTime: "08:30"})
+	tt := uitest.New(t, m.Page, 900, 800)
 	if !tt.HasText("每天的时间（HH:MM）") || !tt.HasText("Daily time") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
+
+// TestFormFollowsScheduleSwitch changes the schedule while the form is mounted
+// and expects the field below it to follow without remounting the page.
+func TestFormFollowsScheduleSwitch(t *testing.T) {
+	m := view.NewModel()
+	m.FormOpen.Set(true)
+	m.Form.SetValues(view.FormValues{Schedule: 0, Interval: "30"})
+	tt := uitest.New(t, m.Page, 900, 800)
+	if !tt.HasText("间隔（分钟，至少 5）") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Form.Schedule.Set(1)
+	tt.Frame()
+	if tt.HasText("间隔（分钟，至少 5）") {
+		t.Fatalf("interval help still shows: %q", tt.Texts())
+	}
+	if !tt.HasText("每天的时间（HH:MM）") {
+		t.Fatalf("daily help missing: %q", tt.Texts())
+	}
+}
+
+// TestBannersFollowMessage sets and clears the banner text after mount.
+func TestBannersFollowMessage(t *testing.T) {
+	m := view.NewModel()
+	tt := uitest.New(t, m.Page, 900, 700)
+	m.Message.Set("saved one")
+	tt.Frame()
+	if !tt.HasText("saved one") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Message.Set("saved two")
+	tt.Frame()
+	if !tt.HasText("saved two") || tt.HasText("saved one") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+	m.Message.Set("")
+	tt.Frame()
+	if tt.HasText("saved two") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }

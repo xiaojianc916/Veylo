@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/agent/core"
@@ -65,77 +66,91 @@ type ModelOption struct {
 }
 
 // Model is the view state of one conversation or of the empty new-chat page.
+//
+// The fields the view binds to are signals owned by the caller: the app sets
+// them as projections and session state change, and the widgets follow them.
+// Plain fields are read once, as the view is made, and change only when the
+// app remounts the view or bumps ChatRev.
 type Model struct {
-	Title      string
+	Title      *ui.Signal[string]
 	Thread     contract.ThreadID
-	Projection session.Projection
-	Live       *session.LiveState
-	Busy       bool
-	Draft      *string
-	// List is the timeline's scroll/anchor state. It is a pointer so each
-	// conversation (and the home draft) owns its own; a shared value let a stale
-	// layout node see a nil state (crash in layoutList).
-	List *ui.ListState
+	Projection *ui.Signal[session.Projection]
+	Live       *ui.Signal[*session.LiveState]
+	Busy       *ui.Signal[bool]
+	Draft      *ui.Signal[string]
+	// Scroll is the timeline's scroll/anchor state. It outlives the list that
+	// a streaming update makes anew, so the transcript keeps its place.
+	Scroll *ui.ScrollState
 	// Expanded keeps each reasoning or tool fold open by block key; the
-	// pointer values are what ui.CollapsibleBase writes.
-	Expanded map[string]*bool
+	// signals are what ui.CollapsibleBase writes.
+	Expanded map[string]*ui.Signal[bool]
 	// DockHeight is the last measured height of the floating composer dock,
-	// in DIPs. The view writes it after laying the dock out, so the next frame
-	// can reserve exactly that much room below the transcript.
-	DockHeight float32
-	// ComposerFocused is the composer editor's focus state from the last
-	// frame; the shell publishes it as the composer.focused context key.
-	ComposerFocused bool
+	// in DIPs. A watch on the dock's size sets it, so the transcript reserves
+	// exactly that much room below it.
+	DockHeight *ui.Signal[float32]
+	// ComposerFocused is the composer editor's focus state; the shell
+	// publishes it as the composer.focused context key.
+	ComposerFocused *ui.Signal[bool]
 	// ModelName is the header's model badge; Mode is the composer's permission
 	// posture and ModelBand its reasoning level.
-	ModelName string
-	ModelBand string
-	Mode      contract.Mode
+	ModelName *ui.Signal[string]
+	ModelBand *ui.Signal[string]
+	Mode      *ui.Signal[contract.Mode]
 	// ModeMenuOpen is the caller-owned posture menu state and OnModeSelect
 	// switches the posture.
-	ModeMenuOpen *bool
+	ModeMenuOpen *ui.Signal[bool]
 	OnModeSelect func(mode contract.Mode)
 	// Models populates the picker; ActiveModelID marks the current one and
 	// ModelMenuOpen is the caller-owned menu state.
-	Models        []ModelOption
-	ActiveModelID string
-	ModelMenuOpen *bool
+	Models        *ui.Signal[[]ModelOption]
+	ActiveModelID *ui.Signal[string]
+	ModelMenuOpen *ui.Signal[bool]
 	OnModelSelect func(id string)
 	// ModelPane is the selector's page: "list" shows the model choices, the
 	// rest the active model's effort rail. ModelEffortIdx is the rail's
 	// position among the active model's efforts, and OnModelEffort stores the
 	// level the user picked.
-	ModelPane      *string
-	ModelEffortIdx *float64
+	ModelPane      *ui.Signal[string]
+	ModelEffortIdx *ui.Signal[float64]
 	OnModelEffort  func(effort string)
 	// Workspace and Branch feed the shelf under the composer; OnWorkspace
 	// opens the project picker.
-	Workspace   string
-	Branch      string
+	Workspace   *ui.Signal[string]
+	Branch      *ui.Signal[string]
 	OnWorkspace func()
-	Error       string
+	Error       *ui.Signal[string]
 	OnAdd       func()
 	// DockOpen and OnToggleDock drive the auxiliary panel toggle in the header.
-	DockOpen     bool
+	DockOpen     *ui.Signal[bool]
 	OnToggleDock func()
 	// Pinned is the thread's pin flag and OnPin toggles it; OnRename,
 	// OnExport and OnDelete are the title menu's remaining actions. A nil
 	// callback hides its row, so the menu only offers what the app can do.
-	Pinned        bool
+	Pinned        *ui.Signal[bool]
 	OnPin         func(pinned bool)
 	OnRename      func()
 	OnExport      func()
 	OnDelete      func()
-	TitleMenuOpen *bool
+	TitleMenuOpen *ui.Signal[bool]
 	// Notice reports a non-fatal compatibility issue, such as a tool the
 	// current model cannot express.
-	Notice string
-	Empty  string
+	Notice *ui.Signal[string]
+	Empty  *ui.Signal[string]
 	// Interrupted marks a turn the previous process left unfinished. The
 	// banner offers Continue, which starts a new turn that asks the model to
 	// check the workspace first.
-	Interrupted bool
+	Interrupted *ui.Signal[bool]
 	OnContinue  func()
+
+	// ChatRev is bumped by the app on a structural chat update (a new
+	// projection, a title, busy state, a banner): the header and the timeline
+	// remount and read the plain fields again. Streaming text arrives through
+	// Projection, Busy and Live instead, so it rebuilds only the timeline.
+	ChatRev *ui.Signal[uint64]
+	// ComposerRev is bumped by the app when the composer's structure changes,
+	// such as new model choices or toolbar contributions. The editor and its
+	// focus survive it.
+	ComposerRev *ui.Signal[uint64]
 
 	OnSend    func(text string)
 	OnStop    func()
@@ -145,10 +160,10 @@ type Model struct {
 	Drafts *InteractionDrafts
 	// Slot renders contributions of a slot owned by this view: header actions,
 	// message actions and per-tool renderers. Nil hides the region.
-	Slot func(c *ui.Context, id contract.SlotID, values map[string]string) []ui.Element
+	Slot func(id contract.SlotID, values map[string]string) []ui.Element
 	// Toolbar renders the composer toolbar contributions (the model picker and
 	// whatever else a module adds). Nil falls back to the built-in picker.
-	Toolbar func(c *ui.Context) []ui.Element
+	Toolbar func() []ui.Element
 	// Slash returns slash-command suggestions for a prefix, and Mentions the @
 	// candidates for a query. Both are fed by data-slot providers the app
 	// aggregates off the UI thread.
@@ -158,24 +173,68 @@ type Model struct {
 	OnAttachment func() (contract.Attachment, bool)
 }
 
+// NewModel returns a conversation model with every signal the view binds to
+// made, so a caller can copy it into place and set the state it knows.
+func NewModel() Model {
+	return Model{
+		Title:           ui.NewSignal(""),
+		Projection:      ui.NewSignalFunc(session.Projection{}, nil),
+		Live:            ui.NewSignal[*session.LiveState](nil),
+		Busy:            ui.NewSignal(false),
+		Draft:           ui.NewSignal(""),
+		Scroll:          ui.NewScrollState(),
+		Expanded:        map[string]*ui.Signal[bool]{},
+		DockHeight:      ui.NewSignal[float32](0),
+		ComposerFocused: ui.NewSignal(false),
+		ModelName:       ui.NewSignal(""),
+		ModelBand:       ui.NewSignal(""),
+		Mode:            ui.NewSignal[contract.Mode](""),
+		ModeMenuOpen:    ui.NewSignal(false),
+		Models:          ui.NewSignalFunc([]ModelOption(nil), nil),
+		ActiveModelID:   ui.NewSignal(""),
+		ModelMenuOpen:   ui.NewSignal(false),
+		ModelPane:       ui.NewSignal("band"),
+		ModelEffortIdx:  ui.NewSignal[float64](0),
+		Workspace:       ui.NewSignal(""),
+		Branch:          ui.NewSignal(""),
+		Error:           ui.NewSignal(""),
+		DockOpen:        ui.NewSignal(false),
+		Pinned:          ui.NewSignal(false),
+		TitleMenuOpen:   ui.NewSignal(false),
+		Notice:          ui.NewSignal(""),
+		Empty:           ui.NewSignal(""),
+		Interrupted:     ui.NewSignal(false),
+		ChatRev:         ui.NewSignal[uint64](0),
+		ComposerRev:     ui.NewSignal[uint64](0),
+		Drafts:          NewInteractionDrafts(),
+	}
+}
+
 // Home renders the new-chat page: the composer, its project shelf and any
 // blocking notice. The composer is the page; there is no heading.
-func (m *Model) Home(c *ui.Context) {
-	t := theme.T(c)
-	ui.Column(c).Fill().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(DraftWidth+48).Padding(0, t.Space.Px24).
-			Gap(10).Children(func() {
-			if m.Error != "" {
-				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotStart(), Text: m.Error, Tone: comp.RoleDanger})
-			}
-			if m.Notice != "" {
-				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
-			}
+func (m *Model) Home() {
+	t := theme.T()
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(DraftWidth+48), style.Padding(0, t.Space.Px24), style.Gap(10)).Children(func() {
+			m.banners()
 			// The home composer carries the project shelf directly under it, so
 			// the two are one stack here rather than a card and a block.
-			m.composerCard(c, true)
-			m.shelf(c)
+			m.composerCard(true)
+			m.shelf()
 		})
+	})
+}
+
+// banners shows the fatal and the non-fatal line above the composer, made
+// anew as either text changes.
+func (m *Model) banners() {
+	ui.Dynamic(func() {
+		if text := m.Error.Get(); text != "" {
+			pattern.Banner(pattern.BannerProps{Title: locales.ConvCannotStart(), Text: text, Tone: comp.RoleDanger})
+		}
+		if text := m.Notice.Get(); text != "" {
+			pattern.Banner(pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: text, Tone: comp.RoleInfo})
+		}
 	})
 }
 
@@ -183,89 +242,115 @@ func (m *Model) Home(c *ui.Context) {
 // composer is a floating dock over the transcript: the transcript fills the
 // card and scrolls behind it, and its content padding keeps the last message
 // above the dock at the end. There is no reserved band between the two.
-func (m *Model) Conversation(c *ui.Context) {
-	ui.Box(c).Fill().Children(func() {
-		ui.Column(c).Fill().Children(func() {
-			m.header(c)
-			if m.Interrupted && !m.Busy {
-				m.strip(c, func() {
-					pattern.Banner(c, pattern.BannerProps{
-						Title: locales.ConvInterruptedTitle(), Text: locales.ConvInterruptedBody(),
-						Tone: comp.RoleWarning,
-						Action: func() {
-							btn := comp.Button(c, comp.ButtonProps{
-								Label: locales.ConvContinue(), Variant: comp.Primary, Size: comp.SizeSM,
+func (m *Model) Conversation() {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			m.header()
+			m.chrome()
+			m.pendingInteractions()
+			ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
+				// The transcript is its own dynamic region: streaming reads
+				// Projection, Busy and Live, while the composer below it is made
+				// once and keeps the editor's focus.
+				ui.Dynamic(func() {
+					m.ChatRev.Get()
+					msgs := m.Projection.Get().Messages
+					if empty := m.Empty.Get(); empty != "" && len(msgs) == 0 && !m.Busy.Get() {
+						ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap })).Children(func() {
+							pattern.EmptyState(pattern.EmptyStateProps{
+								Icon: icon.Message, Title: empty,
+								Description: locales.ConvTypeToStart(),
 							})
-							if btn.Clicked() && m.OnContinue != nil {
-								m.OnContinue()
-							}
-						},
-					})
-				})
-			}
-			if m.Notice != "" {
-				m.strip(c, func() {
-					pattern.Banner(c, pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: m.Notice, Tone: comp.RoleInfo})
-				})
-			}
-			m.pendingInteractions(c)
-			ui.Box(c).Grow(1).FillWidth().Children(func() {
-				if m.Empty != "" && len(m.Projection.Messages) == 0 && !m.Busy {
-					ui.Box(c).Fill().PaddingBottom(m.dockHeight() + DockGap).Children(func() {
-						pattern.EmptyState(c, pattern.EmptyStateProps{
-							Icon: icon.Message, Title: m.Empty,
-							Description: locales.ConvTypeToStart(),
 						})
-					})
-				} else {
-					m.timeline(c)
-				}
+						return
+					}
+					m.timeline()
+				})
 			})
 		})
-		m.dock(c)
+		m.dock()
+	})
+}
+
+// chrome shows the interrupted-turn and compatibility banners above the
+// transcript, made anew as their state changes.
+func (m *Model) chrome() {
+	ui.Dynamic(func() {
+		if m.Interrupted.Get() && !m.Busy.Get() {
+			m.strip(func() {
+				pattern.Banner(pattern.BannerProps{
+					Title: locales.ConvInterruptedTitle(), Text: locales.ConvInterruptedBody(),
+					Tone: comp.RoleWarning,
+					Action: func() {
+						btn := comp.Button(comp.ButtonProps{
+							Label: locales.ConvContinue(), Variant: comp.Primary, Size: comp.SizeSM,
+						})
+						btn.OnClick(func() {
+							if m.OnContinue != nil {
+								m.OnContinue()
+							}
+						})
+					},
+				})
+			})
+		}
+		if text := m.Notice.Get(); text != "" {
+			m.strip(func() {
+				pattern.Banner(pattern.BannerProps{Title: locales.ConvToolsUnavailable(), Text: text, Tone: comp.RoleInfo})
+			})
+		}
 	})
 }
 
 // dock floats the error banner and the composer at the bottom of the card.
-// Its height is measured after layout and used next frame as the transcript's
+// Its height is measured by a watch on its size and used as the transcript's
 // bottom content padding, so the last message can scroll clear of it while the
 // transcript itself continues behind the floating card.
-func (m *Model) dock(c *ui.Context) {
-	t := theme.T(c)
-	dock := ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).FillWidth()
+func (m *Model) dock() {
+	t := theme.T()
+	dock := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Width(style.Fill))
 	dock.Children(func() {
-		if m.Error != "" {
-			m.strip(c, func() {
-				pattern.Banner(c, pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: m.Error, Tone: comp.RoleDanger})
+		ui.Dynamic(func() {
+			text := m.Error.Get()
+			if text == "" {
+				return
+			}
+			m.strip(func() {
+				pattern.Banner(pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: text, Tone: comp.RoleDanger})
 			})
-		}
+		})
 		// The card floats with a 16 DIP bottom gutter; mask that strip so the
 		// transcript cannot peek out under the composer.
-		ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(t.Space.Px16).
-			Background(t.Color.Bg.Canvas)
-		m.composer(c, false)
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(t.Space.Px16), style.Background(t.Color.Bg.Canvas))
+		m.composer(false)
 	})
-	if b := dock.Bounds(); b.H > 0 {
-		m.DockHeight = b.H
+	if m.DockHeight != nil {
+		height := dock.Size()
+		ui.Watch(func() float32 { return height.Get().Height }, func(h, _ float32) {
+			if h > 0 {
+				m.DockHeight.Set(h)
+			}
+		})
 	}
 }
 
 // dockHeight is the measured dock, or the idle estimate before the first
 // layout has run.
 func (m *Model) dockHeight() float32 {
-	if m.DockHeight > 0 {
-		return m.DockHeight
+	if m.DockHeight != nil {
+		if h := m.DockHeight.Get(); h > 0 {
+			return h
+		}
 	}
 	return DockHeightFallback
 }
 
 // strip centers a full-width piece of chrome, such as a banner, on the same
 // reading column as the transcript.
-func (m *Model) strip(c *ui.Context, fn func()) {
-	t := theme.T(c)
-	ui.Row(c).FillWidth().Padding(t.Space.Px8, 0).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
-			Padding(0, t.Space.Px24).Children(fn)
+func (m *Model) strip(fn func()) {
+	t := theme.T()
+	ui.Row().Style(style.Width(style.Fill), style.Padding(t.Space.Px8, 0)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin), style.Padding(0, t.Space.Px24)).Children(fn)
 	})
 }
 
@@ -273,37 +358,33 @@ func (m *Model) strip(c *ui.Context, fn func()) {
 // with the icon, title and actions menu at the start and the auxiliary-panel
 // toggle at the end. It keeps the card's own gutter rather than the reading
 // column, so the title and panel control stay at the card's edges.
-func (m *Model) header(c *ui.Context) {
-	t := theme.T(c)
-	row := ui.Row(c).Height(HeaderHeight).FillWidth().Padding(0, t.Space.Px20).
-		Gap(t.Space.Px6).AlignItems(ui.Center)
+func (m *Model) header() {
+	t := theme.T()
+	row := ui.Row().Style(style.Height(HeaderHeight), style.Width(style.Fill), style.Padding(0, t.Space.Px20), style.Gap(t.Space.Px6), style.Align(style.Center))
 	row.Children(func() {
-		m.titleCluster(c)
-		ui.Spacer(c)
-		if m.Busy {
-			stop := comp.IconButton(c, comp.IconButtonProps{
+		m.titleCluster()
+		ui.Spacer()
+		ui.Show(m.Busy, func() {
+			stop := comp.IconButton(comp.IconButtonProps{
 				Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
 			})
-			if stop.Clicked() && m.OnStop != nil {
-				m.OnStop()
-			}
-		}
+			stop.OnClick(func() {
+				if m.OnStop != nil {
+					m.OnStop()
+				}
+			})
+		})
 		if m.Slot != nil {
-			for _, action := range m.Slot(c, contract.SlotThreadHeaderAction, nil) {
+			for _, action := range m.Slot(contract.SlotThreadHeaderAction, nil) {
 				_ = action
 			}
 		}
 		if m.OnToggleDock != nil {
-			toggle := comp.IconButton(c, comp.IconButtonProps{
+			toggle := comp.IconButton(comp.IconButtonProps{
 				Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
 				A11yName: locales.ConvToggleDock(),
-			})
-			if m.DockOpen {
-				toggle = toggle.Background(t.Color.State.SelectedInactive)
-			}
-			if toggle.Clicked() {
-				m.OnToggleDock()
-			}
+			}).Style(style.When(m.DockOpen, style.Background(t.Color.State.SelectedInactive)))
+			toggle.OnClick(m.OnToggleDock)
 		}
 	})
 }
@@ -312,19 +393,17 @@ func (m *Model) header(c *ui.Context) {
 // title as a 28 DIP label button that starts a rename, and the actions chevron.
 // The title caps at 55% of the bar, so a long name never pushes the trailing
 // controls off the card.
-func (m *Model) titleCluster(c *ui.Context) {
-	t := theme.T(c)
-	cluster := ui.Row(c).Height(HeaderControl).Gap(t.Space.Px2).AlignItems(ui.Center)
+func (m *Model) titleCluster() {
+	t := theme.T()
+	cluster := ui.Row().Style(style.Height(HeaderControl), style.Gap(t.Space.Px2), style.Align(style.Center))
 	cluster.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: icon.LaptopMinimal, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
-		label := ui.ButtonBase(c).Height(HeaderLabel).Radius(t.Space.Px6).
-			Padding(0, t.Space.Px6).AlignItems(ui.Center).Label(m.Title)
-		if label.Hovered() {
-			label.Background(t.Color.State.Hover)
-		}
+		comp.Icon(comp.IconProps{Name: icon.LaptopMinimal, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+		label := ui.ButtonBase().Style(
+			style.Height(HeaderLabel), style.Radius(t.Space.Px6), style.Padding(0, t.Space.Px6), style.Align(style.Center),
+			style.Hover(style.Background(t.Color.State.Hover)),
+		).Label(m.Title)
 		label.Children(func() {
-			ui.Text(c, m.Title).FontSize(14).FontWeight(500).
-				TextColor(t.Color.Fg.Default).MaxLines(1)
+			ui.Text(m.Title).Style(style.FontSize(14), style.FontWeight(500), style.TextColor(t.Color.Fg.Default), style.MaxLines(1))
 		})
 		if m.OnRename != nil {
 			label.OnClick(m.OnRename)
@@ -332,77 +411,78 @@ func (m *Model) titleCluster(c *ui.Context) {
 		if m.TitleMenuOpen == nil {
 			return
 		}
-		trigger := comp.IconButton(c, comp.IconButtonProps{
+		trigger := comp.IconButton(comp.IconButtonProps{
 			Icon: icon.Chevron, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvThreadActions(),
 		})
-		trigger.OnClick(func() { *m.TitleMenuOpen = !*m.TitleMenuOpen })
-		ui.PopoverBase(c, trigger, m.TitleMenuOpen, func(panel ui.Element) {
-			panel.AttachTo(trigger, ui.AnchorBottomStart, ui.AnchorTopStart)
-			panel = comp.MenuPanel(c, panel, 200)
+		open := m.TitleMenuOpen
+		trigger.OnClick(func() { open.Set(!open.Peek()) })
+		ui.PopoverBase(trigger, open, func(panel ui.Element) {
+			panel = comp.MenuPanel(panel, 200)
 			panel.Children(func() {
-				m.titleMenuRow(c, icon.Pin, locales.ConvPinThread(), func() {
-					if m.OnPin != nil {
-						m.OnPin(!m.Pinned)
+				m.titleMenuRow(icon.Pin, locales.ConvPinThread(), func() {
+					onPin := m.OnPin
+					pinned := m.Pinned
+					if onPin != nil {
+						onPin(!pinned.Peek())
 					}
 				})
-				m.titleMenuRow(c, icon.Pencil, locales.ConvRename(), m.OnRename)
-				m.titleMenuRow(c, icon.Archive, locales.ConvExportThread(), m.OnExport)
-				m.titleMenuRow(c, icon.Trash, locales.ConvDeleteThread(), m.OnDelete)
+				m.titleMenuRow(icon.Pencil, locales.ConvRename(), m.OnRename)
+				m.titleMenuRow(icon.Archive, locales.ConvExportThread(), m.OnExport)
+				m.titleMenuRow(icon.Trash, locales.ConvDeleteThread(), m.OnDelete)
 			})
 		})
 	})
 }
 
 // titleMenuRow is one row of the title menu; a nil action drops the row.
-func (m *Model) titleMenuRow(c *ui.Context, name icon.Name, label string, action func()) {
+func (m *Model) titleMenuRow(name icon.Name, label string, action func()) {
 	if action == nil {
 		return
 	}
-	t := theme.T(c)
-	row := ui.ButtonBase(c).Label(label)
-	clicked := comp.MenuRow(c, row, comp.MenuRowProps{Build: func() {
-		comp.Icon(c, comp.IconProps{Name: name, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-		comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default}).Grow(1)
-	}})
-	if clicked {
-		if m.TitleMenuOpen != nil {
-			*m.TitleMenuOpen = false
-		}
-		action()
-	}
+	t := theme.T()
+	row := ui.ButtonBase().Label(label)
+	comp.MenuRow(row, comp.MenuRowProps{
+		OnClick: func() {
+			if m.TitleMenuOpen != nil {
+				m.TitleMenuOpen.Set(false)
+			}
+			action()
+		},
+		Build: func() {
+			comp.Icon(comp.IconProps{Name: name, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+			comp.Text(comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default}).Style(style.Grow(1))
+		},
+	})
 }
 
 // composer draws the input card. ZCode's composer dock is slightly wider than
 // the transcript's text column, so the shell keeps an 8 DIP gutter while the
 // turns keep 24. The dock itself provides the gap above it.
-func (m *Model) composer(c *ui.Context, large bool) {
-	t := theme.T(c)
-	if m.Draft == nil {
-		m.Draft = new(string)
-	}
-	ui.Row(c).FillWidth().Padding(0, t.Space.Px8, t.Space.Px16).Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).Children(func() {
-			m.composerCard(c, large)
+func (m *Model) composer(large bool) {
+	t := theme.T()
+	ui.Row().Style(style.Width(style.Fill), style.Padding(0, t.Space.Px8, t.Space.Px16)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin)).Children(func() {
+			m.composerCard(large)
 		})
 	})
 }
 
-func (m *Model) composerCard(c *ui.Context, large bool) {
-	t := theme.T(c)
-	ui.Column(c).FillWidth().Gap(t.Space.Px8).Children(func() {
-		m.suggestions(c)
-		comp.PromptInput(c, comp.PromptInputProps{
+func (m *Model) composerCard(large bool) {
+	t := theme.T()
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px8)).Children(func() {
+		m.suggestions()
+		comp.PromptInput(comp.PromptInputProps{
 			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
-			Focused: &m.ComposerFocused, Key: "conv.composer",
+			Focused: m.ComposerFocused, Key: "conv.composer",
 			Toolbar: func() {
 				if m.OnAdd != nil {
-					comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
+					comp.PromptRoundButton(comp.PromptRoundButtonProps{
 						Icon: icon.Plus, A11yName: locales.ConvAddAttachment(), OnClick: m.OnAdd,
 					})
 				}
 				if m.OnAttachment != nil {
-					attach := comp.PromptRoundButton(c, comp.PromptRoundButtonProps{
+					comp.PromptRoundButton(comp.PromptRoundButtonProps{
 						Icon: icon.Paperclip, A11yName: locales.ConvAddAttachment(),
 						OnClick: func() {
 							if a, ok := m.OnAttachment(); ok {
@@ -410,27 +490,34 @@ func (m *Model) composerCard(c *ui.Context, large bool) {
 							}
 						},
 					})
-					_ = attach
 				}
-				m.modePicker(c)
-				ui.Spacer(c)
-				if m.Toolbar != nil {
-					if items := m.Toolbar(c); len(items) > 0 {
-						for _, el := range items {
-							_ = el
-						}
-					} else {
-						m.modelPicker(c)
+				m.modePicker()
+				ui.Spacer()
+				// The toolbar's structure changes with the app's contributions;
+				// ComposerRev remakes it without touching the editor above.
+				ui.Dynamic(func() {
+					if m.ComposerRev != nil {
+						m.ComposerRev.Get()
 					}
-				} else {
-					m.modelPicker(c)
-				}
+					if m.Toolbar != nil {
+						if items := m.Toolbar(); len(items) > 0 {
+							for _, el := range items {
+								_ = el
+							}
+							return
+						}
+					}
+					m.modelPicker()
+				})
 				// The home composer needs a project before it can send; an open
-				// thread already has one.
-				disabled := trimSpace(*m.Draft) == "" || (large && m.Workspace == "")
-				comp.PromptSend(c, comp.PromptSendProps{
-					Disabled: disabled, A11yName: locales.ConvSend(),
-					OnClick: func() { m.send(c) },
+				// thread already has one. Both bind, so the button follows the
+				// draft as it is typed.
+				send := comp.PromptSend(comp.PromptSendProps{
+					Disabled: false, A11yName: locales.ConvSend(),
+					OnClick: func() { m.send() },
+				})
+				send.Disabled(func() bool {
+					return trimSpace(m.Draft.Get()) == "" || (large && m.Workspace.Get() == "")
 				})
 			},
 		})
@@ -440,80 +527,80 @@ func (m *Model) composerCard(c *ui.Context, large bool) {
 // suggestions renders slash-command or @-mention candidates above the input.
 // Both are data slots: the list is what providers returned, and the owner (this
 // view) owns the popup's appearance and keyboard-free click selection.
-func (m *Model) suggestions(c *ui.Context) {
-	if m.Draft == nil {
+func (m *Model) suggestions() {
+	if m.Slash == nil && m.Mentions == nil {
 		return
 	}
-	draft := *m.Draft
-	if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
-		items := m.Slash(prefix)
-		if len(items) > 8 {
-			items = items[:8]
-		}
-		if len(items) == 0 {
-			return
-		}
-		m.suggestionPanel(c, len(items), func(i int) (icon.Name, string, string, func()) {
-			item := items[i]
-			insert := item.Insert
-			if insert == "" {
-				insert = "/" + item.Name + " "
+	ui.Dynamic(func() {
+		draft := m.Draft.Get()
+		if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
+			items := m.Slash(prefix)
+			if len(items) > 8 {
+				items = items[:8]
 			}
-			action := item.Action
-			return icon.Slash, "/" + item.Name, item.Description, func() {
-				if action != nil {
-					m.replaceDraft("")
-					action()
-					return
+			if len(items) == 0 {
+				return
+			}
+			m.suggestionPanel(len(items), func(i int) (icon.Name, string, string, func()) {
+				item := items[i]
+				insert := item.Insert
+				if insert == "" {
+					insert = "/" + item.Name + " "
 				}
-				m.replaceDraft(insert)
-			}
-		})
-		return
-	}
-	if query, ok := mentionQuery(draft); ok && m.Mentions != nil {
-		items := m.Mentions(query)
-		if len(items) > 8 {
-			items = items[:8]
-		}
-		if len(items) == 0 {
+				action := item.Action
+				return icon.Slash, "/" + item.Name, item.Description, func() {
+					if action != nil {
+						m.replaceDraft("")
+						action()
+						return
+					}
+					m.replaceDraft(insert)
+				}
+			})
 			return
 		}
-		m.suggestionPanel(c, len(items), func(i int) (icon.Name, string, string, func()) {
-			item := items[i]
-			name := icon.File
-			if item.Icon != "" {
-				name = icon.Name(item.Icon)
+		if query, ok := mentionQuery(draft); ok && m.Mentions != nil {
+			items := m.Mentions(query)
+			if len(items) > 8 {
+				items = items[:8]
 			}
-			insert := item.Detail
-			if insert == "" {
-				insert = item.Label
+			if len(items) == 0 {
+				return
 			}
-			return name, item.Label, insert, func() { m.replaceMention(insert) }
-		})
-	}
+			m.suggestionPanel(len(items), func(i int) (icon.Name, string, string, func()) {
+				item := items[i]
+				name := icon.File
+				if item.Icon != "" {
+					name = icon.Name(item.Icon)
+				}
+				insert := item.Detail
+				if insert == "" {
+					insert = item.Label
+				}
+				return name, item.Label, insert, func() { m.replaceMention(insert) }
+			})
+		}
+	})
 }
 
 // suggestionPanel draws the candidate list in a card. Each row is a full-width
 // button so the click target is the row, not just the label.
-func (m *Model) suggestionPanel(c *ui.Context, n int, row func(int) (icon.Name, string, string, func())) {
-	t := theme.T(c)
-	box := ui.Column(c).FillWidth().Padding(t.Space.Px4).Gap(t.Space.Px2).
-		Radius(t.Radius.Card).Border(t.Border.Default, t.Color.Border.Subtle).
-		Background(t.Color.Bg.Overlay).Shadow(t.Elevation.Overlay.X, t.Elevation.Overlay.Y, t.Elevation.Overlay.Blur, t.Elevation.Overlay.Spread, t.Elevation.Overlay.Color)
+func (m *Model) suggestionPanel(n int, row func(int) (icon.Name, string, string, func())) {
+	t := theme.T()
+	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px4), style.Gap(t.Space.Px2), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Subtle), style.Background(t.Color.Bg.Overlay), style.Shadow(style.BoxShadow{X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y, Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread, Color: t.Elevation.Overlay.Color}))
 	box.Children(func() {
 		for i := 0; i < n; i++ {
 			iconName, label, detail, action := row(i)
-			item := ui.ButtonBase(c).FillWidth().Height(32).Radius(t.Space.Px6).
-				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(label)
-			if item.Hovered() {
-				item.Background(t.Color.State.Hover)
-			}
+			item := ui.ButtonBase().Style(
+				style.Width(style.Fill), style.Height(32), style.Radius(t.Space.Px6),
+				style.Padding(0, t.Space.Px8), style.Gap(t.Space.Px8), style.Align(style.Center),
+				style.Hover(style.Background(t.Color.State.Hover)),
+			).Label(label)
 			item.Children(func() {
-				comp.Icon(c, comp.IconProps{Name: iconName, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-				comp.Text(c, comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default})
+				comp.Icon(comp.IconProps{Name: iconName, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+				comp.Text(comp.TextProps{Text: label, Style: t.Text.Body, Color: t.Color.Fg.Default})
 				if detail != "" {
-					comp.Text(c, comp.TextProps{Text: detail, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Grow(1)
+					comp.Text(comp.TextProps{Text: detail, Style: t.Text.Caption, Color: t.Color.Fg.Subtle}).Style(style.Grow(1))
 				}
 			})
 			item.OnClick(action)
@@ -554,35 +641,30 @@ func mentionQuery(draft string) (string, bool) {
 }
 
 func (m *Model) replaceDraft(text string) {
-	if m.Draft != nil {
-		*m.Draft = text
-	}
+	m.Draft.Set(text)
 }
 
 // replaceMention swaps the @word being typed for the chosen reference, keeping
 // the text before it.
 func (m *Model) replaceMention(text string) {
-	if m.Draft == nil {
-		return
-	}
-	draft := *m.Draft
+	draft := m.Draft.Peek()
 	i := strings.LastIndexByte(draft, '@')
 	if i < 0 {
-		*m.Draft = draft + "@" + text
+		m.Draft.Set(draft + "@" + text)
 		return
 	}
-	*m.Draft = draft[:i] + "@" + text + " "
+	m.Draft.Set(draft[:i] + "@" + text + " ")
 }
 
 func (m *Model) insert(text string) {
-	if m.Draft == nil || text == "" {
+	if text == "" {
 		return
 	}
-	draft := *m.Draft
+	draft := m.Draft.Peek()
 	if draft != "" && !strings.HasSuffix(draft, " ") {
 		draft += " "
 	}
-	*m.Draft = draft + text
+	m.Draft.Set(draft + text)
 }
 
 type modeOption struct {
@@ -615,46 +697,48 @@ func modeOf(mode contract.Mode) modeOption {
 // modePicker draws the posture chip and, when the caller owns the state, its
 // menu: 336 wide, 44 DIP rows with the icon, the label and the one-line
 // consequence.
-func (m *Model) modePicker(c *ui.Context) {
-	t := theme.T(c)
-	opt := modeOf(m.Mode)
-	chip := comp.PromptModeChip(c, comp.PromptModeChipProps{
-		Icon: opt.Icon, Label: opt.Label, Alert: opt.Alert,
-		A11yName: locales.ConvApprovalMode(),
-	})
-	if m.ModeMenuOpen == nil || m.OnModeSelect == nil {
-		return
-	}
-	chip.OnClick(func() { *m.ModeMenuOpen = !*m.ModeMenuOpen })
-	ui.PopoverBase(c, chip, m.ModeMenuOpen, func(panel ui.Element) {
-		panel = comp.MenuPanel(c, panel, 336)
-		panel.Children(func() {
-			for _, option := range modeOptions() {
-				option := option
-				row := ui.ButtonBase(c).Height(44).FillWidth().Radius(6).Padding(4, 8).
-					Gap(8).AlignItems(ui.Center).Label(option.Label)
-				if row.Hovered() {
-					row.Background(t.Color.State.Hover)
-				}
-				row.Children(func() {
-					ink := t.Color.Fg.Default
-					if option.Alert {
-						ink = t.Color.Alert
-					}
-					comp.Icon(c, comp.IconProps{Name: option.Icon, Size: t.Size.IconMD, Color: ink})
-					ui.Column(c).Grow(1).Gap(t.Space.Px2).Children(func() {
-						ui.Text(c, option.Label).FontSize(14).TextColor(ink)
-						ui.Text(c, option.Detail).FontSize(12).TextColor(t.Color.Fg.Subtle)
+func (m *Model) modePicker() {
+	t := theme.T()
+	ui.Dynamic(func() {
+		opt := modeOf(m.Mode.Get())
+		chip := comp.PromptModeChip(comp.PromptModeChipProps{
+			Icon: opt.Icon, Label: opt.Label, Alert: opt.Alert,
+			A11yName: locales.ConvApprovalMode(),
+		})
+		if m.ModeMenuOpen == nil || m.OnModeSelect == nil {
+			return
+		}
+		open := m.ModeMenuOpen
+		chip.OnClick(func() { open.Set(!open.Peek()) })
+		ui.PopoverBase(chip, open, func(panel ui.Element) {
+			panel = comp.MenuPanel(panel, 336)
+			panel.Children(func() {
+				for _, option := range modeOptions() {
+					row := ui.ButtonBase().Style(
+						style.Height(44), style.Width(style.Fill), style.Radius(6),
+						style.Padding(4, 8), style.Gap(8), style.Align(style.Center),
+						style.Hover(style.Background(t.Color.State.Hover)),
+					).Label(option.Label)
+					row.Children(func() {
+						ink := t.Color.Fg.Default
+						if option.Alert {
+							ink = t.Color.Alert
+						}
+						comp.Icon(comp.IconProps{Name: option.Icon, Size: t.Size.IconMD, Color: ink})
+						ui.Column().Style(style.Grow(1), style.Gap(t.Space.Px2)).Children(func() {
+							ui.Text(option.Label).Style(style.FontSize(14), style.TextColor(ink))
+							ui.Text(option.Detail).Style(style.FontSize(12), style.TextColor(t.Color.Fg.Subtle))
+						})
+						if option.Mode == m.Mode.Peek() {
+							comp.Icon(comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+						}
 					})
-					if option.Mode == m.Mode {
-						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
-					}
-				})
-				row.OnClick(func() {
-					m.OnModeSelect(option.Mode)
-					*m.ModeMenuOpen = false
-				})
-			}
+					row.OnClick(func() {
+						m.OnModeSelect(option.Mode)
+						open.Set(false)
+					})
+				}
+			})
 		})
 	})
 }
@@ -662,42 +746,39 @@ func (m *Model) modePicker(c *ui.Context) {
 // shelf is the project and branch strip tucked under the home composer. It
 // sits one radius behind the card, so the card's rounded bottom edge stays
 // visible above it.
-func (m *Model) shelf(c *ui.Context) {
-	if m.Workspace == "" {
-		return
-	}
-	t := theme.T(c)
-	label := baseName(m.Workspace)
-	if label == "" {
-		label = m.Workspace
-	}
-	ui.Row(c).FillWidth().Background(t.Color.Bg.Shelf).Radius(0, 0, 16, 16).
-		Margin(-16, 0, 0, 0).ZIndex(-1).
-		Padding(20, 10, 4, 10).MinHeight(58).Gap(6).
-		AlignItems(ui.Center).Children(func() {
-		project := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
-			AlignItems(ui.Center).Label(locales.ConvProject())
-		if project.Hovered() {
-			project.Background(t.Color.State.Hover)
-		}
-		project.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Folder, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
-			ui.Text(c, label).FontSize(13).TextColor(t.Color.Fg.Default).SingleLine()
-		})
-		if m.OnWorkspace != nil {
-			project.OnClick(m.OnWorkspace)
-		}
-		if m.Branch == "" {
+func (m *Model) shelf() {
+	ui.Dynamic(func() {
+		workspace := m.Workspace.Get()
+		if workspace == "" {
 			return
 		}
-		branch := ui.ButtonBase(c).Height(32).Radius(18).Padding(0, 10).Gap(6).
-			AlignItems(ui.Center).Label(locales.ConvBranch())
-		if branch.Hovered() {
-			branch.Background(t.Color.State.Hover)
+		t := theme.T()
+		label := baseName(workspace)
+		if label == "" {
+			label = workspace
 		}
-		branch.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Git, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
-			ui.Text(c, m.Branch).FontSize(13).TextColor(t.Color.Fg.Default).SingleLine()
+		ui.Row().Style(style.Width(style.Fill), style.Background(t.Color.Bg.Shelf), style.Margin(-16, 0, 0, 0), style.ZIndex(-1), style.Padding(20, 10, 4, 10), style.MinHeight(58), style.Gap(6), style.Align(style.Center), style.Radius(0, 0, 16, 16)).Children(func() {
+			project := ui.ButtonBase().Style(
+				style.Height(32), style.Radius(18), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
+				style.Hover(style.Background(t.Color.State.Hover)),
+			).Label(locales.ConvProject())
+			project.Children(func() {
+				comp.Icon(comp.IconProps{Name: icon.Folder, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+				ui.Text(label).Style(style.FontSize(13), style.TextColor(t.Color.Fg.Default), style.SingleLine(true))
+			})
+			if m.OnWorkspace != nil {
+				project.OnClick(m.OnWorkspace)
+			}
+			ui.Show(func() bool { return m.Branch.Get() != "" }, func() {
+				item := ui.ButtonBase().Style(
+					style.Height(32), style.Radius(18), style.Padding(0, 10), style.Gap(6), style.Align(style.Center),
+					style.Hover(style.Background(t.Color.State.Hover)),
+				).Label(locales.ConvBranch())
+				item.Children(func() {
+					comp.Icon(comp.IconProps{Name: icon.Git, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+					ui.Text(func() string { return m.Branch.Get() }).Style(style.FontSize(13), style.TextColor(t.Color.Fg.Default), style.SingleLine(true))
+				})
+			})
 		})
 	})
 }
@@ -724,139 +805,139 @@ const (
 // modelPicker is the composer's model selector: the effort rail for the active
 // model with the model list behind its header. The chip shows the model and its
 // level.
-func (m *Model) modelPicker(c *ui.Context) {
-	t := theme.T(c)
-	if len(m.Models) == 0 {
-		comp.Text(c, comp.TextProps{Text: locales.ConvModelMissing(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
-		return
-	}
+func (m *Model) modelPicker() {
+	t := theme.T()
 	if m.ModelMenuOpen == nil {
 		return
 	}
-	active := m.Models[0]
-	for _, option := range m.Models {
-		if option.Active {
-			active = option
-		}
-	}
-	chip := comp.PromptModelChip(c, comp.PromptModelChipProps{
-		Name: active.Name, Band: m.ModelBand, A11yName: locales.ConvChooseModel(),
-	})
-	chip.OnClick(func() {
-		// The card always opens on the rail.
-		if !*m.ModelMenuOpen && m.ModelPane != nil {
-			*m.ModelPane = "band"
-		}
-		*m.ModelMenuOpen = !*m.ModelMenuOpen
-	})
-	// The chip keeps the focus while the card opens, so Escape reaches this
-	// before the popover's own close: from the list it goes back to the rail.
-	chip.OnShortcut(0, ui.KeyEscape, func() {
-		if m.backToEffort(active) {
+	ui.Dynamic(func() {
+		models := m.Models.Get()
+		if len(models) == 0 {
+			comp.Text(comp.TextProps{Text: locales.ConvModelMissing(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 			return
 		}
-		*m.ModelMenuOpen = false
-	})
-	ui.PopoverBase(c, chip, m.ModelMenuOpen, func(panel ui.Element) {
-		panel.AttachTo(chip, ui.AnchorBottomEnd, ui.AnchorTopEnd)
-		panel.Width(modelPanelWidth).Padding(t.Space.Px4).
-			Radius(t.Radius.Panel).Background(t.Color.Bg.Raised).
-			Border(t.Border.Default, t.Color.Border.Default).
-			Shadow(t.Elevation.Overlay.X, t.Elevation.Overlay.Y,
-				t.Elevation.Overlay.Blur, t.Elevation.Overlay.Spread, t.Elevation.Overlay.Color)
-		pane := "band"
-		if m.ModelPane != nil {
-			pane = *m.ModelPane
+		active := models[0]
+		for _, option := range models {
+			if option.Active {
+				active = option
+			}
 		}
-		if len(active.Efforts) == 0 {
-			pane = "list"
-		}
-		// Changing pages replaces the focused control, so the keyboard focus
-		// moves to the page that arrived; Escape keeps working on either.
-		shown := ui.Local(panel, "model-pane", func() string { return "" })
-		previous := *shown
-		*shown = pane
-		var target ui.Element
-		panel.Children(func() {
-			if pane == "list" {
-				target = m.modelList(c, active)
+		open := m.ModelMenuOpen
+		chip := comp.PromptModelChip(comp.PromptModelChipProps{
+			Name: active.Name, Band: m.ModelBand.Get(), A11yName: locales.ConvChooseModel(),
+		})
+		chip.OnClick(func() {
+			// The card always opens on the rail.
+			if !open.Peek() {
+				m.ModelPane.Set("band")
+			}
+			open.Set(!open.Peek())
+		})
+		// The chip keeps the focus while the card opens, so Escape reaches this
+		// before the popover's own close: from the list it goes back to the rail.
+		chip.OnShortcut(0, ui.KeyEscape, func() {
+			if m.backToEffort(active) {
 				return
 			}
-			target = m.effortPane(c, active)
+			open.Set(false)
 		})
-		if previous != pane && (pane == "list" || previous == "list") {
-			target.Focus()
-		}
+		ui.PopoverBase(chip, open, func(panel ui.Element) {
+			panel.Style(
+				style.Width(modelPanelWidth), style.Padding(t.Space.Px4),
+				style.Radius(t.Radius.Panel), style.Background(t.Color.Bg.Raised),
+				style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default),
+				style.Shadow(style.BoxShadow{
+					X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y,
+					Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread,
+					Color: t.Elevation.Overlay.Color,
+				}),
+			)
+			// Changing pages replaces the focused control, so the keyboard focus
+			// moves to the page that arrived; Escape keeps working on either.
+			panel.Children(func() {
+				ui.Dynamic(func() {
+					pane := m.ModelPane.Get()
+					if len(active.Efforts) == 0 {
+						pane = "list"
+					}
+					target := m.effortPane(active)
+					if pane == "list" {
+						target = m.modelList(active)
+					}
+					if target.Valid() {
+						target.AutoFocus()
+					}
+				})
+			})
+		}, ui.Placement{Side: ui.SideBottom, Align: style.End})
 	})
 }
 
 // backToEffort moves the card from the model list back to the rail. It
 // reports whether the key was handled; a model without levels has no rail.
 func (m *Model) backToEffort(active ModelOption) bool {
-	if m.ModelPane == nil || *m.ModelPane != "list" || len(active.Efforts) == 0 {
+	if m.ModelPane == nil || m.ModelPane.Peek() != "list" || len(active.Efforts) == 0 {
 		return false
 	}
-	*m.ModelPane = "band"
+	m.ModelPane.Set("band")
 	return true
 }
 
 // effortPane is the card's first page: level and model name over the rail.
 // Clicking the head opens the model list. It returns the head, the page's focus
 // target.
-func (m *Model) effortPane(c *ui.Context, active ModelOption) ui.Element {
-	t := theme.T(c)
+func (m *Model) effortPane(active ModelOption) ui.Element {
+	t := theme.T()
 	var head ui.Element
-	ui.Column(c).FillWidth().Gap(t.Space.Px12).
-		Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8).Children(func() {
-		head = ui.ButtonBase(c).Label(active.Name)
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px12), style.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8)).Children(func() {
 		// Two text lines and a little air: the head grows with the text scale.
 		headHeight := t.Text.Body.Size*t.Text.Body.LineHeight +
 			t.Text.Caption.Size*t.Text.Caption.LineHeight + t.Space.Px8
-		head.FillWidth().Height(headHeight).Radius(t.Space.Px6).
-			AlignItems(ui.Center).Justify(ui.Center)
-		if head.Hovered() {
-			head.Background(t.Color.State.Hover)
-		}
+		head = ui.ButtonBase().Style(
+			style.Width(style.Fill), style.Height(headHeight), style.Radius(t.Space.Px6),
+			style.Align(style.Center), style.Justify(style.Center),
+			style.Hover(style.Background(t.Color.State.Hover)),
+		).Label(active.Name)
 		head.Children(func() {
-			ui.Column(c).AlignItems(ui.Center).Gap(t.Space.Px2).Children(func() {
-				level := ui.Row(c).AlignItems(ui.Center).Gap(t.Space.Px4)
+			ui.Column().Style(style.Align(style.Center), style.Gap(t.Space.Px2)).Children(func() {
+				level := ui.Row().Style(style.Align(style.Center), style.Gap(t.Space.Px4))
 				level.Children(func() {
-					comp.Text(c, comp.TextProps{Text: m.ModelBand, Style: t.Text.Body}).
-						FontWeight(600).TextColor(t.Color.Accent.Solid)
-					comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: 12, Color: t.Color.Fg.Subtle})
+					ui.Text(func() string { return m.ModelBand.Get() }).Style(
+						style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
+						style.FontWeight(600), style.TextColor(t.Color.Accent.Solid),
+					)
+					comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: 12, Color: t.Color.Fg.Subtle})
 				})
-				comp.Text(c, comp.TextProps{
+				comp.Text(comp.TextProps{
 					Text: active.Name, Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-				}).MaxLines(1)
+				}).Style(style.MaxLines(1))
 			})
 		})
 		head.OnClick(func() {
-			if m.ModelPane != nil {
-				*m.ModelPane = "list"
-			}
+			m.ModelPane.Set("list")
 		})
 		head.OnShortcut(0, ui.KeyEscape, func() {
 			if m.backToEffort(active) {
 				return
 			}
-			*m.ModelMenuOpen = false
+			m.ModelMenuOpen.Set(false)
 		})
-		m.effortRail(c, active)
+		m.effortRail(active)
 	})
 	return head
 }
 
 // effortRail is the discrete rail: the passed levels fill in the accent, the
 // levels sit as dots on the track, and a white thumb marks the current one.
-func (m *Model) effortRail(c *ui.Context, active ModelOption) {
-	t := theme.T(c)
+func (m *Model) effortRail(active ModelOption) {
+	t := theme.T()
 	idx := m.ModelEffortIdx
 	if idx == nil {
-		idx = new(float64)
+		idx = ui.NewSignal[float64](0)
 	}
 	last := len(active.Efforts) - 1
-	rail := ui.SliderBase(c, idx, 0, float64(last)).
-		Height(modelThumbSize).PaddingX(modelThumbSize / 2).Step(1).
+	rail := ui.SliderBase(idx, 0, float64(last), ui.SliderOptions{Step: 1}).
+		Style(style.Height(modelThumbSize), style.Padding(0, modelThumbSize/2, 0, modelThumbSize/2)).
 		Label(locales.ConvModelEffort()).Value(m.ModelBand)
 	face := t.Color.Fg.Default.Alpha(0.14)
 	fill := t.Color.Accent.Solid
@@ -864,6 +945,8 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 	passed := t.Color.Accent.OnSolid.Alpha(0.30)
 	thumb := t.Color.Accent.OnSolid
 	edge := t.Color.Fg.Default.Alpha(0.08)
+	// Draw paints without tracking signals: read Peek and repaint as the rail
+	// moves.
 	rail.Draw(func(p *ui.Painter, r ui.Rect) {
 		cy := r.Y + r.H/2
 		track := ui.Rect{
@@ -873,7 +956,7 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 		p.Fill(track, face, modelRailHeight/2)
 		ratio := float32(0)
 		if last > 0 {
-			ratio = float32(*idx) / float32(last)
+			ratio = float32(idx.Peek()) / float32(last)
 		}
 		center := track.X + ratio*track.W
 		if center > track.X {
@@ -886,7 +969,7 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 			}
 			x := track.X + at*track.W
 			color := dot
-			if float64(i) <= *idx {
+			if float64(i) <= idx.Peek() {
 				color = passed
 			}
 			p.Fill(ui.Rect{X: x - 2, Y: cy - 2, W: 4, H: 4}, color, 2)
@@ -896,10 +979,14 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 			W: modelThumbSize, H: modelThumbSize,
 		}
 		p.Fill(thumbRect, thumb, modelThumbSize/2)
-		p.Stroke(thumbRect, edge, modelThumbSize/2, t.Border.Default)
+		p.Border(thumbRect, edge, t.Border.Default, modelThumbSize/2)
 	})
-	if rail.Changed() && m.OnModelEffort != nil {
-		i := int(*idx + 0.5)
+	ui.Watch(func() float64 { return idx.Get() }, func(_, _ float64) { rail.Repaint() })
+	rail.OnChange(func() {
+		if m.OnModelEffort == nil {
+			return
+		}
+		i := int(idx.Peek() + 0.5)
 		if i < 0 {
 			i = 0
 		}
@@ -907,127 +994,128 @@ func (m *Model) effortRail(c *ui.Context, active ModelOption) {
 			i = last
 		}
 		m.OnModelEffort(active.Efforts[i])
-	}
+	})
 }
 
 // modelList is the card's second page: models in a scroll capped at ten rows,
 // the current one checked. It returns the first row, the page's focus target.
-func (m *Model) modelList(c *ui.Context, active ModelOption) ui.Element {
-	t := theme.T(c)
+func (m *Model) modelList(active ModelOption) ui.Element {
+	t := theme.T()
 	var first ui.Element
-	list := ui.Scroll(c).FillWidth().
-		MaxHeight(modelListRows*modelRowHeight+t.Space.Px12).
+	list := ui.ScrollView().Style(style.Width(style.Fill), style.MaxHeight(modelListRows*modelRowHeight+t.Space.Px12)).
 		ScrollbarAxes(false, false)
 	list.Children(func() {
-		ui.Column(c).FillWidth().Padding(t.Space.Px6, 0).Children(func() {
-			for i, option := range m.Models {
-				option := option
-				row := ui.ButtonBase(c).Label(option.Name)
-				if i == 0 {
-					first = row
+		ui.Dynamic(func() {
+			models := m.Models.Get()
+			ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px6, 0)).Children(func() {
+				for i, option := range models {
+					row := ui.ButtonBase().Style(
+						style.Height(modelRowHeight), style.Width(style.Fill), style.Radius(t.Space.Px6),
+						style.Padding(0, t.Space.Px8), style.Gap(t.Space.Px8), style.Align(style.Center),
+						style.Hover(style.Background(t.Color.State.Hover)),
+					).Label(option.Name)
+					if i == 0 {
+						first = row
+					}
+					row.Children(func() {
+						comp.Text(comp.TextProps{
+							Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
+						}).Style(style.Grow(1), style.MaxLines(1))
+						if option.Active {
+							comp.Icon(comp.IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+						}
+					})
+					row.OnClick(func() {
+						if m.OnModelSelect != nil {
+							m.OnModelSelect(option.ID)
+						}
+						m.ModelMenuOpen.Set(false)
+					})
+					row.OnShortcut(0, ui.KeyEscape, func() {
+						if m.backToEffort(active) {
+							return
+						}
+						m.ModelMenuOpen.Set(false)
+					})
 				}
-				row.Height(modelRowHeight).FillWidth().Radius(t.Space.Px6).
-					Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center)
-				if row.Hovered() {
-					row.Background(t.Color.State.Hover)
-				}
-				row.Children(func() {
-					comp.Text(c, comp.TextProps{
-						Text: option.Name, Style: t.Text.Body, Color: t.Color.Fg.Default,
-					}).Grow(1).MaxLines(1)
-					if option.Active {
-						comp.Icon(c, comp.IconProps{Name: icon.Check, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
-					}
-				})
-				row.OnClick(func() {
-					if m.OnModelSelect != nil {
-						m.OnModelSelect(option.ID)
-					}
-					*m.ModelMenuOpen = false
-				})
-				row.OnShortcut(0, ui.KeyEscape, func() {
-					if m.backToEffort(active) {
-						return
-					}
-					*m.ModelMenuOpen = false
-				})
-			}
+			})
 		})
 	})
 	return first
 }
 
-func (m *Model) send(c *ui.Context) {
-	if m.OnSend == nil || m.Draft == nil {
+func (m *Model) send() {
+	if m.OnSend == nil {
 		return
 	}
-	text := trimSpace(*m.Draft)
+	text := trimSpace(m.Draft.Peek())
 	if text == "" {
 		return
 	}
-	*m.Draft = ""
+	m.Draft.Set("")
 	m.OnSend(text)
 }
 
-func (m *Model) timeline(c *ui.Context) {
+func (m *Model) timeline() {
 	blocks := m.blocks()
-	ls := m.List
-	if ls == nil {
-		ls = &ui.ListState{FollowEnd: true}
-	}
-	// Keys keep a row's place and state as parts stream in; the blocks are
-	// rebuilt every frame, so the key must come from the projection.
-	ls.Key = func(i int) any {
-		if i < 0 || i >= len(blocks) {
-			return i
-		}
-		return blocks[i].key
-	}
 	// The list owns the whole card, not just the reading column: a wheel over
 	// either gutter scrolls the transcript, as it does in ZCode. Each row
 	// centers its own content on ContentWidth.
-	ui.Box(c).Grow(1).FillWidth().Children(func() {
-		ui.List(c, ls, len(blocks)).Fill().Gap(WorkGap).Padding(0, 0, m.dockHeight()+DockGap, 0).
-			Rows(func(row ui.ListRow) {
-				m.blockRow(row.Context, blocks[row.Index])
-			})
-		// Visible is (0, -1) until the list has laid out once; until then
-		// AtEnd is still its zero value and would flash the control.
-		if _, last := ls.Visible(); last >= 0 && !ls.AtEnd() {
-			m.jumpToLatest(c, ls)
+	ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
+		list := ui.List(blocks, func(b block) string { return b.key }, func(b block, _ ui.ListRow) {
+			m.blockRow(b)
+		}).Style(
+			style.Width(style.Fill), style.Height(style.Fill),
+			style.Gap(WorkGap),
+			style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap }),
+		)
+		list.FollowEnd()
+		if m.Scroll != nil {
+			list.TrackScroll(m.Scroll)
 		}
+		// Visible is (0, -1) until the list has laid out once; until then the
+		// control stays hidden rather than flashing.
+		m.jumpToLatest(list)
 	})
 }
 
 // jumpToLatest floats the round back-to-bottom control over the bottom of the
 // transcript, just above the composer, as ZCode's ConversationBackToBottomButton
-// does.
-func (m *Model) jumpToLatest(c *ui.Context, ls *ui.ListState) {
-	t := theme.T(c)
-	ui.Row(c).Absolute().Left(0).Right(0).Bottom(m.dockHeight() + DockGap + t.Space.Px4).Justify(ui.Center).Children(func() {
-		b := ui.ButtonBase(c).Size(t.Size.ControlMD, t.Size.ControlMD).Radius(t.Radius.Pill).
-			Center().Label(locales.ConvJumpToLatest())
-		b.Background(t.Color.Bg.Input).Border(t.Border.Default, t.Color.Border.Default)
-		b.Shadow(0, 2, 6, 0, t.Color.Scrim.Alpha(0.18))
-		if b.Hovered() {
-			b.Background(t.Color.Bg.Raised)
-		}
+// does. It follows the list's end as the user scrolls.
+func (m *Model) jumpToLatest(list *ui.ListElement[block, string]) {
+	t := theme.T()
+	ui.Row().Style(
+		style.Position(style.Absolute), style.Left(0), style.Right(0),
+		style.Bottom(func() float32 { return m.dockHeight() + DockGap + t.Space.Px4 }),
+		style.Justify(style.Center),
+	).Children(func() {
+		b := ui.ButtonBase().Style(
+			style.Width(t.Size.ControlMD), style.Height(t.Size.ControlMD), style.Radius(t.Radius.Pill),
+			style.Align(style.Center), style.Justify(style.Center),
+			style.Background(t.Color.Bg.Input), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default),
+			style.Shadow(style.BoxShadow{Y: 2, Blur: 6, Color: t.Color.Scrim.Alpha(0.18)}),
+			style.Hover(style.Background(t.Color.Bg.Raised)),
+		).Label(locales.ConvJumpToLatest())
 		b.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.Down, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
+			comp.Icon(comp.IconProps{Name: icon.Down, Size: t.Size.IconMD, Color: t.Color.Fg.Muted})
 		})
-		b.OnClick(func() { ls.ScrollToEnd() })
+		b.OnClick(list.ScrollToEnd)
+		b.Hidden(func() bool {
+			_, last := list.Visible()
+			return last < 0 || list.AtEnd()
+		})
 	})
 }
 
 // fold returns the persisted open state of one collapsible row. Rows are built
-// from list callbacks, so the pointer must stay stable across frames.
-func (m *Model) fold(key string) *bool {
+// from list callbacks, so the signal must stay stable across rebuilds.
+func (m *Model) fold(key string) *ui.Signal[bool] {
 	if m.Expanded == nil {
-		m.Expanded = map[string]*bool{}
+		m.Expanded = map[string]*ui.Signal[bool]{}
 	}
 	open, ok := m.Expanded[key]
 	if !ok {
-		open = new(bool)
+		open = ui.NewSignal(false)
 		m.Expanded[key] = open
 	}
 	return open
@@ -1168,7 +1256,7 @@ func (m *Model) blocks() []block {
 		out = append(out, b)
 		prevWork = work
 	}
-	msgs := m.Projection.Messages
+	msgs := m.Projection.Get().Messages
 	for mi, msg := range msgs {
 		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant {
 			continue // system reminders are implementation detail
@@ -1181,7 +1269,7 @@ func (m *Model) blocks() []block {
 				if trimSpace(part.Text) == "" {
 					continue
 				}
-				streaming := m.Busy && mi == len(msgs)-1 && pi == lastTextPart(msg)
+				streaming := m.Busy.Get() && mi == len(msgs)-1 && pi == lastTextPart(msg)
 				pieces := splitMarkdownBlocks(part.Text)
 				for si, piece := range pieces {
 					b := block{
@@ -1210,12 +1298,12 @@ func (m *Model) blocks() []block {
 			}
 		}
 	}
-	if m.Busy {
+	if m.Busy.Get() {
 		if live := m.liveReasoning(); live != "" {
 			add(block{kind: "reasoning", key: "live-reasoning", text: live, streaming: true})
 		}
-		if m.Live != nil && trimSpace(m.Live.Text) != "" {
-			add(block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: m.Live.Text, streaming: true})
+		if live := m.Live.Get(); live != nil && trimSpace(live.Text) != "" {
+			add(block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: live.Text, streaming: true})
 		} else {
 			// Before the first token the transcript is otherwise unchanged, so
 			// the turn has to announce itself; a silent wait reads as a
@@ -1231,10 +1319,11 @@ func (m *Model) blocks() []block {
 // committed after this turn's user message is cut from the front; the
 // remainder is what the summary line shows.
 func (m *Model) liveReasoning() string {
-	if m.Live == nil || m.Live.Reasoning == "" {
+	state := m.Live.Get()
+	if state == nil || state.Reasoning == "" {
 		return ""
 	}
-	msgs := m.Projection.Messages
+	msgs := m.Projection.Get().Messages
 	turnStart := 0
 	for i, msg := range msgs {
 		if msg.Role == core.RoleUser {
@@ -1249,14 +1338,14 @@ func (m *Model) liveReasoning() string {
 			}
 		}
 	}
-	live := m.Live.Reasoning
+	reasoning := state.Reasoning
 	if prefix := committed.String(); prefix != "" {
-		if !strings.HasPrefix(live, prefix) {
+		if !strings.HasPrefix(reasoning, prefix) {
 			return ""
 		}
-		live = live[len(prefix):]
+		reasoning = reasoning[len(prefix):]
 	}
-	return live
+	return reasoning
 }
 
 func lastTextPart(m core.Message) int {
@@ -1281,18 +1370,18 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 // messageActions renders the conv.message.action contributions for one
 // message. Extra values carry the message identity; the When expressions only
 // see declared context keys.
-func (m *Model) messageActions(c *ui.Context, msg core.Message) {
+func (m *Model) messageActions(msg core.Message) {
 	if m.Slot == nil {
 		return
 	}
-	t := theme.T(c)
-	actions := m.Slot(c, contract.SlotMessageAction, map[string]string{
+	t := theme.T()
+	actions := m.Slot(contract.SlotMessageAction, map[string]string{
 		"message.id": msg.ID, "message.role": string(msg.Role),
 	})
 	if len(actions) == 0 {
 		return
 	}
-	ui.Row(c).Gap(t.Space.Px2).Children(func() {
+	ui.Row().Style(style.Gap(t.Space.Px2)).Children(func() {
 		for _, action := range actions {
 			_ = action
 		}
@@ -1302,8 +1391,8 @@ func (m *Model) messageActions(c *ui.Context, msg core.Message) {
 // blockRow lays a row across the whole scroll viewport and centers its
 // content on the reading column. Keeping the row full width is what makes a
 // wheel over either gutter scroll the transcript.
-func (m *Model) blockRow(c *ui.Context, b block) {
-	t := theme.T(c)
+func (m *Model) blockRow(b block) {
+	t := theme.T()
 	var top float32
 	if b.first {
 		top = TurnTopGap
@@ -1313,127 +1402,133 @@ func (m *Model) blockRow(c *ui.Context, b block) {
 	if b.gap > WorkGap {
 		top += b.gap - WorkGap
 	}
-	ui.Row(c).FillWidth().Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(ContentWidth).Margin(0, ui.Auto).
-			Padding(top, t.Space.Px24, 0, t.Space.Px24).Children(func() {
-			m.blockBody(c, b)
+	ui.Row().Style(style.Width(style.Fill)).Children(func() {
+		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin), style.Padding(top, t.Space.Px24, 0, t.Space.Px24)).Children(func() {
+			m.blockBody(b)
 		})
 	})
 }
 
-func (m *Model) blockBody(c *ui.Context, b block) {
-	t := theme.T(c)
+func (m *Model) blockBody(b block) {
+	t := theme.T()
 	switch b.kind {
 	case "text":
 		if b.msg.Role == core.RoleUser {
-			ui.Row(c).FillWidth().Children(func() {
-				ui.Spacer(c)
-				bubble := ui.Column(c).MaxWidth(UserBubbleWidth).
-					Padding(t.Space.Px12, t.Space.Px16).
-					Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card).
-					Background(t.Color.Bg.Sunken)
+			ui.Row().Style(style.Width(style.Fill)).Children(func() {
+				ui.Spacer()
+				bubble := ui.Column().Style(style.MaxWidth(UserBubbleWidth), style.Padding(t.Space.Px12, t.Space.Px16), style.Background(t.Color.Bg.Sunken), style.Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card))
 				bubble.Children(func() {
-					comp.Text(c, comp.TextProps{
+					comp.Text(comp.TextProps{
 						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
 					})
-					m.messageActions(c, b.msg)
+					m.messageActions(b.msg)
 				})
 			})
 			return
 		}
 		if b.code && b.codeLines > 40 {
-			pattern.CodeBlock(c, pattern.CodeBlockProps{
+			pattern.CodeBlock(pattern.CodeBlockProps{
 				Code: codeBody(b.text), Language: b.codeLang,
 				CollapseAfter: 40, Expanded: m.fold(b.key),
 			})
-			m.messageActions(c, b.msg)
+			m.messageActions(b.msg)
 			return
 		}
-		pattern.MarkdownView(c, pattern.MarkdownProps{
-			Source: b.text, Streaming: b.streaming, OnLink: m.OnLink,
+		pattern.MarkdownView(pattern.MarkdownProps{
+			Source: b.text, Done: func() bool { return !b.streaming }, OnLink: m.OnLink,
 		})
-		m.messageActions(c, b.msg)
+		m.messageActions(b.msg)
 	case "busy":
-		ui.Row(c).Gap(t.Space.Px8).AlignItems(ui.Center).Children(func() {
-			comp.Spinner(c, comp.SpinnerProps{Size: t.Size.IconMD})
-			comp.Text(c, comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
+			comp.Spinner(comp.SpinnerProps{Size: t.Size.IconMD})
+			comp.Text(comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		})
 	case "reasoning":
-		m.reasoningRow(c, b)
+		m.reasoningRow(b)
 	case "tool":
-		m.toolRow(c, b)
+		m.toolRow(b)
 	}
 }
 
 // reasoningRow is ZCode's folded thought: a brain, the label, the last line
 // while it streams, and a chevron that turns as the panel opens.
-func (m *Model) reasoningRow(c *ui.Context, b block) {
-	t := theme.T(c)
-	parts := ui.CollapsibleBase(c, m.fold(b.key))
-	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
+func (m *Model) reasoningRow(b block) {
+	t := theme.T()
+	open := m.fold(b.key)
+	parts := ui.CollapsibleBase(open)
+	trigger := parts.Trigger.Style(style.Gap(t.Space.Px8), style.Align(style.Center)).
 		Label(locales.ConvReasoning())
 	trigger.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
-		comp.Text(c, comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		comp.Icon(comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
+		comp.Text(comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		if b.streaming {
 			if line := lastLine(b.text); line != "" {
-				comp.Text(c, comp.TextProps{Text: line, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
-					MaxLines(1).Grow(1)
+				comp.Text(comp.TextProps{Text: line, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
+					Style(style.MaxLines(1), style.Grow(1))
 			}
 		}
-		comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
-			Rotate(90 * parts.Progress())
+		comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Style(style.Rotate(func() float32 {
+				if open.Get() {
+					return 90
+				}
+				return 0
+			}))
 	})
-	if panel := parts.Panel(func() {
-		ui.Column(c).MarginLeft(t.Space.Px8).PaddingLeft(t.Space.Px12).
-			BorderWidth(0, 0, 0, t.Border.Default).BorderColor(t.Color.Border.Default).Children(func() {
-			ui.Scroll(c).MaxHeight(FoldHeight).Children(func() {
-				comp.Text(c, comp.TextProps{
+	parts.Panel(func(panel ui.Element) {
+		panel.Style(style.PaddingTop(t.Space.Px12))
+		ui.Column().Style(style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, t.Space.Px12), style.BorderColor(t.Color.Border.Default), style.BorderWidth(0, 0, 0, t.Border.Default)).Children(func() {
+			ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
+				comp.Text(comp.TextProps{
 					Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Subtle, Selectable: true,
 				})
 			})
 		})
-	}); panel.Valid() {
-		panel.PaddingTop(t.Space.Px12)
-	}
+	})
 }
 
 // toolRow is ZCode's compact tool summary. The details, including a failed
 // result, are one click away in a bordered panel that scrolls at 240 DIP.
-func (m *Model) toolRow(c *ui.Context, b block) {
-	t := theme.T(c)
+func (m *Model) toolRow(b block) {
+	t := theme.T()
 	info := describeTool(b.toolCall)
-	parts := ui.CollapsibleBase(c, m.fold(b.key))
-	trigger := parts.Trigger.Gap(t.Space.Px8).AlignItems(ui.Center).
-		MaxWidthPercent(100).Label(info.label)
+	open := m.fold(b.key)
+	parts := ui.CollapsibleBase(open)
+	trigger := parts.Trigger.Style(style.Gap(t.Space.Px8), style.Align(style.Center), style.MaxWidth(style.Percent(100))).
+		Label(info.label)
 	trigger.Children(func() {
-		comp.Icon(c, comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
-		comp.Text(c, comp.TextProps{Text: info.label, Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+		comp.Icon(comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
+		comp.Text(comp.TextProps{Text: info.label, Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		if info.detail != "" {
-			comp.Text(c, comp.TextProps{Text: info.detail, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
-				MaxLines(1)
+			comp.Text(comp.TextProps{Text: info.detail, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
+				Style(style.MaxLines(1))
 		}
-		comp.Text(c, comp.TextProps{
-			Text: m.toolStatus(b), Style: t.Text.Body, Color: m.toolStatusColor(c, b),
-		})
-		comp.Icon(c, comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
-			Rotate(90 * parts.Progress())
+		ui.Text(func() string { return m.toolStatus(b) }).Style(
+			style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
+			style.TextColor(m.toolStatusColor(b)),
+		)
+		comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Style(style.Rotate(func() float32 {
+				if open.Get() {
+					return 90
+				}
+				return 0
+			}))
 	})
-	if panel := parts.Panel(func() {
-		m.toolDetail(c, b)
-	}); panel.Valid() {
-		panel.PaddingTop(t.Space.Px8)
-	}
+	parts.Panel(func(panel ui.Element) {
+		panel.Style(style.PaddingTop(t.Space.Px8))
+		m.toolDetail(b)
+	})
 }
 
 func (m *Model) toolStatus(b block) string {
 	if b.toolCall != nil {
-		if status := m.Projection.ToolStatus[b.toolCall.ID]; status == "interrupted" {
+		if status := m.Projection.Peek().ToolStatus[b.toolCall.ID]; status == "interrupted" {
 			return locales.ConvToolInterrupted()
 		}
 	}
 	switch {
-	case b.toolResult == nil && m.Busy:
+	case b.toolResult == nil && m.Busy.Peek():
 		return locales.ConvToolRunning()
 	case b.toolResult == nil:
 		return locales.ConvToolPending()
@@ -1444,8 +1539,8 @@ func (m *Model) toolStatus(b block) string {
 	}
 }
 
-func (m *Model) toolStatusColor(c *ui.Context, b block) ui.Color {
-	t := theme.T(c)
+func (m *Model) toolStatusColor(b block) style.Color {
+	t := theme.T()
 	if b.toolResult != nil && b.toolResult.IsError {
 		return t.Color.Danger.Fg
 	}
@@ -1454,8 +1549,8 @@ func (m *Model) toolStatusColor(c *ui.Context, b block) ui.Color {
 
 // toolDetail is the folded body: a registered renderer for this tool or display
 // kind when one exists, otherwise the tool's output.
-func (m *Model) toolDetail(c *ui.Context, b block) {
-	t := theme.T(c)
+func (m *Model) toolDetail(b block) {
+	t := theme.T()
 	if m.Slot != nil && b.toolCall != nil {
 		values := map[string]string{
 			"tool.name": b.toolCall.Name, "tool.call": string(b.toolCall.ID),
@@ -1465,22 +1560,20 @@ func (m *Model) toolDetail(c *ui.Context, b block) {
 			values["tool.display"] = displayKind(b.toolResult.Display)
 			values["tool.display_json"] = string(b.toolResult.Display)
 		}
-		if rendered := m.Slot(c, contract.SlotToolRenderer, values); len(rendered) > 0 {
+		if rendered := m.Slot(contract.SlotToolRenderer, values); len(rendered) > 0 {
 			for _, el := range rendered {
 				_ = el
 			}
 			return
 		}
 	}
-	box := ui.Column(c).FillWidth().Padding(t.Space.Px12).Gap(t.Space.Px8).
-		Radius(t.Radius.Card).Border(t.Border.Default, t.Color.Border.Default).
-		Background(t.Color.Bg.Surface)
+	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px12), style.Gap(t.Space.Px8), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default), style.Background(t.Color.Bg.Surface))
 	box.Children(func() {
 		switch {
 		case b.toolResult == nil:
-			comp.Text(c, comp.TextProps{Text: locales.ConvToolWaiting(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: locales.ConvToolWaiting(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		case trimSpace(resultText(b.toolResult)) == "":
-			comp.Text(c, comp.TextProps{Text: locales.ConvToolNoOutput(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
+			comp.Text(comp.TextProps{Text: locales.ConvToolNoOutput(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
 		default:
 			color := t.Color.Fg.Muted
 			if b.toolResult.IsError {
@@ -1489,26 +1582,26 @@ func (m *Model) toolDetail(c *ui.Context, b block) {
 			text := resultText(b.toolResult)
 			lines := strings.Split(text, "\n")
 			expanded := m.fold(b.key + ":full")
-			hidden := 0
-			// Ten lines over the plan's twenty: a large output is an artifact by
-			// then, and the tail is what a failure usually needs.
-			if !*expanded && len(lines) > 20 {
-				hidden = len(lines) - 20
-				text = strings.Join(lines[hidden:], "\n")
-			}
-			ui.Scroll(c).MaxHeight(FoldHeight).Children(func() {
-				comp.Text(c, comp.TextProps{
-					Text: text, Style: t.Text.Code, Color: color, Selectable: true,
-				})
-			})
-			if hidden > 0 {
-				more := comp.Button(c, comp.ButtonProps{
-					Label: locales.ConvShowAllLines(itoa(len(lines))), Variant: comp.Ghost, Size: comp.SizeSM,
-				})
-				if more.Clicked() {
-					*expanded = true
+			ui.Dynamic(func() {
+				hidden := 0
+				// Ten lines over the plan's twenty: a large output is an artifact
+				// by then, and the tail is what a failure usually needs.
+				if full := expanded.Get(); !full && len(lines) > 20 {
+					hidden = len(lines) - 20
+					text = strings.Join(lines[hidden:], "\n")
 				}
-			}
+				ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
+					comp.Text(comp.TextProps{
+						Text: text, Style: t.Text.Code, Color: color, Selectable: true,
+					})
+				})
+				if hidden > 0 {
+					more := comp.Button(comp.ButtonProps{
+						Label: locales.ConvShowAllLines(itoa(len(lines))), Variant: comp.Ghost, Size: comp.SizeSM,
+					})
+					more.OnClick(func() { expanded.Set(true) })
+				}
+			})
 		}
 	})
 }
@@ -1580,39 +1673,40 @@ func lastLine(s string) string {
 
 // pendingInteractions draws interaction cards above the composer, where their
 // buttons are ordinary controls rather than list rows.
-func (m *Model) pendingInteractions(c *ui.Context) {
-	if len(m.Projection.Pending) == 0 {
-		return
-	}
-	t := theme.T(c)
-	m.strip(c, func() {
-		ui.Column(c).FillWidth().Gap(t.Space.Px6).Children(func() {
-			for i := range m.Projection.Pending {
-				InteractionCard(c, m.Projection.Pending[i], m.OnRespond, m.Drafts)
-			}
+func (m *Model) pendingInteractions() {
+	ui.Dynamic(func() {
+		pending := m.Projection.Get().Pending
+		if len(pending) == 0 {
+			return
+		}
+		t := theme.T()
+		m.strip(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px6)).Children(func() {
+				for i := range pending {
+					InteractionCard(pending[i], m.OnRespond, m.Drafts)
+				}
+			})
 		})
 	})
 }
 
 // InteractionCard renders an approval, a question, a plan review or an MCP
 // elicitation. It is exported so a card can be tested on its own.
-func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
-	t := theme.T(c)
-	card := ui.Column(c).FillWidth().Gap(t.Space.Px6).Padding(t.Space.Px12).
-		Radius(t.Radius.Card).Background(t.Color.Bg.Raised).
-		Border(t.Border.Default, t.Color.Border.Default)
+func InteractionCard(in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
+	t := theme.T()
+	card := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px6), style.Padding(t.Space.Px12), style.Radius(t.Radius.Card), style.Background(t.Color.Bg.Raised), style.BorderWidth(t.Border.Default), style.BorderColor(t.Color.Border.Default))
 	card.Children(func() {
-		head := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
+		head := ui.Row().Style(style.Gap(t.Space.Px6), style.Align(style.Center))
 		head.Children(func() {
-			comp.Icon(c, comp.IconProps{Name: icon.ShieldAlert, Size: t.Size.IconSM, Color: t.Color.Warning.Solid})
+			comp.Icon(comp.IconProps{Name: icon.ShieldAlert, Size: t.Size.IconSM, Color: t.Color.Warning.Solid})
 			title := locales.ConvNeedsConfirmation()
 			if in.Kind != core.InteractionApproval {
 				title = locales.ConvNeedsAnswer()
 			}
-			comp.Text(c, comp.TextProps{Text: title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
+			comp.Text(comp.TextProps{Text: title, Style: t.Text.BodyStrong, Color: t.Color.Fg.Default})
 		})
 		if in.Expired {
-			comp.Text(c, comp.TextProps{
+			comp.Text(comp.TextProps{
 				Text: locales.ConvInteractionExpired(), Style: t.Text.Caption, Color: t.Color.Warning.Fg,
 			})
 		}
@@ -1620,80 +1714,97 @@ func InteractionCard(c *ui.Context, in core.Interaction, onRespond func(core.Int
 		case core.InteractionQuestion:
 			var req core.QuestionRequest
 			if err := json.Unmarshal(in.Payload, &req); err != nil {
-				comp.Text(c, comp.TextProps{Text: locales.ConvBadQuestion(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+				comp.Text(comp.TextProps{Text: locales.ConvBadQuestion(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 				return
 			}
-			comp.Text(c, comp.TextProps{Text: req.Question, Style: t.Text.Body, Color: t.Color.Fg.Default})
-			ui.Row(c).Gap(t.Space.Px6).Children(func() {
+			comp.Text(comp.TextProps{Text: req.Question, Style: t.Text.Body, Color: t.Color.Fg.Default})
+			ui.Row().Style(style.Gap(t.Space.Px6)).Children(func() {
 				for _, option := range req.Options {
 					answer := option
-					b := comp.Button(c, comp.ButtonProps{Label: answer, Variant: comp.Secondary, Size: comp.SizeSM})
-					if b.Clicked() && onRespond != nil {
+					b := comp.Button(comp.ButtonProps{Label: answer, Variant: comp.Secondary, Size: comp.SizeSM})
+					b.OnClick(func() {
+						if onRespond == nil {
+							return
+						}
 						raw, _ := json.Marshal(core.QuestionResponse{Answer: answer})
 						onRespond(in.ID, core.Response{Answered: true, Data: raw})
-					}
+					})
 				}
 			})
 			return
 		case core.InteractionElicitation:
-			elicitationCard(c, in, onRespond, drafts)
+			elicitationCard(in, onRespond, drafts)
 			return
 		case core.InteractionPlanReview:
 			var req core.PlanReviewRequest
 			if err := json.Unmarshal(in.Payload, &req); err != nil {
-				comp.Text(c, comp.TextProps{Text: locales.ConvBadPlan(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+				comp.Text(comp.TextProps{Text: locales.ConvBadPlan(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 				return
 			}
-			comp.Text(c, comp.TextProps{Text: req.Plan, Style: t.Text.Body, Color: t.Color.Fg.Default})
-			ui.Row(c).Gap(t.Space.Px6).Children(func() {
-				deny := comp.Button(c, comp.ButtonProps{Label: locales.ConvReject(), Variant: comp.Secondary, Size: comp.SizeSM})
-				if deny.Clicked() && onRespond != nil {
+			comp.Text(comp.TextProps{Text: req.Plan, Style: t.Text.Body, Color: t.Color.Fg.Default})
+			ui.Row().Style(style.Gap(t.Space.Px6)).Children(func() {
+				deny := comp.Button(comp.ButtonProps{Label: locales.ConvReject(), Variant: comp.Secondary, Size: comp.SizeSM})
+				deny.OnClick(func() {
+					if onRespond == nil {
+						return
+					}
 					raw, _ := json.Marshal(core.PlanReviewResponse{Approved: false})
 					onRespond(in.ID, core.Response{Answered: true, Data: raw})
-				}
-				allow := comp.Button(c, comp.ButtonProps{Label: locales.ConvApprovePlan(), Variant: comp.Primary, Size: comp.SizeSM})
-				if allow.Clicked() && onRespond != nil {
+				})
+				allow := comp.Button(comp.ButtonProps{Label: locales.ConvApprovePlan(), Variant: comp.Primary, Size: comp.SizeSM})
+				allow.OnClick(func() {
+					if onRespond == nil {
+						return
+					}
 					raw, _ := json.Marshal(core.PlanReviewResponse{Approved: true})
 					onRespond(in.ID, core.Response{Answered: true, Data: raw})
-				}
+				})
 			})
 			return
 		}
 		if in.Kind != core.InteractionApproval {
-			comp.Text(c, comp.TextProps{Text: string(in.Payload), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
+			comp.Text(comp.TextProps{Text: string(in.Payload), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 			return
 		}
 		var req core.ApprovalRequest
 		if err := json.Unmarshal(in.Payload, &req); err != nil {
-			comp.Text(c, comp.TextProps{Text: locales.ConvBadApproval(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
+			comp.Text(comp.TextProps{Text: locales.ConvBadApproval(), Style: t.Text.Caption, Color: t.Color.Danger.Fg})
 			return
 		}
 		for _, item := range req.Items {
-			row := ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center)
+			row := ui.Row().Style(style.Gap(t.Space.Px6), style.Align(style.Center))
 			row.Children(func() {
-				comp.Text(c, comp.TextProps{Text: item.Title, Style: t.Text.Body, Color: t.Color.Fg.Default}).Grow(1)
+				comp.Text(comp.TextProps{Text: item.Title, Style: t.Text.Body, Color: t.Color.Fg.Default}).Style(style.Grow(1))
 				if item.Effects != "" {
-					comp.Badge(c, comp.BadgeProps{Label: item.Effects, Tone: comp.RoleWarning})
+					comp.Badge(comp.BadgeProps{Label: item.Effects, Tone: comp.RoleWarning})
 				}
 			})
 		}
-		ui.Row(c).Gap(t.Space.Px6).AlignItems(ui.Center).Wrap().Children(func() {
-			deny := comp.Button(c, comp.ButtonProps{Label: locales.ConvRejectAll(), Variant: comp.Secondary, Size: comp.SizeSM})
-			if deny.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, false, false, false))
-			}
-			stop := comp.Button(c, comp.ButtonProps{Label: locales.ConvDenyStop(), Variant: comp.Ghost, Size: comp.SizeSM})
-			if stop.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, false, false, true))
-			}
-			always := comp.Button(c, comp.ButtonProps{Label: locales.ConvAlwaysAllow(), Variant: comp.Secondary, Size: comp.SizeSM})
-			if always.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, true, true, false))
-			}
-			allow := comp.Button(c, comp.ButtonProps{Label: locales.ConvAllowAll(), Variant: comp.Primary, Size: comp.SizeSM})
-			if allow.Clicked() && onRespond != nil {
-				onRespond(in.ID, approvalResponse(req, true, false, false))
-			}
+		ui.Row().Style(style.Gap(t.Space.Px6), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			deny := comp.Button(comp.ButtonProps{Label: locales.ConvRejectAll(), Variant: comp.Secondary, Size: comp.SizeSM})
+			deny.OnClick(func() {
+				if onRespond != nil {
+					onRespond(in.ID, approvalResponse(req, false, false, false))
+				}
+			})
+			stop := comp.Button(comp.ButtonProps{Label: locales.ConvDenyStop(), Variant: comp.Ghost, Size: comp.SizeSM})
+			stop.OnClick(func() {
+				if onRespond != nil {
+					onRespond(in.ID, approvalResponse(req, false, false, true))
+				}
+			})
+			always := comp.Button(comp.ButtonProps{Label: locales.ConvAlwaysAllow(), Variant: comp.Secondary, Size: comp.SizeSM})
+			always.OnClick(func() {
+				if onRespond != nil {
+					onRespond(in.ID, approvalResponse(req, true, true, false))
+				}
+			})
+			allow := comp.Button(comp.ButtonProps{Label: locales.ConvAllowAll(), Variant: comp.Primary, Size: comp.SizeSM})
+			allow.OnClick(func() {
+				if onRespond != nil {
+					onRespond(in.ID, approvalResponse(req, true, false, false))
+				}
+			})
 		})
 	})
 }

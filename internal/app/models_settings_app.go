@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-
 	"veylo/internal/features/models"
 	modelsettings "veylo/internal/features/models/settings"
 	"veylo/internal/kit/id"
@@ -13,40 +11,50 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// renderModelsSettingsPage draws the providers and roles pages from the models
-// module's cache.
-func (a *App) renderModelsSettingsPage(c *ui.Context, section string) bool {
-	if a.models == nil || !modelsettings.Handles(section) {
-		return false
+// prepareModelsSettingsPage fills the providers and roles models from the
+// models module's cache. It writes signals, so tick runs it, not the view.
+func (a *App) prepareModelsSettingsPage() {
+	if a.models == nil {
+		return
 	}
 	m := &a.modelState.Model
-	m.Profiles = a.modelState.Profiles
-	m.ActiveID = a.modelState.ActiveID
-	m.Roles = a.modelState.Roles
+	m.Profiles.Set(a.modelState.Profiles)
+	m.ActiveID.Set(a.modelState.ActiveID)
+	m.Roles.Set(a.modelState.Roles)
 	m.OnNew = a.openModelForm
 	m.OnEdit = a.editModelForm
 	m.OnDelete = a.deleteModel
 	m.OnSetMain = a.setMainModel
 	m.OnSetRole = a.setModelRole
 	m.OnSave = a.saveModelForm
-	m.OnCancel = func() { m.FormOpen = false }
-	m.OnDismiss = func() { m.Error, m.Message = "", "" }
+	m.OnCancel = func() { m.FormOpen.Set(false) }
+	m.OnDismiss = func() { m.Error.Set(""); m.Message.Set("") }
+}
+
+// renderModelsSettingsPage draws the providers and roles pages from the models
+// module's cache.
+func (a *App) renderModelsSettingsPage(section string) bool {
+	if a.models == nil || !modelsettings.Handles(section) {
+		return false
+	}
+	m := &a.modelState.Model
 	if a.uiTheme != nil {
-		res := a.uiTheme.Resolve(a.chatThemeInputs(c))
+		res := a.uiTheme.Resolve(a.chatThemeInputs())
 		theme.PushScope(res)
 		defer theme.PopScope()
 	}
-	m.Page(c, section)
+	m.Page(section)
 	return true
 }
 
 func (a *App) openModelForm() {
 	m := &a.modelState.Model
-	m.FormOpen = true
-	m.Form = modelsettings.Form{
+	m.FormOpen.Set(true)
+	m.Form.SetValues(modelsettings.FormValues{
 		Family: "openai-chat", ContextWindow: "128000", MaxOutput: "4096", Temperature: "0.7",
-	}
-	m.Error, m.Message = "", ""
+	})
+	m.Error.Set("")
+	m.Message.Set("")
 }
 
 func (a *App) editModelForm(profileID string) {
@@ -55,26 +63,27 @@ func (a *App) editModelForm(profileID string) {
 			continue
 		}
 		m := &a.modelState.Model
-		m.FormOpen = true
-		m.Form = modelsettings.Form{
+		m.FormOpen.Set(true)
+		m.Form.SetValues(modelsettings.FormValues{
 			ID: profile.ID, Name: profile.Name, Family: profile.Family, BaseURL: profile.BaseURL,
 			Model: profile.Model, ContextWindow: itoa(profile.ContextWindow),
 			MaxOutput: itoa(profile.MaxOutput), Temperature: ftoa(profile.Temperature),
 			SchemaDialect: profile.Caps.SchemaDialect,
-		}
-		m.Error, m.Message = "", ""
+		})
+		m.Error.Set("")
+		m.Message.Set("")
 		return
 	}
 }
 
-func (a *App) saveModelForm(form modelsettings.Form) {
+func (a *App) saveModelForm(form modelsettings.FormValues) {
 	profile, err := modelsettings.ParseForm(form)
 	if err != nil {
-		a.modelState.Model.Error = err.Error()
+		a.modelState.Model.Error.Set(err.Error())
 		return
 	}
 	if strings.TrimSpace(profile.Name) == "" || strings.TrimSpace(profile.Model) == "" {
-		a.modelState.Model.Error = locales.WbModelNameRequired()
+		a.modelState.Model.Error.Set(locales.WbModelNameRequired())
 		return
 	}
 	if profile.ID == "" {
@@ -99,13 +108,13 @@ func (a *App) saveModelForm(form modelsettings.Form) {
 		}
 		a.uiPost(func() {
 			if err != nil {
-				a.modelState.Model.Error = err.Error()
+				a.modelState.Model.Error.Set(err.Error())
 				a.invalidate()
 				return
 			}
-			a.modelState.Model.FormOpen = false
-			a.modelState.Model.Message = locales.WbModelSaved()
-			a.modelState.Model.Error = ""
+			a.modelState.Model.FormOpen.Set(false)
+			a.modelState.Model.Message.Set(locales.WbModelSaved())
+			a.modelState.Model.Error.Set("")
 			a.reloadModels()
 			a.invalidate()
 		})
@@ -117,9 +126,9 @@ func (a *App) deleteModel(profileID string) {
 		err := a.models.Delete(context.Background(), profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelState.Model.Error = err.Error()
+				a.modelState.Model.Error.Set(err.Error())
 			} else {
-				a.modelState.Model.Message = locales.WbModelDeleted()
+				a.modelState.Model.Message.Set(locales.WbModelDeleted())
 				a.reloadModels()
 			}
 			a.invalidate()
@@ -132,7 +141,7 @@ func (a *App) setMainModel(profileID string) {
 		err := a.models.SetActive(context.Background(), profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelState.Model.Error = err.Error()
+				a.modelState.Model.Error.Set(err.Error())
 			}
 			a.reloadModels()
 			a.invalidate()
@@ -145,7 +154,7 @@ func (a *App) setModelRole(role models.Role, profileID string) {
 		err := a.models.SetRole(context.Background(), role, profileID)
 		a.uiPost(func() {
 			if err != nil {
-				a.modelState.Model.Error = err.Error()
+				a.modelState.Model.Error.Set(err.Error())
 			}
 			a.reloadModels()
 			a.invalidate()

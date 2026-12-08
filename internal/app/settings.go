@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/locales"
@@ -15,33 +16,34 @@ import (
 
 // settingsSidebar is the settings-mode navigation: 32 DIP rows, 8 DIP inset,
 // grouped sections.
-func (a *App) settingsSidebar(c *ui.Context) {
-	t := theme.T(c)
+func (a *App) settingsSidebar() {
+	t := theme.T()
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
 	// The nav is part of the window ground, like the conversation sidebar: it
 	// inherits the shell's sunken background instead of painting its own
 	// chrome tone, which left a visible seam under the title bar in dark mode.
-	ui.Column(c).Width(shell.SidebarWidth).FillHeight().Children(func() {
-		ui.Row(c).Padding(t.Space.Px8).Children(func() {
-			back := ui.ButtonBase(c).Height(shell.NavRowHeight).FillWidth().Radius(t.Radius.Control).
-				Padding(0, t.Space.Px8).Gap(t.Space.Px8).AlignItems(ui.Center).Label(locales.WbBack())
-			if back.Hovered() {
-				back.Background(t.Color.State.SelectedInactive)
-			}
+	ui.Column().Style(s.Width(shell.SidebarWidth), s.Height(s.Fill)).Children(func() {
+		ui.Row().Style(s.Padding(t.Space.Px8)).Children(func() {
+			back := ui.ButtonBase().Style(
+				s.Height(shell.NavRowHeight), s.Width(s.Fill), s.Radius(t.Radius.Control),
+				s.Padding(0, t.Space.Px8), s.Gap(t.Space.Px8), s.Align(s.Center),
+				s.Hover(s.Background(t.Color.State.SelectedInactive)),
+				s.Pressed(s.Background(t.Color.State.Selected)),
+			).Label(locales.WbBack())
 			back.Children(func() {
-				ui.Icon(c, iconset.SVG(iconset.Arrow)).FontSize(t.Size.IconMD).TextColor(t.Color.Fg.Muted)
-				ui.Text(c, locales.WbBack()).FontSize(t.Text.Label.Size).TextColor(t.Color.Fg.Muted).Grow(1)
+				ui.Icon(iconset.SVG(iconset.Arrow)).Style(s.FontSize(t.Size.IconMD), s.TextColor(t.Color.Fg.Muted))
+				ui.Text(locales.WbBack()).Style(s.FontSize(t.Text.Label.Size), s.TextColor(t.Color.Fg.Muted), s.Grow(1))
 			})
 			back.OnClick(func() { a.router.Push("/") })
 		})
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16, t.Space.Px8).Gap(t.Space.Px16).Children(func() {
+		ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			ui.Column().Style(s.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px16, t.Space.Px8), s.Gap(t.Space.Px16)).Children(func() {
 				for _, group := range a.settingsNavGroups() {
-					ui.Column(c).Gap(t.Space.Px2).Children(func() {
+					ui.Column().Style(s.Gap(t.Space.Px2)).Children(func() {
 						for _, page := range group {
 							key := page.Key
 							icon := page.Icon
-							shellNavRow(c, page.Title, icon, section == key, func() {
+							shellNavRow(page.Title, icon, section == key, func() {
 								a.router.Push("/settings/" + key)
 							})
 						}
@@ -54,8 +56,8 @@ func (a *App) settingsSidebar(c *ui.Context) {
 
 // settingsPage is the 720 DIP centered settings column, drawn by
 // pattern.SettingsPage so shell and feature pages match.
-func (a *App) settingsPage(c *ui.Context, title string, body func()) {
-	pattern.SettingsPage(c, pattern.SettingsPageProps{Title: title, Body: body})
+func (a *App) settingsPage(title string, body func()) {
+	pattern.SettingsPage(pattern.SettingsPageProps{Title: title, Body: body})
 }
 
 func (a *App) applyTheme() {

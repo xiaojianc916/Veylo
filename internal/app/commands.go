@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-
 	icommand "github.com/egoist/mygo/ui/command"
 	"veylo/internal/locales"
 	wcommand "veylo/internal/workbench/command"
@@ -57,6 +55,8 @@ func (a *App) initCommands() {
 		Keys: keys("app.sidebar"), Icon: "sidebar",
 		Run: func(context.Context, wcommand.Args) error {
 			a.shellState.SidebarOpen = !a.shellState.SidebarOpen
+			a.shellState.Refresh()
+			a.invalidate()
 			return nil
 		},
 	})
@@ -155,16 +155,13 @@ func (a *App) initCommands() {
 
 // commandPalette builds the command palette from the registry plus the plugin
 // commands the host contributes.
-func (a *App) commandPalette(c *ui.Context) {
+func (a *App) commandPalette() {
 	for _, spec := range shortcutSpecs() {
-		if a.shortcut(c, spec.ID) {
-			a.runCommand(spec.Command)
-		}
+		spec := spec
+		a.shortcut(spec.ID, func() { a.runCommand(spec.Command) })
 	}
 	items := a.commandItems()
-	if id, chosen := icommand.Palette(c, &a.palette, items); chosen {
-		a.runCommand(id)
-	}
+	icommand.Palette(a.palette, items, a.runCommand)
 }
 
 // commandItems is the palette's list: registry commands enabled in this

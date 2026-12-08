@@ -3,7 +3,7 @@ package theme
 import (
 	"fmt"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"veylo/internal/ui/token"
 )
@@ -23,7 +23,7 @@ const (
 // installed. Structure and unknown keys are still fatal (see Parse).
 func EnforceContrast(s *token.Set, high bool) []string {
 	var warnings []string
-	fix := func(name string, fg *ui.Color, bg ui.Color, ratio float64, surface string) {
+	fix := func(name string, fg *style.Color, bg style.Color, ratio float64, surface string) {
 		before := contrastRatio(*fg, bg)
 		next, changed := ensureContrast(*fg, bg, ratio)
 		if !changed {
@@ -36,7 +36,7 @@ func EnforceContrast(s *token.Set, high bool) []string {
 
 	surfaces := []struct {
 		name string
-		c    ui.Color
+		c    style.Color
 	}{
 		{"canvas", s.Color.Bg.Canvas},
 		{"surface", s.Color.Bg.Surface},

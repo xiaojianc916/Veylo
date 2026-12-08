@@ -92,7 +92,7 @@ type Contribution struct {
 	When   string
 	Source Source
 	// Render is the view for a render slot. Nil for data slots.
-	Render func(c *ui.Context, sc Context) ui.Element
+	Render func(sc Context) ui.Element
 	// Data is the provider object for a data slot.
 	Data any
 	// Key names the contribution for PerKey slots and route pages, such as a
@@ -262,14 +262,14 @@ func (r *Registry) Contributions(id contract.SlotID, ctx Context) []Contribution
 
 // Render builds the render contributions of a slot. The caller decides how to
 // lay them out; this is the common case of a vertical list.
-func (r *Registry) Render(c *ui.Context, id contract.SlotID, ctx Context) []ui.Element {
+func (r *Registry) Render(id contract.SlotID, ctx Context) []ui.Element {
 	list := r.Contributions(id, ctx)
 	out := make([]ui.Element, 0, len(list))
 	for _, contrib := range list {
 		if contrib.Render == nil {
 			continue
 		}
-		out = append(out, r.RenderOne(c, contrib, ctx))
+		out = append(out, r.RenderOne(contrib, ctx))
 	}
 	return out
 }
@@ -285,7 +285,7 @@ func (r *Registry) ReportRender(report func(id string, d time.Duration)) {
 
 // RenderOne runs one contribution's Render, reporting it once it exceeds the
 // dev threshold. It returns a zero element for a data contribution.
-func (r *Registry) RenderOne(c *ui.Context, contrib Contribution, ctx Context) ui.Element {
+func (r *Registry) RenderOne(contrib Contribution, ctx Context) ui.Element {
 	if contrib.Render == nil {
 		return ui.Element{}
 	}
@@ -293,10 +293,10 @@ func (r *Registry) RenderOne(c *ui.Context, contrib Contribution, ctx Context) u
 	report := r.report
 	r.mu.RUnlock()
 	if report == nil {
-		return contrib.Render(c, ctx)
+		return contrib.Render(ctx)
 	}
 	start := time.Now()
-	el := contrib.Render(c, ctx)
+	el := contrib.Render(ctx)
 	if d := time.Since(start); d > 2*time.Millisecond {
 		report(contrib.ID, d)
 	}

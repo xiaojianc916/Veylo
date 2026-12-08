@@ -30,17 +30,17 @@ func (a *App) registerSurfaceContributions() {
 		ID: "app.thread.fork", Slot: contract.SlotThreadHeaderAction,
 		Group: contract.GroupTrailing, Rank: 10, When: "thread.active",
 		Source: workbench.Builtin,
-		Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-			t := theme.T(c)
-			btn := comp.IconButton(c, comp.IconButtonProps{
+		Render: func(sc workbench.SlotContext) ui.Element {
+			t := theme.T()
+			btn := comp.IconButton(comp.IconButtonProps{
 				Icon: icon.Fork, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbForkThread(),
 			})
-			if btn.Clicked() {
+			btn.OnClick(func() {
 				id := string(sc.Thread)
 				if id != "" {
 					a.ForkThread(id, 0)
 				}
-			}
+			})
 			_ = t
 			return btn
 		},
@@ -49,15 +49,15 @@ func (a *App) registerSurfaceContributions() {
 		ID: "app.message.copy", Slot: contract.SlotMessageAction,
 		Group: contract.GroupTrailing, Rank: 10, When: "message.id != ''",
 		Source: workbench.Builtin,
-		Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-			btn := comp.IconButton(c, comp.IconButtonProps{
+		Render: func(sc workbench.SlotContext) ui.Element {
+			btn := comp.IconButton(comp.IconButtonProps{
 				Icon: icon.Copy, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.WbCopyMessage(),
 			})
-			if btn.Clicked() {
+			btn.OnClick(func() {
 				if text := a.messageText(sc.Get("message.id")); text != "" {
 					mygo.Clipboard.WriteText(text)
 				}
-			}
+			})
 			return btn
 		},
 	})
@@ -65,16 +65,16 @@ func (a *App) registerSurfaceContributions() {
 		ID: "app.tool.uischema", Slot: contract.SlotToolRenderer,
 		Key: "*", When: "tool.display_json != ''",
 		Source: workbench.Builtin,
-		Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
+		Render: func(sc workbench.SlotContext) ui.Element {
 			raw := sc.Get("tool.display_json")
 			if strings.TrimSpace(raw) == "" {
-				return ui.Column(c)
+				return ui.Column()
 			}
 			var root uischema.Node
 			if err := json.Unmarshal([]byte(raw), &root); err != nil {
-				return ui.Column(c)
+				return ui.Column()
 			}
-			return pluginview.Render(c, root, pluginview.NewForm(), pluginview.ReadOnly())
+			return pluginview.Render(root, pluginview.NewForm(), pluginview.ReadOnly())
 		},
 	})
 }
@@ -85,7 +85,7 @@ func (a *App) messageText(id string) string {
 	if id == "" {
 		return ""
 	}
-	for _, msg := range a.chat.View.Projection.Messages {
+	for _, msg := range a.chat.View.Projection.Peek().Messages {
 		if msg.ID != id {
 			continue
 		}

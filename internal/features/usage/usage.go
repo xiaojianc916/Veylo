@@ -65,6 +65,9 @@ type Deps struct {
 	Prices PriceSource
 	// OnChanged runs after a turn is recorded, so the UI can refresh.
 	OnChanged func()
+	// Post hands a function to the UI thread. A recorded turn publishes the
+	// day's new total through it, because signals are written there alone.
+	Post func(func())
 	// OnOpenUsage opens the usage page from the status badge.
 	OnOpenUsage func()
 }
@@ -76,24 +79,44 @@ type Module struct {
 	today    contract.TokenUsage
 	hasToday bool
 	cancel   context.CancelFunc
+
+	// todaySig is the total the status badge follows; the UI thread writes it.
+	todaySig *ui.Signal[contract.TokenUsage]
 }
 
-func New(deps Deps) *Module { return &Module{deps: deps} }
+func New(deps Deps) *Module {
+	return &Module{deps: deps, todaySig: ui.NewSignal(contract.TokenUsage{})}
+}
 
 func (m *Module) Name() string { return "usage" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
+// TodaySignal is the live total the status bar shows. Write it on the UI
+// thread; the module does so through Deps.Post.
+func (m *Module) TodaySignal() *ui.Signal[contract.TokenUsage] { return m.todaySig }
+
 func (m *Module) Contribute(r *workbench.Registry) {
 	_ = r.Add(workbench.Contribution{
 		ID: "usage.today", Slot: contract.SlotStatusbarItem,
 		Group: contract.GroupTrailing, Rank: 30, Source: workbench.Builtin,
-		Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-			today, _ := m.TodayCached()
-			v := &view.StatusBadge{Tokens: today, OnClick: m.deps.OnOpenUsage}
-			return v.View(c)
+		Render: func(sc workbench.SlotContext) ui.Element {
+			v := &view.StatusBadge{Tokens: m.todaySig, OnClick: m.deps.OnOpenUsage}
+			return v.View()
 		},
 	})
+}
+
+// publishToday makes the badge follow the cached total. record runs on a
+// goroutine, so it posts the write to the UI thread.
+func (m *Module) publishToday() {
+	m.mu.Lock()
+	today := m.today
+	m.mu.Unlock()
+	if m.deps.Post == nil {
+		return
+	}
+	m.deps.Post(func() { m.todaySig.Set(today) })
 }
 
 // Start backfills from the event log and subscribes to new turns.
@@ -142,6 +165,9 @@ func (m *Module) Start(ctx context.Context) error {
 		m.today = today
 		m.hasToday = true
 		m.mu.Unlock()
+		// Start runs before the window shows, on the app's own goroutine, so
+		// the badge's signal takes its first value here.
+		m.todaySig.Set(today)
 	}
 	return nil
 }

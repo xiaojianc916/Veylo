@@ -88,12 +88,12 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.Dock == nil {
 		return
 	}
-	add := func(id, title, iconName string, rank int, render func(*wsview.Model, *ui.Context) ui.Element) {
+	add := func(id, title, iconName string, rank int, render func(*wsview.Model) ui.Element) {
 		_ = r.Add(workbench.Contribution{
 			ID: id, Slot: contract.SlotDockPanel, Title: title, Icon: iconName, Rank: rank,
 			When: "dock.surface", Source: workbench.Builtin,
-			Render: func(c *ui.Context, sc workbench.SlotContext) ui.Element {
-				return render(m.deps.Dock(), c)
+			Render: func(sc workbench.SlotContext) ui.Element {
+				return render(m.deps.Dock())
 			},
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"veylo/internal/base/setting"
@@ -71,10 +72,12 @@ func (a *App) accelerator(id, fallback string) string {
 	return fallback
 }
 
-// shortcut checks one command's binding against this frame's keys.
-func (a *App) shortcut(c *ui.Context, id string) bool {
+// shortcut binds one command to its keys; fn runs when they are pressed and
+// no text field has the focus.
+func (a *App) shortcut(id string, fn func()) {
+	c := ui.Current()
 	if c.FocusTakesText() && id != "palette" {
-		return false
+		return
 	}
 	accel := a.shortcuts[id]
 	if accel == "" {
@@ -86,7 +89,10 @@ func (a *App) shortcut(c *ui.Context, id string) bool {
 		}
 	}
 	mods, key, ok := parseAccelerator(accel)
-	return ok && c.Shortcut(mods, key)
+	if !ok {
+		return
+	}
+	ui.Shortcut(mods, key, fn)
 }
 
 // parseAccelerator reads "CmdOrCtrl+Shift+B" and the punctuation forms users
@@ -151,26 +157,25 @@ func (a *App) shortcutConflicts() map[string]string {
 
 // shortcutsPage is the settings page: one row per command with its binding and
 // a red mark when two commands share one.
-func (a *App) shortcutsPage(c *ui.Context) {
-	t := theme.T(c)
+func (a *App) shortcutsPage() {
+	t := theme.T()
 	conflicts := a.shortcutConflicts()
-	scroll := ui.Scroll(c).Fill()
+	scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
 	scroll.Children(func() {
-		ui.Column(c).WidthPercent(100).MaxWidth(720).Margin(0, ui.Auto).
-			Padding(28, 32, 56, 32).Gap(t.Space.Px24).Children(func() {
-			ui.Column(c).Gap(t.Space.Px2).Children(func() {
-				comp.Text(c, comp.TextProps{Text: locales.PrefPageShortcutsTitle(), Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
-				comp.Text(c, comp.TextProps{Text: locales.PrefShortcutsDesc(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
+		ui.Column().Style(s.Width(s.Percent(100)), s.MaxWidth(720), s.Margin(0, s.AutoMargin), s.Padding(28, 32, 56, 32), s.Gap(t.Space.Px24)).Children(func() {
+			ui.Column().Style(s.Gap(t.Space.Px2)).Children(func() {
+				comp.Text(comp.TextProps{Text: locales.PrefPageShortcutsTitle(), Style: t.Text.PageTitle, Color: t.Color.Fg.Default})
+				comp.Text(comp.TextProps{Text: locales.PrefShortcutsDesc(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 			})
-			pattern.SettingsSection(c, pattern.SettingsSectionProps{
+			pattern.SettingsSection(pattern.SettingsSectionProps{
 				Title: locales.PrefShortcutsTitle(),
 				Build: func() {
 					for i, spec := range shortcutSpecs() {
 						spec := spec
 						if i > 0 {
-							pattern.SettingsDivider(c)
+							pattern.SettingsDivider()
 						}
-						pattern.SettingsRow(c, pattern.SettingsRowProps{
+						pattern.SettingsRow(pattern.SettingsRowProps{
 							Title: spec.Title,
 							Description: func() string {
 								if other := conflicts[spec.ID]; other != "" {
@@ -183,15 +188,15 @@ func (a *App) shortcutsPage(c *ui.Context) {
 								if !exists {
 									text = a.shortcuts[spec.ID]
 								}
-								draft := &text
-								e := comp.Input(c, comp.InputProps{
+								draft := ui.NewSignal(text)
+								comp.Input(comp.InputProps{
 									Value: draft, Placeholder: spec.Default, A11yName: spec.Title,
-								})
-								if e.Changed() {
-									a.shortcutDrafts[spec.ID] = strings.TrimSpace(*draft)
-									a.shortcuts[spec.ID] = strings.TrimSpace(*draft)
+								}).OnChange(func() {
+									value := strings.TrimSpace(draft.Peek())
+									a.shortcutDrafts[spec.ID] = value
+									a.shortcuts[spec.ID] = value
 									a.saveShortcuts()
-								}
+								})
 							},
 						})
 					}
@@ -245,8 +250,8 @@ func (a *App) registerShortcutPage() {
 		ID: "app.settings.shortcuts", Slot: contract.SlotSettingsPage, Key: preferences.PageShortcuts,
 		Title: locales.PrefPageShortcutsTitle(), Icon: "terminal",
 		Group: contract.GroupSettingsApp, Rank: 25, Source: slot.Builtin,
-		Render: func(c *ui.Context, _ slot.Context) ui.Element {
-			a.shortcutsPage(c)
+		Render: func(_ slot.Context) ui.Element {
+			a.shortcutsPage()
 			return ui.Element{}
 		},
 	})

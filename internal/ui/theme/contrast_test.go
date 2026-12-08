@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"veylo/assets"
 	"veylo/internal/ui/theme"
@@ -37,7 +37,7 @@ func TestBuiltinThemesMeetContrast(t *testing.T) {
 					t.Fatalf("%s: appearance = %v, want %v", info.ID, set.Appearance, app)
 				}
 				label := info.ID + "/" + appName(app) + "/" + hcName(hc)
-				check := func(name string, fg, bg ui.Color, want float64) {
+				check := func(name string, fg, bg style.Color, want float64) {
 					t.Helper()
 					if got := ratio(fg, bg); got+0.01 < want {
 						t.Errorf("%s: %s contrast %.2f < %.1f (%v on %v)", label, name, got, want, fg, bg)
@@ -79,7 +79,7 @@ func hcName(m theme.HCMode) string {
 }
 
 // ratio is WCAG 2's contrast ratio between two opaque colors.
-func ratio(a, b ui.Color) float64 {
+func ratio(a, b style.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -87,7 +87,7 @@ func ratio(a, b ui.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-func luminance(c ui.Color) float64 {
+func luminance(c style.Color) float64 {
 	lin := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= 0.03928 {
