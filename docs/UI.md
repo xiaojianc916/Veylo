@@ -29,6 +29,11 @@ follows are:
 - **Events are handlers.** `el.Clicked()` became `el.OnClick(func(){…})`,
   `Changed()` became `OnChange`, `Submitted()` became `OnSubmit`; widgets take
   signals instead of pointers (`ui.TextInput(sig)`, `ui.Checkbox(sig, label)`).
+- **The theme outlives the frame.** MyGo remakes a `Dynamic` body, a `Show`
+  branch and a `For` row after the view run, when the `Enter`/`Exit` scope is
+  gone. `theme.T()` therefore falls back to the theme the frame settled on, not
+  to the neutral light set; a page that writes signals in its body used to lose
+  the scope and paint white cards inside a dark window.
 - **Invalidation is explicit.** `App.invalidate` bumps `uiRev` and calls
   `win.Invalidate()`. The root view installs
   `ui.Watch(func() uint64 { return a.uiRev.Get() }, func(_, _ uint64) { a.tick() })`,

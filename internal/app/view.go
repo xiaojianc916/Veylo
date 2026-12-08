@@ -46,11 +46,10 @@ func (a *App) view() {
 	})
 }
 
-// tick runs the app's pre-frame work: queued UI updates, route-dependent
-// module refresh, the shell's computed visibility and pending row actions.
+// tick runs the app's pre-frame work: queued UI updates, route preparation,
+// the shell's computed visibility and pending row actions.
 func (a *App) tick() {
 	a.drainPendingChat()
-	a.syncRoute()
 	a.prepareRoute()
 	a.syncSidebarSelection(a.router.Path(), a.buildSidebarEntries())
 	a.syncShellState()
@@ -63,13 +62,6 @@ func (a *App) tick() {
 	// again, so a handler needs no per-field refresh.
 	if a.shellState != nil {
 		a.shellState.Refresh()
-	}
-}
-
-// syncRoute refreshes the module surfaces that are only needed on one route.
-func (a *App) syncRoute() {
-	if a.router.Path() == "/settings/usage" {
-		a.refreshUsageNew()
 	}
 }
 
@@ -93,6 +85,8 @@ func (a *App) prepareRoute() {
 		a.prepareWorkspacePage(2)
 	case path == "/plugins":
 		a.prepareIntegrationsPage("plugins")
+	case path == "/settings/usage":
+		a.prepareUsagePage()
 	case strings.HasPrefix(path, "/settings/"):
 		// The management pages also live under settings; their callbacks must
 		// be wired before the settings route draws them.

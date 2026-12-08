@@ -20,6 +20,12 @@ type scopeStack struct {
 	frames []*Resolved
 	// saved holds the stack each Enter found; Exit restores the last.
 	saved [][]*Resolved
+	// settled is the theme regions made after the frame use. MyGo 1.0 builds
+	// the body of a Dynamic, the branches of a Show and the rows of a For
+	// later, when no Enter/Exit is on the stack, so the last resolved theme
+	// has to outlive the frame or those regions draw the neutral fallback set
+	// (the white cards inside a dark window).
+	settled *Resolved
 }
 
 // Enter begins a token scope with r at the bottom of the stack. A root view
@@ -29,13 +35,16 @@ type scopeStack struct {
 // draw the neutral fallback set.
 func Enter(r *Resolved) {
 	uiScope.saved = append(uiScope.saved, uiScope.frames)
-	uiScope.frames = []*Resolved{}
+	uiScope.frames = nil
 	if r != nil {
 		uiScope.frames = append(uiScope.frames, r)
+		uiScope.settled = r
 	}
 }
 
-// Exit ends the scope Enter began, restoring the stack it found.
+// Exit ends the scope Enter began, restoring the stack it found. The settled
+// theme stays at the frame's, because regions built after the frame still need
+// it; a nested Enter puts back the enclosing frame's theme instead.
 func Exit() {
 	n := len(uiScope.saved)
 	if n == 0 {
@@ -44,6 +53,9 @@ func Exit() {
 	}
 	uiScope.frames = uiScope.saved[n-1]
 	uiScope.saved = uiScope.saved[:n-1]
+	if n := len(uiScope.frames); n > 0 {
+		uiScope.settled = uiScope.frames[n-1]
+	}
 }
 
 // Current returns the innermost resolved theme, or nil outside a frame.
@@ -54,14 +66,17 @@ func Current() *Resolved {
 	return nil
 }
 
-// T returns the token set components must use. Outside a scope it returns a
-// neutral light set rather than panicking, so a component tested on its own
-// still draws something sensible.
+// T returns the token set components must use. Outside a scope it returns the
+// theme the frame settled on, so a region built later still draws it; before
+// any theme has been entered (a component tested on its own) it returns a
+// neutral light set rather than panicking.
 func T() *token.Set {
 	if r := Current(); r != nil && r.Tokens != nil {
 		return r.Tokens
 	}
-	FallbackHits++
+	if r := uiScope.settled; r != nil && r.Tokens != nil {
+		return r.Tokens
+	}
 	FallbackHits++
 	return fallbackTokens()
 }
@@ -104,11 +119,22 @@ func PushScope(r *Resolved) { push(r) }
 // PopScope ends the scope PushScope began.
 func PopScope() { pop() }
 
-func push(r *Resolved) { uiScope.frames = append(uiScope.frames, r) }
+func push(r *Resolved) {
+	uiScope.frames = append(uiScope.frames, r)
+	if r != nil {
+		uiScope.settled = r
+	}
+}
 
 func pop() {
-	if n := len(uiScope.frames); n > 0 {
+	n := len(uiScope.frames)
+	if n > 0 {
 		uiScope.frames = uiScope.frames[:n-1]
+	}
+	// A preview or an inverted surface ends here: later regions go back to the
+	// theme enclosing it, or to the frame's if the stack is now empty.
+	if n = len(uiScope.frames); n > 0 {
+		uiScope.settled = uiScope.frames[n-1]
 	}
 }
 

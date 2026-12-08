@@ -3,6 +3,8 @@ package theme
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"veylo/internal/ui/token"
 )
 
@@ -46,4 +48,34 @@ func TestEnterRestoresTheStack(t *testing.T) {
 		t.Fatalf("after the page: %v, want the frame's dark", got)
 	}
 	Exit()
+}
+
+// TestLaterRegionsKeepTheFrameTheme is the white-card regression: mygo builds
+// a Dynamic's body again after the view run, when no scope is on the stack, so
+// a region rebuilt that way used to get the neutral light set and painted
+// white cards inside a dark window.
+func TestLaterRegionsKeepTheFrameTheme(t *testing.T) {
+	dark := &Resolved{Key: "dark", Tokens: &token.Set{Appearance: token.Dark}}
+	rev := ui.NewSignal(0)
+	var seen []token.Appearance
+	tt := ui.NewTester(func() {
+		ui.Dynamic(func() {
+			rev.Get()
+			seen = append(seen, T().Appearance)
+		})
+	}, 100, 100)
+	Enter(dark)
+	tt.Frame()
+	Exit()
+
+	// The region runs again with no Enter/Exit around the run.
+	rev.Set(1)
+	tt.Frame()
+
+	if len(seen) < 2 {
+		t.Fatalf("region ran %d times, want a rebuild", len(seen))
+	}
+	if got := seen[len(seen)-1]; got != token.Dark {
+		t.Fatalf("rebuilt region drew %v, want dark", got)
+	}
 }

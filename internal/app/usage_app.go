@@ -69,13 +69,20 @@ func (a *App) refreshUsageNew() {
 	}()
 }
 
+// prepareUsagePage loads the summary the first time the page opens. It writes,
+// so tick calls it through prepareRoute, never a view body; the page only
+// draws.
+func (a *App) prepareUsagePage() {
+	if a.usageMod == nil || a.usage.Loading || a.usage.Loaded {
+		return
+	}
+	a.refreshUsageNew()
+}
+
 // usageSettingsPage renders usage inside the settings frame.
 func (a *App) usageSettingsPage() {
 	if a.usageMod == nil {
 		return
-	}
-	if !a.usage.Loaded && !a.usage.Loading {
-		a.refreshUsageNew()
 	}
 	data := a.usage.View.Data.Peek()
 	pattern.SettingsPage(pattern.SettingsPageProps{

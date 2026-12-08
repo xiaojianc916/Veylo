@@ -11,6 +11,7 @@ import (
 
 	"veylo/internal/base/secret"
 	"veylo/internal/features/models"
+	"veylo/internal/ui/theme"
 	"veylo/internal/ui/uitest"
 )
 
@@ -89,6 +90,61 @@ func TestModelEffortFromComposer(t *testing.T) {
 	profile, err := a.models.Profile(ctx, "reasoner")
 	if err != nil || profile.DefaultReasoning != "max" {
 		t.Fatalf("stored effort = %q, %v", profile.DefaultReasoning, err)
+	}
+}
+
+// TestPagesDrawInTheFrameTheme covers the white cards: a region mygo remakes
+// after the view run (a Show branch, a Dynamic body) used to get the neutral
+// light token set, so cards painted white inside a dark window. Every page
+// rebuild here must draw in the frame's theme instead.
+func TestPagesDrawInTheFrameTheme(t *testing.T) {
+	a := newTestApp(t)
+	ctx := context.Background()
+	if err := a.models.Save(ctx, models.Profile{
+		ID: "dark-row", Name: "Dark Row", Family: "openai-chat",
+		Model: "dark-row", ContextWindow: 1000, MaxOutput: 100,
+	}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	a.reloadModels()
+	tt := uitest.New(t, a.View(), 1280, 820)
+
+	before := theme.FallbackHits
+	for _, route := range []string{"/settings/providers", "/settings/usage", "/plugins", "/", "/settings/providers"} {
+		a.router.Push(route)
+		for i := 0; i < 3; i++ {
+			tt.Frame()
+			a.drainPendingChat()
+		}
+	}
+	if got := theme.FallbackHits; got != before {
+		t.Fatalf("%d page regions drew the neutral fallback set", got-before)
+	}
+}
+
+// TestUsagePageLoadsOnce covers the freeze: the usage route refreshed its
+// summary on every tick, and each load invalidated the window, so the page
+// kept refetching and the UI thread never settled.
+func TestUsagePageLoadsOnce(t *testing.T) {
+	a := newTestApp(t)
+	tt := uitest.New(t, a.View(), 1220, 820)
+
+	a.router.Push("/settings/usage")
+	deadline := time.Now().Add(5 * time.Second)
+	for !a.usage.Loaded && time.Now().Before(deadline) {
+		tt.Frame()
+		a.drainPendingChat()
+		time.Sleep(2 * time.Millisecond)
+	}
+	if !a.usage.Loaded {
+		t.Fatal("usage never loaded")
+	}
+	for i := 0; i < 20; i++ {
+		tt.Frame()
+		if a.usage.Loading {
+			t.Fatalf("frame %d asked for the summary again after it had loaded", i)
+		}
+		a.drainPendingChat()
 	}
 }
 
