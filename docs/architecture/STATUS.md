@@ -392,7 +392,9 @@ Deviations from the plan, and why:
 - `-race` for kit/base/agent: runs in CI on Linux; the local Windows toolchain
   cannot link race binaries (mingw lseek failure), so it is not verified here.
 - Three-platform `go build`: covered by CI; local builds are Windows-only.
-- `go tool mygo i18n check`: green (509 messages, en source, zh-Hans), and the
+- `go.work` joins the root module and `sdk/` in one workspace (plan layout);
+  `go.mod` keeps the `replace`, so a `GOWORK=off` build still resolves the SDK.
+- `go tool mygo i18n check`: green (604 messages, en source, zh-Hans), and the
   hard coverage gates (`internal/locales` and `bundled/workbuddy` tests) pass.
 - Rust: `cargo build --release --target wasm32-wasip1` builds the PDK and the
   example. On this machine the configured rustup mirror (tuna) has no
@@ -411,7 +413,7 @@ Deviations from the plan, and why:
 ## What to do next
 
 The review pass below tracked the work that remained when it started. Its
-"Still missing or partial" list is the current one; this section no longer
+"Gaps after this pass" list is the current one; this section no longer
 duplicates it.
 
 ## Review pass 2026-12-08 — wiring the mechanisms that existed as packages
@@ -468,7 +470,10 @@ Done in this pass:
   transaction (≤ 20ms window, caller still waits for durability); snapshots are
   written when an append crosses every 500-event boundary and when an actor
   closes; unknown event types and payload versions are skipped with a log line
-  instead of being interpreted (`core/upcast.go`).
+  instead of being interpreted (`core/upcast.go`). Blob refs are recorded for
+  tool artifacts (owner = session), change pre-images and plugin artifacts;
+  deleting a thread unrefs its owner, and the app sweeps unreferenced blobs
+  older than a day hourly.
 - **Idle sessions** close after ten minutes without an external subscriber or a
   running turn; the usage/recovery watchers are marked internal so they do not
   keep a session resident. The conversation module treats a closed cached actor
@@ -506,6 +511,8 @@ Done in this pass:
   removes plugin data; reload replaces stale tool adapters; panel renders have a
   5s deadline, a coalesced trailing invalidation, a 300ms progress threshold and
   a retry after the first error, and validation notices are no longer erased.
+  Panel `onChange` is debounced (150ms, one request in flight, one latest
+  pending); typing without a declaring control stays local to the host.
 - **MCP.** Servers may be remote URLs; trust is a per-server flag; annotations
   map exactly (read-only → Read, destructive → Destructive); crashed connections
   are dropped and restarted with backoff. Tool-list changes reach the next turn
@@ -533,7 +540,8 @@ Done in this pass:
   contrast repair can move a foreground toward either end of the lightness axis
   (the success role was previously unrepaired); PageTitle follows text scale; a
   built-in-theme contrast test enforces plan 4.3 across appearance and
-  high-contrast; the gallery has its high-contrast pass. An icon-only control
+  high-contrast; the gallery has its high-contrast pass and now covers every
+  pattern plus the inline basics. An icon-only control
   without an `A11yName` logs one warning per element (the glyph name is still
   used as a fallback label), as plan 4.7 requires.
 - **UI-thread IO.** The per-frame inputs are cached: appearance mode/contrast,
@@ -577,65 +585,31 @@ Done in this pass:
   contribution with `Source: Bundled`; the app no longer has a proxy page case
   or a bundled-specific page switch for it.
 - **Observability.** The `/settings/audit` page lists tool decisions,
-  interactions and change records from the open session; the dev-only dock
+  interactions and change records from the open session and filters them by
+  category (decisions, interactions, changes); the dev-only dock
   "Session events" panel shows a provider-call trace (a `tracedProvider` wraps
   every Stream call with model, counts, duration, usage and outcome) above the
   raw event ring; "Export diagnostics" (palette) writes a redacted JSON bundle
   of version, resolved settings and recent events.
 
-Still missing or partial (verified, not claims):
+Gaps after this pass (verified, not claims):
 
 - Chat Completions has no opaque reasoning channel, so it keeps reasoning as
-  text; the Responses adapter persists its reasoning items as `Opaque`.
-- `turn.started` records the full model-name → canonical-ID mapping when the
-  tool-set digest changes (not every turn); each assistant tool call also
-  carries its canonical ID.
-- App god object: the module contract, wire order and lifecycle live in
-  `workbench.Module`, `wire.go` and `lifecycle.go`, and each feature now
-  declares its page state in a `state.go` (`conversation.State`,
-  `workspace.State`, `automation.State`, `integrations.State`, `usage.State`,
-  `preferences.State`, `models/settings.State`); `App` holds one instance per
-  feature and no longer declares its own view fields. Shell chrome (sidebar
-  open/expanded groups, dock visibility/intent) lives in `shell.State`. What
-  remains in `App` is wiring: sessions, subscriptions, providers and callbacks.
+  text; the Responses and Anthropic adapters persist their opaque blocks.
 - Event upcast has no historical versions yet (the hook exists and unknown/newer
-  payloads are skipped).
-- Blob refs are recorded for tool artifacts (owner = session), change
-  pre-images and plugin artifacts; deleting a thread unrefs its owner and the
-  app sweeps unreferenced blobs older than a day hourly.
-- Plugin panel `onChange` is implemented (150ms debounce, one call in flight and
-  one latest pending); form typing without it stays local to the host.
-- MCP first-connect consent and remote OAuth are implemented, and the manager
-  now starts lazily: no server process runs at launch; the first chat turn or
-  the MCP page connects them, and `Wake` is idempotent. A connect loop whose
-  server is removed or reconfigured is invalidated, so it cannot leave a stale
-  client or stale tools behind.
-- The palette, native menu and shortcuts share one command registry: each
-  shortcut row names a `workbench/command` entry, the settings page writes its
-  binding through `Registry.SetKeys` (allowed after the freeze, since rebinding
-  is a user setting), and the registry recomputes the accelerator and conflict
-  tables. The palette hint, the menu accelerator and the key handler therefore
-  read the same binding.
-- The dev event inspector shows the newest provider calls (model, message and
-  tool counts, duration, usage, outcome or error) above the session event
-  stream; the audit page filters its durable facts by category (decisions,
-  interactions, changes) with the same event-ring read.
-- Component states: chip pressed/focus, tabs focus, list/menu rows focus, text
-  area focus/hover/invalid, button loading/disabled. Hover/pressed states are
-  exercised by the component tests and visible when hovering the gallery; the
-  gallery now shows every pattern too (SearchBar, FormField, Collapsible,
-  MarkdownView, TerminalView, PanelHeader, SettingsSection/SettingsRow) and the
-  inline basics (avatar, spinner, tooltip, toast, divider). Dialog, menu and
-  popover are overlays exercised in the app; the gallery cannot show a closed
-  overlay.
-  `Toolbar` has an overflow menu and `DiffView` marks changed words.
-- Shadow snapshots degrade when a snapshot takes over 1.5s, as well as over the
-  file count; the 5,000-file measurement (≈1.19s) is in ADR 0019. V1–V9 are
-  recorded there (V2/V9 pass; V1/V3/V5/V6/V7 partial; V4/V8 unmeasured). Projection reducer table tests, a shell-command corpus
-  (`shellparse/corpus_test.go`) and a real wasm panic/trap test now exist;
-  staticcheck v0.8.2 is a CI gate and the tree is clean under it.
-- `go.work` ties the root module and `sdk/` into one workspace (plan layout);
-  `go.mod` keeps the `replace` so a `GOWORK=off` build still resolves the SDK.
+  payloads are skipped with a log line).
+- The PowerShell AST helper process (plan 5.11's preferred parser) is not
+  built; PowerShell uses the conservative tokenizer fallback, which is safe but
+  less precise for pipelines and script blocks. POSIX uses the real AST.
+- Exclusive slots have no user-configurable priority yet (plan 4.8 rule 3): the
+  ordering is group, rank, source, ID, and the current exclusive slots are
+  keyed or unique enough that no conflict exists in the shipped contributions.
+- Hover and pressed states cannot be shown statically in the gallery; they are
+  exercised by the component tests and visible when interacting with it.
+- V4 (Linux keychain) and V8 (a 2,000-command corpus) remain unmeasured; V1,
+  V3, V5, V6 and V7 are partially measured (ADR 0019). V3 and V7 now have real
+  benchmarks; the window's GPU commit and p95 under a compositor are not
+  measured.
 - End-to-end window automation (plan 7.4) is not implemented: no CI job launches
   a real window through mygo Automation and drives the composer. The app-level
   tests use `ui.NewTester`, which covers the same views without a window.
@@ -643,5 +617,5 @@ Still missing or partial (verified, not claims):
   builds configured through `mygo.json` updates (public key + feed), and this
   repository has no release feed or signing key. The version is injected with
   `-ldflags`, the single-instance lock forwards a second launch's directory
-  argument to the running instance, and the CI matrix exist; signing and the
+  argument to the running instance, and the CI matrix exists; signing and the
   update channel remain release-infrastructure work.

@@ -46,6 +46,13 @@ func main() {
 // Build compiles and copies every example into out. It returns the plugin IDs
 // it wrote.
 func Build(src, out string) ([]string, error) {
+	// Resolve the output once: the per-example commands run with their own
+	// working directory, so a relative path would land inside the example.
+	abs, err := filepath.Abs(out)
+	if err != nil {
+		return nil, err
+	}
+	out = abs
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return nil, err
@@ -101,8 +108,11 @@ func buildWasm(dir, out string) error {
 	}
 	cmd := exec.Command(goBin, "build", "-buildmode=c-shared", "-o", out, ".")
 	cmd.Dir = dir
+	// Each example is its own module. Build it outside the repository's
+	// go.work, where -mod=mod is rejected because workspace mode owns the
+	// module graph.
 	cmd.Env = append(os.Environ(),
-		"GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOFLAGS=-mod=mod")
+		"GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOFLAGS=-mod=mod", "GOWORK=off")
 	if combined, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w\n%s", err, combined)
 	}
