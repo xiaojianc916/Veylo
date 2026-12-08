@@ -1,8 +1,11 @@
 package loop
 
 import (
+	"errors"
+	"net"
 	"testing"
 
+	"veylo/internal/agent/llm"
 	"veylo/internal/agent/policy"
 	"veylo/internal/agent/tool"
 )
@@ -40,5 +43,27 @@ func TestPlanModeHidesWriteTools(t *testing.T) {
 	}
 	if got := modeTools(set, policy.ModeAsk); got != set {
 		t.Fatal("ask mode changed the tool set")
+	}
+}
+
+// TestErrorCode checks plan 5.6's failed-turn classification.
+func TestErrorCode(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{&llm.APIError{Status: 401}, "auth"},
+		{&llm.APIError{Status: 403}, "auth"},
+		{&llm.APIError{Status: 400}, "invalid_request"},
+		{&llm.APIError{Status: 429}, "rate_limited"},
+		{&llm.APIError{Status: 503}, "server_error"},
+		{&llm.APIError{Status: 418}, "api_error"},
+		{&net.DNSError{Err: "no such host"}, "network"},
+		{errors.New("broken"), "error"},
+	}
+	for _, tc := range cases {
+		if got := errorCode(tc.err); got != tc.want {
+			t.Fatalf("%v = %q, want %q", tc.err, got, tc.want)
+		}
 	}
 }

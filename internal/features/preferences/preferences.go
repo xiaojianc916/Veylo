@@ -228,7 +228,7 @@ func (m *Module) Register() error {
 			Page: PageAdvanced, Group: locales.PrefGroupInterface(),
 		},
 		{
-			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 60,
+			Key: KeyMaxSteps, Kind: setting.KindInt, Default: 100,
 			Title: locales.PrefMaxStepsTitle(), Description: locales.PrefMaxStepsDesc(),
 			Page: PageAgent, Group: locales.PrefGroupLoop(),
 		},

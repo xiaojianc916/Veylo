@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strings"
 	"time"
 
@@ -173,7 +174,10 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				step--
 				continue
 			}
-			return session.TurnResult{Status: "failed", Reason: err.Error(), Usage: usage, Model: modelName}, nil
+			return session.TurnResult{
+				Status: "failed", Reason: err.Error(), Code: errorCode(err),
+				Usage: usage, Model: modelName,
+			}, nil
 		}
 		usage = usage.Add(used)
 		// Freeze each call's canonical ID into the persisted message, so replay
@@ -477,6 +481,31 @@ func modeTools(set *tool.ToolSet, mode policy.Mode) *tool.ToolSet {
 		return set
 	}
 	return tool.NewToolSet(entries)
+}
+
+// errorCode classifies a failed turn for turn.ended.code. It prefers the
+// provider's HTTP status, so the UI can explain a failure without parsing the
+// message text.
+func errorCode(err error) string {
+	var api *llm.APIError
+	if errors.As(err, &api) {
+		switch {
+		case api.Status == 401 || api.Status == 403:
+			return "auth"
+		case api.Status == 400 || api.Status == 404 || api.Status == 422:
+			return "invalid_request"
+		case api.Status == 429:
+			return "rate_limited"
+		case api.Status >= 500:
+			return "server_error"
+		}
+		return "api_error"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return "network"
+	}
+	return "error"
 }
 
 // remind appends a model-visible note that is not user-authored, so a hook's

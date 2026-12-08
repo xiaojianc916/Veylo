@@ -1075,7 +1075,7 @@ func (a *App) agentMaxSteps(scope setting.Workspace) int {
 			return value
 		}
 	}
-	return 60
+	return 100
 }
 
 // agentCompactThreshold reads one compaction fraction. A missing or

@@ -104,6 +104,7 @@ type TurnStartedData struct {
 type TurnEndedData struct {
 	Status string     `json:"status"`
 	Reason string     `json:"reason,omitempty"`
+	Code   string     `json:"code,omitempty"`
 	Usage  TokenUsage `json:"usage,omitempty"`
 	Model  string     `json:"model,omitempty"`
 }

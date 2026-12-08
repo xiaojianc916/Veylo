@@ -336,7 +336,7 @@
   "prefShowArchivedDesc": "默认隐藏已归档的会话。",
   "prefGroupInterface": "界面",
   "prefMaxStepsTitle": "安全轮次上限",
-  "prefMaxStepsDesc": "一个 Turn 最多的模型调用次数；0 表示不限制。",
+  "prefMaxStepsDesc": "一个 Turn 最多的模型调用次数；默认 100。",
   "prefCompactMicroTitle": "微压缩阈值",
   "prefCompactMicroDesc": "上下文用量达到该比例时，旧的工具输出会被占位符替换。",
   "prefCompactSummaryTitle": "摘要压缩阈值",

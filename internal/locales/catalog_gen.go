@@ -3408,11 +3408,11 @@ func (msgs Messages) PrefMaxStepsTitle() string {
 	return Catalog.Format(msgs.locale, "prefMaxStepsTitle", nil)
 }
 
-// PrefMaxStepsDesc says "The most model calls one turn may make; 0 means no limit."
+// PrefMaxStepsDesc says "The most model calls one turn may make; the default is 100."
 // in the language the app shows.
 func PrefMaxStepsDesc() string { return In(i18n.Locale()).PrefMaxStepsDesc() }
 
-// PrefMaxStepsDesc says "The most model calls one turn may make; 0 means no limit."
+// PrefMaxStepsDesc says "The most model calls one turn may make; the default is 100."
 // in the language of msgs.
 func (msgs Messages) PrefMaxStepsDesc() string {
 	return Catalog.Format(msgs.locale, "prefMaxStepsDesc", nil)

@@ -34,8 +34,12 @@ type TurnInput struct {
 type TurnResult struct {
 	Status string // completed | cancelled | failed | interrupted
 	Reason string
-	Usage  core.TokenUsage
-	Model  string
+	// Code is a stable error class for a failed turn (auth, invalid_request,
+	// rate_limited, server_error, network, error), so the UI can explain it
+	// without parsing a provider's message.
+	Code  string
+	Usage core.TokenUsage
+	Model string
 }
 
 // ActorDeps are the actor's ports.
@@ -472,7 +476,10 @@ func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 	if res.Status == "" {
 		res.Status = "completed"
 	}
-	payload := core.TurnEndedData{Status: res.Status, Reason: res.Reason, Usage: res.Usage, Model: res.Model}
+	payload := core.TurnEndedData{
+		Status: res.Status, Reason: res.Reason, Code: res.Code,
+		Usage: res.Usage, Model: res.Model,
+	}
 	_ = a.Append(context.Background(), core.SessionEvent{Type: core.TypeTurnEnded, Turn: turn, Payload: must(payload)})
 }
 

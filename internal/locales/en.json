@@ -381,7 +381,7 @@
   "prefShowArchivedDesc": "Archived conversations are hidden by default.",
   "prefGroupInterface": "Interface",
   "prefMaxStepsTitle": "Safety turn limit",
-  "prefMaxStepsDesc": "The most model calls one turn may make; 0 means no limit.",
+  "prefMaxStepsDesc": "The most model calls one turn may make; the default is 100.",
   "prefCompactMicroTitle": "Micro-compaction threshold",
   "prefCompactMicroDesc": "At this fraction of the context window, old tool output is replaced with placeholders.",
   "prefCompactSummaryTitle": "Summary-compaction threshold",
