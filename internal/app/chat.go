@@ -658,6 +658,12 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 				if !snap.Running {
 					a.chat.View.Live = nil
 					a.chatLive = nil
+					// A model switch asked for mid-turn takes effect now,
+					// at the turn boundary.
+					if a.chatModelPend {
+						a.chatModelPend = false
+						go a.reloadChatSession()
+					}
 				}
 				// The thread title may have been generated later.
 				a.chat.View.Title = a.chatTitle(string(a.chat.View.Thread))
@@ -762,6 +768,7 @@ func (a *App) startAndSend(text string) {
 func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) {
 	a.closeChatSubscription()
 	a.chatSession = sess
+	a.chatModelPend = false
 	a.chat.View.Thread = id
 	a.chat.View.Title = a.chatTitle(string(id))
 	a.chat.View.List = &ui.ListState{FollowEnd: true}
@@ -1156,6 +1163,51 @@ func (a *App) selectModel(id string) {
 			a.reloadModels()
 			a.chat.View.Models = a.modelOptions()
 			a.chat.View.ActiveModelID = a.modelState.ActiveID
+			a.switchChatModel()
+			a.invalidate()
+		})
+	}()
+}
+
+// switchChatModel applies a model-profile change to the open thread at the
+// next turn boundary. Rebuilding the session is what gives the next turn the
+// new provider (base URL, credential, family) and context window, not just a
+// different model name on the old provider.
+func (a *App) switchChatModel() {
+	if a.chatSession == nil || a.chat.View.Thread == "" || a.conv == nil {
+		return
+	}
+	if a.chat.View.Busy {
+		a.chatModelPend = true
+		return
+	}
+	a.reloadChatSession()
+}
+
+// reloadChatSession drops the cached actor and reopens the thread from its
+// snapshot with the now-active profile. The scroll position and draft stay:
+// only the session handle changes.
+func (a *App) reloadChatSession() {
+	id := a.chat.View.Thread
+	if id == "" || a.conv == nil || a.chatSession == nil {
+		return
+	}
+	a.closeChatSubscription()
+	a.chatSession = nil
+	go func() {
+		// Closing flushes the actor's snapshot, so it stays off the UI thread.
+		a.conv.CloseSession(id)
+		sess, err := a.conv.Session(context.Background(), id)
+		a.uiPost(func() {
+			if err != nil {
+				a.chat.Err = err.Error()
+				a.invalidate()
+				return
+			}
+			a.chatSession = sess
+			a.chat.View.Projection = sess.Snapshot()
+			a.chat.View.Busy = a.chat.View.Projection.Running
+			a.attachChatSubscription(sess)
 			a.invalidate()
 		})
 	}()

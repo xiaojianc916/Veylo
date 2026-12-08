@@ -449,7 +449,10 @@ Done in this pass:
   retry budget is three retries; context-overflow detection forces one summary
   compaction and retries the step; a partial answer is persisted when a turn is
   cancelled or its stream breaks; three identical tool calls inject a reminder.
-  `SetModel` now changes the request model at the next turn boundary. A failed
+  A model-profile switch in the composer is applied at the turn boundary: an
+  idle thread is reopened from its snapshot with the new provider, base URL,
+  credential and context window, and a running turn defers the switch until it
+  ends (`SetModel` remains the actor-level primitive). A failed
   turn records a stable `turn.ended.code` (auth, invalid_request, rate_limited,
   server_error, network, api_error, error), derived from the provider's HTTP
   status, and the step limit defaults to the plan's 100.
