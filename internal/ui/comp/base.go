@@ -2,6 +2,7 @@ package comp
 
 import (
 	"github.com/egoist/mygo/ui"
+	"log"
 
 	"veylo/internal/locales"
 
@@ -229,4 +230,19 @@ func Spinner(c *ui.Context, p SpinnerProps) ui.Element {
 		size = t.Size.IconMD
 	}
 	return ui.Spinner(c).Width(size).Height(size).TextColor(t.Color.Accent.Solid)
+}
+
+// noteMissingA11y logs once per control when a control with no visible label
+// has no accessible name. Plan 4.7 makes A11yName required for icon-only
+// controls; the warning is per element, so a 60fps frame does not repeat it.
+func noteMissingA11y(e ui.Element, iconName, label, a11y string) {
+	if a11y != "" || label != "" || iconName == "" {
+		return
+	}
+	warned := ui.Local(e, "a11y-warned", func() bool { return false })
+	if warned == nil || *warned {
+		return
+	}
+	*warned = true
+	log.Printf("comp: icon-only control %q has no A11yName", iconName)
 }

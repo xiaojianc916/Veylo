@@ -66,6 +66,7 @@ func Button(c *ui.Context, p ButtonProps) ui.Element {
 	} else if p.Label == "" && p.Icon != "" {
 		e = e.Label(string(p.Icon))
 	}
+	noteMissingA11y(e, string(p.Icon), p.Label, p.A11yName)
 	e.Children(func() {
 		if p.Loading {
 			Spinner(c, SpinnerProps{Size: iconSize})
@@ -174,6 +175,7 @@ func IconButton(c *ui.Context, p IconButtonProps) ui.Element {
 	e = style.apply(e)
 	e = e.Width(height).Height(height).AlignItems(ui.Center).Justify(ui.Center).
 		Radius(t.Radius.Control).Label(p.A11yName)
+	noteMissingA11y(e, string(p.Icon), "", p.A11yName)
 	e.Children(func() {
 		Icon(c, IconProps{Name: p.Icon, Size: t.Size.IconMD, Color: style.fg})
 	})

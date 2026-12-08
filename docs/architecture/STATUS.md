@@ -519,7 +519,9 @@ Done in this pass:
   contrast repair can move a foreground toward either end of the lightness axis
   (the success role was previously unrepaired); PageTitle follows text scale; a
   built-in-theme contrast test enforces plan 4.3 across appearance and
-  high-contrast; the gallery has its high-contrast pass.
+  high-contrast; the gallery has its high-contrast pass. An icon-only control
+  without an `A11yName` logs one warning per element (the glyph name is still
+  used as a fallback label), as plan 4.7 requires.
 - **i18n.** Relative time and dates go through mygo's CLDR formatters; the native
   menu and window title rebuild on `OnLocaleChanged`; JSON settings values are
   shown instead of an empty editor.
