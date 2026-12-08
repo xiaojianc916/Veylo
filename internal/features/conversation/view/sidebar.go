@@ -99,7 +99,7 @@ func (m *Sidebar) View() ui.Element {
 					ui.TextInputBase(m.Search).
 						Placeholder(m.SearchHint).
 						Style(
-							s.Height(t.Size.ControlSM), s.FontSize(t.Text.Label.Size), s.Padding(0, t.Space.Px8),
+							s.Grow(1), s.Height(t.Size.ControlSM), s.FontSize(t.Text.Label.Size), s.Padding(0, t.Space.Px8),
 							s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Input),
 							s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default),
 							s.PlaceholderColor(t.Color.Fg.Subtle),

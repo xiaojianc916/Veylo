@@ -27,7 +27,7 @@ func Input(p InputProps) ui.Element {
 		e.Element = e.Element.Invalid(true)
 	}
 	e.Element = e.Element.
-		Style(s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body))).
+		Style(s.MinWidth(InputWidth), s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body))).
 		Style(s.Padding(0, t.Space.Px12), s.Radius(t.Radius.Control),
 			s.FontSize(t.Text.Body.Size), s.FontWeight(t.Text.Body.Weight),
 			s.TextColor(t.Color.Fg.Default),
@@ -73,7 +73,7 @@ func TextArea(p TextAreaProps) ui.Element {
 	}
 	if p.Bare {
 		e.Element = e.Element.Style(
-			s.MinHeight(min), s.Padding(t.Space.Px16, t.Space.Px12, 0, t.Space.Px12),
+			s.MinWidth(InputWidth), s.MinHeight(min), s.Padding(t.Space.Px16, t.Space.Px12, 0, t.Space.Px12),
 			s.FontSize(t.Text.Body.Size), s.LineHeight(t.Text.Body.LineHeight),
 			s.TextColor(t.Color.Fg.Default),
 			s.PlaceholderColor(t.Color.Fg.Subtle), s.Background(s.Transparent),
@@ -81,7 +81,7 @@ func TextArea(p TextAreaProps) ui.Element {
 		)
 	} else {
 		e.Element = e.Element.Style(
-			s.MinHeight(min), s.Padding(t.Space.Px8, t.Space.Px12), s.Radius(t.Radius.Control),
+			s.MinWidth(InputWidth), s.MinHeight(min), s.Padding(t.Space.Px8, t.Space.Px12), s.Radius(t.Radius.Control),
 			s.FontSize(t.Text.Body.Size), s.LineHeight(t.Text.Body.LineHeight),
 			s.TextColor(t.Color.Fg.Default),
 			s.PlaceholderColor(t.Color.Fg.Disabled), s.Background(t.Color.Bg.Input),
@@ -106,13 +106,14 @@ type SwitchProps struct {
 // Switch is a toggle. mygo draws it with the native theme's accent, which the
 // resolver already set from the token set.
 func Switch(p SwitchProps) ui.Element {
-	e := ui.Switch(p.On, p.A11yName)
+	// A named switch would draw the name beside its track; the settings row
+	// already shows the title, so the name is only the accessible label.
+	e := ui.Switch(p.On, "")
+	if p.A11yName != "" {
+		e = e.Label(p.A11yName)
+	}
 	if p.Disabled {
 		e = e.Disabled(true)
-	}
-	if p.A11yName == "" {
-		// The label given Switch is drawn and read; an unnamed switch would
-		// otherwise carry no accessible name.
 	}
 	return e
 }

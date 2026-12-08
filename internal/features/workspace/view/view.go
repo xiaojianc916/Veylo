@@ -505,7 +505,7 @@ func (m *Model) terminal() {
 				})
 			})
 			ui.Row().Style(s.Padding(t.Space.Px8), s.Gap(t.Space.Px6), s.Align(s.Center), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Subtle)).Children(func() {
-				comp.Input(comp.InputProps{Value: m.Command, Placeholder: locales.WsCommandPlaceholder(), A11yName: locales.WsCommandLabel()})
+				comp.Input(comp.InputProps{Value: m.Command, Placeholder: locales.WsCommandPlaceholder(), A11yName: locales.WsCommandLabel()}).Style(s.Grow(1))
 				ui.Show(func() bool { return m.Running.Get() }, func() {
 					comp.Spinner(comp.SpinnerProps{})
 				}, func() {

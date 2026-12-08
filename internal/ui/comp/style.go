@@ -15,6 +15,11 @@ import (
 	"veylo/internal/ui/token"
 )
 
+// InputWidth is the smallest a text field or dropdown takes when its container
+// hugs its contents. In a column it still fills the column; in a row it keeps
+// the reference's 190 DIP control width instead of shrinking to its text.
+const InputWidth float32 = 190
+
 // blend asks what a translucent overlay looks like over base, for native
 // widgets that need an opaque fill.
 func blend(over, base s.Color) s.Color {

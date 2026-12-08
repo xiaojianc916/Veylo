@@ -211,10 +211,10 @@ type SearchBarProps struct {
 
 func SearchBar(p SearchBarProps) ui.Element {
 	t := theme.T()
-	row := ui.Row().Style(s.Align(s.Center), s.Gap(t.Space.Px6), s.Padding(0, t.Space.Px8), s.Height(t.Size.ControlMD), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
+	row := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space.Px6), s.Padding(0, t.Space.Px8), s.Height(t.Size.ControlMD), s.Radius(t.Radius.Control), s.Background(t.Color.Bg.Surface), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Default))
 	row.Children(func() {
 		comp.Icon(comp.IconProps{Name: icon.Search, Size: t.Size.IconSM})
-		comp.Input(comp.InputProps{Value: p.Value, Placeholder: p.Placeholder, A11yName: p.Placeholder})
+		comp.Input(comp.InputProps{Value: p.Value, Placeholder: p.Placeholder, A11yName: p.Placeholder}).Style(s.Grow(1))
 		if p.OnClear != nil && p.Value != nil {
 			onClear := p.OnClear
 			ui.Show(func() bool { return p.Value.Get() != "" }, func() {

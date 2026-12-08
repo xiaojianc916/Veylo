@@ -212,7 +212,7 @@ func (m *Model) DockTerminal() ui.Element {
 			comp.Input(comp.InputProps{
 				Value: m.Command, Placeholder: locales.WsDockCommandPlaceholder(),
 				A11yName: locales.WsDockTerminal(),
-			})
+			}).Style(s.Grow(1))
 			ui.Show(func() bool { return m.Running.Get() }, func() {
 				comp.Spinner(comp.SpinnerProps{})
 			}, func() {

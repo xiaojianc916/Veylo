@@ -34,6 +34,7 @@ func Select[T comparable](p SelectProps[T]) ui.Element {
 	}
 	sel := ui.SelectBase(p.Selected)
 	trigger := sel.Trigger.Style(
+		s.MinWidth(InputWidth),
 		s.Height(heightForSize(t, t.Size.ControlMD, t.Text.Body)),
 		s.Padding(0, t.Space.Px12), s.Radius(t.Radius.Control),
 		s.Background(t.Color.Bg.Surface),
