@@ -622,7 +622,10 @@ Still missing or partial (verified, not claims):
   area focus/hover/invalid, button loading/disabled. Hover/pressed states are
   exercised by the component tests and visible when hovering the gallery; the
   gallery now shows every pattern too (SearchBar, FormField, Collapsible,
-  MarkdownView, TerminalView, PanelHeader, SettingsSection/SettingsRow).
+  MarkdownView, TerminalView, PanelHeader, SettingsSection/SettingsRow) and the
+  inline basics (avatar, spinner, tooltip, toast, divider). Dialog, menu and
+  popover are overlays exercised in the app; the gallery cannot show a closed
+  overlay.
   `Toolbar` has an overflow menu and `DiffView` marks changed words.
 - Shadow snapshots degrade when a snapshot takes over 1.5s, as well as over the
   file count; the 5,000-file measurement (≈1.19s) is in ADR 0019. V1–V9 are

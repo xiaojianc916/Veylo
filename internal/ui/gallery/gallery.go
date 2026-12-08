@@ -88,6 +88,17 @@ func (g *Gallery) sections(c *ui.Context) {
 	comp.Text(c, comp.TextProps{Text: "Caption and metadata", Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
 	comp.Text(c, comp.TextProps{Text: "Code inline", Style: t.Text.CodeInline, Color: t.Syntax.Keyword})
 
+	g.header(c, "Basics")
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		comp.Avatar(c, comp.AvatarProps{Name: "Veylo", Size: 28})
+		comp.Spinner(c, comp.SpinnerProps{})
+		comp.Tooltip(c, comp.TooltipProps{Text: "Tooltip text", Trigger: func() {
+			comp.Button(c, comp.ButtonProps{Label: "Hover me"})
+		}})
+	})
+	comp.Divider(c, comp.DividerProps{})
+	comp.Toast(c, comp.ToastProps{Text: "Saved", Tone: comp.RoleSuccess})
+
 	g.header(c, "Badges and chips")
 	ui.Row(c).Gap(6).Wrap().Children(func() {
 		for _, r := range []comp.Role{comp.RoleNeutral, comp.RoleAccent, comp.RoleSuccess, comp.RoleWarning, comp.RoleDanger, comp.RoleInfo} {
