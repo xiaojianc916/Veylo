@@ -99,7 +99,9 @@ New in this pass:
 - The `task` tool spawns a child session through `tool.Spawner`; the app
   implements the spawner with the subagent definition's system prompt, model
   role, mode, step limit and tool filter, and the child's approvals reuse the
-  parent thread's interactor. Children cannot spawn children.
+  parent thread's interactor. Children cannot spawn children. The child's mode
+  is intersected with the parent's (`intersectMode`), so a plan-mode parent
+  cannot spawn an auto-mode child and write through it.
 - `ask_user` and `submit_plan` are tools whose interactions are persisted as
   `interaction.requested` / `interaction.resolved` by the loop; the conversation
   view renders question options and plan approve/reject cards.

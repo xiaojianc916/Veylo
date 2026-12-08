@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"veylo/internal/agent/core"
+	"veylo/internal/agent/policy"
 	"veylo/internal/agent/tool"
 	"veylo/internal/agent/tools"
 	"veylo/internal/features/integrations"
@@ -57,5 +58,22 @@ func TestSubagentSystemAddsIsolationRules(t *testing.T) {
 		if !strings.Contains(system, want) {
 			t.Errorf("system missing %q: %s", want, system)
 		}
+	}
+}
+
+// TestSubagentModeNeverEscalates checks plan 5.17's permission intersection: a
+// child cannot be looser than its parent, and an empty child mode is Ask.
+func TestSubagentModeNeverEscalates(t *testing.T) {
+	if got := intersectMode("auto", policy.ModePlan); got != "plan" {
+		t.Fatalf("auto under plan = %q", got)
+	}
+	if got := intersectMode("", policy.ModePlan); got != "plan" {
+		t.Fatalf("default under plan = %q", got)
+	}
+	if got := intersectMode("plan", policy.ModeAuto); got != "plan" {
+		t.Fatalf("plan under auto = %q", got)
+	}
+	if got := intersectMode("autoedit", policy.ModeAsk); got != "ask" {
+		t.Fatalf("autoedit under ask = %q", got)
 	}
 }

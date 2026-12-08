@@ -81,9 +81,17 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	}
 	scope := s.a.scopeForRoot(spec.Workspace)
 	parentHeadless := false
+	parentMode := policy.ModeAsk
 	if parent, err := s.a.conv.Thread(ctx, contract.ThreadID(spec.Parent)); err == nil {
 		parentHeadless = parent.Headless
+		if m, perr := policy.ParseMode(parent.Mode); perr == nil {
+			parentMode = m
+		}
 	}
+	// Permissions intersect: a child may be stricter than its parent but never
+	// looser. Without this a plan-mode parent could spawn an auto-mode child
+	// and write through it.
+	mode = intersectMode(mode, parentMode)
 	changes, rewinder := s.a.changeTrackerDeps(spec.Workspace)
 	deps := agent.Deps{
 		Log:       conversation.NewEventLog(s.a.convDB.DB),
@@ -360,4 +368,17 @@ func lastAssistantText(messages []core.Message) string {
 		}
 	}
 	return ""
+}
+
+// intersectMode keeps the stricter of a child's requested mode and its
+// parent's mode. An empty child mode means the loop's Ask default.
+func intersectMode(child string, parent policy.Mode) string {
+	childMode := policy.ModeAsk
+	if m, err := policy.ParseMode(child); err == nil {
+		childMode = m
+	}
+	if childMode.Rank() > parent.Rank() {
+		return parent.String()
+	}
+	return child
 }
