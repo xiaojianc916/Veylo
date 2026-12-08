@@ -78,31 +78,52 @@ func TestWindowComposerAndSettings(t *testing.T) {
 	}
 	window := windows.Windows[0].ID
 
-	nodes := tree(t, enc, dec, 2, window)
-	field := findNode(nodes, func(n node) bool { return n.Role == "textField" })
+	nextID := 2
+	field := findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
+	nextID++
 	if field.ID == "" {
-		t.Fatalf("composer text field missing; nodes: %+v", nodes)
+		t.Fatalf("composer text field missing")
 	}
-	call(t, enc, dec, 3, "act", map[string]any{
-		"window": window, "id": field.ID, "action": "setValue", "text": "hello e2e",
-	}, nil)
-	nodes = tree(t, enc, dec, 4, window)
-	field = findNode(nodes, func(n node) bool { return n.ID == field.ID })
-	if field.Value != "hello e2e" {
-		t.Fatalf("composer value = %q; log:\n%s", field.Value, readTail(logPath))
+	// The first frames may still replace the draft pointer as the thread data
+	// arrives, so focus and fill until the tree reads the value back.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		field = findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
+		nextID++
+		if field.ID != "" {
+			_ = tryCall(enc, dec, nextID, "act", map[string]any{
+				"window": window, "id": field.ID, "action": "focus",
+			}, nil)
+			nextID++
+			_ = tryCall(enc, dec, nextID, "act", map[string]any{
+				"window": window, "id": field.ID, "action": "setValue", "text": "hello e2e",
+			}, nil)
+			nextID++
+			field = findNode(tree(t, enc, dec, nextID, window), func(n node) bool { return n.Role == "textField" })
+			nextID++
+			if field.Value == "hello e2e" {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("composer value = %q; log:\n%s", field.Value, readTail(logPath))
+		}
+		time.Sleep(150 * time.Millisecond)
 	}
-
+	nodes := tree(t, enc, dec, nextID, window)
+	nextID++
 	settings := findNode(nodes, func(n node) bool {
 		return n.Role == "button" && (n.Label == "设置" || n.Label == "Settings")
 	})
 	if settings.ID == "" {
 		t.Fatalf("settings button missing; nodes: %+v", nodes)
 	}
-	call(t, enc, dec, 5, "act", map[string]any{
+	call(t, enc, dec, nextID, "act", map[string]any{
 		"window": window, "id": settings.ID, "action": "press",
 	}, nil)
+	nextID++
 	time.Sleep(300 * time.Millisecond)
-	nodes = tree(t, enc, dec, 6, window)
+	nodes = tree(t, enc, dec, nextID, window)
 	if findNode(nodes, func(n node) bool {
 		return n.Role == "button" && (n.Label == "外观" || n.Label == "Appearance")
 	}).ID == "" {
@@ -139,12 +160,20 @@ func findNode(nodes []node, match func(node) bool) node {
 
 func call(t *testing.T, enc *json.Encoder, dec *json.Decoder, id int, method string, params map[string]any, out any) {
 	t.Helper()
+	if err := tryCall(enc, dec, id, method, params, out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// tryCall is call for the retry loops: an element may be replaced between the
+// tree that named it and the action, which is not a test failure by itself.
+func tryCall(enc *json.Encoder, dec *json.Decoder, id int, method string, params map[string]any, out any) error {
 	req := map[string]any{"id": id, "method": method}
 	if params != nil {
 		req["params"] = params
 	}
 	if err := enc.Encode(req); err != nil {
-		t.Fatalf("%s: encode: %v", method, err)
+		return fmt.Errorf("%s: encode: %w", method, err)
 	}
 	var raw struct {
 		Result json.RawMessage `json:"result"`
@@ -154,16 +183,17 @@ func call(t *testing.T, enc *json.Encoder, dec *json.Decoder, id int, method str
 		} `json:"error"`
 	}
 	if err := dec.Decode(&raw); err != nil {
-		t.Fatalf("%s: decode: %v", method, err)
+		return fmt.Errorf("%s: decode: %w", method, err)
 	}
 	if raw.Error != nil {
-		t.Fatalf("%s: %s: %s", method, raw.Error.Code, raw.Error.Message)
+		return fmt.Errorf("%s: %s: %s", method, raw.Error.Code, raw.Error.Message)
 	}
 	if out != nil {
 		if err := json.Unmarshal(raw.Result, out); err != nil {
-			t.Fatalf("%s: result: %v", method, err)
+			return fmt.Errorf("%s: result: %w", method, err)
 		}
 	}
+	return nil
 }
 
 func waitForSocket(t *testing.T, path string, timeout time.Duration) net.Conn {
