@@ -260,7 +260,7 @@ func (a *App) registerDebugPanels() {
 	}
 	_ = a.slots.Add(slot.Contribution{
 		ID: "app.settings.audit", Slot: contract.SlotSettingsPage, Key: "audit",
-		Title: locales.WbNavAudit(), Icon: "shield",
+		Title: locales.WbNavAudit(), Icon: "shield-check",
 		Group: contract.GroupSettingsSystem, Rank: 25, Source: slot.Builtin,
 		Render: func(_ slot.Context) ui.Element {
 			a.auditPage()

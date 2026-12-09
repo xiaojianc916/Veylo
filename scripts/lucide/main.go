@@ -108,6 +108,10 @@ var entries = []entry{
 	{"paperclip", "paperclip", false},
 	{"slash", "slash", false},
 	{"at-sign", "at-sign", false},
+	{"sun", "sun", false},
+	{"info", "info", false},
+	{"hard-drive", "hard-drive", false},
+	{"zap", "zap", false},
 }
 
 func main() {

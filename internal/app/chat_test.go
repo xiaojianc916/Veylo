@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/llm"
 	"veylo/internal/base/bus"
+	"veylo/internal/base/setting"
 	"veylo/internal/contract"
 	"veylo/internal/features/automation"
 	"veylo/internal/features/models"
@@ -268,8 +270,66 @@ func TestMigratedSettingsPages(t *testing.T) {
 	// Providers now comes from the models module.
 	a.router.Push("/settings/providers")
 	tt.Frame()
-	if !tt.HasText("已配置的模型") || !tt.HasText("添加模型") {
+	if !tt.HasText("已配置的模型") || !tt.HasText("供应商") || !tt.HasText("添加供应商") {
 		t.Fatalf("providers page missing: %q", tt.Texts())
+	}
+}
+
+func TestModelsPageSwitchesAndProviders(t *testing.T) {
+	a := newTestApp(t)
+	a.router.Push("/settings/providers")
+	tt := uitest.New(t, a.View(), 1200, 800)
+	for i := 0; i < 3; i++ {
+		tt.Frame()
+		a.drainPendingChat()
+		time.Sleep(5 * time.Millisecond)
+	}
+	for _, want := range []string{"搜索已配置模型", "已配置的模型", "供应商", "添加供应商"} {
+		if !tt.HasText(want) {
+			t.Fatalf("models page missing %q in %q", want, tt.Texts())
+		}
+	}
+	if tt.HasText("编辑") || tt.HasText("删除") {
+		t.Fatalf("collapsed provider already shows its actions: %q", tt.Texts())
+	}
+
+	// The row's switch writes the picker's hidden list.
+	if len(a.modelState.Profiles) == 0 {
+		t.Fatal("no seeded profile")
+	}
+	id := a.modelState.Profiles[0].ID
+	if err := tt.Click("在输入框中显示 " + a.modelState.Profiles[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.modelState.Hidden, id) {
+		t.Fatalf("hidden = %v, want %s", a.modelState.Hidden, id)
+	}
+	v, err := a.settingsStore.Effective(context.Background(), setting.Workspace{}, preferences.KeyHiddenModels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list, ok := v.([]string); !ok || !slices.Contains(list, id) {
+		t.Fatalf("stored hidden = %v", v)
+	}
+
+	// The provider row opens the panel that carries the row actions.
+	if err := tt.Click("127.0.0.1:1"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("编辑") || !tt.HasText("删除") {
+		t.Fatalf("provider panel missing actions: %q", tt.Texts())
+	}
+
+	// A query with no match says so instead of leaving a blank card.
+	if err := tt.Focus("搜索已配置模型"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("zzz")
+	tt.Frame()
+	if !tt.HasText("没有匹配的模型。") {
+		t.Fatalf("search empty state missing: %q", tt.Texts())
 	}
 }
 

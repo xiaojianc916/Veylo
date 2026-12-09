@@ -3,7 +3,9 @@
 package settings
 
 import (
+	"net/url"
 	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,6 +16,7 @@ import (
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
 // Form is the profile editor. The signals live as long as the Model, so the
@@ -121,19 +124,33 @@ type Model struct {
 	ActiveID *ui.Signal[string]
 	Roles    *ui.Signal[map[models.Role]string]
 
+	// Hidden is the set of profile IDs the composer's picker leaves out; the
+	// page's switches write it and the composer reads it, so both sides share
+	// one list.
+	Hidden *ui.Signal[[]string]
+	// Query, ShowAll and OpenProvider are the page's own view state: the model
+	// search, whether the list is expanded past the first rows, and the one
+	// provider whose panel is open.
+	Query        *ui.Signal[string]
+	ShowAll      *ui.Signal[bool]
+	OpenProvider *ui.Signal[string]
+
 	FormOpen *ui.Signal[bool]
 	Form     *Form
 	Error    *ui.Signal[string]
 	Message  *ui.Signal[string]
 
-	OnNew     func()
-	OnEdit    func(id string)
-	OnDelete  func(id string)
-	OnSetMain func(id string)
-	OnSetRole func(role models.Role, id string)
-	OnSave    func(form FormValues)
-	OnCancel  func()
-	OnDismiss func()
+	OnNew           func()
+	OnEdit          func(id string)
+	OnDelete        func(id string)
+	OnSetMain       func(id string)
+	OnSetRole       func(role models.Role, id string)
+	OnSave          func(form FormValues)
+	OnCancel        func()
+	OnDismiss       func()
+	OnRefresh       func()
+	OnToggle        func(id string, visible bool)
+	OnAddToProvider func(provider string)
 }
 
 // NewModel returns a Model with its signals made.
@@ -152,6 +169,18 @@ func (m *Model) ensure() {
 	}
 	if m.Roles == nil {
 		m.Roles = ui.NewSignalFunc(map[models.Role]string{}, nil)
+	}
+	if m.Hidden == nil {
+		m.Hidden = ui.NewSignalFunc([]string(nil), nil)
+	}
+	if m.Query == nil {
+		m.Query = ui.NewSignal("")
+	}
+	if m.ShowAll == nil {
+		m.ShowAll = ui.NewSignal(false)
+	}
+	if m.OpenProvider == nil {
+		m.OpenProvider = ui.NewSignal("")
 	}
 	if m.FormOpen == nil {
 		m.FormOpen = ui.NewSignal(false)
@@ -180,89 +209,398 @@ func (m *Model) Page(section string) {
 	}
 }
 
+// collapsedModels is how many configured models the card lists before the
+// "show all" link appears, as the reference page does.
+const collapsedModels = 8
+
+// providersPage follows the reference's models page: the configured models as
+// one searchable card of switches, then the providers those models belong to.
 func (m *Model) providersPage() {
-	action := func() {
-		comp.Button(comp.ButtonProps{Label: locales.ModelAdd(), Icon: icon.Plus, Variant: comp.Primary, Size: comp.SizeSM}).
-			OnClick(func() {
-				if m.OnNew != nil {
-					m.OnNew()
-				}
-			})
-	}
-	m.page(locales.ModelTitle(), action, func() {
+	t := theme.T()
+	m.page(locales.ModelTitle(), nil, func() {
 		ui.Show(func() bool { return m.FormOpen.Get() }, func() {
 			pattern.SettingsSection(pattern.SettingsSectionProps{Build: func() { m.form() }})
 		})
-		ui.Dynamic(func() {
-			profiles := m.Profiles.Get()
-			if len(profiles) == 0 {
-				pattern.SettingsSection(pattern.SettingsSectionProps{Build: func() {
-					pattern.EmptyState(pattern.EmptyStateProps{
-						Icon: icon.Sparkles, Title: locales.ModelEmptyTitle(),
-						Description: locales.ModelEmptyDescription(),
-					})
-				}})
-				return
-			}
-			pattern.SettingsSection(pattern.SettingsSectionProps{
-				Title: locales.ModelConfigured(),
-				Build: func() {
-					for i, profile := range profiles {
-						profile := profile
-						if i > 0 {
-							pattern.SettingsDivider()
-						}
-						m.profileRow(profile)
-					}
-				},
-			})
+		ui.Column().Style(s.Gap(t.Space.Px20)).Children(func() {
+			m.configuredModels()
+			ui.Dynamic(func() { m.providerWorkspace() })
 		})
 	})
 }
 
-// profileRow is one configured profile, drawn as a settings row so the page
-// matches every other settings surface.
-func (m *Model) profileRow(profile models.Profile) {
+// configuredModels is the searchable list of every profile. The toolbar and
+// the card are made once; only the rows and the link below follow the query,
+// the switches and the profiles, so typing never remakes the field.
+func (m *Model) configuredModels() {
 	t := theme.T()
-	active := func() bool { return m.ActiveID.Get() == profile.ID }
-	pattern.SettingsRow(pattern.SettingsRowProps{
-		Title:       profile.Name,
-		Description: profile.BaseURL + " · " + profile.Model,
-		Detail: func() {
-			ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-				ui.Show(active, func() {
-					comp.Badge(comp.BadgeProps{Label: locales.ModelDefault(), Tone: comp.RoleSuccess})
-				})
-				comp.Badge(comp.BadgeProps{Label: profile.Family, Tone: comp.RoleNeutral})
-				comp.Text(comp.TextProps{
-					Text:  locales.ModelMeta(profile.ContextWindow, profile.MaxOutput, profile.Temperature, keyState(profile.SecretRef)),
-					Style: t.Text.Caption, Color: t.Color.Fg.Subtle,
-				})
+	ui.Column().Style(s.Gap(t.Space.Px8)).Children(func() {
+		sectionHeader(locales.ModelConfigured(), nil)
+		pattern.SettingsCard(func() {
+			ui.Column().Style(s.Padding(t.Space.Px8, 0)).Children(func() {
+				m.modelToolbar()
+				pattern.SettingsDivider()
+				ui.Dynamic(func() { m.modelList() })
 			})
-		},
-		Control: func() {
-			ui.Show(func() bool { return !active() }, func() {
-				comp.Button(comp.ButtonProps{Label: locales.ModelSetDefault(), Variant: comp.Ghost, Size: comp.SizeSM}).
-					OnClick(func() {
-						if m.OnSetMain != nil {
-							m.OnSetMain(profile.ID)
-						}
-					})
-			})
-			comp.Button(comp.ButtonProps{Label: locales.ModelEdit(), Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}).
-				OnClick(func() {
-					if m.OnEdit != nil {
-						m.OnEdit(profile.ID)
-					}
-				})
-			comp.Button(comp.ButtonProps{Label: locales.ModelDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}).
-				OnClick(func() {
-					if m.OnDelete != nil {
-						m.OnDelete(profile.ID)
-					}
-				})
-		},
+		})
+		ui.Dynamic(func() { m.showAllLink() })
 	})
+}
+
+func (m *Model) modelToolbar() {
+	t := theme.T()
+	ui.Row().Style(
+		s.Padding(0, pattern.SettingsRowPaddingX, t.Space.Px8, pattern.SettingsRowPaddingX),
+		s.Gap(t.Space.Px6), s.Align(s.Center),
+	).Children(func() {
+		comp.Input(comp.InputProps{
+			Value: m.Query, Placeholder: locales.ModelSearchPlaceholder(),
+			A11yName: locales.ModelSearchA11y(),
+		}).Style(s.Grow(1))
+		refresh := comp.IconButton(comp.IconButtonProps{
+			Icon: icon.Refresh, Variant: comp.Ghost, Size: comp.SizeSM,
+			A11yName: locales.ModelRefreshMeta(),
+		}).Style(s.Width(28), s.Height(28))
+		refresh.OnClick(func() {
+			if m.OnRefresh != nil {
+				m.OnRefresh()
+			}
+		})
+	})
+}
+
+// modelList is the card's rows: the model's name and context on the left, and
+// the switch that keeps it in or out of the composer's picker on the right.
+func (m *Model) modelList() {
+	t := theme.T()
+	profiles := m.Profiles.Get()
+	query := strings.TrimSpace(m.Query.Get())
+	hidden := hiddenIDs(m.Hidden.Get())
+	matched := matchProfiles(profiles, query)
+	if query == "" && !m.ShowAll.Get() && len(matched) > collapsedModels {
+		matched = matched[:collapsedModels]
+	}
+	if len(matched) == 0 {
+		text := locales.ModelListEmpty()
+		if len(profiles) > 0 {
+			text = locales.ModelSearchEmpty()
+		}
+		comp.Text(comp.TextProps{Text: text, Style: t.Text.Micro, Color: t.Color.Fg.Muted}).
+			Style(s.Padding(t.Space.Px16, pattern.SettingsRowPaddingX))
+		return
+	}
+	for i, profile := range matched {
+		if i > 0 {
+			pattern.SettingsDivider()
+		}
+		m.modelRow(profile, !hidden[profile.ID])
+	}
+}
+
+func (m *Model) modelRow(profile models.Profile, visible bool) {
+	t := theme.T()
+	ui.Row().Style(
+		s.Padding(t.Space.Px8, pattern.SettingsRowPaddingX),
+		s.Gap(t.Space.Px16), s.Align(s.Center),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(t.Space.Px2)).Children(func() {
+			comp.Text(comp.TextProps{Text: profile.Name, Style: t.Text.Body, Color: t.Color.Fg.Default}).
+				Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(1))
+			comp.Text(comp.TextProps{
+				Text:  locales.ModelRowMeta(profile.Model, formatCount(profile.ContextWindow)),
+				Style: t.Text.Micro, Color: t.Color.Fg.Muted,
+			}).Style(s.MaxLines(1))
+		})
+		// The switch writes the hidden list through the caller; the row's own
+		// signal is what the track follows this frame.
+		on := ui.NewSignal(visible)
+		comp.Switch(comp.SwitchProps{On: on, A11yName: locales.ModelShowInPicker(profile.Name)})
+		first := true
+		ui.Watch(on.Get, func(v, _ bool) {
+			if first {
+				first = false
+				return
+			}
+			if m.OnToggle != nil {
+				m.OnToggle(profile.ID, v)
+			}
+		})
+	})
+}
+
+func (m *Model) showAllLink() {
+	t := theme.T()
+	if strings.TrimSpace(m.Query.Get()) != "" || len(m.Profiles.Get()) <= collapsedModels {
+		return
+	}
+	showAll := m.ShowAll.Get()
+	label := locales.ModelShowAll()
+	if showAll {
+		label = locales.ModelShowLess()
+	}
+	link := ui.ButtonBase().Style(
+		s.Width(s.Fill), s.Padding(0, 0, 0, pattern.SettingsRowPaddingX),
+		s.Margin(-t.Space.Px4, 0, 0, 0),
+		s.Justify(s.Start), s.Align(s.Center),
+	).Label(label)
+	link.Children(func() {
+		comp.Text(comp.TextProps{Text: label, Style: t.Text.Micro, Color: t.Color.Accent.Fg})
+	})
+	link.OnClick(func() { m.ShowAll.Set(!showAll) })
+}
+
+// providerWorkspace is the providers card: one row per vendor, opening on the
+// one whose models the user is looking at.
+func (m *Model) providerWorkspace() {
+	t := theme.T()
+	profiles := m.Profiles.Get()
+	providers := providerGroups(profiles)
+	open := m.OpenProvider.Get()
+	activeID := m.ActiveID.Get()
+	ui.Column().Style(s.Gap(t.Space.Px8)).Children(func() {
+		sectionHeader(locales.ModelProviderLabel(), func() {
+			add := comp.Button(comp.ButtonProps{
+				Label: locales.ModelAddProvider(), Icon: icon.Plus,
+				Variant: comp.Ghost, Size: comp.SizeSM,
+			}).Style(s.Background(t.Color.Bg.InputHover))
+			add.OnClick(func() {
+				if m.OnNew != nil {
+					m.OnNew()
+				}
+			})
+		})
+		pattern.SettingsCard(func() {
+			if len(providers) == 0 {
+				comp.Text(comp.TextProps{Text: locales.ModelProviderEmpty(), Style: t.Text.Micro, Color: t.Color.Fg.Muted}).
+					Style(s.Padding(t.Space.Px16, pattern.SettingsRowPaddingX))
+				return
+			}
+			for i, prov := range providers {
+				if i > 0 {
+					cardRule(t)
+				}
+				m.providerItem(prov, activeID, prov.Name == open)
+			}
+		})
+	})
+}
+
+func (m *Model) providerItem(prov providerGroup, activeID string, open bool) {
+	t := theme.T()
+	row := ui.ButtonBase().Style(
+		s.Width(s.Fill), s.Padding(t.Space.Px12, pattern.SettingsRowPaddingX),
+		s.Gap(t.Space.Px12), s.Align(s.Center),
+		s.Hover(s.Background(t.Color.State.Hover)),
+		s.Pressed(s.Background(t.Color.State.Hover)),
+	).Label(prov.Name)
+	row.Children(func() {
+		ui.Row().Style(s.Grow(1), s.Gap(t.Space.Px8), s.Align(s.Center)).Children(func() {
+			comp.Text(comp.TextProps{Text: prov.Name, Style: t.Text.Body, Color: t.Color.Fg.Default}).
+				Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(1))
+			ui.Row().Style(
+				s.Padding(1, t.Space.Px6), s.Radius(t.Radius.Pill),
+				s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Divider),
+			).Children(func() {
+				comp.Text(comp.TextProps{Text: locales.ModelProviderCustom(), Style: t.Text.Caption, Color: t.Color.Fg.Muted}).
+					Style(s.FontSize(10), s.LineHeight(1.4))
+			})
+		})
+		ui.Row().Style(s.Gap(t.Space.Px8), s.Align(s.Center)).Children(func() {
+			comp.Text(comp.TextProps{
+				Text:  locales.ModelProviderCount(len(prov.Profiles)),
+				Style: t.Text.Micro, Color: t.Color.Fg.Muted,
+			})
+			comp.Icon(comp.IconProps{Name: icon.Chevron, Size: t.Size.IconMD, Color: t.Color.Fg.Muted}).
+				Style(s.Rotate(func() float32 {
+					if open {
+						return 180
+					}
+					return 0
+				}))
+		})
+	})
+	row.OnClick(func() {
+		if open {
+			m.OpenProvider.Set("")
+		} else {
+			m.OpenProvider.Set(prov.Name)
+		}
+	})
+	if open {
+		m.providerPanel(prov, activeID)
+	}
+}
+
+// providerPanel lists the provider's models with the actions that used to sit
+// on every row of the flat list.
+func (m *Model) providerPanel(prov providerGroup, activeID string) {
+	t := theme.T()
+	cardRule(t)
+	ui.Column().Style(s.Padding(t.Space.Px8, pattern.SettingsRowPaddingX, t.Space.Px12, pattern.SettingsRowPaddingX)).Children(func() {
+		for i, profile := range prov.Profiles {
+			if i > 0 {
+				pattern.SettingsDivider()
+			}
+			m.providerModelRow(prov.Name, activeID, profile)
+		}
+		add := ui.ButtonBase().Style(
+			s.Width(s.Fill), s.Padding(t.Space.Px6, 0), s.Gap(t.Space.Px6),
+			s.Margin(t.Space.Px4, 0, 0, 0), s.Justify(s.Start), s.Align(s.Center),
+		).Label(locales.ModelAdd())
+		add.Children(func() {
+			comp.Icon(comp.IconProps{Name: icon.Plus, Size: t.Size.IconSM, Color: t.Color.Fg.Muted})
+			comp.Text(comp.TextProps{Text: locales.ModelAdd(), Style: t.Text.Label, Color: t.Color.Fg.Muted})
+		})
+		add.OnClick(func() {
+			if m.OnAddToProvider != nil {
+				m.OnAddToProvider(prov.Name)
+			}
+		})
+	})
+}
+
+func (m *Model) providerModelRow(providerName, activeID string, profile models.Profile) {
+	t := theme.T()
+	active := activeID == profile.ID
+	ui.Row().Style(s.Padding(t.Space.Px8, 0), s.Gap(t.Space.Px12), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(t.Space.Px2)).Children(func() {
+			ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center)).Children(func() {
+				comp.Text(comp.TextProps{Text: modelName(providerName, profile.Name), Style: t.Text.Body, Color: t.Color.Fg.Default}).
+					Style(s.FontSize(13), s.FontWeight(500), s.MaxLines(1))
+				if active {
+					comp.Badge(comp.BadgeProps{Label: locales.ModelDefault(), Tone: comp.RoleSuccess})
+				}
+			})
+			comp.Text(comp.TextProps{Text: profile.BaseURL + " · " + profile.Model, Style: t.Text.Micro, Color: t.Color.Fg.Muted}).
+				Style(s.MaxLines(1))
+		})
+		ui.Show(func() bool { return !active }, func() {
+			comp.Button(comp.ButtonProps{Label: locales.ModelSetDefault(), Variant: comp.Ghost, Size: comp.SizeSM}).
+				OnClick(func() {
+					if m.OnSetMain != nil {
+						m.OnSetMain(profile.ID)
+					}
+				})
+		})
+		comp.Button(comp.ButtonProps{Label: locales.ModelEdit(), Icon: icon.Pencil, Variant: comp.Secondary, Size: comp.SizeSM}).
+			OnClick(func() {
+				if m.OnEdit != nil {
+					m.OnEdit(profile.ID)
+				}
+			})
+		comp.Button(comp.ButtonProps{Label: locales.ModelDelete(), Icon: icon.Trash, Variant: comp.Ghost, Size: comp.SizeSM}).
+			OnClick(func() {
+				if m.OnDelete != nil {
+					m.OnDelete(profile.ID)
+				}
+			})
+	})
+}
+
+// sectionHeader is a settings section's small label with an optional trailing
+// control. The trailing inset matches a card row's control column.
+func sectionHeader(label string, action func()) {
+	t := theme.T()
+	ui.Row().Style(
+		s.Padding(0, pattern.SettingsRowPaddingX+1, 0, 0),
+		s.Gap(t.Space.Px12), s.Align(s.Center),
+	).Children(func() {
+		comp.Text(comp.TextProps{Text: label, Style: t.Text.Caption, Color: t.Color.Fg.Muted}).
+			Style(s.FontSize(11), s.FontWeight(600), s.Grow(1))
+		if action != nil {
+			action()
+		}
+	})
+}
+
+// cardRule is the hairline between a provider and the one above it: it spans
+// the whole card, unlike the inset rules between a card's rows.
+func cardRule(t *token.Set) {
+	ui.Box().Style(s.Height(t.Border.Hairline), s.Width(s.Fill), s.Background(t.Color.Border.Divider))
+}
+
+type providerGroup struct {
+	Name     string
+	Profiles []models.Profile
+}
+
+// ProviderOf returns the vendor a profile belongs to: the prefix before its
+// "Provider · Model" separator, or the endpoint's host when the name carries
+// no prefix. The app uses it to prefill a new model for the right provider.
+func ProviderOf(profile models.Profile) string {
+	if i := strings.Index(profile.Name, " · "); i > 0 {
+		if prefix := strings.TrimSpace(profile.Name[:i]); prefix != "" {
+			return prefix
+		}
+	}
+	if u, err := url.Parse(profile.BaseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return locales.ModelProviderCustom()
+}
+
+func providerGroups(profiles []models.Profile) []providerGroup {
+	out := make([]providerGroup, 0, len(profiles))
+	index := make(map[string]int, len(profiles))
+	for _, profile := range profiles {
+		name := ProviderOf(profile)
+		i, ok := index[name]
+		if !ok {
+			i = len(out)
+			index[name] = i
+			out = append(out, providerGroup{Name: name})
+		}
+		out[i].Profiles = append(out[i].Profiles, profile)
+	}
+	return out
+}
+
+// modelName hides the provider prefix inside that provider's own panel.
+func modelName(providerName, name string) string {
+	trimmed := strings.TrimSpace(name)
+	if rest := strings.TrimSpace(strings.TrimPrefix(trimmed, providerName+" · ")); rest != "" {
+		return rest
+	}
+	return trimmed
+}
+
+func matchProfiles(profiles []models.Profile, query string) []models.Profile {
+	if query == "" {
+		return profiles
+	}
+	needle := strings.ToLower(query)
+	out := make([]models.Profile, 0, len(profiles))
+	for _, profile := range profiles {
+		if strings.Contains(strings.ToLower(profile.Name), needle) ||
+			strings.Contains(strings.ToLower(profile.Model), needle) ||
+			strings.Contains(strings.ToLower(profile.BaseURL), needle) {
+			out = append(out, profile)
+		}
+	}
+	return out
+}
+
+func hiddenIDs(ids []string) map[string]bool {
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
+}
+
+// formatCount groups thousands, as the reference's model rows show them.
+func formatCount(n int) string {
+	out := strconv.Itoa(n)
+	if n < 1000 {
+		return out
+	}
+	var b strings.Builder
+	for i, r := range out {
+		if i > 0 && (len(out)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func (m *Model) form() {
@@ -411,13 +749,6 @@ func (m *Model) page(title string, action func(), body func()) {
 			body()
 		},
 	})
-}
-
-func keyState(ref string) string {
-	if ref == "" {
-		return locales.ModelKeyMissing()
-	}
-	return locales.ModelKeySaved()
 }
 
 // ParseForm converts text fields, returning a profile and any validation error.

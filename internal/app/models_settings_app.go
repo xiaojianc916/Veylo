@@ -2,10 +2,14 @@ package app
 
 import (
 	"context"
+	"slices"
+	"sort"
 	"strings"
 
+	"veylo/internal/base/setting"
 	"veylo/internal/features/models"
 	modelsettings "veylo/internal/features/models/settings"
+	"veylo/internal/features/preferences"
 	"veylo/internal/kit/id"
 	"veylo/internal/locales"
 	"veylo/internal/ui/theme"
@@ -21,6 +25,9 @@ func (a *App) prepareModelsSettingsPage() {
 	m.Profiles.Set(a.modelState.Profiles)
 	m.ActiveID.Set(a.modelState.ActiveID)
 	m.Roles.Set(a.modelState.Roles)
+	if !slices.Equal(m.Hidden.Peek(), a.modelState.Hidden) {
+		m.Hidden.Set(a.modelState.Hidden)
+	}
 	m.OnNew = a.openModelForm
 	m.OnEdit = a.editModelForm
 	m.OnDelete = a.deleteModel
@@ -29,6 +36,9 @@ func (a *App) prepareModelsSettingsPage() {
 	m.OnSave = a.saveModelForm
 	m.OnCancel = func() { m.FormOpen.Set(false) }
 	m.OnDismiss = func() { m.Error.Set(""); m.Message.Set("") }
+	m.OnRefresh = a.refreshModelsPage
+	m.OnToggle = a.setModelVisible
+	m.OnAddToProvider = a.openModelFormFor
 }
 
 // renderModelsSettingsPage draws the providers and roles pages from the models
@@ -55,6 +65,80 @@ func (a *App) openModelForm() {
 	})
 	m.Error.Set("")
 	m.Message.Set("")
+}
+
+// openModelFormFor adds a model beside the provider's existing ones: the same
+// endpoint, family and name prefix, so the group keeps its identity.
+func (a *App) openModelFormFor(provider string) {
+	m := &a.modelState.Model
+	m.FormOpen.Set(true)
+	values := modelsettings.FormValues{
+		Name:   provider + " · ",
+		Family: "openai-chat", ContextWindow: "128000", MaxOutput: "4096", Temperature: "0.7",
+	}
+	for _, profile := range a.modelState.Profiles {
+		if modelsettings.ProviderOf(profile) != provider {
+			continue
+		}
+		values.Family = profile.Family
+		values.BaseURL = profile.BaseURL
+		break
+	}
+	m.Form.SetValues(values)
+	m.Error.Set("")
+	m.Message.Set("")
+}
+
+// refreshModelsPage rereads the profiles from the module, which is what the
+// page's refresh control asks for.
+func (a *App) refreshModelsPage() {
+	a.reloadModels()
+	a.invalidate()
+}
+
+// reloadHiddenModels caches the switch list the composer's picker filters by.
+func (a *App) reloadHiddenModels() {
+	a.modelState.Hidden = nil
+	if a.settingsStore == nil {
+		return
+	}
+	v, err := a.settingsStore.Effective(context.Background(), setting.Workspace{}, preferences.KeyHiddenModels)
+	if err != nil {
+		return
+	}
+	if list, ok := v.([]string); ok {
+		a.modelState.Hidden = list
+	}
+}
+
+// setModelVisible writes one model's place in the picker: hidden means the
+// composer leaves it out, while the stored list stays sorted so the same set
+// always serializes the same way.
+func (a *App) setModelVisible(id string, visible bool) {
+	hidden := make([]string, 0, len(a.modelState.Hidden)+1)
+	for _, existing := range a.modelState.Hidden {
+		if existing != id {
+			hidden = append(hidden, existing)
+		}
+	}
+	if !visible {
+		hidden = append(hidden, id)
+		sort.Strings(hidden)
+	}
+	if a.settingsStore != nil {
+		if err := a.settingsStore.SetUser(context.Background(), preferences.KeyHiddenModels, hidden); err != nil {
+			a.modelState.Model.Error.Set(err.Error())
+			a.invalidate()
+			return
+		}
+	}
+	a.modelState.Hidden = hidden
+	m := &a.modelState.Model
+	m.Hidden.Set(hidden)
+	if a.chat.View.Models != nil {
+		a.chat.View.Models.Set(a.modelOptions())
+	}
+	a.invalidate()
 }
 
 func (a *App) editModelForm(profileID string) {

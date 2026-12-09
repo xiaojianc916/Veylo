@@ -1189,6 +1189,7 @@ func (a *App) reloadModels() {
 	profiles, active := a.models.Cached()
 	a.modelState.Profiles = profiles
 	a.modelState.ActiveID = active
+	a.reloadHiddenModels()
 	if roles, err := a.models.Roles(context.Background()); err == nil {
 		a.modelState.Roles = roles
 	}
@@ -1210,8 +1211,17 @@ func (a *App) activeModelLabel() string {
 }
 
 func (a *App) modelOptions() []chatview.ModelOption {
+	hidden := make(map[string]bool, len(a.modelState.Hidden))
+	for _, id := range a.modelState.Hidden {
+		hidden[id] = true
+	}
 	out := make([]chatview.ModelOption, 0, len(a.modelState.Profiles))
 	for _, profile := range a.modelState.Profiles {
+		// The active model always stays in the list: its chip has to name
+		// something the card can also show.
+		if hidden[profile.ID] && profile.ID != a.modelState.ActiveID {
+			continue
+		}
 		out = append(out, chatview.ModelOption{
 			ID: profile.ID, Name: modelLabel(profile.Name), Detail: profile.Model,
 			Active:  profile.ID == a.modelState.ActiveID,

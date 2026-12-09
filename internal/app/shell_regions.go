@@ -297,7 +297,7 @@ func (a *App) registerAppSettingsPages() {
 			a.missingPage("subagents")
 		}
 	})
-	add("usage", locales.WbNavUsage(), "chart", contract.GroupSettingsSystem, 10, a.usageSettingsPage)
+	add("usage", locales.WbNavUsage(), "zap", contract.GroupSettingsSystem, 10, a.usageSettingsPage)
 	add("archived", locales.WbArchived(), "archive", contract.GroupSettingsSystem, 20, a.archivedPage)
 }
 

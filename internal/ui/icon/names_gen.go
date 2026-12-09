@@ -74,6 +74,10 @@ const (
 	Paperclip     Name = "paperclip"
 	Slash         Name = "slash"
 	AtSign        Name = "at-sign"
+	Sun           Name = "sun"
+	Info          Name = "info"
+	HardDrive     Name = "hard-drive"
+	Zap           Name = "zap"
 )
 
 // assets maps each name to the file it is parsed from: lucide/ holds the
@@ -149,6 +153,10 @@ var assets = map[Name]string{
 	Paperclip:     "lucide/paperclip.svg",
 	Slash:         "lucide/slash.svg",
 	AtSign:        "lucide/at-sign.svg",
+	Sun:           "lucide/sun.svg",
+	Info:          "lucide/info.svg",
+	HardDrive:     "lucide/hard-drive.svg",
+	Zap:           "lucide/zap.svg",
 }
 
 // order is the declaration order Names returns.
@@ -223,4 +231,8 @@ var order = []Name{
 	Paperclip,
 	Slash,
 	AtSign,
+	Sun,
+	Info,
+	HardDrive,
+	Zap,
 }

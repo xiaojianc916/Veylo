@@ -240,6 +240,30 @@
   "modelKeySaved": "Key saved",
   "modelPickerChoose": "Choose a model",
   "modelPickerEmpty": "No models configured",
+  "modelSearchPlaceholder": "Search models",
+  "modelSearchA11y": "Search configured models",
+  "modelRefreshMeta": "Refresh model metadata from sources",
+  "modelShowAll": "Show all models",
+  "modelShowLess": "Show fewer models",
+  "modelListEmpty": "No models configured yet.",
+  "modelSearchEmpty": "No models match.",
+  "modelRowMeta": "{model} · {context} context",
+  "modelShowInPicker": "Show {name} in the input",
+  "modelProviderLabel": "Providers",
+  "modelProviderCustom": "Custom",
+  "modelAddProvider": "Add provider",
+  "modelProviderCount": "{count} models",
+  "@modelProviderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "18"
+      }
+    }
+  },
+  "modelProviderEmpty": "No providers yet. Add one from the top right.",
+  "prefModelHiddenTitle": "Models hidden from the picker",
+  "prefModelHiddenDesc": "Written by the switches on the models page; affects only the composer's model picker.",
   "wsUntrustedTitle": "Workspace is not trusted",
   "wsUntrustedBody": "You can browse and review files. Running commands requires trusting this folder.",
   "wsTrust": "Trust and allow commands",

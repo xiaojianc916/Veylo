@@ -51,6 +51,10 @@ const (
 	KeyMemoryNotes     = "agent.memory_notes"
 	KeyComputerUse     = "capabilities.computer_use"
 	KeyBrowserControl  = "capabilities.browser_control"
+
+	// KeyHiddenModels is written by the models page's switches, not by a
+	// generated settings row; it never belongs to a preferences page.
+	KeyHiddenModels = "models.hidden"
 )
 
 // The persona enums store stable IDs, not copy: the agent prompt is written in
@@ -93,7 +97,7 @@ func Pages() []PageInfo {
 		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(),
 			Icon: "settings", Group: contract.GroupSettingsApp, Rank: 10},
 		{ID: PageAppearance, Title: locales.PrefPageAppearanceTitle(),
-			Icon: "sparkles", Group: contract.GroupSettingsApp, Rank: 20},
+			Icon: "sun", Group: contract.GroupSettingsApp, Rank: 20},
 		{ID: PageAgent, Title: "Veylo",
 			Icon: "terminal", Group: contract.GroupSettingsApp, Rank: 30},
 		{ID: PageMemory, Title: locales.PrefPageMemoryTitle(),
@@ -103,9 +107,9 @@ func Pages() []PageInfo {
 		{ID: PageCapabilities, Title: locales.PrefPageCapabilitiesTitle(),
 			Icon: "monitor", Group: contract.GroupSettingsExtensions, Rank: 50},
 		{ID: PageStorage, Title: locales.PrefPageStorageTitle(),
-			Icon: "folder", Group: contract.GroupSettingsSystem, Rank: 30},
+			Icon: "hard-drive", Group: contract.GroupSettingsSystem, Rank: 30},
 		{ID: PageAbout, Title: locales.PrefPageAboutTitle(),
-			Icon: "message", Group: contract.GroupSettingsSystem, Rank: 40},
+			Icon: "info", Group: contract.GroupSettingsSystem, Rank: 40},
 	}
 }
 
@@ -303,6 +307,11 @@ func (m *Module) Register() error {
 			Key: KeyBrowserControl, Kind: setting.KindBool, Default: true,
 			Title: locales.PrefBrowserControlTitle(), Description: locales.PrefBrowserControlDesc(),
 			Page: PageCapabilities, Group: locales.PrefGroupCapabilities(),
+		},
+		{
+			Key: KeyHiddenModels, Kind: setting.KindStringList, Default: []string{},
+			Title: locales.PrefModelHiddenTitle(), Description: locales.PrefModelHiddenDesc(),
+			Page: "providers",
 		},
 	}
 	for _, def := range defs {

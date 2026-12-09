@@ -15,5 +15,8 @@ type State struct {
 	Profiles []models.Profile
 	Roles    map[models.Role]string
 	ActiveID string
+	// Hidden is the cached models.hidden preference: the profile IDs the
+	// composer's picker leaves out.
+	Hidden   []string
 	MenuOpen *ui.Signal[bool]
 }

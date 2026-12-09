@@ -2378,6 +2378,198 @@ func (msgs Messages) ModelPickerEmpty() string {
 	return Catalog.Format(msgs.locale, "modelPickerEmpty", nil)
 }
 
+// ModelSearchPlaceholder says "Search models"
+// in the language the app shows.
+func ModelSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSearchPlaceholder() })
+}
+
+// ModelSearchPlaceholder says "Search models"
+// in the language of msgs.
+func (msgs Messages) ModelSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "modelSearchPlaceholder", nil)
+}
+
+// ModelSearchA11y says "Search configured models"
+// in the language the app shows.
+func ModelSearchA11y() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSearchA11y() })
+}
+
+// ModelSearchA11y says "Search configured models"
+// in the language of msgs.
+func (msgs Messages) ModelSearchA11y() string {
+	return Catalog.Format(msgs.locale, "modelSearchA11y", nil)
+}
+
+// ModelRefreshMeta says "Refresh model metadata from sources"
+// in the language the app shows.
+func ModelRefreshMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ModelRefreshMeta() })
+}
+
+// ModelRefreshMeta says "Refresh model metadata from sources"
+// in the language of msgs.
+func (msgs Messages) ModelRefreshMeta() string {
+	return Catalog.Format(msgs.locale, "modelRefreshMeta", nil)
+}
+
+// ModelShowAll says "Show all models"
+// in the language the app shows.
+func ModelShowAll() string {
+	return i18n.Say(func(l string) string { return In(l).ModelShowAll() })
+}
+
+// ModelShowAll says "Show all models"
+// in the language of msgs.
+func (msgs Messages) ModelShowAll() string {
+	return Catalog.Format(msgs.locale, "modelShowAll", nil)
+}
+
+// ModelShowLess says "Show fewer models"
+// in the language the app shows.
+func ModelShowLess() string {
+	return i18n.Say(func(l string) string { return In(l).ModelShowLess() })
+}
+
+// ModelShowLess says "Show fewer models"
+// in the language of msgs.
+func (msgs Messages) ModelShowLess() string {
+	return Catalog.Format(msgs.locale, "modelShowLess", nil)
+}
+
+// ModelListEmpty says "No models configured yet."
+// in the language the app shows.
+func ModelListEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ModelListEmpty() })
+}
+
+// ModelListEmpty says "No models configured yet."
+// in the language of msgs.
+func (msgs Messages) ModelListEmpty() string {
+	return Catalog.Format(msgs.locale, "modelListEmpty", nil)
+}
+
+// ModelSearchEmpty says "No models match."
+// in the language the app shows.
+func ModelSearchEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ModelSearchEmpty() })
+}
+
+// ModelSearchEmpty says "No models match."
+// in the language of msgs.
+func (msgs Messages) ModelSearchEmpty() string {
+	return Catalog.Format(msgs.locale, "modelSearchEmpty", nil)
+}
+
+// ModelRowMeta says "{model} · {context} context"
+// in the language the app shows.
+func ModelRowMeta(model string, context string) string {
+	return i18n.Say(func(l string) string { return In(l).ModelRowMeta(model, context) })
+}
+
+// ModelRowMeta says "{model} · {context} context"
+// in the language of msgs.
+func (msgs Messages) ModelRowMeta(model string, context string) string {
+	return Catalog.Format(msgs.locale, "modelRowMeta", map[string]any{"model": model, "context": context})
+}
+
+// ModelShowInPicker says "Show {name} in the input"
+// in the language the app shows.
+func ModelShowInPicker(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ModelShowInPicker(name) })
+}
+
+// ModelShowInPicker says "Show {name} in the input"
+// in the language of msgs.
+func (msgs Messages) ModelShowInPicker(name string) string {
+	return Catalog.Format(msgs.locale, "modelShowInPicker", map[string]any{"name": name})
+}
+
+// ModelProviderLabel says "Providers"
+// in the language the app shows.
+func ModelProviderLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ModelProviderLabel() })
+}
+
+// ModelProviderLabel says "Providers"
+// in the language of msgs.
+func (msgs Messages) ModelProviderLabel() string {
+	return Catalog.Format(msgs.locale, "modelProviderLabel", nil)
+}
+
+// ModelProviderCustom says "Custom"
+// in the language the app shows.
+func ModelProviderCustom() string {
+	return i18n.Say(func(l string) string { return In(l).ModelProviderCustom() })
+}
+
+// ModelProviderCustom says "Custom"
+// in the language of msgs.
+func (msgs Messages) ModelProviderCustom() string {
+	return Catalog.Format(msgs.locale, "modelProviderCustom", nil)
+}
+
+// ModelAddProvider says "Add provider"
+// in the language the app shows.
+func ModelAddProvider() string {
+	return i18n.Say(func(l string) string { return In(l).ModelAddProvider() })
+}
+
+// ModelAddProvider says "Add provider"
+// in the language of msgs.
+func (msgs Messages) ModelAddProvider() string {
+	return Catalog.Format(msgs.locale, "modelAddProvider", nil)
+}
+
+// ModelProviderCount says "{count} models"
+// in the language the app shows.
+func ModelProviderCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ModelProviderCount(count) })
+}
+
+// ModelProviderCount says "{count} models"
+// in the language of msgs.
+func (msgs Messages) ModelProviderCount(count int) string {
+	return Catalog.Format(msgs.locale, "modelProviderCount", map[string]any{"count": count})
+}
+
+// ModelProviderEmpty says "No providers yet. Add one from the top right."
+// in the language the app shows.
+func ModelProviderEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ModelProviderEmpty() })
+}
+
+// ModelProviderEmpty says "No providers yet. Add one from the top right."
+// in the language of msgs.
+func (msgs Messages) ModelProviderEmpty() string {
+	return Catalog.Format(msgs.locale, "modelProviderEmpty", nil)
+}
+
+// PrefModelHiddenTitle says "Models hidden from the picker"
+// in the language the app shows.
+func PrefModelHiddenTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModelHiddenTitle() })
+}
+
+// PrefModelHiddenTitle says "Models hidden from the picker"
+// in the language of msgs.
+func (msgs Messages) PrefModelHiddenTitle() string {
+	return Catalog.Format(msgs.locale, "prefModelHiddenTitle", nil)
+}
+
+// PrefModelHiddenDesc says "Written by the switches on the models page; affects only the composer's model picker."
+// in the language the app shows.
+func PrefModelHiddenDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModelHiddenDesc() })
+}
+
+// PrefModelHiddenDesc says "Written by the switches on the models page; affects only the composer's model picker."
+// in the language of msgs.
+func (msgs Messages) PrefModelHiddenDesc() string {
+	return Catalog.Format(msgs.locale, "prefModelHiddenDesc", nil)
+}
+
 // WsUntrustedTitle says "Workspace is not trusted"
 // in the language the app shows.
 func WsUntrustedTitle() string {
