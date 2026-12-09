@@ -4,9 +4,6 @@ import (
 	"testing"
 	"time"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/llm"
@@ -159,6 +156,14 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	tt.Frame()
 	if !a.shellState.DockOpen {
 		t.Fatal("clicking the header toggle did not open the dock")
+	}
+	// The same toggle, never remounted, closes the dock again.
+	if err := tt.Click("切换辅助面板"); err != nil {
+		t.Fatalf("Click toggle to close: %v", err)
+	}
+	tt.Frame()
+	if a.shellState.DockOpen {
+		t.Fatal("the header toggle did not close the dock")
 	}
 }
 

@@ -116,6 +116,10 @@ func (a *App) initShell() {
 		// A pane the shell opens from its launcher or add menu has the same
 		// first-use load as a shortcut that reaches the app directly.
 		OnDockTabOpen: a.loadDockPanel,
+		// The dock toggle belongs to the window corner, not to the card that
+		// shrinks when the dock opens.
+		DockToggle:      a.windowDockToggle,
+		DockToggleShown: a.windowDockToggleShown,
 		Overlays: func() {
 			a.commandPalette()
 			a.dialogs()

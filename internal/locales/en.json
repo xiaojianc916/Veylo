@@ -654,5 +654,7 @@
   "integFieldOAuthClient": "OAuth client ID",
   "integFieldOAuthSecret": "OAuth client secret",
   "integFieldOAuthScopes": "OAuth scopes",
-  "integOAuthScopesHelp": "Space-separated scopes."
+  "integOAuthScopesHelp": "Space-separated scopes.",
+  "wbResizeSidebar": "Resize sidebar width",
+  "wbResizeDock": "Resize dock width"
 }

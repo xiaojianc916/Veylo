@@ -609,5 +609,7 @@
   "integFieldOAuthClient": "OAuth 客户端 ID",
   "integFieldOAuthSecret": "OAuth 客户端密钥",
   "integFieldOAuthScopes": "OAuth 作用域",
-  "integOAuthScopesHelp": "用空格分隔作用域。"
+  "integOAuthScopesHelp": "用空格分隔作用域。",
+  "wbResizeSidebar": "调整侧边栏宽度",
+  "wbResizeDock": "调整停靠栏宽度"
 }

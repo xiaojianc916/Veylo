@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"veylo/internal/locales"
 	"veylo/internal/ui/comp"
 	iconset "veylo/internal/ui/icon"
 	"veylo/internal/ui/theme"
@@ -97,4 +98,30 @@ func shellNavRow(label, iconName string, active bool, onClick func()) ui.Element
 	return comp.NavRow(comp.NavRowProps{
 		Label: label, Icon: iconset.Name(iconName), Active: active, OnClick: onClick,
 	})
+}
+
+// windowDockToggle draws the dock's open/close control. The shell pins it to
+// the window's top-right corner, as the reference's conversation control is.
+func (a *App) windowDockToggle() {
+	t := theme.T()
+	toggle := comp.IconButton(comp.IconButtonProps{
+		Icon: iconset.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
+		A11yName: locales.ConvToggleDock(),
+	})
+	if open := a.chat.View.DockOpen; open != nil {
+		toggle = toggle.Style(s.When(open, s.Background(t.Color.State.SelectedInactive)))
+	}
+	if a.chat.View.OnToggleDock != nil {
+		toggle.OnClick(a.chat.View.OnToggleDock)
+	}
+}
+
+// windowDockToggleShown is the reference's rule: a conversation with an open
+// thread has the toggle. An open dock keeps it too, so a dock opened from the
+// home page is never left without its control.
+func (a *App) windowDockToggleShown() bool {
+	if a.chat.View.OnToggleDock == nil {
+		return false
+	}
+	return a.chat.View.Thread != "" || (a.shellState != nil && a.shellState.DockOpen)
 }

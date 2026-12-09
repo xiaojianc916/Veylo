@@ -7357,3 +7357,27 @@ func IntegOAuthScopesHelp() string {
 func (msgs Messages) IntegOAuthScopesHelp() string {
 	return Catalog.Format(msgs.locale, "integOAuthScopesHelp", nil)
 }
+
+// WbResizeSidebar says "Resize sidebar width"
+// in the language the app shows.
+func WbResizeSidebar() string {
+	return i18n.Say(func(l string) string { return In(l).WbResizeSidebar() })
+}
+
+// WbResizeSidebar says "Resize sidebar width"
+// in the language of msgs.
+func (msgs Messages) WbResizeSidebar() string {
+	return Catalog.Format(msgs.locale, "wbResizeSidebar", nil)
+}
+
+// WbResizeDock says "Resize dock width"
+// in the language the app shows.
+func WbResizeDock() string {
+	return i18n.Say(func(l string) string { return In(l).WbResizeDock() })
+}
+
+// WbResizeDock says "Resize dock width"
+// in the language of msgs.
+func (msgs Messages) WbResizeDock() string {
+	return Catalog.Format(msgs.locale, "wbResizeDock", nil)
+}

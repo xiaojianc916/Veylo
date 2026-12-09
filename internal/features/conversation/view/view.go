@@ -129,7 +129,8 @@ type Model struct {
 	// OnAttachment, from the composer, is the palette's 添加文件 action.
 	AddMenuOpen *ui.Signal[bool]
 	Skills      func() []PaletteSkill
-	// DockOpen and OnToggleDock drive the auxiliary panel toggle in the header.
+	// DockOpen and OnToggleDock feed the shell's window-level dock toggle,
+	// which stays pinned to the window's top-right corner.
 	DockOpen     *ui.Signal[bool]
 	OnToggleDock func()
 	// Pinned is the thread's pin flag and OnPin toggles it; OnRename,
@@ -392,13 +393,6 @@ func (m *Model) header() {
 			for _, action := range m.Slot(contract.SlotThreadHeaderAction, nil) {
 				_ = action
 			}
-		}
-		if m.OnToggleDock != nil {
-			toggle := comp.IconButton(comp.IconButtonProps{
-				Icon: icon.PanelRight, Size: comp.SizeSM, Variant: comp.Ghost,
-				A11yName: locales.ConvToggleDock(),
-			}).Style(style.When(m.DockOpen, style.Background(t.Color.State.SelectedInactive)))
-			toggle.OnClick(m.OnToggleDock)
 		}
 	})
 }

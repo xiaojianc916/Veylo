@@ -2,6 +2,7 @@ package shell_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -93,8 +94,137 @@ func TestShellRendersSlots(t *testing.T) {
 	}
 	// The footer actions sit at the sidebar's trailing edge, not under the
 	// thread list's text.
-	if r, ok := tt.Find("Settings"); !ok || r.X < shell.SidebarWidth/2 {
+	if r, ok := tt.Find("Settings"); !ok || r.X < shell.SidebarDefaultWidth/2 {
 		t.Errorf("footer action at x = %v (found %v), want the trailing edge", r.X, ok)
+	}
+}
+
+func TestSidebarDragsItsEdge(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	_ = slots.Add(slot.Contribution{
+		ID: "home", Slot: contract.SlotRoutePage, Key: "/",
+		Render: func(slot.Context) ui.Element { return ui.Text("Home") },
+	})
+	state := shell.NewState()
+	state.SidebarOpen = true
+	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
+	tt := uitest.New(t, s.View, 1200, 800)
+
+	// The grab area straddles the sidebar's edge: dragging it right widens the
+	// sidebar, and the bounds stop it at either end.
+	tt.Drag(ui.Point{X: shell.SidebarDefaultWidth, Y: 400}, ui.Point{X: 320, Y: 400})
+	if got := state.SidebarWidth.Peek(); got != 320 {
+		t.Fatalf("sidebar width = %v, want 320", got)
+	}
+	tt.Frame()
+	tt.Drag(ui.Point{X: 320, Y: 400}, ui.Point{X: 900, Y: 400})
+	if got := state.SidebarWidth.Peek(); got != shell.SidebarMaxWidth {
+		t.Fatalf("sidebar width after overshoot = %v, want %v", got, shell.SidebarMaxWidth)
+	}
+}
+
+func TestSidebarSplitterGripAppearsOnHover(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	_ = slots.Add(slot.Contribution{
+		ID: "home", Slot: contract.SlotRoutePage, Key: "/",
+		Render: func(slot.Context) ui.Element { return ui.Text("Home") },
+	})
+	state := shell.NewState()
+	state.SidebarOpen = true
+	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
+	tt := uitest.New(t, s.View, 1200, 800)
+
+	// The grip is painted below the middle of the band too: the fade runs the
+	// whole height, not only its first half.
+	x, y := int(shell.SidebarDefaultWidth), 600
+	before := tt.Image().RGBAAt(x, y)
+	tt.MoveTo(ui.Point{X: shell.SidebarDefaultWidth, Y: float32(y)})
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	after := tt.Image().RGBAAt(x, y)
+	if after.R <= before.R+10 {
+		t.Fatalf("grip pixel = %v on hover, was %v at rest", after, before)
+	}
+}
+
+func TestDockDragsItsEdge(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	_ = slots.Add(slot.Contribution{
+		ID: "home", Slot: contract.SlotRoutePage, Key: "/",
+		Render: func(slot.Context) ui.Element { return ui.Text("Home") },
+	})
+	state := shell.NewState()
+	state.SidebarOpen = true
+	state.DockOpen = true
+	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
+	tt := uitest.New(t, s.View, 1200, 800)
+	tt.Frame()
+
+	// The dock's edge sits where the main card ends. Dragging it left widens
+	// the dock by the same distance.
+	seam := 1200 - shell.DockWidth - 2*shell.OuterGap
+	tt.Drag(ui.Point{X: seam, Y: 400}, ui.Point{X: seam - 40, Y: 400})
+	if got := state.DockWidth.Peek(); got != shell.DockWidth+40 {
+		t.Fatalf("dock width = %v, want %v", got, shell.DockWidth+40)
+	}
+}
+
+func TestSidebarClosingGlides(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	_ = slots.Add(slot.Contribution{
+		ID: "home", Slot: contract.SlotRoutePage, Key: "/",
+		Render: func(slot.Context) ui.Element { return ui.Text("Home") },
+	})
+	state := shell.NewState()
+	state.SidebarOpen = true
+	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
+	tt := uitest.New(t, s.View, 1200, 800)
+	tt.Frame()
+
+	before, ok := tt.Find("Home")
+	if !ok {
+		t.Fatalf("home page missing in %q", tt.Texts())
+	}
+	state.SidebarOpen = false
+	state.Refresh()
+	// The main card takes its trailing gap at once, so read the glide after
+	// that first frame, part-way along the curve.
+	tt.Advance(120 * time.Millisecond)
+	tt.Frame()
+	mid, ok := tt.Find("Home")
+	if !ok {
+		t.Fatalf("home page missing in %q", tt.Texts())
+	}
+	tt.Advance(300 * time.Millisecond)
+	tt.Frame()
+	after, ok := tt.Find("Home")
+	if !ok {
+		t.Fatalf("home page missing in %q", tt.Texts())
+	}
+	// The card follows the sidebar's width: it moves left over the curve
+	// rather than arriving in one frame.
+	if !(after.X < mid.X && mid.X < before.X) {
+		t.Fatalf("home x = %v -> %v -> %v, want a glide to the left", before.X, mid.X, after.X)
 	}
 }
 

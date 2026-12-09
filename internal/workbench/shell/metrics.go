@@ -5,7 +5,14 @@ package shell
 const (
 	// ChromeHeight is the title bar above the content.
 	ChromeHeight float32 = 36
-	SidebarWidth float32 = 280
+	// SidebarDefaultWidth is the sidebar's width until the user drags its edge.
+	SidebarDefaultWidth float32 = 280
+	// SidebarMinWidth and SidebarMaxWidth bound the resizable sidebar.
+	SidebarMinWidth float32 = 220
+	SidebarMaxWidth float32 = 360
+	// SidebarSplitterHit is the grab area of the sidebar's edge, centred on it:
+	// the reference takes eight divider widths.
+	SidebarSplitterHit float32 = 8
 	// MainRadius rounds the main content card.
 	MainRadius float32 = 16
 	// OuterGap separates the cards from the window edge and each other.
@@ -14,10 +21,9 @@ const (
 	// DockWidth is the auxiliary dock's default width.
 	DockWidth float32 = 560
 	// DockMinWidth and DockMaxWidth bound the resizable dock.
-	DockMinWidth     float32 = 360
-	DockMaxWidth     float32 = 900
-	DockMainMinWidth float32 = 480
-	DockTabsHeight   float32 = 40
+	DockMinWidth   float32 = 360
+	DockMaxWidth   float32 = 900
+	DockTabsHeight float32 = 40
 	// SidebarFooterOverflow is how many footer items show before the rest
 	// move into a menu.
 	SidebarFooterOverflow = 3
@@ -38,5 +44,5 @@ const (
 	// DockLauncherWidth is the centred launcher column, and
 	// DockLauncherRowHeight is one pane offer in it.
 	DockLauncherWidth     float32 = 320
-	DockLauncherRowHeight float32 = 44
+	DockLauncherRowHeight float32 = 40
 )

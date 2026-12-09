@@ -124,8 +124,11 @@ open state; the home and settings surfaces have no dock. The dock is hidden on
   (`#f2f2f2`) because the surface does not follow the theme.
 - close control appears on tab hover, replacing the icon slot's spare width.
 - plus button opens the pane menu; the fullscreen button toggles the dock.
-- no tab open: the launcher is a centered 320 DIP column of 44 DIP buttons
-  (`--ui-launcher` / hover `#2a2a2a` in dark).
+- the strip has no close control: the panel toggle pinned to the window's
+  top-right corner opens and closes the dock, and the dock's width glides with
+  the layout curve.
+- no tab open: the launcher is a centered 320 DIP column of 40 DIP rows, each
+  left-aligned icon and title (`--ui-launcher` / hover `#2a2a2a` in dark).
 
 ### Pane offers
 
