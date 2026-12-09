@@ -127,6 +127,12 @@ func (m *Sidebar) threadList() {
 	list.RowLabel(func(e SidebarEntry) string { return e.Title })
 	list.Header(func(e SidebarEntry) bool { return e.Kind == "header" })
 	list.Select(selected)
+	// Chosen rows use the same quiet fill as the navigation rows, not the
+	// engine's accent: this list sits in the shell's chrome, not beside a
+	// document where an accent selection reads as the active item.
+	t := theme.T()
+	list.SelectionColor(t.Color.State.SelectedInactive)
+	list.SelectionTextColor(t.Color.Fg.Default)
 	if m.List != nil {
 		list.TrackScroll(m.List)
 	}
