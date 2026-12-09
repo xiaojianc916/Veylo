@@ -221,7 +221,7 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 	}
 	if app == token.Dark {
 		c.Menu = token.MenuColors{
-			Surface: style.Hex("#222222"),
+			Surface: style.Hex("#2b2b2b"),
 			Hover:   style.Hex("#363636"),
 			Border:  style.Hex("#414141"),
 			Line:    style.Hex("#363636"),

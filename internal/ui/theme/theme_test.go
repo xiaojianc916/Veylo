@@ -136,6 +136,7 @@ func TestBuiltinDarkMatchesDesign(t *testing.T) {
 		{"fg.default", set.Color.Fg.Default, "#c3c3c3"},
 		{"accent.solid", set.Color.Accent.Solid, "#5e9fe8"},
 		{"accent.solidHover", set.Color.Accent.SolidHover, "#7ab2ee"},
+		{"menu.surface", set.Color.Menu.Surface, "#2b2b2b"},
 		{"selection", set.Color.Selection, "#384c5e"},
 		{"close.hover", set.Color.CloseHover, "#c42b1c"},
 	}
