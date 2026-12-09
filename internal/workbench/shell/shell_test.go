@@ -228,6 +228,56 @@ func TestSidebarClosingGlides(t *testing.T) {
 	}
 }
 
+// TestSidebarSwapsWithTheContext guards the settings sidebar: the sections
+// follow the shell's context on every Rev, so opening /settings replaces the
+// thread list with the settings navigation.
+func TestSidebarSwapsWithTheContext(t *testing.T) {
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	slots := slot.New()
+	_ = slots.Declare(contract.SlotSidebarSection, slot.Spec{})
+	_ = slots.Declare(contract.SlotRoutePage, slot.Spec{})
+	for _, c := range []slot.Contribution{
+		{ID: "conv", Slot: contract.SlotSidebarSection, When: "!settings.open",
+			Render: func(slot.Context) ui.Element { return ui.Text("Thread list") }},
+		{ID: "pref", Slot: contract.SlotSidebarSection, When: "settings.open",
+			Render: func(slot.Context) ui.Element { return ui.Text("Settings nav") }},
+		{ID: "home", Slot: contract.SlotRoutePage, Key: "/",
+			Render: func(slot.Context) ui.Element { return ui.Text("Home") }},
+	} {
+		if err := slots.Add(c); err != nil {
+			t.Fatalf("Add %s: %v", c.ID, err)
+		}
+	}
+	settings := false
+	state := shell.NewState()
+	state.SidebarOpen = true
+	s := &shell.Shell{
+		Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg),
+		Context: func() slot.Context {
+			open := "false"
+			if settings {
+				open = "true"
+			}
+			return slot.ContextFrom("", "", map[string]string{"settings.open": open})
+		},
+	}
+	tt := uitest.New(t, s.View, 1200, 800)
+	tt.Frame()
+	if !tt.HasText("Thread list") || tt.HasText("Settings nav") {
+		t.Fatalf("home sidebar = %q", tt.Texts())
+	}
+
+	settings = true
+	state.Refresh()
+	tt.Frame()
+	if !tt.HasText("Settings nav") || tt.HasText("Thread list") {
+		t.Fatalf("settings sidebar = %q", tt.Texts())
+	}
+}
+
 func TestShellShowsEmptyPageForUnknownRoute(t *testing.T) {
 	reg, _ := theme.NewRegistry(assets.Themes())
 	slots := slot.New()

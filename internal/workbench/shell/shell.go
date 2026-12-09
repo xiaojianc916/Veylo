@@ -216,12 +216,6 @@ func (s *Shell) View() {
 		body.Children(func() {
 			s.sidebarPane()
 			s.content()
-			ui.Show(func() bool {
-				s.State.Rev.Get()
-				return s.State.SidebarOpen
-			}, func() {
-				s.themed(s.sidebarSplitter)
-			})
 			if s.DockToggle != nil {
 				ui.Show(func() bool {
 					s.State.Rev.Get()
@@ -339,11 +333,13 @@ func (s *Shell) sidebarPane() {
 	)
 	pane.Children(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
-			ui.Show(func() bool {
+			// The sections follow the route and the thread as Rev changes: a
+			// settings route swaps the thread list for the settings navigation.
+			ui.Dynamic(func() {
 				s.State.Rev.Get()
-				return s.State.SidebarOpen
-			}, func() {
-				s.themed(s.sidebar)
+				if s.State.SidebarOpen {
+					s.themed(s.sidebar)
+				}
 			})
 		})
 		ui.Show(func() bool {
