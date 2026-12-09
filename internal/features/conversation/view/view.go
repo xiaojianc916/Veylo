@@ -379,16 +379,6 @@ func (m *Model) header() {
 	row.Children(func() {
 		m.titleCluster()
 		ui.Spacer()
-		ui.Show(m.Busy, func() {
-			stop := comp.IconButton(comp.IconButtonProps{
-				Icon: icon.Stop, Size: comp.SizeSM, Variant: comp.Ghost, A11yName: locales.ConvStop(),
-			})
-			stop.OnClick(func() {
-				if m.OnStop != nil {
-					m.OnStop()
-				}
-			})
-		})
 		if m.Slot != nil {
 			for _, action := range m.Slot(contract.SlotThreadHeaderAction, nil) {
 				_ = action
@@ -483,6 +473,7 @@ func (m *Model) composerCard(large bool) {
 			Value: m.Draft, Placeholder: locales.ConvComposerPlaceholder(),
 			A11yName: locales.ConvComposerLabel(), MinHeight: 65,
 			Focused: m.ComposerFocused, Key: "conv.composer",
+			OnKey: func(k ui.TextKey) bool { return m.composerKey(k, large) },
 			Toolbar: func() {
 				// The + opens the composer palette and keeps its pressed face
 				// while the card is open.
@@ -516,15 +507,25 @@ func (m *Model) composerCard(large bool) {
 					}
 					m.modelPicker()
 				})
-				// The home composer needs a project before it can send; an open
-				// thread already has one. Both bind, so the button follows the
-				// draft as it is typed.
-				send := comp.PromptSend(comp.PromptSendProps{
-					Disabled: false, A11yName: locales.ConvSend(),
-					OnClick: func() { m.send() },
-				})
-				send.Disabled(func() bool {
-					return trimSpace(m.Draft.Get()) == "" || (large && m.Workspace.Get() == "")
+				// The action slot is one control: submit while the thread is idle,
+				// and stop while a turn runs, as the reference's composer does.
+				ui.Dynamic(func() {
+					if m.Busy.Get() && m.OnStop != nil {
+						comp.PromptStop(comp.PromptStopProps{
+							A11yName: locales.ConvStop(), OnClick: m.OnStop,
+						})
+						return
+					}
+					// The home composer needs a project before it can send; an open
+					// thread already has one. Both bind, so the button follows the
+					// draft as it is typed.
+					send := comp.PromptSend(comp.PromptSendProps{
+						Disabled: false, A11yName: locales.ConvSend(),
+						OnClick: func() { m.send() },
+					})
+					send.Disabled(func() bool {
+						return trimSpace(m.Draft.Get()) == "" || (large && m.Workspace.Get() == "")
+					})
 				})
 			},
 		})
@@ -643,62 +644,91 @@ func (m *Model) composerPalette(anchor ui.Element) {
 	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 8, MatchWidth: true})
 }
 
-// suggestions renders slash-command or @-mention candidates above the input.
-// Both are data slots: the list is what providers returned, and the owner (this
-// view) owns the popup's appearance and keyboard-free click selection.
-func (m *Model) suggestions() {
-	if m.Slash == nil && m.Mentions == nil {
-		return
-	}
-	ui.Dynamic(func() {
-		draft := m.Draft.Get()
-		if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
-			items := m.Slash(prefix)
-			if len(items) > 8 {
-				items = items[:8]
+// maxSuggestions caps the popup list; more candidates would push the composer
+// too far up the card.
+const maxSuggestions = 8
+
+// suggestion is one candidate of the composer's slash-command or @-mention
+// popup, with the action that puts it in the draft.
+type suggestion struct {
+	Icon   icon.Name
+	Label  string
+	Detail string
+	Apply  func()
+}
+
+// suggestionList is what the composer offers for the draft, in draw order. The
+// popup rows and the Enter key share it, so Enter takes the first row.
+func (m *Model) suggestionList() []suggestion {
+	draft := m.Draft.Peek()
+	if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
+		items := m.Slash(prefix)
+		if len(items) > maxSuggestions {
+			items = items[:maxSuggestions]
+		}
+		out := make([]suggestion, 0, len(items))
+		for _, item := range items {
+			insert := item.Insert
+			if insert == "" {
+				insert = "/" + item.Name + " "
 			}
-			if len(items) == 0 {
-				return
-			}
-			m.suggestionPanel(len(items), func(i int) (icon.Name, string, string, func()) {
-				item := items[i]
-				insert := item.Insert
-				if insert == "" {
-					insert = "/" + item.Name + " "
-				}
-				action := item.Action
-				return icon.Slash, "/" + item.Name, item.Description, func() {
+			action := item.Action
+			out = append(out, suggestion{
+				Icon: icon.Slash, Label: "/" + item.Name, Detail: item.Description,
+				Apply: func() {
 					if action != nil {
 						m.replaceDraft("")
 						action()
 						return
 					}
 					m.replaceDraft(insert)
-				}
+				},
 			})
+		}
+		return out
+	}
+	if query, ok := mentionQuery(draft); ok && m.Mentions != nil {
+		items := m.Mentions(query)
+		if len(items) > maxSuggestions {
+			items = items[:maxSuggestions]
+		}
+		out := make([]suggestion, 0, len(items))
+		for _, item := range items {
+			name := icon.File
+			if item.Icon != "" {
+				name = icon.Name(item.Icon)
+			}
+			insert := item.Detail
+			if insert == "" {
+				insert = item.Label
+			}
+			out = append(out, suggestion{
+				Icon: name, Label: item.Label, Detail: insert,
+				Apply: func() { m.replaceMention(insert) },
+			})
+		}
+		return out
+	}
+	return nil
+}
+
+// suggestions renders slash-command or @-mention candidates above the input.
+// Both are data slots: the list is what providers returned, and the owner (this
+// view) owns the popup's appearance and click selection.
+func (m *Model) suggestions() {
+	if m.Slash == nil && m.Mentions == nil {
+		return
+	}
+	ui.Dynamic(func() {
+		m.Draft.Get()
+		items := m.suggestionList()
+		if len(items) == 0 {
 			return
 		}
-		if query, ok := mentionQuery(draft); ok && m.Mentions != nil {
-			items := m.Mentions(query)
-			if len(items) > 8 {
-				items = items[:8]
-			}
-			if len(items) == 0 {
-				return
-			}
-			m.suggestionPanel(len(items), func(i int) (icon.Name, string, string, func()) {
-				item := items[i]
-				name := icon.File
-				if item.Icon != "" {
-					name = icon.Name(item.Icon)
-				}
-				insert := item.Detail
-				if insert == "" {
-					insert = item.Label
-				}
-				return name, item.Label, insert, func() { m.replaceMention(insert) }
-			})
-		}
+		m.suggestionPanel(len(items), func(i int) (icon.Name, string, string, func()) {
+			s := items[i]
+			return s.Icon, s.Label, s.Detail, s.Apply
+		})
 	})
 }
 
@@ -1178,6 +1208,27 @@ func (m *Model) modelList(active ModelOption) ui.Element {
 		})
 	})
 	return list
+}
+
+// composerKey gates the editor's keys before it takes them. A bare Enter sends
+// the draft, as the submit control does; Shift+Enter and Ctrl/Meta+Enter keep
+// the editor's newline. While the suggestion popup is open Enter takes its
+// first row instead of sending a half-typed word, and while the composer
+// cannot send — a running turn, or the home page before a project is chosen —
+// the key falls through to the editor, so typed text is never swallowed.
+func (m *Model) composerKey(k ui.TextKey, large bool) bool {
+	if k.Key != ui.KeyEnter || k.Mods&(ui.Shift|ui.Ctrl|ui.Alt|ui.Super) != 0 {
+		return false
+	}
+	if items := m.suggestionList(); len(items) > 0 {
+		items[0].Apply()
+		return true
+	}
+	if trimSpace(k.Text()) == "" || m.Busy.Peek() || (large && m.Workspace.Get() == "") {
+		return false
+	}
+	m.send()
+	return true
 }
 
 func (m *Model) send() {

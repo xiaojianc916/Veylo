@@ -16,6 +16,7 @@ import (
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/session"
+	"veylo/internal/contract"
 	"veylo/internal/features/conversation/view"
 )
 
@@ -303,6 +304,122 @@ func TestElicitationCardRequiresRequiredFields(t *testing.T) {
 	tt.Frame()
 	if answered {
 		t.Fatal("submit accepted with the required field empty")
+	}
+}
+
+// TestComposerStopTakesTheSendSlot keeps the stop control in the composer's
+// submit corner: the idle composer shows send, a running turn shows stop in
+// that same slot, and the header carries no stop of its own.
+func TestComposerStopTakesTheSendSlot(t *testing.T) {
+	build := func(busy bool) (view.Model, *ui.Tester, *int) {
+		m := view.NewModel()
+		m.Title.Set("Test thread")
+		m.Mode.Set("ask")
+		m.ModelName.Set("fake")
+		m.Projection.Set(session.Projection{Messages: []core.Message{
+			{Role: core.RoleUser, ID: "u1", Parts: []core.Part{{Kind: core.PartText, Text: "hello there"}}},
+		}})
+		stopped := 0
+		m.OnStop = func() { stopped++ }
+		m.Busy.Set(busy)
+		return m, uitest.New(t, m.Conversation, 900, 700), &stopped
+	}
+
+	_, idle, _ := build(false)
+	if !idle.HasText("发送") || idle.HasText("停止") {
+		t.Fatalf("idle texts = %q", idle.Texts())
+	}
+
+	m, running, stopped := build(true)
+	if !running.HasText("停止") || running.HasText("发送") {
+		t.Fatalf("running texts = %q", running.Texts())
+	}
+	// The composer is the card's bottom dock; the header is its top strip.
+	at, ok := running.Find("停止")
+	if !ok || at.Y < 500 {
+		t.Fatalf("stop control at %+v (found %v), want it in the composer", at, ok)
+	}
+	if err := running.Click("停止"); err != nil {
+		t.Fatalf("Click: %v", err)
+	}
+	running.Frame()
+	if *stopped != 1 {
+		t.Fatalf("OnStop calls = %d, want 1", *stopped)
+	}
+	// A stopped turn falls back to the submit control.
+	m.Busy.Set(false)
+	running.Frame()
+	if !running.HasText("发送") || running.HasText("停止") {
+		t.Fatalf("after stop texts = %q", running.Texts())
+	}
+}
+
+// TestComposerEnterSends checks the editor's key contract: a bare Enter sends
+// the draft and clears it, while the Shift and Ctrl forms keep the editor's
+// newline so a message can still be built up over lines.
+func TestComposerEnterSends(t *testing.T) {
+	var sent []string
+	m := view.NewModel()
+	m.Title.Set("Test thread")
+	m.OnSend = func(text string) { sent = append(sent, text) }
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	if err := tt.Focus("消息"); err != nil {
+		t.Fatalf("Focus: %v", err)
+	}
+	tt.Type("hello there")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if len(sent) != 1 || sent[0] != "hello there" {
+		t.Fatalf("sent = %q", sent)
+	}
+	if m.Draft.Get() != "" {
+		t.Fatalf("draft after send = %q", m.Draft.Get())
+	}
+	if tt.HasText("hello there") {
+		t.Fatalf("the editor kept the sent text: %q", tt.Texts())
+	}
+
+	tt.Type("line one")
+	for _, mods := range []ui.Modifiers{ui.Shift, ui.Ctrl} {
+		tt.Key(mods, ui.KeyEnter)
+		tt.Frame()
+		if len(sent) != 1 {
+			t.Fatalf("%v+Enter sent %q", mods, sent)
+		}
+		if !strings.HasSuffix(m.Draft.Get(), "\n") {
+			t.Fatalf("%v+Enter draft = %q, want a newline", mods, m.Draft.Get())
+		}
+	}
+}
+
+// TestComposerEnterTakesSuggestion keeps Enter from sending a half-typed slash
+// command: while the popup lists candidates it takes the first one instead.
+func TestComposerEnterTakesSuggestion(t *testing.T) {
+	var sent []string
+	ran := 0
+	m := view.NewModel()
+	m.Title.Set("Test thread")
+	m.OnSend = func(text string) { sent = append(sent, text) }
+	m.Slash = func(prefix string) []contract.SlashCommand {
+		return []contract.SlashCommand{{Name: "stop", Description: "stop the turn", Action: func() { ran++ }}}
+	}
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	if err := tt.Focus("消息"); err != nil {
+		t.Fatalf("Focus: %v", err)
+	}
+	tt.Type("/st")
+	tt.Frame()
+	if !tt.HasText("/stop") {
+		t.Fatalf("no suggestion popup: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if len(sent) != 0 {
+		t.Fatalf("Enter sent the half-typed command: %q", sent)
+	}
+	if ran != 1 {
+		t.Fatalf("suggestion action runs = %d, want 1", ran)
 	}
 }
 

@@ -185,6 +185,31 @@ func PromptSend(p PromptSendProps) ui.Element {
 	return b
 }
 
+type PromptStopProps struct {
+	A11yName string
+	OnClick  func()
+}
+
+// PromptStop is the composer's stop control. It takes the submit control's
+// 32 DIP slot while a turn runs, in the quiet secondary face with a solid
+// square, so the same corner that sent the message withdraws it.
+func PromptStop(p PromptStopProps) ui.Element {
+	t := theme.T()
+	face := t.Color.Bg.InputHover
+	b := ui.ButtonBase().Style(
+		s.Width(32), s.Height(32), s.Radius(t.Radius.Pill), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(face),
+		s.Hover(s.Background(face.Mix(t.Color.Bg.Input, 0.5))),
+	).Label(p.A11yName)
+	b.Children(func() {
+		Icon(IconProps{Name: icon.Stop, Size: t.Size.IconMD, Color: t.Color.Fg.Default})
+	})
+	if p.OnClick != nil {
+		b.OnClick(p.OnClick)
+	}
+	return b
+}
+
 // PromptPillProps configures the 26 DIP chips on the composer toolbar.
 type PromptPillProps struct {
 	Label    string
