@@ -16,6 +16,16 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
+// TestComposerUsesTheConversationModelPicker guards the one picker style: the
+// models module must not contribute another menu to the composer toolbar, so
+// the home page and a thread draw the same card.
+func TestComposerUsesTheConversationModelPicker(t *testing.T) {
+	a := newTestApp(t)
+	if got := a.composerToolbar(); len(got) != 0 {
+		t.Fatalf("composer toolbar has %d contributions, want none", len(got))
+	}
+}
+
 // TestRelativeTimeCountsWholeUnits checks the sidebar labels drop fractions:
 // 25 hours reads 昨天 or 1 天前, never 1.073 天前.
 func TestRelativeTimeCountsWholeUnits(t *testing.T) {

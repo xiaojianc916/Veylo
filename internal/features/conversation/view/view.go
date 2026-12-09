@@ -998,7 +998,7 @@ func (m *Model) modelPicker() {
 					}
 				})
 			})
-		}, ui.Placement{Side: ui.SideBottom, Align: style.End})
+		}, ui.Placement{Side: ui.SideTop, Align: style.End})
 	})
 }
 
