@@ -3,6 +3,7 @@ package openai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -102,10 +103,8 @@ func encodeResponsesInput(req llm.Request) []map[string]any {
 	for _, m := range req.Messages {
 		switch m.Role {
 		case core.RoleUser, core.RoleSystem:
-			kind := "input_text"
 			out = append(out, map[string]any{
-				"role":    string(m.Role),
-				"content": []map[string]any{{"type": kind, "text": llm.TextOf(m)}},
+				"role": string(m.Role), "content": responsesContent(m, req),
 			})
 		case core.RoleAssistant:
 			for _, p := range m.Parts {
@@ -134,13 +133,19 @@ func encodeResponsesInput(req llm.Request) []map[string]any {
 					})
 				}
 			}
+			var images []map[string]any
 			for _, p := range m.Parts {
 				if p.Kind == core.PartToolResult && p.Result != nil {
 					out = append(out, map[string]any{
 						"type": "function_call_output", "call_id": llm.ProviderID(p.Result.CallID),
 						"output": resultText(p.Result),
 					})
+					images = append(images, responsesImages(p.Result, req)...)
 				}
+			}
+			if len(images) > 0 {
+				content := append([]map[string]any{{"type": "input_text", "text": "Attached image(s) from the tool result:"}}, images...)
+				out = append(out, map[string]any{"role": "user", "content": content})
 			}
 		}
 	}
@@ -148,6 +153,91 @@ func encodeResponsesInput(req llm.Request) []map[string]any {
 		return []map[string]any{}
 	}
 	return out
+}
+
+// responsesContent renders a user/system message as input_text blocks plus
+// input_image blocks when media is present.
+func responsesContent(m core.Message, req llm.Request) []map[string]any {
+	var blocks []map[string]any
+	for _, part := range m.Parts {
+		switch part.Kind {
+		case core.PartImage:
+			if block := responsesImage(part, req); block != nil {
+				blocks = append(blocks, block)
+			}
+		case core.PartFile:
+			if block := responsesFile(part, req); block != nil {
+				blocks = append(blocks, block)
+			}
+		default:
+			if part.Text != "" {
+				blocks = append(blocks, map[string]any{"type": "input_text", "text": part.Text})
+			}
+		}
+	}
+	if len(blocks) == 0 {
+		blocks = append(blocks, map[string]any{"type": "input_text", "text": llm.TextOf(m)})
+	}
+	return blocks
+}
+
+func responsesImages(r *core.ToolResult, req llm.Request) []map[string]any {
+	var out []map[string]any
+	for _, part := range r.Content {
+		if part.Kind == core.PartFile {
+			if block := responsesFile(part, req); block != nil {
+				out = append(out, block)
+			}
+			continue
+		}
+		if part.Kind != core.PartImage {
+			continue
+		}
+		if block := responsesImage(part, req); block != nil {
+			out = append(out, block)
+		}
+	}
+	return out
+}
+
+func responsesImage(part core.Part, req llm.Request) map[string]any {
+	if req.Media == nil || part.BlobHash == "" {
+		return nil
+	}
+	data, err := req.Media(part.BlobHash)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	mime := part.MIME
+	if mime == "" {
+		mime = "image/png"
+	}
+	return map[string]any{
+		"type":      "input_image",
+		"image_url": "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data),
+	}
+}
+
+func responsesFile(part core.Part, req llm.Request) map[string]any {
+	if req.Media == nil || part.BlobHash == "" {
+		return nil
+	}
+	data, err := req.Media(part.BlobHash)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	mime := part.MIME
+	if mime == "" {
+		mime = "application/pdf"
+	}
+	name := part.Name
+	if name == "" {
+		name = "document.pdf"
+	}
+	return map[string]any{
+		"type": "input_file", "filename": name,
+		"file_data": "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data),
+	}
 }
 
 type responsesStream struct {
@@ -189,7 +279,8 @@ func (s *responsesStream) Recv() (llm.Chunk, error) {
 			OutputIndex int             `json:"output_index"`
 			Item        json.RawMessage `json:"item"`
 			Response    struct {
-				Usage struct {
+				StopReason string `json:"stop_reason"`
+				Usage      struct {
 					InputTokens        int `json:"input_tokens"`
 					OutputTokens       int `json:"output_tokens"`
 					InputTokensDetails struct {
@@ -263,7 +354,7 @@ func (s *responsesStream) Recv() (llm.Chunk, error) {
 				CacheReadTokens: event.Response.Usage.InputTokensDetails.CachedTokens,
 			}
 			s.done = true
-			s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamDone})
+			s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamDone, Reason: event.Response.StopReason})
 			return llm.Chunk{Kind: llm.StreamUsage, Usage: &usage}, nil
 		case "response.failed", "error":
 			apiErr := event.Error

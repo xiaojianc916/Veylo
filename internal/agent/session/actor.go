@@ -51,6 +51,9 @@ type ActorDeps struct {
 	Runner    Runner
 	// Rewinder restores a turn's files. Nil disables rewind.
 	Rewinder Rewinder
+	// OnClose runs once when the actor closes, for SessionEnd hooks. It is
+	// called after the turn goroutine has stopped, so it cannot race a tool.
+	OnClose func(ctx context.Context)
 	// PromptSubmit runs UserPromptSubmit hooks before the user message is
 	// written. It returns context to append and a reason to reject the prompt.
 	PromptSubmit func(ctx context.Context, session core.SessionID, turn core.TurnID, text string) (added, deny string)
@@ -146,8 +149,11 @@ const RingSize = 2048
 // LiveState is the merged streaming state of the current step. Subscribers
 // receive a copy; writers merge deltas instead of queueing them.
 type LiveState struct {
-	Version   uint64
-	Step      int
+	Version uint64
+	Step    int
+	// Phase mirrors core.TurnPhase so the UI can explain a long wait
+	// (streaming vs executing a tool vs waiting for approval).
+	Phase     core.TurnPhase
 	Text      string
 	Reasoning string
 	Calls     map[core.CallID]string
@@ -488,6 +494,22 @@ func (a *Actor) modelAndMode() (string, string) {
 	return snap.Model, snap.Mode
 }
 
+// Compact runs a manual summary compaction through the runner's optional
+// Compactor interface. A running turn owns the history, so compaction is
+// rejected until it ends rather than racing the model step.
+func (a *Actor) Compact(ctx context.Context) error {
+	if a.Snapshot().Running {
+		return errs.Newf(errs.ErrConflict, "cannot compact while a turn is running")
+	}
+	compactor, ok := a.deps.Runner.(interface {
+		Compact(context.Context, *Actor) error
+	})
+	if !ok {
+		return errs.Newf(errs.ErrUnsupported, "this runner cannot compact")
+	}
+	return compactor.Compact(ctx, a)
+}
+
 // Steer queues a message for the current turn; the loop drains it at a step
 // boundary.
 func (a *Actor) Steer(_ context.Context, text string) error {
@@ -649,6 +671,9 @@ func (a *Actor) Close() {
 	}
 	a.wake()
 	a.wg.Wait()
+	if a.deps.OnClose != nil {
+		a.deps.OnClose(context.Background())
+	}
 	a.saveSnapshot()
 }
 

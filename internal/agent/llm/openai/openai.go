@@ -5,6 +5,7 @@ package openai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -132,7 +133,7 @@ func encodeMessages(req llm.Request) []map[string]any {
 	for _, m := range req.Messages {
 		switch m.Role {
 		case core.RoleUser:
-			out = append(out, map[string]any{"role": "user", "content": llm.TextOf(m)})
+			out = append(out, map[string]any{"role": "user", "content": chatContent(m, req)})
 		case core.RoleSystem:
 			out = append(out, map[string]any{"role": "system", "content": llm.TextOf(m)})
 		case core.RoleAssistant:
@@ -157,6 +158,7 @@ func encodeMessages(req llm.Request) []map[string]any {
 			out = append(out, msg)
 			// chat-completions requires tool results after the assistant
 			// message that requested them.
+			var images []map[string]any
 			for _, p := range m.Parts {
 				if p.Kind == core.PartToolResult && p.Result != nil {
 					out = append(out, map[string]any{
@@ -164,11 +166,84 @@ func encodeMessages(req llm.Request) []map[string]any {
 						"tool_call_id": llm.ProviderID(p.Result.CallID),
 						"content":      resultText(p.Result),
 					})
+					images = append(images, resultImages(p.Result, req)...)
 				}
+			}
+			if len(images) > 0 {
+				// chat-completions tool messages are text-only; expose the
+				// media in the user turn that follows the tool results.
+				content := append([]map[string]any{{"type": "text", "text": "Attached image(s) from the tool result:"}}, images...)
+				out = append(out, map[string]any{"role": "user", "content": content})
 			}
 		}
 	}
 	return out
+}
+
+// chatContent renders a user message, switching to the multimodal array form
+// only when it actually contains an image.
+func chatContent(m core.Message, req llm.Request) any {
+	var blocks []map[string]any
+	hasImage := false
+	for _, part := range m.Parts {
+		switch part.Kind {
+		case core.PartImage:
+			if block := chatImage(part, req); block != nil {
+				blocks = append(blocks, block)
+				hasImage = true
+			}
+		case core.PartFile:
+			name := part.Name
+			if name == "" {
+				name = "attachment"
+			}
+			blocks = append(blocks, map[string]any{
+				"type": "text",
+				"text": "[attached file: " + name + " (" + part.MIME + ")]",
+			})
+		default:
+			if part.Text != "" {
+				blocks = append(blocks, map[string]any{"type": "text", "text": part.Text})
+			}
+		}
+	}
+	if !hasImage {
+		return llm.TextOf(m)
+	}
+	return blocks
+}
+
+func resultImages(r *core.ToolResult, req llm.Request) []map[string]any {
+	var out []map[string]any
+	for _, part := range r.Content {
+		if part.Kind != core.PartImage {
+			continue
+		}
+		if block := chatImage(part, req); block != nil {
+			out = append(out, block)
+		}
+	}
+	return out
+}
+
+func chatImage(part core.Part, req llm.Request) map[string]any {
+	if req.Media == nil || part.BlobHash == "" {
+		return nil
+	}
+	data, err := req.Media(part.BlobHash)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	mime := part.MIME
+	if mime == "" {
+		mime = "image/png"
+	}
+	return map[string]any{
+		"type": "image_url",
+		"image_url": map[string]any{
+			"url": "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data),
+		},
+	}
 }
 
 func resultText(r *core.ToolResult) string {
@@ -207,6 +282,7 @@ type wireChunk struct {
 				} `json:"function"`
 			} `json:"tool_calls"`
 		} `json:"delta"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage *struct {
 		PromptTokens     int `json:"prompt_tokens"`
@@ -253,6 +329,9 @@ func (s *stream) Recv() (llm.Chunk, error) {
 		if len(chunk.Choices) == 0 {
 			continue
 		}
+		if reason := chunk.Choices[0].FinishReason; reason != "" {
+			s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamDone, Reason: reason})
+		}
 		delta := chunk.Choices[0].Delta
 		if delta.ReasoningContent != "" || delta.Reasoning != "" {
 			text := delta.ReasoningContent
@@ -273,6 +352,11 @@ func (s *stream) Recv() (llm.Chunk, error) {
 		}
 		if delta.Content != "" {
 			return llm.Chunk{Kind: llm.StreamText, Text: delta.Content}, nil
+		}
+		if len(s.pending) > 0 {
+			next := s.pending[0]
+			s.pending = s.pending[1:]
+			return next, nil
 		}
 		_ = event
 	}

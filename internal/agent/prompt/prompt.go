@@ -193,10 +193,19 @@ func Microcompact(messages []core.Message, keepResults int) ([]core.Message, int
 	}
 	out := make([]core.Message, len(messages))
 	copy(out, messages)
+	// Errors stay: a failure is usually what the model must not forget.
+	names := map[core.CallID]string{}
+	for _, m := range out {
+		for _, p := range m.Parts {
+			if p.Kind == core.PartToolCall && p.Call != nil {
+				names[p.Call.ID] = p.Call.Name
+			}
+		}
+	}
 	var partIndexes [][2]int
 	for mi, m := range out {
 		for pi, p := range m.Parts {
-			if p.Kind == core.PartToolResult && p.Result != nil {
+			if p.Kind == core.PartToolResult && p.Result != nil && !p.Result.IsError {
 				partIndexes = append(partIndexes, [2]int{mi, pi})
 			}
 		}
@@ -212,7 +221,15 @@ func Microcompact(messages []core.Message, keepResults int) ([]core.Message, int
 		if part.Result == nil {
 			continue
 		}
-		summary := fmt.Sprintf("[old tool output omitted; %d parts]", len(part.Result.Content))
+		name := names[part.Result.CallID]
+		if name == "" {
+			name = "tool"
+		}
+		bytes := 0
+		for _, content := range part.Result.Content {
+			bytes += len(content.Text)
+		}
+		summary := fmt.Sprintf("[old tool output omitted: %s (%d bytes, %d parts)]", name, bytes, len(part.Result.Content))
 		cp := *part.Result
 		cp.Content = []core.Part{{Kind: core.PartText, Text: summary}}
 		parts := append([]core.Part(nil), out[mi].Parts...)

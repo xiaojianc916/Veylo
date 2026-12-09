@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"veylo/internal/kit/errs"
 )
@@ -233,4 +235,111 @@ func equalJSON(a, b any) bool {
 	ab, errA := json.Marshal(a)
 	bb, errB := json.Marshal(b)
 	return errA == nil && errB == nil && bytes.Equal(ab, bb)
+}
+
+// NormalizeArgs coerces values the model habitually writes with the wrong JSON
+// type into the type the tool's schema declares: "50" → 50 for an integer,
+// "true"/"1" → true for a boolean. ZCode normalizes per tool; doing it from the
+// schema keeps every tool consistent and must run before ValidateSchema.
+func NormalizeArgs(schema, args json.RawMessage) (json.RawMessage, bool) {
+	if len(schema) == 0 || len(args) == 0 {
+		return args, false
+	}
+	var s map[string]any
+	if json.Unmarshal(schema, &s) != nil {
+		return args, false
+	}
+	var v any
+	if json.Unmarshal(args, &v) != nil {
+		return args, false
+	}
+	changed := normalizeValue(s, v)
+	if !changed {
+		return args, false
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return args, false
+	}
+	return out, true
+}
+
+func normalizeValue(schema map[string]any, v any) bool {
+	changed := false
+	switch value := v.(type) {
+	case map[string]any:
+		props, _ := schema["properties"].(map[string]any)
+		for key, raw := range value {
+			sub, ok := props[key].(map[string]any)
+			if !ok {
+				continue
+			}
+			if next, ok := coerceScalar(sub, raw); ok {
+				value[key] = next
+				changed = true
+				continue
+			}
+			if normalizeValue(sub, raw) {
+				changed = true
+			}
+		}
+	case []any:
+		items, _ := schema["items"].(map[string]any)
+		if items != nil {
+			for i, item := range value {
+				if next, ok := coerceScalar(items, item); ok {
+					value[i] = next
+					changed = true
+					continue
+				}
+				if normalizeValue(items, item) {
+					changed = true
+				}
+			}
+		}
+	}
+	return changed
+}
+
+// coerceScalar applies the scalar coercions for one property.
+func coerceScalar(schema map[string]any, raw any) (any, bool) {
+	tname, _ := schema["type"].(string)
+	switch tname {
+	case "integer", "number":
+		switch value := raw.(type) {
+		case string:
+			text := strings.TrimSpace(value)
+			if n, err := strconv.ParseFloat(text, 64); err == nil {
+				if tname == "integer" && n != float64(int64(n)) {
+					return raw, false
+				}
+				return n, true
+			}
+		case []any:
+			if len(value) == 1 {
+				if next, ok := coerceScalar(schema, value[0]); ok {
+					return next, true
+				}
+				return value[0], true
+			}
+		}
+	case "boolean":
+		switch value := raw.(type) {
+		case string:
+			switch strings.ToLower(strings.TrimSpace(value)) {
+			case "true", "1", "yes", "y", "on":
+				return true, true
+			case "false", "0", "no", "n", "off":
+				return false, true
+			}
+		case float64:
+			if value == 1 {
+				return true, true
+			}
+			if value == 0 {
+				return false, true
+			}
+		}
+	}
+	return raw, false
 }

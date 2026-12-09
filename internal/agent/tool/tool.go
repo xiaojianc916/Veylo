@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"veylo/internal/agent/core"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/contract"
 )
 
@@ -249,6 +251,21 @@ type Env struct {
 	// stripping and Windows output decoding. Nil falls back to os/exec, which
 	// the builtin uses only in tests.
 	Shell ShellRunner
+	// Blobs stores media a tool returns (an image Read, a tool result
+	// attachment) so the event log keeps a reference, not the bytes. Nil
+	// disables media results.
+	Blobs store.BlobStore
+	// Tasks is the registry for background shell commands and subagents.
+	// Bash, TaskOutput and TaskStop share it, so a task started in one tool
+	// can be inspected or stopped through another.
+	Tasks *tasks.Registry
+	// Todos returns the session's current task list for TodoRead. Nil makes
+	// TodoRead report that no list is available.
+	Todos func() []core.TodoItem
+	// CurrentMode and SetMode let the plan-mode tools switch the session's
+	// permission posture. Nil disables them.
+	CurrentMode func() string
+	SetMode     func(mode string) error
 }
 
 // ShellResult is one child process's outcome.

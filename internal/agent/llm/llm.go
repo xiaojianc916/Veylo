@@ -65,6 +65,11 @@ type Request struct {
 	Temperature float64
 	// Reasoning is a provider-specific effort name from Caps.ReasoningLevels.
 	Reasoning string
+	// Cache asks a provider with prompt caching to mark the stable prefix.
+	Cache bool
+	// Media loads an image part's bytes by blob hash. Nil makes image parts
+	// render as a text placeholder.
+	Media func(hash string) ([]byte, error)
 }
 
 type StreamKind uint8
@@ -91,6 +96,10 @@ type Chunk struct {
 	Text  string
 	Call  *CallDelta
 	Usage *core.TokenUsage
+	// Reason is the provider's stop reason on StreamDone: "length",
+	// "max_tokens", "tool_use", "end_turn", "stop". The loop uses it to
+	// continue an answer that hit the output limit.
+	Reason string
 	// Opaque carries provider data decoded from the stream that the caller
 	// must store with the message.
 	Opaque *core.Opaque

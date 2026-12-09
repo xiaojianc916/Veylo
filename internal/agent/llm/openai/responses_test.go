@@ -118,3 +118,37 @@ func mustRaw(v any) json.RawMessage {
 	raw, _ := json.Marshal(v)
 	return raw
 }
+
+func TestResponsesEncodesToolResultImage(t *testing.T) {
+	var body map[string]any
+	srv := sseServer(t, []string{`data: {"type":"response.completed","response":{"usage":{"input_tokens":1,"output_tokens":1}}}`}, &body)
+	defer srv.Close()
+	a := openai.NewResponses(openai.Config{BaseURL: srv.URL, APIKey: "k"})
+	history := []core.Message{{
+		Role: core.RoleAssistant,
+		Parts: []core.Part{
+			{Kind: core.PartToolCall, Call: &core.ToolCall{ID: "c1", Name: "read", Args: json.RawMessage(`{}`)}},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{
+				CallID: "c1",
+				Content: []core.Part{
+					{Kind: core.PartText, Text: "Read image"},
+					{Kind: core.PartImage, BlobHash: "h", MIME: "image/png"},
+					{Kind: core.PartFile, BlobHash: "pdf", MIME: "application/pdf", Name: "doc.pdf"},
+				},
+			}},
+		},
+	}}
+	stream, err := a.Stream(context.Background(), llm.Request{
+		Model: "gpt-5", Messages: history,
+		Media: func(hash string) ([]byte, error) { return []byte{1, 2, 3}, nil },
+	})
+	if err != nil {
+		t.Fatalf("Stream: %v", err)
+	}
+	stream.Close()
+	raw, _ := json.Marshal(body["input"])
+	if !strings.Contains(string(raw), `"input_image"`) || !strings.Contains(string(raw), "data:image/png;base64,AQID") ||
+		!strings.Contains(string(raw), `"input_file"`) {
+		t.Fatalf("image not encoded:\n%s", raw)
+	}
+}

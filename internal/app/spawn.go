@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/policy"
 	"veylo/internal/agent/session"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
 	"veylo/internal/contract"
 	"veylo/internal/features/conversation"
@@ -66,6 +68,7 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		maxSteps = 20
 	}
 
+	scope := s.a.scopeForRoot(spec.Workspace)
 	cfg := agent.Config{
 		Provider: provider,
 		Model:    info,
@@ -75,11 +78,12 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 			Protected:     protectedPaths(spec.Workspace),
 			Authorized:    []string{filepath.Join(s.a.paths.Dir, "memory")},
 		},
-		MaxSteps:   maxSteps,
-		AllowTools: toolIDs(s.a.chatTools, def.Tools),
-		DenyTools:  append(toolIDs(s.a.chatTools, def.Disallowed), "builtin/agent/task"),
+		MaxSteps:    maxSteps,
+		AllowTools:  toolIDs(s.a.chatTools, def.Tools),
+		DenyTools:   append(toolIDs(s.a.chatTools, def.Disallowed), "builtin/agent/task"),
+		Subagent:    true,
+		Environment: s.a.agentEnvironment(scope),
 	}
-	scope := s.a.scopeForRoot(spec.Workspace)
 	parentHeadless := false
 	parentMode := policy.ModeAsk
 	if parent, err := s.a.conv.Thread(ctx, contract.ThreadID(spec.Parent)); err == nil {
@@ -101,6 +105,7 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		Changes:   changes,
 		Rewinder:  rewinder,
 		Shell:     procShell{},
+		Tasks:     s.a.agentTasks,
 		// A child's rules are its parent's session rules plus the user and
 		// workspace configuration, never the parent's tool permissions.
 		Rules:     sessionRules{a: s.a, parentSession: string(spec.Parent)},
@@ -127,7 +132,15 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		actor.Close()
 		return nil, err
 	}
-	child := &childRun{sess: actor}
+	child := &childRun{sess: actor, tasks: s.a.agentTasks}
+	if s.a.agentTasks != nil {
+		task := s.a.agentTasks.Create(tasks.KindAgent, agentName, spec.Parent, spec.Call)
+		child.taskID = task.ID
+		s.a.agentTasks.Attach(task.ID, func() bool {
+			actor.Cancel("stopped through TaskStop")
+			return true
+		})
+	}
 	s.recordSpawned(ctx, spec, child.Session())
 	if spec.Background {
 		// The tool call returns immediately; the wait must not inherit the
@@ -322,7 +335,9 @@ func toolIDs(reg *tool.Registry, names []string) []tool.ID {
 // childRun waits for one child turn and turns its last assistant message into
 // the tool result the parent model sees.
 type childRun struct {
-	sess *session.Actor
+	sess   *session.Actor
+	tasks  *tasks.Registry
+	taskID string
 }
 
 func (c *childRun) Session() core.SessionID { return c.sess.ID() }
@@ -338,18 +353,38 @@ func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
 			text := lastAssistantText(snap.Messages)
 			c.sess.Close()
 			if strings.TrimSpace(text) == "" {
+				c.finish(tasks.StatusFailed, "the subagent finished without a report")
 				return tool.Result{}, fmt.Errorf("the subagent finished without a report")
 			}
+			c.finish(tasks.StatusCompleted, text)
 			return tool.TextResult(text), nil
 		}
 		select {
 		case <-ctx.Done():
 			c.sess.Cancel("subagent cancelled")
 			c.sess.Close()
+			c.finish(tasks.StatusFailed, "cancelled")
 			return tool.Result{}, ctx.Err()
 		case <-ticker.C:
 		}
 	}
+}
+
+// finish records the child's report in the shared task registry, so TaskOutput
+// can read a background subagent's result even after its reminder was shown.
+func (c *childRun) finish(status tasks.Status, text string) {
+	if c.tasks == nil || c.taskID == "" {
+		return
+	}
+	if task, ok := c.tasks.Get(c.taskID); ok && task.Output != "" {
+		_ = os.MkdirAll(c.tasks.Dir(), 0o755)
+		_ = os.WriteFile(task.Output, []byte(text), 0o644)
+	}
+	code := 0
+	if status == tasks.StatusFailed {
+		code = 1
+	}
+	c.tasks.Finish(c.taskID, status, code, nil)
 }
 
 func lastAssistantText(messages []core.Message) string {

@@ -141,6 +141,18 @@ func builtinAgents() []AgentDefinition {
 			ReadOnly: true,
 		},
 		{
+			Name:        "Plan",
+			Description: "Design an implementation plan without changing files: inspect the relevant code, list the steps, risks and verification.",
+			SystemPrompt: "You are Veylo, running as a planning specialist. Inspect the workspace with read-only tools and produce a concrete implementation plan: the files to change, the order of changes, the risks, and how to verify the result. " +
+				"Do not modify files and do not ask the user questions. Return the plan as Markdown.",
+			Source:   "built-in",
+			Model:    "subagent",
+			Tools:    []string{"read", "grep", "glob"},
+			MaxSteps: 15,
+			ReadOnly: true,
+			Mode:     "plan",
+		},
+		{
 			Name:        "general-purpose",
 			Description: "Delegate a self-contained task that needs reading, searching, and possibly editing the workspace.",
 			SystemPrompt: "You are Veylo, running as a delegated coding subagent. Complete the task you were given, using the available tools. " +

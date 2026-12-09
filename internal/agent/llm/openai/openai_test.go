@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"veylo/internal/agent/core"
@@ -180,5 +181,38 @@ func TestOpenAIAuthErrorIsFatal(t *testing.T) {
 	_, err := a.Stream(context.Background(), llm.Request{Model: "m"})
 	if err == nil || llm.Retryable(err) {
 		t.Fatalf("401 = %v", err)
+	}
+}
+
+func TestOpenAIEncodesToolResultImage(t *testing.T) {
+	capture := map[string]any{}
+	srv := sseServer(t, []string{`data: [DONE]`}, &capture)
+	defer srv.Close()
+	a := openai.New(openai.Config{BaseURL: srv.URL, APIKey: "k"})
+	req := llm.Request{
+		Model: "m", System: "sys", Cache: true,
+		Messages: []core.Message{{
+			Role: core.RoleAssistant,
+			Parts: []core.Part{
+				{Kind: core.PartToolCall, Call: &core.ToolCall{ID: "c1", Name: "read", Args: json.RawMessage(`{}`)}},
+				{Kind: core.PartToolResult, Result: &core.ToolResult{
+					CallID: "c1",
+					Content: []core.Part{
+						{Kind: core.PartText, Text: "Read image"},
+						{Kind: core.PartImage, BlobHash: "hash", MIME: "image/png"},
+					},
+				}},
+			},
+		}},
+		Media: func(hash string) ([]byte, error) { return []byte{1, 2, 3}, nil },
+	}
+	s, err := a.Stream(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Stream: %v", err)
+	}
+	s.Close()
+	raw, _ := json.Marshal(capture["messages"])
+	if !strings.Contains(string(raw), "data:image/png;base64,AQID") {
+		t.Fatalf("image not encoded:\n%s", raw)
 	}
 }

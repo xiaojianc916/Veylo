@@ -14,7 +14,10 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"veylo/internal/agent/core"
@@ -24,6 +27,8 @@ import (
 	"veylo/internal/agent/policy"
 	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
+	"veylo/internal/agent/store"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
 )
 
@@ -39,9 +44,15 @@ type Deps struct {
 	Hooks   *hook.Set
 	Rules   policy.RuleStore
 	Bounds  policy.Boundaries
-	// System and Static feed the prompt.
+	// System and Static feed the prompt. An empty System uses
+	// prompt.DefaultSystem, so the library works without a product prompt.
 	System string
 	Static []string
+	// Environment supplies the model-visible environment and git snapshot.
+	// Nil derives a basic one from the workspace and the model ID.
+	Environment func() prompt.EnvInfo
+	// Now supplies the clock for the current-date block. Nil uses time.Now.
+	Now func() time.Time
 	// Skills adds the workspace's skill directory to Static for each turn.
 	Skills prompt.SkillSource
 	// Source adds project instructions and the memory index to Static.
@@ -55,6 +66,11 @@ type Deps struct {
 	Shell tool.ShellRunner
 	// MemoryDir is the user-level memory root the memory tool reads and writes.
 	MemoryDir string
+	// Blobs stores media a tool returns, so the event log keeps a reference.
+	Blobs store.BlobStore
+	// Tasks is the registry background shell commands and subagents share with
+	// TaskOutput and TaskStop. Nil disables background execution.
+	Tasks *tasks.Registry
 	// Spawner creates child sessions for the task tool.
 	Spawner tool.Spawner
 	// Interact answers ask_user and submit_plan; nil disables them.
@@ -107,14 +123,27 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		// A model switch set on the session takes effect at this turn boundary.
 		modelName = in.Model
 	}
+	// The plan-mode tools change the posture mid-turn. The cell is the
+	// turn-local truth; the actor owns the durable mode for the next turn.
+	modes := &modeCell{mode: mode}
+	machine := core.NewTurnMachine(in.Turn)
+	setPhase(s, machine, core.PhaseProcessingInput, 0)
+	system := e.deps.System
+	if strings.TrimSpace(system) == "" {
+		system = prompt.DefaultSystem()
+	}
+	environment := e.environment()
 	history := s.Snapshot().History
 	compactedOnce := false
+	continuations := 0
 	repeats := map[string]int{}
 
 	for step := 0; ; step++ {
 		if step >= e.deps.MaxSteps {
 			return session.TurnResult{Status: "completed", Reason: "step_limit", Usage: usage, Model: modelName}, nil
 		}
+		mode = modes.Get()
+		setPhase(s, machine, core.PhaseAwaitingModel, step)
 		// Steering takes effect at a step boundary.
 		for _, text := range s.DrainSteer() {
 			msg := core.Message{ID: string(core.NewCallID()), Role: core.RoleUser,
@@ -128,7 +157,8 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 
 		history = e.compactIfNeeded(ctx, s, history, in.Turn, step, false)
-		static := e.deps.Static
+		static := append([]string(nil), environment.Sections()...)
+		static = append(static, e.deps.Static...)
 		if e.deps.Source != nil {
 			static = append(append([]string(nil), static...), e.deps.Source.Static(in.Workspace)...)
 		}
@@ -144,12 +174,25 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			}
 		}
 		toolSet = modeTools(toolSet, mode)
+		dynamic := e.dynamicReminders(s)
+		if mode == policy.ModePlan {
+			dynamic = append(dynamic, "Plan mode is active. Writes and side-effecting shell commands are denied until the plan is approved; explore with read-only tools and submit the plan.")
+		}
+		if window := e.deps.Model.ContextWindow; window > 0 {
+			if used := prompt.Estimate(history); used*4 >= window*3 {
+				dynamic = append(dynamic, fmt.Sprintf("Context is about %d%% full. Prefer targeted reads and cite file paths instead of pasting large blocks; older turns may be summarized soon.", used*100/window))
+			}
+		}
+		if remaining := e.deps.MaxSteps - step; remaining > 0 && remaining <= 3 {
+			dynamic = append(dynamic, fmt.Sprintf("Only %d model step(s) remain before this turn stops. Finish the current task, or summarize what is left.", remaining))
+		}
+		dynamic = append(dynamic, prompt.DateBlock(e.now()))
 		assembled := prompt.Assemble(prompt.Input{
-			System: e.deps.System, Tools: e.toolDefs(toolSet), Static: static,
-			History: history, Dynamic: e.dynamicReminders(s),
+			System: system, Tools: e.toolDefs(toolSet), Static: static,
+			History: history, Dynamic: dynamic,
 		})
 
-		message, used, err := e.stream(ctx, s, step, assembled, modelName)
+		message, used, finishReason, err := e.stream(ctx, s, step, assembled, modelName)
 		if err != nil {
 			usage = usage.Add(used)
 			// A partial answer is preserved even when the turn fails or is
@@ -165,6 +208,8 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				}
 			}
 			if errors.Is(ctx.Err(), context.Canceled) {
+				machine.Fail("cancelled")
+				s.UpdateLive(func(l *session.LiveState) { l.Phase = core.PhaseError })
 				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
 			}
 			// Overflow: compact once and retry the same step.
@@ -174,11 +219,14 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				step--
 				continue
 			}
+			machine.Fail(err.Error())
+			s.UpdateLive(func(l *session.LiveState) { l.Phase = core.PhaseError })
 			return session.TurnResult{
 				Status: "failed", Reason: err.Error(), Code: errorCode(err),
 				Usage: usage, Model: modelName,
 			}, nil
 		}
+		setPhase(s, machine, core.PhaseStreaming, step)
 		usage = usage.Add(used)
 		// Freeze each call's canonical ID into the persisted message, so replay
 		// does not depend on what the registry looks like later.
@@ -199,6 +247,16 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 
 		calls := callsOf(message)
 		if len(calls) == 0 {
+			// A reply cut off by the output limit is continued instead of
+			// being reported as a complete answer. The cap prevents a model
+			// that keeps hitting the limit from looping forever.
+			if isLengthStop(finishReason) && continuations < 3 {
+				continuations++
+				setPhase(s, machine, core.PhaseAggregatingResults, step)
+				_ = e.remind(ctx, s, in.Turn, step, "Your previous reply was cut off by the output token limit. Continue exactly where it stopped; do not repeat the earlier text.")
+				history = s.Snapshot().History
+				continue
+			}
 			if e.deps.Hooks != nil {
 				res := e.deps.Hooks.StopRun(ctx, hook.Input{Session: s.ID(), Turn: in.Turn})
 				if res.Context != "" {
@@ -209,11 +267,13 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 					if reason == "" {
 						reason = "Continue: there is more work to do."
 					}
+					setPhase(s, machine, core.PhaseAggregatingResults, step)
 					e.remind(ctx, s, in.Turn, step, reason)
 					history = s.Snapshot().History
 					continue
 				}
 			}
+			setPhase(s, machine, core.PhaseCompleting, step)
 			return session.TurnResult{Status: "completed", Usage: usage, Model: modelName}, nil
 		}
 
@@ -231,10 +291,20 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				repeat = call.Name
 			}
 		}
+		setPhase(s, machine, core.PhaseSchedulingTools, step)
+		setPhase(s, machine, core.PhaseExecutingTools, step)
 		e.deps.Exec.Run(ctx, exec.Request{
 			Session: s.ID(), Turn: in.Turn, Step: step,
 			Mode: mode, ToolSet: toolSet, Bounds: e.deps.Bounds,
 			Rules: rules, Headless: false,
+			OnPhase: func(name string) {
+				switch name {
+				case "awaiting_permission":
+					setPhase(s, machine, core.PhaseAwaitingPermission, step)
+				case "executing_tools":
+					setPhase(s, machine, core.PhaseExecutingTools, step)
+				}
+			},
 			Env: tool.Env{
 				Session:       s.ID(),
 				WorkspaceRoot: e.deps.Bounds.WorkspaceRoot,
@@ -245,8 +315,24 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				ReadStates:    e.deps.ReadStates,
 				Tools:         toolSet,
 				Shell:         e.deps.Shell,
+				Blobs:         e.deps.Blobs,
+				Tasks:         e.deps.Tasks,
+				Todos:         func() []core.TodoItem { return s.Snapshot().Todos },
+				CurrentMode:   func() string { return modes.Get().String() },
+				SetMode: func(next string) error {
+					if err := s.SetMode(ctx, next); err != nil {
+						return err
+					}
+					parsed, err := policy.ParseMode(next)
+					if err != nil {
+						return err
+					}
+					modes.Set(parsed)
+					return nil
+				},
 			},
 		}, calls)
+		setPhase(s, machine, core.PhaseAggregatingResults, step)
 		if repeat != "" {
 			_ = e.remind(ctx, s, in.Turn, step, fmt.Sprintf(
 				"You have called %s three times with the same arguments. Check the result before calling it again.", repeat))
@@ -255,7 +341,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 }
 
-func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt, model string) (core.Message, core.TokenUsage, error) {
+func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt, model string) (core.Message, core.TokenUsage, string, error) {
 	if model == "" {
 		model = e.deps.Model.ID
 	}
@@ -266,6 +352,8 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		Tools:       toSchemas(assembled.Tools),
 		MaxTokens:   e.deps.Model.MaxOutput,
 		Temperature: 0.7,
+		Cache:       e.deps.Model.Caps.PromptCache,
+		Media:       e.mediaLoader(),
 	}
 	if e.deps.Reasoning != nil {
 		req.Reasoning = e.deps.Reasoning()
@@ -277,13 +365,14 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		return err
 	})
 	if err != nil {
-		return core.Message{}, core.TokenUsage{}, err
+		return core.Message{}, core.TokenUsage{}, "", err
 	}
 	defer stream.Close()
 
 	message := core.Message{ID: string(core.NewCallID()), Role: core.RoleAssistant, CreatedAt: time.Now(), Model: e.deps.Model.ID}
 	calls := llm.NewCalls()
 	var usage core.TokenUsage
+	finishReason := ""
 	contentSeen := false
 	for {
 		chunk, err := stream.Recv()
@@ -292,13 +381,13 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		}
 		if err != nil {
 			if !contentSeen {
-				return core.Message{}, usage, err
+				return core.Message{}, usage, "", err
 			}
 			// A broken stream after content is not retried: repeating could
 			// duplicate tool calls. Keep the text and fail the turn.
 			message.Truncated = true
 			message.Parts = append(message.Parts, core.Part{Kind: core.PartText, Text: "\n[stream interrupted]"})
-			return message, usage, err
+			return message, usage, finishReason, err
 		}
 		switch chunk.Kind {
 		case llm.StreamText:
@@ -327,6 +416,10 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 			if chunk.Usage != nil {
 				usage = usage.Add(*chunk.Usage)
 			}
+		case llm.StreamDone:
+			if chunk.Reason != "" {
+				finishReason = chunk.Reason
+			}
 		}
 	}
 	for _, call := range calls.Complete() {
@@ -337,9 +430,9 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 	// records a completed reply with no content, and the user sees nothing at
 	// all — no text and no error — as if the message was never sent.
 	if len(message.Parts) == 0 {
-		return core.Message{}, usage, errors.New("the model returned an empty response")
+		return core.Message{}, usage, finishReason, errors.New("the model returned an empty response")
 	}
-	return message, usage, nil
+	return message, usage, finishReason, nil
 }
 
 func appendText(m *core.Message, kind core.PartKind, text string) {
@@ -442,6 +535,9 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 				Type: core.TypeCompactBoundary, Turn: turn, Step: step,
 				Payload: must(core.CompactBoundaryData{UptoSeq: summary.UptoSeq, Summary: summary.Text}),
 			})
+			if e.deps.Hooks != nil {
+				_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID(), Turn: turn})
+			}
 			return summary.Messages
 		}
 	}
@@ -583,6 +679,201 @@ func must(v any) json.RawMessage {
 		panic(err)
 	}
 	return raw
+}
+
+// setPhase advances the turn machine and mirrors the phase into the live
+// state. An illegal transition is ignored: the loop's call order is the
+// authority, and a wrong edge must not abort a turn that is otherwise fine.
+func setPhase(s *session.Actor, machine *core.TurnMachine, to core.TurnPhase, step int) {
+	if machine.Phase() == to {
+		s.UpdateLive(func(l *session.LiveState) { l.Phase = to })
+		return
+	}
+	if err := machine.Transition(to, step); err != nil {
+		return
+	}
+	s.UpdateLive(func(l *session.LiveState) { l.Phase = to })
+}
+
+// modeCell is the turn-local permission posture. Tool goroutines read it
+// while the loop goroutine updates it after EnterPlanMode/ExitPlanMode, so it
+// needs a lock even though a turn is otherwise single-threaded.
+type modeCell struct {
+	mu   sync.RWMutex
+	mode policy.Mode
+}
+
+func (c *modeCell) Get() policy.Mode {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.mode
+}
+
+func (c *modeCell) Set(mode policy.Mode) {
+	c.mu.Lock()
+	c.mode = mode
+	c.mu.Unlock()
+}
+
+// Compact performs a manual summary compaction for the actor. It implements
+// the session's optional Compactor interface; a turn must not be running.
+func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
+	if e.deps.Summarize == nil {
+		return errors.New("summary compaction is not configured")
+	}
+	history := s.Snapshot().History
+	if len(history) < 2 {
+		return errors.New("the conversation is too short to compact")
+	}
+	summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), e.deps.Summarize)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(summary.Text) == "" {
+		return errors.New("the summarizer returned an empty summary")
+	}
+	if err := s.Append(ctx, core.SessionEvent{
+		Type: core.TypeCompactBoundary,
+		Payload: must(core.CompactBoundaryData{
+			UptoSeq: summary.UptoSeq, Summary: summary.Text,
+		}),
+	}); err != nil {
+		return err
+	}
+	if e.deps.Hooks != nil {
+		_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID()})
+	}
+	return nil
+}
+
+// restoredReadFiles re-attaches the newest full-file Reads that compaction
+// dropped. Without this the model loses the exact text it had just inspected
+// and spends steps re-reading. It is bounded by file count and bytes so a
+// restore cannot immediately trigger another compaction.
+func restoredReadFiles(history []core.Message, keep int, workspaceRoot string) string {
+	if keep <= 0 || keep >= len(history) || workspaceRoot == "" {
+		return ""
+	}
+	dropped := history[:len(history)-keep]
+	type fileRef struct {
+		path string
+		at   int
+	}
+	seen := map[string]bool{}
+	var refs []fileRef
+	for i := len(dropped) - 1; i >= 0; i-- {
+		for _, part := range dropped[i].Parts {
+			if part.Kind != core.PartToolResult || part.Result == nil || len(part.Result.Display) == 0 {
+				continue
+			}
+			var doc struct {
+				Kind    string `json:"kind"`
+				Path    string `json:"path"`
+				Partial bool   `json:"partial"`
+			}
+			if json.Unmarshal(part.Result.Display, &doc) != nil || doc.Kind != "read" || doc.Partial || doc.Path == "" {
+				continue
+			}
+			abs := doc.Path
+			if !filepath.IsAbs(abs) {
+				abs = filepath.Join(workspaceRoot, abs)
+			}
+			if seen[abs] {
+				continue
+			}
+			seen[abs] = true
+			refs = append(refs, fileRef{path: abs, at: i})
+			if len(refs) >= 3 {
+				break
+			}
+		}
+		if len(refs) >= 3 {
+			break
+		}
+	}
+	if len(refs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("# Restored files after compaction\n")
+	b.WriteString("The conversation was compacted. These files you had read are re-attached because they are likely still relevant; do not re-read them unless they changed.\n")
+	total := 0
+	for _, ref := range refs {
+		data, err := os.ReadFile(ref.path)
+		if err != nil || looksBinary(data) {
+			continue
+		}
+		if total+len(data) > 32<<10 {
+			break
+		}
+		total += len(data)
+		fmt.Fprintf(&b, "\n--- %s (%d bytes) ---\n", ref.path, len(data))
+		b.Write(data)
+		if len(data) == 0 || data[len(data)-1] != '\n' {
+			b.WriteByte('\n')
+		}
+	}
+	if total == 0 {
+		return ""
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// looksBinary rejects a NUL-containing file, which a restore must never put
+// into the model context.
+func looksBinary(data []byte) bool {
+	for _, b := range data {
+		if b == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// isLengthStop reports a provider stop caused by the output token limit.
+func isLengthStop(reason string) bool {
+	switch strings.ToLower(strings.TrimSpace(reason)) {
+	case "length", "max_tokens", "max_output_tokens", "model_length":
+		return true
+	}
+	return false
+}
+
+// mediaLoader reads a blob for a provider that must serialize image bytes.
+func (e *Engine) mediaLoader() func(hash string) ([]byte, error) {
+	if e.deps.Blobs == nil {
+		return nil
+	}
+	return func(hash string) ([]byte, error) {
+		reader, err := e.deps.Blobs.Open(context.Background(), hash)
+		if err != nil {
+			return nil, err
+		}
+		defer reader.Close()
+		return io.ReadAll(io.LimitReader(reader, 8<<20))
+	}
+}
+
+// environment resolves the environment block once per turn.
+func (e *Engine) environment() prompt.EnvInfo {
+	if e.deps.Environment != nil {
+		info := e.deps.Environment()
+		if info.Cwd == "" {
+			info.Cwd = e.deps.Bounds.WorkspaceRoot
+		}
+		if info.Model == "" {
+			info.Model = e.deps.Model.ID
+		}
+		return info
+	}
+	return prompt.DetectEnvironment(e.deps.Bounds.WorkspaceRoot, e.deps.Model.ID)
+}
+
+func (e *Engine) now() time.Time {
+	if e.deps.Now != nil {
+		return e.deps.Now()
+	}
+	return time.Now()
 }
 
 // StripThinking removes reasoning parts from a message, for providers that

@@ -13,6 +13,7 @@ import (
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/loop"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/store"
 	"veylo/internal/agent/tool"
@@ -303,5 +304,117 @@ func TestSkillListingEntersThePrompt(t *testing.T) {
 	waitIdle(t, actor)
 	if !strings.Contains(p.last.System, "review: Review a change") {
 		t.Fatalf("skill listing missing from system prompt: %q", p.last.System)
+	}
+}
+
+func TestLengthStopContinuesTheReply(t *testing.T) {
+	provider := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream {
+			return &fakeStream{chunks: []llm.Chunk{
+				{Kind: llm.StreamText, Text: "part one"},
+				{Kind: llm.StreamDone, Reason: "length"},
+			}}
+		},
+		func() llm.Stream {
+			return &fakeStream{chunks: []llm.Chunk{
+				{Kind: llm.StreamText, Text: " part two"},
+				{Kind: llm.StreamDone, Reason: "stop"},
+			}}
+		},
+	}}
+	actor, _ := setupTurn(t, provider, nil, "auto")
+	if err := actor.Submit(context.Background(), session.TurnInput{Text: "write a long answer", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, actor)
+	if provider.calls != 2 {
+		t.Fatalf("provider calls = %d, want 2", provider.calls)
+	}
+	var text strings.Builder
+	for _, m := range actor.Snapshot().History {
+		if m.Role == core.RoleAssistant {
+			for _, p := range m.Parts {
+				text.WriteString(p.Text)
+			}
+		}
+	}
+	if !strings.Contains(text.String(), "part one") || !strings.Contains(text.String(), "part two") {
+		t.Fatalf("assistant text = %q", text.String())
+	}
+}
+
+func TestEnvironmentAndDateReachThePrompt(t *testing.T) {
+	provider := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
+	actor, _ := setupTurnWith(t, provider, nil, "auto", func(deps *loop.Deps) {
+		deps.Environment = func() prompt.EnvInfo {
+			return prompt.EnvInfo{
+				Cwd: "/work", Platform: "linux", Shell: "bash", Model: "test",
+				IsGit: true, Branch: "main", Status: "clean",
+			}
+		}
+	})
+	if err := actor.Submit(context.Background(), session.TurnInput{Text: "hi", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, actor)
+	system := provider.last.System
+	for _, want := range []string{"# Environment", "Primary working directory: /work", "Current branch: main", "Status: (clean)", "# Context management"} {
+		if !strings.Contains(system, want) {
+			t.Fatalf("system missing %q:\n%s", want, system)
+		}
+	}
+	var dynamic strings.Builder
+	for _, m := range provider.last.Messages {
+		for _, p := range m.Parts {
+			dynamic.WriteString(p.Text)
+		}
+	}
+	if !strings.Contains(dynamic.String(), "# Current date") {
+		t.Fatalf("date block missing: %q", dynamic.String())
+	}
+}
+
+func TestPlanModeReminderReachesTheModel(t *testing.T) {
+	provider := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
+	actor, _ := setupTurn(t, provider, nil, "plan")
+	if err := actor.Submit(context.Background(), session.TurnInput{Text: "plan this", Mode: "plan"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, actor)
+	var all strings.Builder
+	all.WriteString(provider.last.System)
+	for _, m := range provider.last.Messages {
+		for _, p := range m.Parts {
+			all.WriteString(p.Text)
+		}
+	}
+	if !strings.Contains(all.String(), "Plan mode is active") {
+		t.Fatalf("plan reminder missing")
+	}
+}
+
+func TestManualCompactWritesBoundary(t *testing.T) {
+	provider := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
+	actor, _ := setupTurnWith(t, provider, nil, "auto", func(deps *loop.Deps) {
+		deps.KeepResults = 1
+		deps.Summarize = func(context.Context, []core.Message) (string, error) {
+			return "<summary>intent: test\nnext: continue</summary>", nil
+		}
+	})
+	for i := 0; i < 3; i++ {
+		if err := actor.Submit(context.Background(), session.TurnInput{Text: "hello", Mode: "auto"}); err != nil {
+			t.Fatal(err)
+		}
+		waitIdle(t, actor)
+	}
+	if err := actor.Compact(context.Background()); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
+	snap := actor.Snapshot()
+	if snap.Summary == "" || snap.CompactedUpto == 0 {
+		t.Fatalf("projection after compact = %+v", snap)
+	}
+	if len(snap.History) == 0 || !strings.Contains(snap.History[0].Parts[0].Text, "intent: test") {
+		t.Fatalf("history does not start with the summary: %+v", snap.History)
 	}
 }

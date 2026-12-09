@@ -140,13 +140,22 @@ New in this pass:
   the child's newest assistant text as a partial report for the interrupted
   `task` call.
 
-Not done:
-
-- MCP (moved to P5 by the plan).
+MCP is now provided by `internal/plugin/mcp` (stdio and HTTP client, manager,
+tool registration); the agent consumes its tools through the same registry as
+the builtins, so permissions, hooks, timeouts and subagent policy apply
+unchanged.
 
 The plan's completion criterion ("agent imports neither store nor mygo; golden
 trajectory and crash-injection tests pass") now holds for the agent library:
 the import rule holds, and both suites pass.
+
+A content pass on 2026-12-09 filled the tool and runtime depth against ZCode:
+read/write/edit/apply-patch semantics, glob/grep modes, background shell with a
+shared task registry, web fetch/search guards, todo/plan-mode/task-output tools,
+environment/git/date prompt sections, output-token continuation, structured
+compaction summaries, the full hook event set, skill suggestions, memory search,
+Anthropic prompt caching and image parts through the blob store. The checklist
+and the remaining incremental items live in `docs/AGENT-PARITY.md`.
 
 ## Locales (plan §3.11)
 

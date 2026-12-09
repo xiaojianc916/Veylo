@@ -19,6 +19,7 @@ import (
 	"veylo/internal/agent/llm"
 	"veylo/internal/agent/policy/shellparse"
 	"veylo/internal/agent/session"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
 	"veylo/internal/base/blob"
 	"veylo/internal/base/bus"
@@ -96,11 +97,15 @@ type App struct {
 	cmdReg       *wcommand.Registry
 	shuttingDown bool
 
-	conv        *conversation.Module
-	convDB      *db.Handle
-	convBus     *bus.Bus
-	convBroker  *chatBroker
-	chatTools   *tool.Registry
+	conv       *conversation.Module
+	convDB     *db.Handle
+	convBus    *bus.Bus
+	convBroker *chatBroker
+	chatTools  *tool.Registry
+	// agentTasks is shared by every chat and subagent runtime, so a task
+	// started in one can be read or stopped from another through the same
+	// registry the model sees.
+	agentTasks  *tasks.Registry
 	shellPS     *shellparse.PowerShellHelper
 	uiTheme     *theme.Resolver
 	uiDispatch  *dispatch.Dispatcher
@@ -277,7 +282,7 @@ func New(opts Options) (*App, error) {
 	a.homeWorkspace = a.prefString(preferences.KeyWorkspace, "")
 	a.prefState.Workspace = a.homeWorkspace
 	a.homeMode = contract.ModeAsk
-	if saved := contract.Mode(a.prefString("default_mode", "")); saved.Valid() {
+	if saved := contract.Mode(a.prefString(preferences.KeyDefaultMode, "")); saved.Valid() {
 		a.homeMode = saved
 	}
 	return a, nil

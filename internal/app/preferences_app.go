@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"veylo/internal/base/setting"
+	"veylo/internal/contract"
 	"veylo/internal/features/preferences"
 	"veylo/internal/ui/theme"
 )
@@ -41,6 +42,15 @@ func (a *App) preferencesChanged(key string) {
 	case key == preferences.KeyWorkspace:
 		a.prefState.Workspace = a.prefString(preferences.KeyWorkspace, "")
 		a.homeWorkspace = a.prefState.Workspace
+	case key == preferences.KeyDefaultMode:
+		// The settings page and the composer write the same key; keep the
+		// cached home posture and the picker in step with either source.
+		if mode := contract.Mode(a.prefString(preferences.KeyDefaultMode, "")); mode.Valid() {
+			a.homeMode = mode
+			if a.chat.Thread == "" {
+				a.chat.View.Mode.Set(mode)
+			}
+		}
 	case key == preferences.KeyShowArchived:
 		a.showArchived.Set(a.prefBool(preferences.KeyShowArchived, false))
 	case key == preferences.KeySlotPrefs:

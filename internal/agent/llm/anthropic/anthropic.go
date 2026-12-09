@@ -7,6 +7,7 @@ package anthropic
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -88,6 +89,11 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 				"name": t.Name, "description": t.Description, "input_schema": schema,
 			})
 		}
+		if req.Cache && len(tools) > 0 {
+			// Caching the whole tool block is what makes a long tool set
+			// cheap on every subsequent request.
+			tools[len(tools)-1]["cache_control"] = map[string]any{"type": "ephemeral"}
+		}
 		body["tools"] = tools
 	}
 	raw, err := json.Marshal(body)
@@ -143,7 +149,26 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 	for _, m := range req.Messages {
 		switch m.Role {
 		case core.RoleUser:
-			blocks := []map[string]any{{"type": "text", "text": llm.TextOf(m)}}
+			var blocks []map[string]any
+			for _, part := range m.Parts {
+				switch part.Kind {
+				case core.PartImage:
+					if block := imageBlock(part, req); block != nil {
+						blocks = append(blocks, block)
+					}
+				case core.PartFile:
+					if block := documentBlock(part, req); block != nil {
+						blocks = append(blocks, block)
+					}
+				default:
+					if part.Text != "" {
+						blocks = append(blocks, map[string]any{"type": "text", "text": part.Text})
+					}
+				}
+			}
+			if len(blocks) == 0 {
+				blocks = []map[string]any{{"type": "text", "text": llm.TextOf(m)}}
+			}
 			appendBlocks("user", blocks)
 		case core.RoleSystem:
 			systemParts = append(systemParts, llm.TextOf(m))
@@ -178,7 +203,7 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 					if p.Result != nil {
 						results = append(results, map[string]any{
 							"type": "tool_result", "tool_use_id": llm.ProviderID(p.Result.CallID),
-							"content": resultText(p.Result), "is_error": p.Result.IsError,
+							"content": toolResultContent(p.Result, req), "is_error": p.Result.IsError,
 						})
 					}
 				case core.PartImage, core.PartFile:
@@ -190,6 +215,80 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 		}
 	}
 	return strings.Join(systemParts, "\n\n"), out
+}
+
+// toolResultContent renders a tool result as a string or as content blocks
+// when it carries an image.
+func toolResultContent(r *core.ToolResult, req llm.Request) any {
+	var blocks []map[string]any
+	hasImage := false
+	for _, part := range r.Content {
+		if part.Kind == core.PartImage {
+			if block := imageBlock(part, req); block != nil {
+				blocks = append(blocks, block)
+				hasImage = true
+			}
+			continue
+		}
+		if part.Kind == core.PartFile {
+			if block := documentBlock(part, req); block != nil {
+				blocks = append(blocks, block)
+				hasImage = true
+			}
+			continue
+		}
+		if part.Kind == core.PartText && part.Text != "" {
+			blocks = append(blocks, map[string]any{"type": "text", "text": part.Text})
+		}
+	}
+	if !hasImage {
+		return resultText(r)
+	}
+	return blocks
+}
+
+// imageBlock builds an Anthropic base64 image block from the blob store.
+func imageBlock(part core.Part, req llm.Request) map[string]any {
+	if req.Media == nil || part.BlobHash == "" {
+		return nil
+	}
+	data, err := req.Media(part.BlobHash)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	mime := part.MIME
+	if mime == "" {
+		mime = "image/png"
+	}
+	return map[string]any{
+		"type": "image",
+		"source": map[string]any{
+			"type": "base64", "media_type": mime,
+			"data": base64.StdEncoding.EncodeToString(data),
+		},
+	}
+}
+
+// documentBlock builds a base64 PDF document block.
+func documentBlock(part core.Part, req llm.Request) map[string]any {
+	if req.Media == nil || part.BlobHash == "" {
+		return nil
+	}
+	data, err := req.Media(part.BlobHash)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	mime := part.MIME
+	if mime == "" {
+		mime = "application/pdf"
+	}
+	return map[string]any{
+		"type": "document",
+		"source": map[string]any{
+			"type": "base64", "media_type": mime,
+			"data": base64.StdEncoding.EncodeToString(data),
+		},
+	}
 }
 
 func rawBlock(o *core.Opaque) map[string]any {
@@ -362,8 +461,20 @@ func (s *stream) Recv() (llm.Chunk, error) {
 				}}, nil
 			}
 		case "message_delta":
+			var delta struct {
+				StopReason string `json:"stop_reason"`
+			}
+			_ = json.Unmarshal(ev.Delta, &delta)
+			if delta.StopReason != "" {
+				s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamDone, Reason: delta.StopReason})
+			}
 			if ev.Usage != nil && ev.Usage.OutputTokens > 0 {
 				return llm.Chunk{Kind: llm.StreamUsage, Usage: &core.TokenUsage{OutputTokens: ev.Usage.OutputTokens}}, nil
+			}
+			if len(s.pending) > 0 {
+				next := s.pending[0]
+				s.pending = s.pending[1:]
+				return next, nil
 			}
 		case "message_stop":
 			s.done = true

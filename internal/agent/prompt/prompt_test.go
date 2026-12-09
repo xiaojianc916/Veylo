@@ -3,8 +3,11 @@ package prompt_test
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/prompt"
@@ -201,4 +204,58 @@ func flatten(messages []core.Message) string {
 		}
 	}
 	return b.String()
+}
+
+func TestCleanSummaryExtractsTheTaggedPart(t *testing.T) {
+	raw := "<analysis>step by step</analysis>\n<summary>\n1. Intent: ship it\n2. Next: edit a.go\n</summary>"
+	got := prompt.CleanSummary(raw)
+	if strings.Contains(got, "analysis") || strings.Contains(got, "<summary>") {
+		t.Fatalf("tags survived: %q", got)
+	}
+	if !strings.Contains(got, "ship it") || !strings.Contains(got, "edit a.go") {
+		t.Fatalf("content lost: %q", got)
+	}
+	// Untagged output is not discarded.
+	if got := prompt.CleanSummary("just a summary"); got != "just a summary" {
+		t.Fatalf("untagged = %q", got)
+	}
+}
+
+func TestEnvironmentSections(t *testing.T) {
+	info := prompt.EnvInfo{
+		Cwd: "/repo", Platform: "linux", Shell: "bash", Model: "m1",
+		IsGit: true, Branch: "feature", MainBranch: "main", GitUser: "dev",
+		Status: "dirty", RecentCommits: []string{"abc123 first", "def456 second"},
+	}
+	sections := strings.Join(info.Sections(), "\n")
+	for _, want := range []string{
+		"Primary working directory: /repo", "Is a git repository: true",
+		"Platform: linux", "Shell: bash", "# Model", "ID: m1",
+		"Current branch: feature", "Main branch (usually the base for PRs): main",
+		"Git user: dev", "Status: (dirty)", "abc123 first", "# Context management",
+	} {
+		if !strings.Contains(sections, want) {
+			t.Fatalf("sections missing %q:\n%s", want, sections)
+		}
+	}
+	if !strings.Contains(prompt.DateBlock(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)), "2026-12-09") {
+		t.Fatal("date block")
+	}
+	if strings.TrimSpace(prompt.DefaultSystem()) == "" {
+		t.Fatal("default system is empty")
+	}
+}
+
+func TestDetectEnvironmentReadsGitHead(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "HEAD"), []byte("ref: refs/heads/topic\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info := prompt.DetectEnvironment(root, "m")
+	if !info.IsGit || info.Branch != "topic" {
+		t.Fatalf("info = %+v", info)
+	}
 }

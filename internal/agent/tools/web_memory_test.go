@@ -277,3 +277,66 @@ func TestTaskBackgroundDoesNotWait(t *testing.T) {
 		t.Fatal("background task waited for the child")
 	}
 }
+
+func TestMemoryAppendSearchAndDelete(t *testing.T) {
+	env, byName := setup(t)
+	env.MemoryDir = filepath.Join(env.WorkspaceRoot, "mem")
+	res, err := run(t, byName["memory"], env, map[string]any{
+		"action": "write", "scope": "user", "name": "build", "content": "Use make build for the backend.",
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("write = %+v, %v", res, err)
+	}
+	res, _ = run(t, byName["memory"], env, map[string]any{
+		"action": "append", "scope": "user", "name": "build", "content": "The tests need a database.",
+	})
+	if res.IsError {
+		t.Fatalf("append = %+v", res)
+	}
+	res, _ = run(t, byName["memory"], env, map[string]any{
+		"action": "search", "scope": "user", "query": "database",
+	})
+	if !strings.Contains(res.Content[0].Text, "build.md") || !strings.Contains(res.Content[0].Text, "database") {
+		t.Fatalf("search = %q", res.Content[0].Text)
+	}
+	res, _ = run(t, byName["memory"], env, map[string]any{
+		"action": "delete", "scope": "user", "name": "build",
+	})
+	if res.IsError {
+		t.Fatalf("delete = %+v", res)
+	}
+	res, _ = run(t, byName["memory"], env, map[string]any{
+		"action": "search", "scope": "user", "query": "database",
+	})
+	if !strings.Contains(res.Content[0].Text, "No user memory matches") {
+		t.Fatalf("search after delete = %q", res.Content[0].Text)
+	}
+}
+
+type fakeSkillCatalog map[string]string
+
+func (f fakeSkillCatalog) LoadSkill(_, name string) (string, bool) {
+	body, ok := f[name]
+	return body, ok
+}
+
+func (f fakeSkillCatalog) SkillNames(string) []string {
+	out := make([]string, 0, len(f))
+	for name := range f {
+		out = append(out, name)
+	}
+	return out
+}
+
+func TestSkillSuggestsAndPassesArguments(t *testing.T) {
+	env, byName := setup(t)
+	env.Skills = fakeSkillCatalog{"deploy": "Run make deploy."}
+	res, _ := run(t, byName["skill"], env, map[string]any{"name": "deply"})
+	if !res.IsError || !strings.Contains(res.Content[0].Text, "Did you mean deploy") {
+		t.Fatalf("suggestion = %q", res.Content[0].Text)
+	}
+	res, _ = run(t, byName["skill"], env, map[string]any{"name": "deploy", "arguments": "staging"})
+	if res.IsError || !strings.Contains(res.Content[0].Text, "Arguments: staging") {
+		t.Fatalf("arguments = %+v", res)
+	}
+}

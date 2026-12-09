@@ -13,27 +13,41 @@ import (
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/policy/shellparse"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
+)
+
+const (
+	shellMaxInlineBytes = 30 << 10
+	shellDefaultTimeout = 120 * time.Second
+	shellMaxTimeoutMS   = 600_000
 )
 
 type shellTool struct {
 	// ps is the resident PowerShell AST helper; nil falls back to the
-	// conservative tokenizer (plan 5.11).
+	// conservative tokenizer.
 	ps shellparse.PowerShellParser
 }
 
 func (shellTool) Spec() tool.Spec {
 	return tool.Spec{
 		ID: "builtin/tools/shell", Title: "Shell", MaxEffects: tool.EffectExec | tool.EffectWrite,
-		Description: "Run a shell command in the workspace and return its output.",
+		Description: "Executes a given shell command and returns its output.\n\n" +
+			"- The working directory persists between commands, but shell state does not.\n" +
+			"- Prefer the dedicated Read/Glob/Grep tools over cat/ls/grep.\n" +
+			"- Set `run_in_background: true` for long-running commands; read the output later with TaskOutput.\n" +
+			"- The optional `timeout` is in milliseconds (max 600000).",
 		Schema: json.RawMessage(`{
 			"type":"object","required":["command"],
 			"properties":{
-				"command":{"type":"string","minLength":1},
-				"dialect":{"type":"string","enum":["posix","powershell","cmd"]}
+				"command":{"type":"string","minLength":1,"description":"The command to execute"},
+				"timeout":{"type":"integer","minimum":1,"maximum":600000,"description":"Optional timeout in milliseconds (max 600000)"},
+				"description":{"type":"string","description":"Clear, concise description of what this command does in active voice"},
+				"run_in_background":{"type":"boolean","description":"Run the command in the background and return a task id"},
+				"dialect":{"type":"string","enum":["posix","powershell","cmd"],"description":"Optional shell dialect override"}
 			}
 		}`),
-		MaxOutput: 64 << 10, Timeout: 2 * time.Minute,
+		MaxOutput: shellMaxInlineBytes, Timeout: shellDefaultTimeout,
 	}
 }
 
@@ -54,7 +68,10 @@ func (t shellTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage)
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	command := stringArg(m, "command")
+	command := aliasString(m, "command")
+	if strings.TrimSpace(command) == "" {
+		return tool.Plan{}, errors.New("command is required")
+	}
 	dialect := dialectFor(m)
 	analysis := shellparse.AnalyzeContext(ctx, dialect, command, t.ps)
 	effects := tool.EffectExec
@@ -76,18 +93,19 @@ func (t shellTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage)
 	}, nil
 }
 
-func (shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
+func (t shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	command := stringArg(m, "command")
+	command := aliasString(m, "command")
 	dialect, _ := shellparse.ParseDialect(plan.Dialect)
 	path, args := shellCommand(dialect, command)
+	timeout := timeoutFromArgs(m)
+	if boolArg(m, "run_in_background", false) {
+		return runInBackground(env, call, command, path, args)
+	}
 
-	// The host runner is the production path: it kills the whole process tree,
-	// strips this app's credentials and decodes Windows output. The fallback is
-	// for tests that build an Env without a host.
 	var res tool.ShellResult
 	if env.Shell != nil {
-		out, err := env.Shell.Run(ctx, path, args, env.WorkspaceRoot, nil, shellTool{}.Spec().Timeout)
+		out, err := env.Shell.Run(ctx, path, args, env.WorkspaceRoot, nil, timeout)
 		if err != nil {
 			if ctx.Err() != nil {
 				return tool.ErrorResult("Cancelled."), nil
@@ -96,32 +114,28 @@ func (shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan too
 		}
 		res = out
 	} else {
-		cmd := exec.CommandContext(ctx, path, args...)
-		cmd.Dir = env.WorkspaceRoot
-		cmd.Env = childEnv()
-		stdout := &capped{max: 64 << 10}
-		stderr := &capped{max: 16 << 10}
-		cmd.Stdout = stdout
-		cmd.Stderr = stderr
-		if err := cmd.Run(); err != nil {
+		out, err := runCommandFallback(ctx, path, args, env.WorkspaceRoot, timeout)
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return tool.ErrorResult(fmt.Sprintf("Command timed out after %d ms.", timeout.Milliseconds())), nil
+			}
 			if ctx.Err() != nil {
 				return tool.ErrorResult("Cancelled."), nil
 			}
-			var exit *exec.ExitError
-			if !errors.As(err, &exit) {
-				return tool.ErrorResult(fmt.Sprintf("Cannot run the command: %v", err)), nil
-			}
+			return tool.ErrorResult(fmt.Sprintf("Cannot run the command: %v", err)), nil
 		}
-		res.Stdout, res.Stderr, res.Truncated = stdout.String(), stderr.String(), stdout.Truncated()
-		if cmd.ProcessState != nil {
-			res.Code = cmd.ProcessState.ExitCode()
-		}
+		res = out
 	}
 	text := res.Stdout
 	if res.Stderr != "" {
 		text += "\n[stderr]\n" + res.Stderr
 	}
-	if res.Truncated {
+	truncated := res.Truncated
+	if len(text) > shellMaxInlineBytes {
+		text = truncateBytes(text, shellMaxInlineBytes)
+		truncated = true
+	}
+	if truncated {
 		text += "\n[output truncated]"
 	}
 	text = fmt.Sprintf("[exit %d]\n%s", res.Code, text)
@@ -129,6 +143,111 @@ func (shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan too
 		return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: text}}, IsError: true}, nil
 	}
 	return tool.TextResult(text), nil
+}
+
+// timeoutFromArgs reads the model's timeout in milliseconds. Values above the
+// cap are clamped rather than rejected: the intent is clear.
+func timeoutFromArgs(m map[string]any) time.Duration {
+	ms := intArg(m, "timeout", 0)
+	if ms <= 0 {
+		return shellDefaultTimeout
+	}
+	if ms > shellMaxTimeoutMS {
+		ms = shellMaxTimeoutMS
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// runInBackground starts a detached process, records it in the shared task
+// registry and returns immediately. The turn may end; the process keeps
+// running and its output file is what TaskOutput reads.
+func runInBackground(env tool.Env, call tool.Call, command, path string, args []string) (tool.Result, error) {
+	if env.Tasks == nil {
+		return tool.ErrorResult("Background commands are not available in this session."), nil
+	}
+	title := command
+	if m, err := decodeArgs(call.Args); err == nil {
+		if value := stringArg(m, "description"); strings.TrimSpace(value) != "" {
+			title = value
+		}
+	}
+	task := env.Tasks.Create(tasks.KindShell, title, env.Session, call.ID)
+	if err := os.MkdirAll(env.Tasks.Dir(), 0o755); err != nil {
+		env.Tasks.Finish(task.ID, tasks.StatusFailed, -1, err)
+		return tool.ErrorResult(fmt.Sprintf("Cannot create the task directory: %v", err)), nil
+	}
+	output, err := os.Create(task.Output)
+	if err != nil {
+		env.Tasks.Finish(task.ID, tasks.StatusFailed, -1, err)
+		return tool.ErrorResult(fmt.Sprintf("Cannot create the task output file: %v", err)), nil
+	}
+	cmd := exec.Command(path, args...)
+	cmd.Dir = env.WorkspaceRoot
+	cmd.Env = childEnv()
+	cmd.Stdout = output
+	cmd.Stderr = output
+	configureProcess(cmd)
+	if err := cmd.Start(); err != nil {
+		output.Close()
+		env.Tasks.Finish(task.ID, tasks.StatusFailed, -1, err)
+		return tool.ErrorResult(fmt.Sprintf("Cannot start the command: %v", err)), nil
+	}
+	env.Tasks.Attach(task.ID, func() bool {
+		if cmd.Process == nil {
+			return false
+		}
+		terminateProcess(cmd)
+		return true
+	})
+	go func() {
+		err := cmd.Wait()
+		output.Close()
+		status := tasks.StatusCompleted
+		code := 0
+		if cmd.ProcessState != nil {
+			code = cmd.ProcessState.ExitCode()
+		}
+		if err != nil {
+			status = tasks.StatusFailed
+			if errors.Is(err, exec.ErrWaitDelay) {
+				status = tasks.StatusCompleted
+			}
+		}
+		env.Tasks.Finish(task.ID, status, code, nil)
+	}()
+	text := fmt.Sprintf("Command running in the background.\nTask ID: %s\nOutput file: %s\nUse TaskOutput to read its output, or TaskStop to terminate it.", task.ID, task.Output)
+	display, _ := json.Marshal(map[string]any{"kind": "task", "taskId": task.ID, "output": task.Output, "status": "running"})
+	return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: text}}, Display: display}, nil
+}
+
+// runCommandFallback is the os/exec path used when the host supplies no
+// process supervisor. It still enforces the timeout and captures both streams.
+func runCommandFallback(ctx context.Context, path string, args []string, dir string, timeout time.Duration) (tool.ShellResult, error) {
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, path, args...)
+	cmd.Dir = dir
+	cmd.Env = childEnv()
+	stdout := &capped{max: shellMaxInlineBytes}
+	stderr := &capped{max: 16 << 10}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	err := cmd.Run()
+	if runCtx.Err() == context.DeadlineExceeded {
+		return tool.ShellResult{}, context.DeadlineExceeded
+	}
+	var res tool.ShellResult
+	res.Stdout, res.Stderr, res.Truncated = stdout.String(), stderr.String(), stdout.Truncated()
+	if cmd.ProcessState != nil {
+		res.Code = cmd.ProcessState.ExitCode()
+	}
+	if err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			return res, err
+		}
+	}
+	return res, nil
 }
 
 // shellCommand picks the interpreter. Windows prefers pwsh 7 and falls back to

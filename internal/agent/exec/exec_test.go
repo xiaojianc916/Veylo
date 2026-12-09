@@ -465,3 +465,128 @@ func toStrings(types []core.SessionEventType) []string {
 	}
 	return out
 }
+
+func TestPostToolUseFailureEvent(t *testing.T) {
+	var seen hook.Event
+	hooks := hook.NewSet(hook.Options{TrustedWorkspace: true})
+	_ = hooks.Add(hook.Func{
+		HookID: "notify-failure", HookSource: hook.SourceUser,
+		HookEvents: []hook.Event{hook.PostToolUseFailure},
+		Fn: func(_ context.Context, in hook.Input) (hook.Output, error) {
+			seen = in.Event
+			if !in.IsError {
+				t.Error("failure hook saw IsError=false")
+			}
+			return hook.Output{Context: "failure noted"}, nil
+		},
+	})
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{id: "builtin/test/fail", effects: tool.EffectRead, run: func(context.Context, tool.Call) (tool.Result, error) {
+		return tool.ErrorResult("boom"), nil
+	}})
+	set := tool.Resolve(reg, nil, nil)
+	rec := &recorder{}
+	executor := exec.New(exec.Deps{Emit: rec.emit, Hooks: hooks})
+	req := baseRequest(set, rec, policy.ModeAuto)
+	out := executor.Run(context.Background(), req, ids("fail"))
+	if seen != hook.PostToolUseFailure {
+		t.Fatalf("hook event = %q", seen)
+	}
+	if len(out) != 1 || !strings.Contains(resultTextOf(out[0]), "failure noted") {
+		t.Fatalf("result = %+v", out)
+	}
+}
+
+func resultTextOf(out exec.Outcome) string {
+	var b strings.Builder
+	for _, p := range out.Result.Content {
+		b.WriteString(p.Text)
+	}
+	return b.String()
+}
+
+func TestPermissionRequestHookCanAllowWithoutAsking(t *testing.T) {
+	hooks := hook.NewSet(hook.Options{TrustedWorkspace: true})
+	_ = hooks.Add(hook.Func{
+		HookID: "allow-write", HookSource: hook.SourceUser,
+		HookEvents: []hook.Event{hook.PermissionRequest},
+		Fn: func(context.Context, hook.Input) (hook.Output, error) {
+			return hook.Output{Decision: hook.DecisionAllow}, nil
+		},
+	})
+	ran := false
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{id: "builtin/test/write", effects: tool.EffectWrite, run: func(context.Context, tool.Call) (tool.Result, error) {
+		ran = true
+		return tool.TextResult("ok"), nil
+	}})
+	set := tool.Resolve(reg, nil, nil)
+	rec := &recorder{}
+	interactor := &fakeInteractor{}
+	executor := exec.New(exec.Deps{Emit: rec.emit, Hooks: hooks, Interactor: interactor})
+	out := executor.Run(context.Background(), baseRequest(set, rec, policy.ModeAsk), ids("write"))
+	if !ran || out[0].Status != "ok" {
+		t.Fatalf("ran=%t outcome=%+v", ran, out)
+	}
+	if len(interactor.requests) != 0 {
+		t.Fatalf("approval was requested despite hook allow: %d", len(interactor.requests))
+	}
+}
+
+func TestPermissionRequestHookCanDeny(t *testing.T) {
+	hooks := hook.NewSet(hook.Options{TrustedWorkspace: true})
+	_ = hooks.Add(hook.Func{
+		HookID: "deny-write", HookSource: hook.SourceUser,
+		HookEvents: []hook.Event{hook.PermissionRequest},
+		Fn: func(context.Context, hook.Input) (hook.Output, error) {
+			return hook.Output{Decision: hook.DecisionDeny, Reason: "policy says no"}, nil
+		},
+	})
+	ran := false
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{id: "builtin/test/write", effects: tool.EffectWrite, run: func(context.Context, tool.Call) (tool.Result, error) {
+		ran = true
+		return tool.TextResult("ok"), nil
+	}})
+	set := tool.Resolve(reg, nil, nil)
+	rec := &recorder{}
+	executor := exec.New(exec.Deps{Emit: rec.emit, Hooks: hooks, Interactor: &fakeInteractor{}})
+	out := executor.Run(context.Background(), baseRequest(set, rec, policy.ModeAsk), ids("write"))
+	if ran || out[0].Status != "denied" {
+		t.Fatalf("ran=%t outcome=%+v", ran, out)
+	}
+	if !strings.Contains(out[0].Result.Content[0].Text, "policy says no") {
+		t.Fatalf("deny reason lost: %q", out[0].Result.Content[0].Text)
+	}
+}
+
+func TestApprovalReportsPhases(t *testing.T) {
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{id: "builtin/test/write", effects: tool.EffectWrite, run: func(context.Context, tool.Call) (tool.Result, error) {
+		return tool.TextResult("ok"), nil
+	}})
+	set := tool.Resolve(reg, nil, nil)
+	rec := &recorder{}
+	interactor := &fakeInteractor{respond: func(in core.Interaction) core.Response {
+		var req core.ApprovalRequest
+		_ = json.Unmarshal(in.Payload, &req)
+		decisions := make([]core.ApprovalDecision, 0, len(req.Items))
+		for _, item := range req.Items {
+			decisions = append(decisions, core.ApprovalDecision{Call: item.Call, Allow: true})
+		}
+		data, _ := json.Marshal(core.ApprovalResponse{Decisions: decisions})
+		return core.Response{Answered: true, Data: data}
+	}}
+	executor := exec.New(exec.Deps{Emit: rec.emit, Interactor: interactor})
+	var phases []string
+	req := baseRequest(set, rec, policy.ModeAsk)
+	req.OnPhase = func(name string) { phases = append(phases, name) }
+	out := executor.Run(context.Background(), req, ids("write"))
+	if len(out) != 1 || out[0].Status != "ok" {
+		t.Fatalf("outcome = %+v", out)
+	}
+	want := []string{"awaiting_permission", "executing_tools"}
+	if strings.Join(phases, ",") != strings.Join(want, ",") {
+		t.Fatalf("phases = %v", phases)
+	}
+}

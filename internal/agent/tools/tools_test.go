@@ -19,7 +19,7 @@ func setup(t *testing.T) (tool.Env, map[string]tool.Tool) {
 	t.Helper()
 	root := t.TempDir()
 	byName := map[string]tool.Tool{}
-	for _, tl := range tools.Builtins() {
+	for _, tl := range tools.BuiltinsWith(tools.Options{AllowPrivateHosts: true}) {
 		byName[tool.ModelName(tl.Spec().ID)] = tl
 	}
 	return tool.Env{WorkspaceRoot: root}, byName
@@ -68,7 +68,7 @@ func TestEditRequiresUniqueMatch(t *testing.T) {
 	env, byName := setup(t)
 	_, _ = run(t, byName["write"], env, map[string]any{"path": "a.txt", "content": "x x"})
 	res, _ := run(t, byName["edit"], env, map[string]any{"path": "a.txt", "oldText": "x", "newText": "y"})
-	if !res.IsError || !strings.Contains(res.Content[0].Text, "2 times") {
+	if !res.IsError || !strings.Contains(res.Content[0].Text, "2 occurrences") {
 		t.Fatalf("ambiguous edit = %+v", res)
 	}
 	res, _ = run(t, byName["edit"], env, map[string]any{"path": "a.txt", "oldText": "zzz", "newText": "y"})
@@ -151,7 +151,7 @@ func TestGlobAndGrep(t *testing.T) {
 		t.Fatalf("glob text = %q", res.Content[0].Text)
 	}
 
-	res, err = run(t, byName["grep"], env, map[string]any{"pattern": "needle", "path": "src", "glob": "*.go"})
+	res, err = run(t, byName["grep"], env, map[string]any{"pattern": "needle", "path": "src", "glob": "*.go", "output_mode": "content"})
 	if err != nil || res.IsError {
 		t.Fatalf("grep = %+v, %v", res, err)
 	}

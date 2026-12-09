@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/exec"
@@ -16,6 +18,7 @@ import (
 	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
 	"veylo/internal/agent/store"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
 	"veylo/internal/kit/errs"
 )
@@ -27,6 +30,12 @@ type Config struct {
 	Model    llm.ModelInfo
 	System   string
 	Static   []string
+	// Environment supplies the model-visible environment and git snapshot.
+	// Nil derives cwd/platform/shell from the workspace.
+	Environment func() prompt.EnvInfo
+	// Subagent marks this runtime as a delegated child, so its lifecycle hooks
+	// are SubagentStart/SubagentStop instead of SessionStart/SessionEnd.
+	Subagent bool
 	Skills   prompt.SkillSource
 	Source   prompt.StaticSource
 	Bounds   policy.Boundaries
@@ -61,6 +70,10 @@ type Deps struct {
 	Rewinder session.Rewinder
 	// Shell runs the shell tool through the host's process supervisor.
 	Shell tool.ShellRunner
+	// Tasks is the background task registry. Nil creates one per runtime, so
+	// Bash background, TaskOutput and TaskStop work out of the box; an app
+	// that wants to survive restarts supplies its own with a data directory.
+	Tasks *tasks.Registry
 	// Skills loads skill bodies for the skill tool; MemoryDir is the user
 	// memory root for the memory tool.
 	Skills    tool.SkillLoader
@@ -91,6 +104,9 @@ type Runtime struct {
 // NewRuntime returns a runtime without touching the disk; Open does the
 // recovery work a session needs.
 func NewRuntime(cfg Config, deps Deps) *Runtime {
+	if deps.Tasks == nil {
+		deps.Tasks = tasks.New("")
+	}
 	return &Runtime{cfg: cfg, deps: deps, reported: map[string]bool{}}
 }
 
@@ -121,6 +137,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 			return holder.actor.Append(ctx, events...)
 		},
 	}
+	readStates := tool.NewReadState()
 	runner := loop.New(loop.Deps{
 		Provider: r.cfg.Provider, Model: r.cfg.Model, ToolSet: set,
 		Resolve: func() *tool.ToolSet {
@@ -130,13 +147,16 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		},
 		Exec: exec.New(wiring), Hooks: r.deps.Hooks, Rules: r.deps.Rules,
 		Bounds: r.cfg.Bounds, System: r.cfg.System, Static: r.cfg.Static,
+		Environment: r.cfg.Environment,
 		Skills:      r.cfg.Skills,
 		Source:      r.cfg.Source,
 		SkillLoader: r.deps.Skills,
 		MemoryDir:   r.deps.MemoryDir,
+		Blobs:       r.deps.Blobs,
+		Tasks:       r.deps.Tasks,
 		// One read-state table per open session: it is what lets a write
 		// notice that the file changed while the call waited for approval.
-		ReadStates: tool.NewReadState(),
+		ReadStates: readStates,
 		Shell:      r.deps.Shell,
 		Spawner:    r.deps.Spawner,
 		Interact:   r.deps.Interact,
@@ -150,12 +170,14 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Model:    r.cfg.Model.ID, Toolset: set.Digest(),
 		ToolMap:      toolMapFor(registry, r),
 		PromptSubmit: r.promptSubmit(),
+		OnClose:      r.sessionEnd(),
 		Logf:         r.deps.Logf,
 	}, id)
 	if err != nil {
 		return nil, err
 	}
 	holder.actor = actor
+	hydrateReadStates(readStates, actor.Snapshot().Messages, r.cfg.Bounds.WorkspaceRoot)
 	r.sessionStart(ctx, actor)
 	return actor, nil
 }
@@ -184,7 +206,11 @@ func (r *Runtime) sessionStart(ctx context.Context, actor *session.Actor) {
 	if r.deps.Hooks == nil {
 		return
 	}
-	res := r.deps.Hooks.Run(ctx, hook.SessionStart, hook.Input{Session: actor.ID()})
+	event := hook.SessionStart
+	if r.cfg.Subagent {
+		event = hook.SubagentStart
+	}
+	res := r.deps.Hooks.Run(ctx, event, hook.Input{Session: actor.ID()})
 	if strings.TrimSpace(res.Context) == "" {
 		return
 	}
@@ -196,6 +222,60 @@ func (r *Runtime) sessionStart(ctx context.Context, actor *session.Actor) {
 		Type:    core.TypeMessageReminder,
 		Payload: mustJSON(core.MessageData{Message: msg}),
 	})
+}
+
+// hydrateReadStates rebuilds read-before-edit credentials from persisted Read
+// tool results, so resuming a thread does not force the model to re-read every
+// file. The display carries the stat the read saw; if the file changed since,
+// readStateIssue rejects the edit with the stale message instead of trusting
+// the historical content.
+func hydrateReadStates(state *tool.ReadState, messages []core.Message, workspaceRoot string) {
+	if state == nil {
+		return
+	}
+	for _, message := range messages {
+		for _, part := range message.Parts {
+			if part.Kind != core.PartToolResult || part.Result == nil || len(part.Result.Display) == 0 {
+				continue
+			}
+			var doc struct {
+				Kind    string `json:"kind"`
+				Path    string `json:"path"`
+				Hash    string `json:"hash"`
+				Size    int64  `json:"size"`
+				MtimeMS int64  `json:"mtimeMs"`
+				Offset  int    `json:"offset"`
+				Limit   int    `json:"limit"`
+				Partial bool   `json:"partial"`
+			}
+			if json.Unmarshal(part.Result.Display, &doc) != nil || doc.Kind != "read" || doc.Path == "" {
+				continue
+			}
+			abs := doc.Path
+			if !filepath.IsAbs(abs) {
+				abs = filepath.Join(workspaceRoot, abs)
+			}
+			state.Remember(abs, tool.ReadEntry{
+				Hash: doc.Hash, Offset: doc.Offset, Limit: doc.Limit,
+				Size: doc.Size, ModTime: time.UnixMilli(doc.MtimeMS),
+				Source: "read", Partial: doc.Partial,
+			})
+		}
+	}
+}
+
+// sessionEnd returns the OnClose hook for this runtime.
+func (r *Runtime) sessionEnd() func(context.Context) {
+	if r.deps.Hooks == nil {
+		return nil
+	}
+	event := hook.SessionEnd
+	if r.cfg.Subagent {
+		event = hook.SubagentStop
+	}
+	return func(ctx context.Context) {
+		_ = r.deps.Hooks.Run(ctx, event, hook.Input{})
+	}
 }
 
 // filterTools drops tools whose schema the model's dialect cannot express and
@@ -231,8 +311,10 @@ func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 		for i := range kept {
 			switch string(kept[i].Canonical) {
 			case "builtin/fs/read", "builtin/fs/write", "builtin/fs/edit",
-				"builtin/fs/glob", "builtin/fs/grep", "builtin/tools/shell",
-				"builtin/agent/task", "builtin/agent/tool_search":
+				"builtin/fs/apply_patch", "builtin/fs/glob", "builtin/fs/grep",
+				"builtin/tools/shell", "builtin/agent/task", "builtin/agent/task_output",
+				"builtin/agent/task_stop", "builtin/agent/enter_plan_mode",
+				"builtin/agent/exit_plan_mode", "builtin/agent/tool_search":
 				continue
 			}
 			kept[i].Deferred = true

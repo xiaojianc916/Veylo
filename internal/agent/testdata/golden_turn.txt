@@ -1,8 +1,8 @@
 message.user text=write a file
-turn.started model=fake mode=auto toolset=0fa740936eee8353
+turn.started model=fake mode=auto toolset=ae93fb2af0825fc7
 message.assistant text=calling the tool calls=write({"content":"hello","path":"out.txt"})
 tool.decided name=write mode=auto decision=allow source=mode
 tool.started name=write
-tool.finished name=write status=ok executed=true result=Wrote 5 bytes to out.txt
+tool.finished name=write status=ok executed=true result=File created successfully at: out.txt (file state is current in your context — no need to Read it back)
 message.assistant text=done
 turn.ended status=completed

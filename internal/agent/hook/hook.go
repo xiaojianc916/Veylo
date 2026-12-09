@@ -21,12 +21,18 @@ import (
 type Event string
 
 const (
-	SessionStart     Event = "SessionStart"
-	UserPromptSubmit Event = "UserPromptSubmit"
-	PreToolUse       Event = "PreToolUse"
-	PostToolUse      Event = "PostToolUse"
-	PreCompact       Event = "PreCompact"
-	Stop             Event = "Stop"
+	SessionStart       Event = "SessionStart"
+	SessionEnd         Event = "SessionEnd"
+	UserPromptSubmit   Event = "UserPromptSubmit"
+	PreToolUse         Event = "PreToolUse"
+	PostToolUse        Event = "PostToolUse"
+	PostToolUseFailure Event = "PostToolUseFailure"
+	PermissionRequest  Event = "PermissionRequest"
+	PreCompact         Event = "PreCompact"
+	PostCompact        Event = "PostCompact"
+	SubagentStart      Event = "SubagentStart"
+	SubagentStop       Event = "SubagentStop"
+	Stop               Event = "Stop"
 )
 
 // Source says where a hook was configured. Only user hooks may allow, and only
@@ -326,6 +332,11 @@ func (s *Set) Run(ctx context.Context, event Event, in Input) Result {
 				res.AllowByUser = true
 			}
 		}
+	}
+	if res.AllowByUser && res.Decision == DecisionNone {
+		// A user hook's Allow is a relaxation the caller may act on; Ask and
+		// Deny from any hook still win.
+		res.Decision = DecisionAllow
 	}
 	if res.Decision == DecisionAllow && !res.AllowByUser {
 		// Only user hooks may speak allow; a plugin or workspace allow is an

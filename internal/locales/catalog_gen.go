@@ -4166,6 +4166,78 @@ func (msgs Messages) PrefGroupWorkspace() string {
 	return Catalog.Format(msgs.locale, "prefGroupWorkspace", nil)
 }
 
+// PrefApprovalModeTitle says "Default approval mode"
+// in the language the app shows.
+func PrefApprovalModeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrefApprovalModeTitle() })
+}
+
+// PrefApprovalModeTitle says "Default approval mode"
+// in the language of msgs.
+func (msgs Messages) PrefApprovalModeTitle() string {
+	return Catalog.Format(msgs.locale, "prefApprovalModeTitle", nil)
+}
+
+// PrefApprovalModeDesc says "The permission posture a new conversation starts with."
+// in the language the app shows.
+func PrefApprovalModeDesc() string {
+	return i18n.Say(func(l string) string { return In(l).PrefApprovalModeDesc() })
+}
+
+// PrefApprovalModeDesc says "The permission posture a new conversation starts with."
+// in the language of msgs.
+func (msgs Messages) PrefApprovalModeDesc() string {
+	return Catalog.Format(msgs.locale, "prefApprovalModeDesc", nil)
+}
+
+// PrefModeAsk says "Ask first"
+// in the language the app shows.
+func PrefModeAsk() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModeAsk() })
+}
+
+// PrefModeAsk says "Ask first"
+// in the language of msgs.
+func (msgs Messages) PrefModeAsk() string {
+	return Catalog.Format(msgs.locale, "prefModeAsk", nil)
+}
+
+// PrefModeAutoEdit says "Approve edits for me"
+// in the language the app shows.
+func PrefModeAutoEdit() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModeAutoEdit() })
+}
+
+// PrefModeAutoEdit says "Approve edits for me"
+// in the language of msgs.
+func (msgs Messages) PrefModeAutoEdit() string {
+	return Catalog.Format(msgs.locale, "prefModeAutoEdit", nil)
+}
+
+// PrefModeAuto says "Full access"
+// in the language the app shows.
+func PrefModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModeAuto() })
+}
+
+// PrefModeAuto says "Full access"
+// in the language of msgs.
+func (msgs Messages) PrefModeAuto() string {
+	return Catalog.Format(msgs.locale, "prefModeAuto", nil)
+}
+
+// PrefModePlan says "Plan mode"
+// in the language the app shows.
+func PrefModePlan() string {
+	return i18n.Say(func(l string) string { return In(l).PrefModePlan() })
+}
+
+// PrefModePlan says "Plan mode"
+// in the language of msgs.
+func (msgs Messages) PrefModePlan() string {
+	return Catalog.Format(msgs.locale, "prefModePlan", nil)
+}
+
 // PrefConfirmDeleteTitle says "Confirm before deleting"
 // in the language the app shows.
 func PrefConfirmDeleteTitle() string {

@@ -30,7 +30,10 @@ const (
 	KeyFollowAccent = "appearance.follow_accent"
 	KeyZoom         = "appearance.zoom"
 
-	KeyWorkspace     = "general.default_workspace"
+	KeyWorkspace = "general.default_workspace"
+	// KeyDefaultMode is the posture a new conversation starts with. It is
+	// written by the composer's mode menu and read when the home page opens.
+	KeyDefaultMode   = "general.default_mode"
 	KeyConfirmDelete = "general.confirm_delete"
 	KeyNotifyDone    = "notifications.on_complete"
 	KeyNotifySystem  = "notifications.system"
@@ -216,6 +219,22 @@ func (m *Module) Register() error {
 			Key: KeyShortcuts, Kind: setting.KindJSON, Default: map[string]any{},
 			Title: locales.PrefShortcutsTitle(), Description: locales.PrefShortcutsDesc(),
 			Page: PageShortcuts,
+		},
+		{
+			Key: KeyDefaultMode, Kind: setting.KindString, Default: string(contract.ModeAsk),
+			Options: []string{
+				string(contract.ModeAsk), string(contract.ModeAutoEdit),
+				string(contract.ModeAuto), string(contract.ModePlan),
+			},
+			OptionLabels: map[string]string{
+				string(contract.ModeAsk):      locales.PrefModeAsk(),
+				string(contract.ModeAutoEdit): locales.PrefModeAutoEdit(),
+				string(contract.ModeAuto):     locales.PrefModeAuto(),
+				string(contract.ModePlan):     locales.PrefModePlan(),
+			},
+			Title:       locales.PrefApprovalModeTitle(),
+			Description: locales.PrefApprovalModeDesc(),
+			Page:        PageGeneral, Group: locales.PrefGroupSafety(),
 		},
 		{
 			Key: KeyConfirmDelete, Kind: setting.KindBool, Default: true,

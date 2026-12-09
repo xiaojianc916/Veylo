@@ -86,6 +86,9 @@ func (a *App) Close() {
 	for i := len(a.bundledMods) - 1; i >= 0; i-- {
 		_ = a.bundledMods[i].Stop(context.Background())
 	}
+	if a.agentTasks != nil {
+		a.agentTasks.StopAll("")
+	}
 	a.closePlugins()
 	if a.convBus != nil {
 		a.convBus.Close()

@@ -67,6 +67,10 @@ type Request struct {
 	Rules   []policy.Rule
 	// Headless makes approvals deny instead of blocking forever.
 	Headless bool
+	// OnPhase reports a phase the executor enters, so the caller can mirror
+	// it into the turn machine and live state ("awaiting_permission",
+	// "executing_tools"). Nil is fine.
+	OnPhase func(phase string)
 }
 
 type Outcome struct {
@@ -88,7 +92,9 @@ func New(deps Deps) *Executor {
 		deps.MaxParallel = 8
 	}
 	if deps.MaxOutputBytes <= 0 {
-		deps.MaxOutputBytes = 64 << 10
+		// Large enough for a full Read-like result; a tool that wants a
+		// smaller inline budget declares it in Spec.MaxOutput.
+		deps.MaxOutputBytes = 256 << 10
 	}
 	return &Executor{deps: deps}
 }
@@ -128,6 +134,10 @@ func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) 
 			continue
 		}
 		p.tool = entry.Tool
+		if normalized, changed := tool.NormalizeArgs(entry.Spec.Schema, call.Args); changed {
+			call.Args = normalized
+			p.call = call
+		}
 		if err := tool.ValidateSchema(entry.Spec.Schema, call.Args); err != nil {
 			p.finish(tool.ErrorResult("Invalid arguments for " + call.Name + ": " + err.Error()))
 			continue
@@ -153,6 +163,10 @@ func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) 
 			if res.Args != nil && string(res.Args) != string(call.Args) {
 				call.Args = res.Args
 				p.call = call
+				if normalized, changed := tool.NormalizeArgs(entry.Spec.Schema, call.Args); changed {
+					call.Args = normalized
+					p.call = call
+				}
 				if err := tool.ValidateSchema(entry.Spec.Schema, call.Args); err != nil {
 					p.finish(tool.ErrorResult("Hook produced invalid arguments for " + call.Name + ": " + err.Error()))
 					continue
@@ -212,9 +226,31 @@ func denyMessage(name string, v policy.Verdict) string {
 func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) {
 	var asks []*prepared
 	for _, p := range preps {
-		if p.status == "" && p.verdict.Decision == policy.Ask {
-			asks = append(asks, p)
+		if p.status != "" || p.verdict.Decision != policy.Ask {
+			continue
 		}
+		// A PermissionRequest hook may answer without the user. It can only
+		// tighten to Deny or relax to Allow; Ask stays in the batch.
+		if e.deps.Hooks != nil {
+			res := e.deps.Hooks.Run(ctx, hook.PermissionRequest, hook.Input{
+				Session: req.Session, Turn: req.Turn, Tool: p.call.Name, Args: p.call.Args,
+			})
+			if res.Decision == hook.DecisionDeny {
+				reason := res.Reason
+				if reason == "" {
+					reason = "denied by a PermissionRequest hook"
+				}
+				p.finish(tool.ErrorResult("Denied: " + p.call.Name + " — " + reason))
+				p.status = "denied"
+				p.denied = true
+				continue
+			}
+			if res.Decision == hook.DecisionAllow {
+				p.verdict = policy.Verdict{Decision: policy.Allow, Source: "hook", Reason: "allowed by a PermissionRequest hook"}
+				continue
+			}
+		}
+		asks = append(asks, p)
 	}
 	if len(asks) == 0 {
 		return
@@ -243,7 +279,13 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 		Type: core.TypeInteractionRequested, Turn: req.Turn, Step: req.Step,
 		Payload: mustPayload(core.InteractionRequestedData{Interaction: interaction}),
 	})
+	if req.OnPhase != nil {
+		req.OnPhase("awaiting_permission")
+	}
 	resp, err := e.deps.Interactor.Request(ctx, interaction)
+	if req.OnPhase != nil {
+		req.OnPhase("executing_tools")
+	}
 	resolvedBy := "user"
 	answer := core.ApprovalResponse{}
 	if err != nil || !resp.Answered {
@@ -456,10 +498,14 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	}
 	result := p.result
 	if !result.IsError && p.status == "ok" {
-		result = e.trim(ctx, req.Session, p.call, result)
+		result = e.trim(ctx, req.Session, p.call, p.tool.Spec().MaxOutput, result)
 	}
 	if e.deps.Hooks != nil && p.status != "denied" {
-		res := e.deps.Hooks.Run(ctx, hook.PostToolUse, hook.Input{
+		event := hook.PostToolUse
+		if result.IsError {
+			event = hook.PostToolUseFailure
+		}
+		res := e.deps.Hooks.Run(ctx, event, hook.Input{
 			Session: req.Session, Turn: req.Turn, Tool: p.call.Name,
 			Args: p.call.Args, Result: resultText(result), IsError: result.IsError,
 		})
@@ -488,9 +534,16 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	return out
 }
 
-func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.Call, result tool.Result) tool.Result {
+func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.Call, specMax int, result tool.Result) tool.Result {
 	text := resultText(result)
-	if len(text) <= e.deps.MaxOutputBytes {
+	limit := e.deps.MaxOutputBytes
+	if specMax > 0 && specMax < limit {
+		limit = specMax
+	}
+	if limit <= 0 {
+		limit = 256 << 10
+	}
+	if len(text) <= limit {
 		return result
 	}
 	if e.deps.Blobs != nil {
@@ -505,7 +558,7 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 			}
 			ref.Name = call.Name + ".txt"
 			result.Artifacts = append(result.Artifacts, ref)
-			preview := truncateUTF8(text, e.deps.MaxOutputBytes/4)
+			preview := truncateUTF8(text, limit/4)
 			result.Content = []core.Part{{
 				Kind: core.PartText,
 				Text: fmt.Sprintf("%s\n\n[output truncated: %d bytes stored as artifact %s]\n%s",

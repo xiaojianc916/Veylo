@@ -219,3 +219,44 @@ func TestAnthropicAuthErrorIsFatal(t *testing.T) {
 		t.Fatalf("401 = %v", err)
 	}
 }
+
+func TestAnthropicEncodesImageAndCache(t *testing.T) {
+	capture := map[string]any{}
+	srv := sseServer(t, []string{`event: message_stop` + "\n" + `data: {"type":"message_stop"}`}, &capture)
+	defer srv.Close()
+	a := anthropic.New(anthropic.Config{BaseURL: srv.URL, APIKey: "k"})
+	req := llm.Request{
+		Model: "claude", MaxTokens: 1024, System: "sys", Cache: true,
+		Tools: []llm.ToolSchema{{Name: "read", Description: "r", Parameters: json.RawMessage(`{"type":"object"}`)}},
+		Messages: []core.Message{{
+			Role: core.RoleAssistant,
+			Parts: []core.Part{
+				{Kind: core.PartToolCall, Call: &core.ToolCall{ID: "c1", Name: "read", Args: json.RawMessage(`{}`)}},
+				{Kind: core.PartToolResult, Result: &core.ToolResult{
+					CallID: "c1",
+					Content: []core.Part{
+						{Kind: core.PartText, Text: "Read image"},
+						{Kind: core.PartImage, BlobHash: "hash", MIME: "image/png"},
+						{Kind: core.PartFile, BlobHash: "pdfhash", MIME: "application/pdf", Name: "doc.pdf"},
+					},
+				}},
+			},
+		}},
+		Media: func(hash string) ([]byte, error) { return []byte{1, 2, 3}, nil },
+	}
+	s, err := a.Stream(context.Background(), req)
+	if err != nil {
+		t.Fatalf("Stream: %v", err)
+	}
+	s.Close()
+	raw, _ := json.Marshal(capture)
+	if !strings.Contains(string(raw), `"data":"AQID"`) || !strings.Contains(string(raw), "image/png") {
+		t.Fatalf("image not encoded:\n%s", raw)
+	}
+	if !strings.Contains(string(raw), `"type":"document"`) {
+		t.Fatalf("pdf document not encoded:\n%s", raw)
+	}
+	if !strings.Contains(string(raw), "cache_control") {
+		t.Fatalf("cache control missing:\n%s", raw)
+	}
+}

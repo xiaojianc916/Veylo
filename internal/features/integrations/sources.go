@@ -105,6 +105,22 @@ func (m *Module) LoadSkill(workspace, name string) (string, bool) {
 	return "", false
 }
 
+// SkillNames returns the enabled skill names, for the skill tool's "did you
+// mean" hint. It is an optional extension of tool.SkillLoader.
+func (m *Module) SkillNames(workspace string) []string {
+	skills, err := m.ListSkills(context.Background(), workspace)
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(skills))
+	for _, skill := range skills {
+		if skill.Enabled {
+			out = append(out, skill.Name)
+		}
+	}
+	return out
+}
+
 // clampText cuts a block at n bytes on a rune boundary and marks the cut.
 func clampText(s string, n int) string {
 	if len(s) <= n {

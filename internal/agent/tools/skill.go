@@ -23,7 +23,8 @@ func skillSchema() json.RawMessage {
 		"type":"object",
 		"required":["name"],
 		"properties":{
-			"name":{"type":"string","description":"Skill name exactly as listed in the catalog"}
+			"name":{"type":"string","description":"Skill name exactly as listed in the catalog"},
+			"arguments":{"type":"string","description":"Optional arguments substituted into the skill instructions"}
 		}
 	}`)
 }
@@ -58,10 +59,28 @@ func (skillTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pla
 	}
 	content, ok := env.Skills.LoadSkill(env.WorkspaceRoot, name)
 	if !ok {
-		return tool.ErrorResult(fmt.Sprintf("No enabled skill named %q. Use a name from the catalog in the system prompt.", name)), nil
+		message := fmt.Sprintf("No enabled skill named %q. Use a name from the catalog in the system prompt.", name)
+		if lister, ok := env.Skills.(interface {
+			SkillNames(workspace string) []string
+		}); ok {
+			best, distance := "", 4
+			for _, candidate := range lister.SkillNames(env.WorkspaceRoot) {
+				if d := levenshteinDistance(strings.ToLower(candidate), strings.ToLower(name)); d < distance {
+					best, distance = candidate, d
+				}
+			}
+			if best != "" {
+				message += " Did you mean " + best + "?"
+			}
+		}
+		return tool.ErrorResult(message), nil
 	}
 	if strings.TrimSpace(content) == "" {
 		return tool.ErrorResult(fmt.Sprintf("Skill %q has no instructions.", name)), nil
 	}
-	return tool.TextResult(fmt.Sprintf("<skill name=%q>\n%s\n</skill>", name, strings.TrimSpace(content))), nil
+	body := strings.TrimSpace(content)
+	if args := aliasString(m, "arguments", "args"); strings.TrimSpace(args) != "" {
+		body += "\n\nArguments: " + strings.TrimSpace(args)
+	}
+	return tool.TextResult(fmt.Sprintf("<skill name=%q>\n%s\n</skill>", name, body)), nil
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -20,6 +21,7 @@ import (
 	"veylo/internal/agent/policy/shellparse"
 	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
+	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
 	"veylo/internal/agent/tools"
 	"veylo/internal/base/blob"
@@ -102,6 +104,7 @@ func (a *App) initChat() {
 		return
 	}
 	a.chatTools = toolsReg
+	a.agentTasks = tasks.New(filepath.Join(a.paths.Dir, "tasks"))
 
 	registry, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -337,6 +340,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		MaxSteps:         a.agentMaxSteps(scope),
 		MicroThreshold:   a.agentMicroThreshold(scope),
 		SummaryThreshold: a.agentSummaryThreshold(scope),
+		Environment:      a.agentEnvironment(scope),
 	}
 	changes, rewinder := a.changeTrackerDeps(scope.Root)
 	deps := agent.Deps{
@@ -347,6 +351,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		Changes:    changes,
 		Rewinder:   rewinder,
 		Shell:      procShell{},
+		Tasks:      a.agentTasks,
 		Rules:      sessionRules{a: a},
 		Tools:      a.chatTools,
 		Interact:   interactor,
@@ -368,6 +373,15 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	actor, err := rt.Open(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	// A reopened thread restores its stored posture before the first turn, so
+	// a mode chosen before the restart is not silently replaced by ask.
+	if threadErr == nil {
+		if stored := contract.Mode(thread.Mode); stored.Valid() && actor.Snapshot().Mode != string(stored) {
+			if err := actor.SetMode(ctx, string(stored)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return actor, nil
 }
@@ -399,10 +413,8 @@ func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string,
 		maxTokens = 2048
 	}
 	stream, err := provider.Stream(ctx, llm.Request{
-		Model: info.ID,
-		System: "Summarize the conversation below for the model that continues it. " +
-			"Keep decisions, file paths, tool results that still matter, open questions and user constraints. " +
-			"Drop small talk. Reply with the summary only.",
+		Model:       info.ID,
+		System:      prompt.CompactSystemPrompt(),
 		Messages:    []core.Message{{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: transcript.String()}}}},
 		MaxTokens:   maxTokens,
 		Temperature: 0.2,
@@ -424,7 +436,7 @@ func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string,
 			summary.WriteString(chunk.Text)
 		}
 	}
-	return strings.TrimSpace(summary.String()), nil
+	return prompt.CleanSummary(summary.String()), nil
 }
 
 // flattenedText renders one message as plain text for summarization. Tool
@@ -747,7 +759,7 @@ func (a *App) sendChat(text string) {
 		ctx := context.Background()
 		sess, err := a.conv.Session(ctx, id)
 		if err == nil {
-			err = sess.Submit(ctx, session.TurnInput{Text: text})
+			err = sess.Submit(ctx, session.TurnInput{Text: text, Mode: string(a.chatMode())})
 		}
 		if err != nil {
 			a.uiPost(func() {
@@ -783,7 +795,7 @@ func (a *App) startAndSend(text string) {
 	}
 	sess, err := a.conv.Session(ctx, id)
 	if err == nil {
-		err = sess.Submit(ctx, session.TurnInput{Text: text})
+		err = sess.Submit(ctx, session.TurnInput{Text: text, Mode: string(a.chatMode())})
 	}
 	a.uiPost(func() {
 		a.chat.View.Busy.Set(false)
@@ -876,15 +888,34 @@ func (a *App) setChatMode(mode contract.Mode) {
 			a.invalidate()
 			return
 		}
+		// The actor owns the mode the next turn reads; the thread row keeps it
+		// for a reopened session. Both must change or the menu lies.
+		if a.chatSession != nil {
+			if setter, ok := a.chatSession.(interface {
+				SetMode(ctx context.Context, mode string) error
+			}); ok {
+				if err := setter.SetMode(context.Background(), string(mode)); err != nil {
+					a.chat.Err = err.Error()
+					a.invalidate()
+					return
+				}
+			}
+		}
 		snap := a.chat.View.Projection.Peek()
 		snap.Mode = string(mode)
 		a.chat.View.Projection.Set(snap)
+		a.chat.View.Mode.Set(mode)
 		a.invalidate()
 		return
 	}
 	a.homeMode = mode
+	// The picker reads this signal, not homeMode; without the Set the chip
+	// and the check mark stay on the old posture until the page is rebuilt.
+	a.chat.View.Mode.Set(mode)
 	if a.settingsStore != nil {
-		_ = a.settingsStore.SetUser(context.Background(), "default_mode", string(mode))
+		if err := a.settingsStore.SetUser(context.Background(), preferences.KeyDefaultMode, string(mode)); err != nil {
+			a.chat.Err = err.Error()
+		}
 	}
 	a.invalidate()
 }
@@ -1144,6 +1175,34 @@ func (a *App) agentSystemPrompt(scope setting.Workspace) string {
 		}
 	}
 	return text
+}
+
+// agentEnvironment supplies the prompt's environment and git snapshot. The
+// function runs once per turn; git status is bounded so a large repository
+// cannot delay the model request.
+func (a *App) agentEnvironment(scope setting.Workspace) func() prompt.EnvInfo {
+	return func() prompt.EnvInfo {
+		info := prompt.DetectEnvironment(scope.Root, "")
+		if a.wsMod == nil || scope.Root == "" {
+			return info
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		status, err := a.wsMod.GitStatus(ctx, scope.Root)
+		if err != nil {
+			return info
+		}
+		info.IsGit = status.IsGit
+		info.Branch = status.Branch
+		if status.IsGit {
+			if len(status.Files) == 0 {
+				info.Status = "clean"
+			} else {
+				info.Status = "dirty"
+			}
+		}
+		return info
+	}
 }
 
 func (a *App) agentMaxSteps(scope setting.Workspace) int {
