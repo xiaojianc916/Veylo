@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,22 @@ import (
 	"veylo/internal/ui/theme"
 	"veylo/internal/ui/uitest"
 )
+
+// TestRelativeTimeCountsWholeUnits checks the sidebar labels drop fractions:
+// 25 hours reads 昨天 or 1 天前, never 1.073 天前.
+func TestRelativeTimeCountsWholeUnits(t *testing.T) {
+	_ = newTestApp(t)
+	for _, d := range []time.Duration{
+		90 * time.Minute,
+		25*time.Hour + 45*time.Minute,
+		8*24*time.Hour + 5*time.Hour,
+		40*24*time.Hour + 3*time.Hour,
+	} {
+		if got := relativeTime(time.Now().Add(-d)); got == "" || strings.Contains(got, ".") {
+			t.Errorf("relativeTime(%v) = %q, want a whole unit", d, got)
+		}
+	}
+}
 
 func newTestApp(t *testing.T) *App {
 	t.Helper()

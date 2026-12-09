@@ -485,25 +485,27 @@ func relativeTime(t time.Time) string {
 		return ""
 	}
 	// CLDR picks the words ("just now", "yesterday") and the plural forms;
-	// the app only chooses the unit.
+	// the app only chooses the unit. The value is a whole number of units:
+	// 25 hours is "1 day ago", not "1.073 days ago".
 	locale := i18n.Locale()
 	d := time.Since(t)
 	opts := i18n.RelativeTimeOptions{Auto: true}
+	whole := func(v float64) float64 { return float64(int(v)) }
 	switch {
 	case d < time.Minute:
-		return i18n.FormatRelativeTime(locale, -d.Seconds(), i18n.RelativeSecond, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Seconds()), i18n.RelativeSecond, opts)
 	case d < time.Hour:
-		return i18n.FormatRelativeTime(locale, -d.Minutes(), i18n.RelativeMinute, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Minutes()), i18n.RelativeMinute, opts)
 	case d < 24*time.Hour:
-		return i18n.FormatRelativeTime(locale, -d.Hours(), i18n.RelativeHour, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Hours()), i18n.RelativeHour, opts)
 	case d < 7*24*time.Hour:
-		return i18n.FormatRelativeTime(locale, -d.Hours()/24, i18n.RelativeDay, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Hours()/24), i18n.RelativeDay, opts)
 	case d < 30*24*time.Hour:
-		return i18n.FormatRelativeTime(locale, -d.Hours()/24/7, i18n.RelativeWeek, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Hours()/24/7), i18n.RelativeWeek, opts)
 	case d < 365*24*time.Hour:
-		return i18n.FormatRelativeTime(locale, -d.Hours()/24/30, i18n.RelativeMonth, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Hours()/24/30), i18n.RelativeMonth, opts)
 	default:
-		return i18n.FormatRelativeTime(locale, -d.Hours()/24/365, i18n.RelativeYear, opts)
+		return i18n.FormatRelativeTime(locale, whole(-d.Hours()/24/365), i18n.RelativeYear, opts)
 	}
 }
 
