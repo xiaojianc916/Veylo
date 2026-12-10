@@ -178,7 +178,8 @@
         "border.card": "#2a2a2a",
         "border.divider": "#353535",
         "close.hover": "#c42b1c"
-      }
+      },
+      "syntax": { "background": "#2a2a2a" }
     }
   }
 }
