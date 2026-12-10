@@ -6986,6 +6986,510 @@ func (msgs Messages) ConvToolInterrupted() string {
 	return Catalog.Format(msgs.locale, "convToolInterrupted", nil)
 }
 
+// ConvTurnJump says "Jump to question {index}"
+// in the language the app shows.
+func ConvTurnJump(index string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvTurnJump(index) })
+}
+
+// ConvTurnJump says "Jump to question {index}"
+// in the language of msgs.
+func (msgs Messages) ConvTurnJump(index string) string {
+	return Catalog.Format(msgs.locale, "convTurnJump", map[string]any{"index": index})
+}
+
+// ConvStopped says "Stopped"
+// in the language the app shows.
+func ConvStopped() string {
+	return i18n.Say(func(l string) string { return In(l).ConvStopped() })
+}
+
+// ConvStopped says "Stopped"
+// in the language of msgs.
+func (msgs Messages) ConvStopped() string {
+	return Catalog.Format(msgs.locale, "convStopped", nil)
+}
+
+// ConvWorked says "Worked"
+// in the language the app shows.
+func ConvWorked() string {
+	return i18n.Say(func(l string) string { return In(l).ConvWorked() })
+}
+
+// ConvWorked says "Worked"
+// in the language of msgs.
+func (msgs Messages) ConvWorked() string {
+	return Catalog.Format(msgs.locale, "convWorked", nil)
+}
+
+// ConvWorkedFor says "Worked for {duration}"
+// in the language the app shows.
+func ConvWorkedFor(duration string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvWorkedFor(duration) })
+}
+
+// ConvWorkedFor says "Worked for {duration}"
+// in the language of msgs.
+func (msgs Messages) ConvWorkedFor(duration string) string {
+	return Catalog.Format(msgs.locale, "convWorkedFor", map[string]any{"duration": duration})
+}
+
+// ConvWorkingFor says "Working for {duration}"
+// in the language the app shows.
+func ConvWorkingFor(duration string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvWorkingFor(duration) })
+}
+
+// ConvWorkingFor says "Working for {duration}"
+// in the language of msgs.
+func (msgs Messages) ConvWorkingFor(duration string) string {
+	return Catalog.Format(msgs.locale, "convWorkingFor", map[string]any{"duration": duration})
+}
+
+// ConvThinkingNow says "Thinking"
+// in the language the app shows.
+func ConvThinkingNow() string {
+	return i18n.Say(func(l string) string { return In(l).ConvThinkingNow() })
+}
+
+// ConvThinkingNow says "Thinking"
+// in the language of msgs.
+func (msgs Messages) ConvThinkingNow() string {
+	return Catalog.Format(msgs.locale, "convThinkingNow", nil)
+}
+
+// ConvThoughtDuration says "{seconds} seconds"
+// in the language the app shows.
+func ConvThoughtDuration(seconds string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvThoughtDuration(seconds) })
+}
+
+// ConvThoughtDuration says "{seconds} seconds"
+// in the language of msgs.
+func (msgs Messages) ConvThoughtDuration(seconds string) string {
+	return Catalog.Format(msgs.locale, "convThoughtDuration", map[string]any{"seconds": seconds})
+}
+
+// ConvThoughtFewSeconds says "a few seconds"
+// in the language the app shows.
+func ConvThoughtFewSeconds() string {
+	return i18n.Say(func(l string) string { return In(l).ConvThoughtFewSeconds() })
+}
+
+// ConvThoughtFewSeconds says "a few seconds"
+// in the language of msgs.
+func (msgs Messages) ConvThoughtFewSeconds() string {
+	return Catalog.Format(msgs.locale, "convThoughtFewSeconds", nil)
+}
+
+// ConvToolRunningLabel says "Running"
+// in the language the app shows.
+func ConvToolRunningLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolRunningLabel() })
+}
+
+// ConvToolRunningLabel says "Running"
+// in the language of msgs.
+func (msgs Messages) ConvToolRunningLabel() string {
+	return Catalog.Format(msgs.locale, "convToolRunningLabel", nil)
+}
+
+// ConvToolReadDone says "Read"
+// in the language the app shows.
+func ConvToolReadDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolReadDone() })
+}
+
+// ConvToolReadDone says "Read"
+// in the language of msgs.
+func (msgs Messages) ConvToolReadDone() string {
+	return Catalog.Format(msgs.locale, "convToolReadDone", nil)
+}
+
+// ConvToolReadRunning says "Reading"
+// in the language the app shows.
+func ConvToolReadRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolReadRunning() })
+}
+
+// ConvToolReadRunning says "Reading"
+// in the language of msgs.
+func (msgs Messages) ConvToolReadRunning() string {
+	return Catalog.Format(msgs.locale, "convToolReadRunning", nil)
+}
+
+// ConvToolSearchDone says "Searched"
+// in the language the app shows.
+func ConvToolSearchDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolSearchDone() })
+}
+
+// ConvToolSearchDone says "Searched"
+// in the language of msgs.
+func (msgs Messages) ConvToolSearchDone() string {
+	return Catalog.Format(msgs.locale, "convToolSearchDone", nil)
+}
+
+// ConvToolSearchRunning says "Searching"
+// in the language the app shows.
+func ConvToolSearchRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolSearchRunning() })
+}
+
+// ConvToolSearchRunning says "Searching"
+// in the language of msgs.
+func (msgs Messages) ConvToolSearchRunning() string {
+	return Catalog.Format(msgs.locale, "convToolSearchRunning", nil)
+}
+
+// ConvToolWriteDone says "Wrote"
+// in the language the app shows.
+func ConvToolWriteDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolWriteDone() })
+}
+
+// ConvToolWriteDone says "Wrote"
+// in the language of msgs.
+func (msgs Messages) ConvToolWriteDone() string {
+	return Catalog.Format(msgs.locale, "convToolWriteDone", nil)
+}
+
+// ConvToolWriteRunning says "Writing"
+// in the language the app shows.
+func ConvToolWriteRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolWriteRunning() })
+}
+
+// ConvToolWriteRunning says "Writing"
+// in the language of msgs.
+func (msgs Messages) ConvToolWriteRunning() string {
+	return Catalog.Format(msgs.locale, "convToolWriteRunning", nil)
+}
+
+// ConvToolEditDone says "Edited"
+// in the language the app shows.
+func ConvToolEditDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolEditDone() })
+}
+
+// ConvToolEditDone says "Edited"
+// in the language of msgs.
+func (msgs Messages) ConvToolEditDone() string {
+	return Catalog.Format(msgs.locale, "convToolEditDone", nil)
+}
+
+// ConvToolEditRunning says "Editing"
+// in the language the app shows.
+func ConvToolEditRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolEditRunning() })
+}
+
+// ConvToolEditRunning says "Editing"
+// in the language of msgs.
+func (msgs Messages) ConvToolEditRunning() string {
+	return Catalog.Format(msgs.locale, "convToolEditRunning", nil)
+}
+
+// ConvToolFetchRunning says "Fetching"
+// in the language the app shows.
+func ConvToolFetchRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolFetchRunning() })
+}
+
+// ConvToolFetchRunning says "Fetching"
+// in the language of msgs.
+func (msgs Messages) ConvToolFetchRunning() string {
+	return Catalog.Format(msgs.locale, "convToolFetchRunning", nil)
+}
+
+// ConvToolSkillRunning says "Running skill"
+// in the language the app shows.
+func ConvToolSkillRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConvToolSkillRunning() })
+}
+
+// ConvToolSkillRunning says "Running skill"
+// in the language of msgs.
+func (msgs Messages) ConvToolSkillRunning() string {
+	return Catalog.Format(msgs.locale, "convToolSkillRunning", nil)
+}
+
+// ConvGroupSeparator says ", "
+// in the language the app shows.
+func ConvGroupSeparator() string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupSeparator() })
+}
+
+// ConvGroupSeparator says ", "
+// in the language of msgs.
+func (msgs Messages) ConvGroupSeparator() string {
+	return Catalog.Format(msgs.locale, "convGroupSeparator", nil)
+}
+
+// ConvGroupExploreOne says "Explore {count} item"
+// in the language the app shows.
+func ConvGroupExploreOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupExploreOne(count) })
+}
+
+// ConvGroupExploreOne says "Explore {count} item"
+// in the language of msgs.
+func (msgs Messages) ConvGroupExploreOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupExploreOne", map[string]any{"count": count})
+}
+
+// ConvGroupExploreOther says "Explore {count} items"
+// in the language the app shows.
+func ConvGroupExploreOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupExploreOther(count) })
+}
+
+// ConvGroupExploreOther says "Explore {count} items"
+// in the language of msgs.
+func (msgs Messages) ConvGroupExploreOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupExploreOther", map[string]any{"count": count})
+}
+
+// ConvGroupExploreDoneOne says "Explored {count} item"
+// in the language the app shows.
+func ConvGroupExploreDoneOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupExploreDoneOne(count) })
+}
+
+// ConvGroupExploreDoneOne says "Explored {count} item"
+// in the language of msgs.
+func (msgs Messages) ConvGroupExploreDoneOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupExploreDoneOne", map[string]any{"count": count})
+}
+
+// ConvGroupExploreDoneOther says "Explored {count} items"
+// in the language the app shows.
+func ConvGroupExploreDoneOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupExploreDoneOther(count) })
+}
+
+// ConvGroupExploreDoneOther says "Explored {count} items"
+// in the language of msgs.
+func (msgs Messages) ConvGroupExploreDoneOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupExploreDoneOther", map[string]any{"count": count})
+}
+
+// ConvGroupRunOne says "Run {count} command"
+// in the language the app shows.
+func ConvGroupRunOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupRunOne(count) })
+}
+
+// ConvGroupRunOne says "Run {count} command"
+// in the language of msgs.
+func (msgs Messages) ConvGroupRunOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupRunOne", map[string]any{"count": count})
+}
+
+// ConvGroupRunOther says "Run {count} commands"
+// in the language the app shows.
+func ConvGroupRunOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupRunOther(count) })
+}
+
+// ConvGroupRunOther says "Run {count} commands"
+// in the language of msgs.
+func (msgs Messages) ConvGroupRunOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupRunOther", map[string]any{"count": count})
+}
+
+// ConvGroupRunDoneOne says "Ran {count} command"
+// in the language the app shows.
+func ConvGroupRunDoneOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupRunDoneOne(count) })
+}
+
+// ConvGroupRunDoneOne says "Ran {count} command"
+// in the language of msgs.
+func (msgs Messages) ConvGroupRunDoneOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupRunDoneOne", map[string]any{"count": count})
+}
+
+// ConvGroupRunDoneOther says "Ran {count} commands"
+// in the language the app shows.
+func ConvGroupRunDoneOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupRunDoneOther(count) })
+}
+
+// ConvGroupRunDoneOther says "Ran {count} commands"
+// in the language of msgs.
+func (msgs Messages) ConvGroupRunDoneOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupRunDoneOther", map[string]any{"count": count})
+}
+
+// ConvGroupChangeOne says "Change {count} file"
+// in the language the app shows.
+func ConvGroupChangeOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupChangeOne(count) })
+}
+
+// ConvGroupChangeOne says "Change {count} file"
+// in the language of msgs.
+func (msgs Messages) ConvGroupChangeOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupChangeOne", map[string]any{"count": count})
+}
+
+// ConvGroupChangeOther says "Change {count} files"
+// in the language the app shows.
+func ConvGroupChangeOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupChangeOther(count) })
+}
+
+// ConvGroupChangeOther says "Change {count} files"
+// in the language of msgs.
+func (msgs Messages) ConvGroupChangeOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupChangeOther", map[string]any{"count": count})
+}
+
+// ConvGroupChangeDoneOne says "Changed {count} file"
+// in the language the app shows.
+func ConvGroupChangeDoneOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupChangeDoneOne(count) })
+}
+
+// ConvGroupChangeDoneOne says "Changed {count} file"
+// in the language of msgs.
+func (msgs Messages) ConvGroupChangeDoneOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupChangeDoneOne", map[string]any{"count": count})
+}
+
+// ConvGroupChangeDoneOther says "Changed {count} files"
+// in the language the app shows.
+func ConvGroupChangeDoneOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupChangeDoneOther(count) })
+}
+
+// ConvGroupChangeDoneOther says "Changed {count} files"
+// in the language of msgs.
+func (msgs Messages) ConvGroupChangeDoneOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupChangeDoneOther", map[string]any{"count": count})
+}
+
+// ConvGroupUnresolvedOne says "Change {count} time (path unknown)"
+// in the language the app shows.
+func ConvGroupUnresolvedOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupUnresolvedOne(count) })
+}
+
+// ConvGroupUnresolvedOne says "Change {count} time (path unknown)"
+// in the language of msgs.
+func (msgs Messages) ConvGroupUnresolvedOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupUnresolvedOne", map[string]any{"count": count})
+}
+
+// ConvGroupUnresolvedOther says "Change {count} times (path unknown)"
+// in the language the app shows.
+func ConvGroupUnresolvedOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupUnresolvedOther(count) })
+}
+
+// ConvGroupUnresolvedOther says "Change {count} times (path unknown)"
+// in the language of msgs.
+func (msgs Messages) ConvGroupUnresolvedOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupUnresolvedOther", map[string]any{"count": count})
+}
+
+// ConvGroupUnresolvedDoneOne says "Changed {count} time (path unknown)"
+// in the language the app shows.
+func ConvGroupUnresolvedDoneOne(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupUnresolvedDoneOne(count) })
+}
+
+// ConvGroupUnresolvedDoneOne says "Changed {count} time (path unknown)"
+// in the language of msgs.
+func (msgs Messages) ConvGroupUnresolvedDoneOne(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupUnresolvedDoneOne", map[string]any{"count": count})
+}
+
+// ConvGroupUnresolvedDoneOther says "Changed {count} times (path unknown)"
+// in the language the app shows.
+func ConvGroupUnresolvedDoneOther(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvGroupUnresolvedDoneOther(count) })
+}
+
+// ConvGroupUnresolvedDoneOther says "Changed {count} times (path unknown)"
+// in the language of msgs.
+func (msgs Messages) ConvGroupUnresolvedDoneOther(count string) string {
+	return Catalog.Format(msgs.locale, "convGroupUnresolvedDoneOther", map[string]any{"count": count})
+}
+
+// ConvDurationSeconds says "{seconds}s"
+// in the language the app shows.
+func ConvDurationSeconds(seconds string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationSeconds(seconds) })
+}
+
+// ConvDurationSeconds says "{seconds}s"
+// in the language of msgs.
+func (msgs Messages) ConvDurationSeconds(seconds string) string {
+	return Catalog.Format(msgs.locale, "convDurationSeconds", map[string]any{"seconds": seconds})
+}
+
+// ConvDurationMinutesSeconds says "{minutes}m {seconds}s"
+// in the language the app shows.
+func ConvDurationMinutesSeconds(minutes string, seconds string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationMinutesSeconds(minutes, seconds) })
+}
+
+// ConvDurationMinutesSeconds says "{minutes}m {seconds}s"
+// in the language of msgs.
+func (msgs Messages) ConvDurationMinutesSeconds(minutes string, seconds string) string {
+	return Catalog.Format(msgs.locale, "convDurationMinutesSeconds", map[string]any{"minutes": minutes, "seconds": seconds})
+}
+
+// ConvDurationHoursMinutes says "{hours}h {minutes}m"
+// in the language the app shows.
+func ConvDurationHoursMinutes(hours string, minutes string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationHoursMinutes(hours, minutes) })
+}
+
+// ConvDurationHoursMinutes says "{hours}h {minutes}m"
+// in the language of msgs.
+func (msgs Messages) ConvDurationHoursMinutes(hours string, minutes string) string {
+	return Catalog.Format(msgs.locale, "convDurationHoursMinutes", map[string]any{"hours": hours, "minutes": minutes})
+}
+
+// ConvDurationHoursMinutesSeconds says "{hours}h {minutes}m {seconds}s"
+// in the language the app shows.
+func ConvDurationHoursMinutesSeconds(hours string, minutes string, seconds string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationHoursMinutesSeconds(hours, minutes, seconds) })
+}
+
+// ConvDurationHoursMinutesSeconds says "{hours}h {minutes}m {seconds}s"
+// in the language of msgs.
+func (msgs Messages) ConvDurationHoursMinutesSeconds(hours string, minutes string, seconds string) string {
+	return Catalog.Format(msgs.locale, "convDurationHoursMinutesSeconds", map[string]any{"hours": hours, "minutes": minutes, "seconds": seconds})
+}
+
+// ConvDurationDaysHours says "{days}d {hours}h"
+// in the language the app shows.
+func ConvDurationDaysHours(days string, hours string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationDaysHours(days, hours) })
+}
+
+// ConvDurationDaysHours says "{days}d {hours}h"
+// in the language of msgs.
+func (msgs Messages) ConvDurationDaysHours(days string, hours string) string {
+	return Catalog.Format(msgs.locale, "convDurationDaysHours", map[string]any{"days": days, "hours": hours})
+}
+
+// ConvDurationDaysHoursSeconds says "{days}d {hours}h {minutes}m"
+// in the language the app shows.
+func ConvDurationDaysHoursSeconds(days string, hours string, minutes string) string {
+	return i18n.Say(func(l string) string { return In(l).ConvDurationDaysHoursSeconds(days, hours, minutes) })
+}
+
+// ConvDurationDaysHoursSeconds says "{days}d {hours}h {minutes}m"
+// in the language of msgs.
+func (msgs Messages) ConvDurationDaysHoursSeconds(days string, hours string, minutes string) string {
+	return Catalog.Format(msgs.locale, "convDurationDaysHoursSeconds", map[string]any{"days": days, "hours": hours, "minutes": minutes})
+}
+
 // ConvInteractionExpired says "This request expired when the app closed; your answer starts a new turn."
 // in the language the app shows.
 func ConvInteractionExpired() string {

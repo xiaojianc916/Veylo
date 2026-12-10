@@ -12,7 +12,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"veylo/internal/ui/theme"
 	"veylo/internal/ui/uitest"
+
+	"veylo/assets"
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/session"
@@ -67,9 +70,24 @@ func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
 	m.Live.Set(&session.LiveState{Text: "streaming tail"})
 	m.Busy.Set(false)
 	tt := uitest.New(t, m.Conversation, 900, 700)
-	for _, want := range []string{"Test thread", "hello there", "reading the file", "读取", "已执行", "all done"} {
+	// ZCode folds the process of a finished turn behind its work-status line:
+	// the answer stays out, the tool and thought rows do not.
+	for _, want := range []string{"Test thread", "hello there", "已处理", "all done"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if tt.HasText("reading the file") {
+		t.Fatalf("the folded process shows before its line is opened: %q", tt.Texts())
+	}
+	if err := tt.Click("已处理"); err != nil {
+		t.Fatalf("Click work status: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	for _, want := range []string{"reading the file", "已读取"} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q after opening the process in %q", want, tt.Texts())
 		}
 	}
 }
@@ -250,7 +268,9 @@ func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
 	// The list lays out what changed one frame after the signal does.
 	tt.Frame()
 	tt.Frame()
-	if tt.HasText("工作中") || !tt.HasText("partial") {
+	// ZCode keeps the running indicator to the end of the turn, beside the
+	// text still streaming.
+	if !tt.HasText("工作中") || !tt.HasText("partial") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -571,12 +591,13 @@ func TestToolStatusClearsWhenTurnEnds(t *testing.T) {
 	m.Busy.Set(true)
 	tt := uitest.New(t, m.Conversation, 900, 700)
 	tt.Frame()
-	if !tt.HasText("执行中") {
+	if !tt.HasText("正在读取") {
 		t.Fatalf("running status missing: %q", tt.Texts())
 	}
 	m.Busy.Set(false)
 	tt.Frame()
-	if tt.HasText("执行中") {
+	tt.Frame()
+	if tt.HasText("正在读取") {
 		t.Fatalf("tool row still says running after the turn ended: %q", tt.Texts())
 	}
 }
@@ -611,5 +632,412 @@ func TestStreamingKeepsTheViewAtTheEnd(t *testing.T) {
 	}
 	if m.Scroll.Y()+1 < m.Scroll.MaxY() {
 		t.Fatalf("streaming left the view at %v of %v", m.Scroll.Y(), m.Scroll.MaxY())
+	}
+}
+
+// TestConsecutiveWorkGroupsUnderOneLine covers ZCode's summary group: two or
+// more consecutive tool rows fold under one line that counts what they did,
+// and the rows come back when the line is opened.
+func TestConsecutiveWorkGroupsUnderOneLine(t *testing.T) {
+	call := func(command string) *core.ToolCall {
+		return &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
+	}
+	first, second := call("go build ./..."), call("go test ./...")
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "build it"}}},
+		{ID: "a1", Role: core.RoleAssistant, Parts: []core.Part{
+			{Kind: core.PartToolCall, Call: first},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: first.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+			{Kind: core.PartToolCall, Call: second},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: second.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+		}},
+		{ID: "a2", Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartText, Text: "both pass"}}},
+	}})
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if !tt.HasText("已处理") || tt.HasText("go build ./...") {
+		t.Fatalf("the finished turn did not fold its process: %q", tt.Texts())
+	}
+	if err := tt.Click("已处理"); err != nil {
+		t.Fatalf("open the process: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("已执行 2 命令") {
+		t.Fatalf("summary group missing: %q", tt.Texts())
+	}
+	if tt.HasText("go build ./...") {
+		t.Fatalf("grouped rows show before the group opens: %q", tt.Texts())
+	}
+	if err := tt.Click("已执行 2 命令"); err != nil {
+		t.Fatalf("open the group: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	for _, want := range []string{"go build ./...", "go test ./..."} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q after opening the group in %q", want, tt.Texts())
+		}
+	}
+}
+
+// TestRunningTurnCountsItsSeconds covers ZCode's running indicator: the work
+// in progress shows "工作中" with the seconds the turn has run, and the count
+// follows the clock.
+func TestRunningTurnCountsItsSeconds(t *testing.T) {
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, CreatedAt: time.Unix(1_000_000, 0), Parts: []core.Part{{Kind: core.PartText, Text: "go"}}},
+	}})
+	m.Busy.Set(true)
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("工作中") || !tt.HasText("0 秒") {
+		t.Fatalf("running indicator missing: %q", tt.Texts())
+	}
+	tt.Advance(3 * time.Second)
+	tt.Frame()
+	if !tt.HasText("3 秒") {
+		t.Fatalf("clock did not count: %q", tt.Texts())
+	}
+}
+
+// TestFinishedTurnWritesItsWorkedDuration covers the work-status line's
+// wording: a finished turn with timestamps says how long it ran.
+func TestFinishedTurnWritesItsWorkedDuration(t *testing.T) {
+	start := time.Now().Add(-95 * time.Second)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, CreatedAt: start, Parts: []core.Part{{Kind: core.PartText, Text: "go"}}},
+		{ID: "a1", Role: core.RoleAssistant, CreatedAt: start.Add(95 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "done"}}},
+	}})
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if !tt.HasText("已工作 1 分 35 秒") {
+		t.Fatalf("work status missing: %q", tt.Texts())
+	}
+}
+
+// strconvQuote formats a string as a JSON string value.
+func strconvQuote(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// TestTimelineTurnStackMatchesZCode locks ZCode's turn stack: 40 DIP header,
+// pt-14 above the user bubble, a 47 DIP bubble, gap-5 to the work-status
+// line, pb-2 plus its hairline, gap-5 to the answer, and the 24 DIP gutters.
+func TestTimelineTurnStackMatchesZCode(t *testing.T) {
+	at := time.Unix(1_000_000, 0)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, CreatedAt: at, Parts: []core.Part{{Kind: core.PartText, Text: "count it"}}},
+		{ID: "a1", Role: core.RoleAssistant, CreatedAt: at.Add(8 * time.Second), Parts: []core.Part{
+			{Kind: core.PartText, Text: "the answer"},
+		}},
+	}})
+	tt := uitest.New(t, m.Conversation, 1200, 900)
+	tt.Frame()
+	status, ok := tt.Find("已工作 8 秒")
+	if !ok {
+		t.Fatalf("work status missing: %q", tt.Texts())
+	}
+	if status.X != 48 || status.Y != 163 || status.H != 21 {
+		t.Fatalf("work status at %+v, want x 48, y 163, h 21", status)
+	}
+	answer, ok := tt.Find("the answer")
+	if !ok {
+		t.Fatalf("answer missing: %q", tt.Texts())
+	}
+	if answer.X != 48 || answer.Y != 213 {
+		t.Fatalf("answer at %+v, want x 48, y 213", answer)
+	}
+}
+
+// TestSummaryGroupAlignsRowsWithStatistics covers the group's left rule:
+// ZCode's rule is drawn without taking layout space, so the rows inside start
+// on the same x as the statistics that head the group.
+func TestSummaryGroupAlignsRowsWithStatistics(t *testing.T) {
+	call := func(command string) *core.ToolCall {
+		return &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
+	}
+	first, second := call("go build ./..."), call("go test ./...")
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "build it"}}},
+		{ID: "a1", Role: core.RoleAssistant, Parts: []core.Part{
+			{Kind: core.PartToolCall, Call: first},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: first.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+			{Kind: core.PartToolCall, Call: second},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: second.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+		}},
+		{ID: "a2", Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartText, Text: "both pass"}}},
+	}})
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if err := tt.Click("已处理"); err != nil {
+		t.Fatalf("open the process: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if err := tt.Click("已执行 2 命令"); err != nil {
+		t.Fatalf("open the group: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	stats, ok := tt.Find("已执行 2 命令")
+	if !ok {
+		t.Fatalf("statistics missing: %q", tt.Texts())
+	}
+	row, ok := tt.Find("已执行")
+	if !ok {
+		t.Fatalf("grouped row missing: %q", tt.Texts())
+	}
+	// The group's trigger starts at the column edge, its statistics text 16+8
+	// DIP in (the icon and the gap). The rows start on that same x because the
+	// rule takes no space: 24 + 8 + 1 + 15 = 48.
+	if stats.X != 24 {
+		t.Fatalf("group trigger at %.1f, want the column edge 24", stats.X)
+	}
+	if row.X != 48 {
+		t.Fatalf("grouped row starts at %.1f, want 48 where the statistics text does", row.X)
+	}
+}
+
+// TestTurnsStandZCodeApart covers the stack between two turns: the finished
+// turn's pb-5 adds to the next turn's pt-14, so their rows stand 76 DIP apart
+// (the user bubble 234+76 below the previous answer's line).
+func TestTurnsStandZCodeApart(t *testing.T) {
+	at := time.Unix(1_000_000, 0)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, CreatedAt: at, Parts: []core.Part{{Kind: core.PartText, Text: "first question"}}},
+		{ID: "a1", Role: core.RoleAssistant, CreatedAt: at.Add(8 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "first answer"}}},
+		{ID: "u2", Role: core.RoleUser, CreatedAt: at.Add(20 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "second question"}}},
+		{ID: "a3", Role: core.RoleAssistant, CreatedAt: at.Add(23 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "second answer"}}},
+	}})
+	tt := uitest.New(t, m.Conversation, 1100, 900)
+	tt.Frame()
+	first, ok := tt.Find("已工作 8 秒")
+	if !ok {
+		t.Fatalf("first work status missing: %q", tt.Texts())
+	}
+	second, ok := tt.Find("已工作 3 秒")
+	if !ok {
+		t.Fatalf("second work status missing: %q", tt.Texts())
+	}
+	firstAnswer, ok := tt.Find("first answer")
+	if !ok {
+		t.Fatalf("first answer missing: %q", tt.Texts())
+	}
+	// 163 + 21 + 8 + 1 + 20 = the first answer at 213.
+	if first.Y != 163 || firstAnswer.Y != 213 {
+		t.Fatalf("first turn at y %.1f/%.1f, want 163/213", first.Y, firstAnswer.Y)
+	}
+	// 213 + 21 (the answer) + 20 (pb-5) + 56 (pt-14) + 47 (bubble) + 20.
+	if second.Y != 377 {
+		t.Fatalf("second work status at y %.1f, want 377", second.Y)
+	}
+}
+
+// TestTurnNavigatorShowsAndShiftsTheTranscript covers ZCode's turn rail: two
+// questions and a wide enough transcript put a 24 DIP rail at the left, and
+// the transcript keeps 12 DIP clear of it.
+func TestTurnNavigatorShowsAndShiftsTheTranscript(t *testing.T) {
+	at := time.Unix(1_000_000, 0)
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, CreatedAt: at, Parts: []core.Part{{Kind: core.PartText, Text: "first question"}}},
+		{ID: "a1", Role: core.RoleAssistant, CreatedAt: at.Add(3 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "first answer"}}},
+		{ID: "u2", Role: core.RoleUser, CreatedAt: at.Add(20 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "second question"}}},
+		{ID: "a3", Role: core.RoleAssistant, CreatedAt: at.Add(23 * time.Second), Parts: []core.Part{{Kind: core.PartText, Text: "second answer"}}},
+	}})
+	tt := uitest.New(t, m.Conversation, 900, 620)
+	tt.Frame()
+	tt.Frame()
+	if _, ok := tt.Find("跳到第 1 个问题"); !ok {
+		t.Fatalf("no turn rail: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("跳到第 2 个问题"); !ok {
+		t.Fatalf("rail missed the second question: %q", tt.Texts())
+	}
+	status, ok := tt.Find("已工作 3 秒")
+	if !ok {
+		t.Fatalf("no work status: %q", tt.Texts())
+	}
+	// The list starts 12 DIP in and pads 24: 12 + 24.
+	if status.X != 36 {
+		t.Fatalf("transcript at x %.1f, want 36 beside the rail", status.X)
+	}
+}
+
+// TestTurnNavigatorRidgeAndJump covers the rail's pointer ridge and its jump:
+// hovering an entry raises it to 2.6× the 12 DIP tick, and a click scrolls the
+// transcript to that question.
+func TestTurnNavigatorRidgeAndJump(t *testing.T) {
+	at := time.Unix(1_000_000, 0)
+	var msgs []core.Message
+	for i := 0; i < 6; i++ {
+		id := strconv.Itoa(i)
+		msgs = append(msgs,
+			core.Message{ID: "u" + id, Role: core.RoleUser, CreatedAt: at.Add(time.Duration(i) * time.Minute),
+				Parts: []core.Part{{Kind: core.PartText, Text: "question " + id}}},
+			core.Message{ID: "a" + id, Role: core.RoleAssistant, CreatedAt: at.Add(time.Duration(i)*time.Minute + 3*time.Second),
+				Parts: []core.Part{{Kind: core.PartText, Text: strings.Repeat("answer ", 40)}}},
+		)
+	}
+	reg, err := theme.NewRegistry(assets.Themes())
+	if err != nil {
+		t.Fatalf("theme registry: %v", err)
+	}
+	theme.Enter(theme.NewResolver(reg).Resolve(theme.Inputs{Mode: theme.ModeLight}))
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: msgs})
+	tt := uitest.New(t, m.Conversation, 900, 500)
+	tt.Frame()
+	tt.Frame()
+	entry, ok := tt.Find("跳到第 3 个问题")
+	if !ok {
+		t.Fatalf("no third rail entry: %q", tt.Texts())
+	}
+	before := m.Scroll.Y()
+	tt.Hover("跳到第 3 个问题")
+	tt.Frame()
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if m.NavHover.Peek() != 2 {
+		t.Fatalf("pointer did not raise entry 3: hover = %d", m.NavHover.Peek())
+	}
+	// ZCode scales the peak to 2.6 but caps the transform at 2, so the 12 DIP
+	// tick shows 24 DIP, filling the rail's width.
+	img := tt.Image()
+	dist := func(d int) int {
+		if d < 0 {
+			return -d
+		}
+		return d
+	}
+	wide := 0
+	for dy := 0; dy < int(entry.H); dy++ {
+		bg := img.RGBAAt(5, int(entry.Y)+dy)
+		row := 0
+		for x := 6; x < 36; x++ {
+			c := img.RGBAAt(x, int(entry.Y)+dy)
+			if dist(int(c.R)-int(bg.R))+dist(int(c.G)-int(bg.G))+dist(int(c.B)-int(bg.B)) > 40 {
+				row++
+			}
+		}
+		if row > wide {
+			wide = row
+		}
+	}
+	if wide < 22 || wide > 26 {
+		t.Fatalf("hovered tick %d DIP wide in %+v, want the 24 DIP peak", wide, entry)
+	}
+	if err := tt.Click("跳到第 3 个问题"); err != nil {
+		t.Fatalf("Click rail entry: %v", err)
+	}
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if m.Scroll.Y() >= before {
+		t.Fatalf("rail click did not scroll: y %.1f -> %.1f", before, m.Scroll.Y())
+	}
+}
+
+// TestLongToolTargetKeepsTheKindWordWhole covers the kind word beside a long
+// command: ZCode's label never shrinks or wraps, so a 300 character command
+// truncates and "已执行" stays on one 21 DIP line.
+func TestLongToolTargetKeepsTheKindWordWhole(t *testing.T) {
+	command := strings.Repeat("Get-ChildItem -Recurse -File -Force | Where-Object { $_.Name -match 'x' } ", 4)
+	call := &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "count it"}}},
+		{ID: "a1", Role: core.RoleAssistant, Parts: []core.Part{
+			{Kind: core.PartToolCall, Call: call},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: call.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+		}},
+	}})
+	tt := uitest.New(t, m.Conversation, 640, 700)
+	tt.Frame()
+	tt.Frame()
+	label, ok := tt.Find("已执行")
+	if !ok {
+		t.Fatalf("kind label missing: %q", tt.Texts())
+	}
+	// The trigger spans the row; its 21 DIP height is the label's one line.
+	if label.H != 21 {
+		t.Fatalf("kind label row %+v, want one 21 DIP line", label)
+	}
+}
+
+// TestFoldedAnswerKeepsEveryParagraph covers the fold's cut: an answer written
+// as several Markdown blocks is one answer part, and folding the process must
+// leave all of it visible, not only its last paragraph.
+func TestFoldedAnswerKeepsEveryParagraph(t *testing.T) {
+	call := &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":"git ls-files"}`)}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "count it"}}},
+		{ID: "a1", Role: core.RoleAssistant, Parts: []core.Part{
+			{Kind: core.PartText, Text: "first paragraph\n\nsecond paragraph\n\nthird paragraph"},
+			{Kind: core.PartToolCall, Call: call},
+			{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: call.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}},
+			{Kind: core.PartText, Text: "the answer one\n\nthe answer two\n\nthe answer three"},
+		}},
+	}})
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if tt.HasText("git ls-files") {
+		t.Fatalf("the work did not fold: %q", tt.Texts())
+	}
+	// The last answer part is whole: all three of its paragraphs stay out.
+	for _, want := range []string{"the answer one", "the answer two", "the answer three"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q after folding in %q", want, tt.Texts())
+		}
+	}
+	// The earlier text before the tool is history, folded with it.
+	if tt.HasText("first paragraph") {
+		t.Fatalf("the earlier text did not fold: %q", tt.Texts())
+	}
+	// Opening the process brings the earlier text back.
+	if err := tt.Click("已处理"); err != nil {
+		t.Fatalf("open the process: %v", err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("first paragraph") || !tt.HasText("git ls-files") {
+		t.Fatalf("the process did not come back: %q", tt.Texts())
 	}
 }

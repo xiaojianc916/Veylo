@@ -43,11 +43,13 @@ func MarkdownView(p MarkdownProps) ui.Element {
 
 // markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
 // tables match the rest of the interface. The reading scale follows ZCode:
-// 14 DIP at 1.75 line height, with 18/16/14 DIP headings.
+// 14 DIP at the inherited 1.5 line height, with 18/16/14 DIP headings.
 func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
 	th := &markdown.Theme{
-		FontSize:       t.Text.Body.Size,
-		LineHeight:     1.75,
+		FontSize: t.Text.Body.Size,
+		// ZCode's prose inherits the interface's 1.5 line height: 21 DIP at
+		// the 14 DIP reading size.
+		LineHeight:     1.5,
 		CodeFont:       t.Fonts.Code,
 		CodeLineHeight: 1.5,
 		Text:           t.Color.Fg.Default,

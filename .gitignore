@@ -13,3 +13,4 @@ Thumbs.db
 /.shots2/
 /.commit_msg.txt
 /node_modules/
+/.preview/

@@ -4,159 +4,165 @@ package icon
 
 // Names, in declaration order.
 const (
-	Plus          Name = "plus"
-	Search        Name = "search"
-	Settings      Name = "settings"
-	Plugins       Name = "plugins"
-	Chart         Name = "chart"
-	Folder        Name = "folder"
-	Refresh       Name = "refresh"
-	Send          Name = "send"
-	Stop          Name = "stop"
-	Trash         Name = "trash"
-	Pin           Name = "pin"
-	Archive       Name = "archive"
-	Fork          Name = "fork"
-	Copy          Name = "copy"
-	Check         Name = "check"
-	X             Name = "x"
-	Close         Name = "close"
-	Minimize      Name = "minimize"
-	Maximize      Name = "maximize"
-	Sidebar       Name = "sidebar"
-	PanelRight    Name = "panel-right"
-	Maximize2     Name = "maximize2"
-	Minimize2     Name = "minimize2"
-	Globe         Name = "globe"
-	GitDiff       Name = "git-diff"
-	ListCollapse  Name = "list-collapse"
-	Crosshair     Name = "crosshair"
-	MessageSquare Name = "message-square"
-	ChevronRight  Name = "chevron-right"
-	ChevronLeft   Name = "chevron-left"
-	Circle        Name = "circle"
-	PlusSquare    Name = "plus-square"
-	Laptop        Name = "laptop"
-	LaptopMinimal Name = "laptop-minimal"
-	Brain         Name = "brain"
-	Wand          Name = "wand"
-	Package       Name = "package"
-	Plug          Name = "plug"
-	Monitor       Name = "monitor"
-	Component     Name = "component"
-	Cpu           Name = "cpu"
-	Compose       Name = "compose"
-	Hand          Name = "hand"
-	ShieldCheck   Name = "shield-check"
-	ShieldAlert   Name = "shield-alert"
-	Shield        Name = "shield"
-	Up            Name = "up"
-	Down          Name = "down"
-	Filter        Name = "filter"
-	More          Name = "more"
-	Terminal      Name = "terminal"
-	Help          Name = "help"
-	Message       Name = "message"
-	Sparkles      Name = "sparkles"
-	Chevron       Name = "chevron"
-	Arrow         Name = "arrow"
-	Clock         Name = "clock"
-	Warning       Name = "warning"
-	Pencil        Name = "pencil"
-	File          Name = "file"
-	Play          Name = "play"
-	Git           Name = "git"
-	External      Name = "external"
-	Star          Name = "star"
-	StarFilled    Name = "star-filled"
-	LogIn         Name = "log-in"
-	CalendarCheck Name = "calendar-check"
-	Paperclip     Name = "paperclip"
-	Slash         Name = "slash"
-	AtSign        Name = "at-sign"
-	Sun           Name = "sun"
-	Info          Name = "info"
-	HardDrive     Name = "hard-drive"
-	Zap           Name = "zap"
+	Plus           Name = "plus"
+	Search         Name = "search"
+	Settings       Name = "settings"
+	Plugins        Name = "plugins"
+	Chart          Name = "chart"
+	Folder         Name = "folder"
+	Refresh        Name = "refresh"
+	Send           Name = "send"
+	Stop           Name = "stop"
+	Trash          Name = "trash"
+	Pin            Name = "pin"
+	Archive        Name = "archive"
+	Fork           Name = "fork"
+	Copy           Name = "copy"
+	Check          Name = "check"
+	X              Name = "x"
+	Close          Name = "close"
+	Minimize       Name = "minimize"
+	Maximize       Name = "maximize"
+	Sidebar        Name = "sidebar"
+	PanelRight     Name = "panel-right"
+	Maximize2      Name = "maximize2"
+	Minimize2      Name = "minimize2"
+	Globe          Name = "globe"
+	GitDiff        Name = "git-diff"
+	ListCollapse   Name = "list-collapse"
+	Crosshair      Name = "crosshair"
+	MessageSquare  Name = "message-square"
+	ChevronRight   Name = "chevron-right"
+	ChevronLeft    Name = "chevron-left"
+	Circle         Name = "circle"
+	PlusSquare     Name = "plus-square"
+	Laptop         Name = "laptop"
+	LaptopMinimal  Name = "laptop-minimal"
+	Brain          Name = "brain"
+	Wand           Name = "wand"
+	Package        Name = "package"
+	Plug           Name = "plug"
+	Monitor        Name = "monitor"
+	Component      Name = "component"
+	Cpu            Name = "cpu"
+	Compose        Name = "compose"
+	Hand           Name = "hand"
+	ShieldCheck    Name = "shield-check"
+	ShieldAlert    Name = "shield-alert"
+	Shield         Name = "shield"
+	Up             Name = "up"
+	Down           Name = "down"
+	Filter         Name = "filter"
+	More           Name = "more"
+	Terminal       Name = "terminal"
+	SquareTerminal Name = "square-terminal"
+	Wrench         Name = "wrench"
+	NotepadText    Name = "notepad-text"
+	Help           Name = "help"
+	Message        Name = "message"
+	Sparkles       Name = "sparkles"
+	Chevron        Name = "chevron"
+	Arrow          Name = "arrow"
+	Clock          Name = "clock"
+	Warning        Name = "warning"
+	Pencil         Name = "pencil"
+	File           Name = "file"
+	Play           Name = "play"
+	Git            Name = "git"
+	External       Name = "external"
+	Star           Name = "star"
+	StarFilled     Name = "star-filled"
+	LogIn          Name = "log-in"
+	CalendarCheck  Name = "calendar-check"
+	Paperclip      Name = "paperclip"
+	Slash          Name = "slash"
+	AtSign         Name = "at-sign"
+	Sun            Name = "sun"
+	Info           Name = "info"
+	HardDrive      Name = "hard-drive"
+	Zap            Name = "zap"
 )
 
 // assets maps each name to the file it is parsed from: lucide/ holds the
 // upstream SVG, lucide-derived/ the solid variants of it.
 var assets = map[Name]string{
-	Plus:          "lucide/plus.svg",
-	Search:        "lucide/search.svg",
-	Settings:      "lucide/settings.svg",
-	Plugins:       "lucide/blocks.svg",
-	Chart:         "lucide/chart-column.svg",
-	Folder:        "lucide/folder.svg",
-	Refresh:       "lucide/refresh-cw.svg",
-	Send:          "lucide/send.svg",
-	Stop:          "lucide-derived/stop.svg",
-	Trash:         "lucide/trash.svg",
-	Pin:           "lucide/pin.svg",
-	Archive:       "lucide/archive.svg",
-	Fork:          "lucide/git-fork.svg",
-	Copy:          "lucide/copy.svg",
-	Check:         "lucide/check.svg",
-	X:             "lucide/x.svg",
-	Close:         "lucide/x.svg",
-	Minimize:      "lucide/minus.svg",
-	Maximize:      "lucide/square.svg",
-	Sidebar:       "lucide/panel-left.svg",
-	PanelRight:    "lucide/panel-right.svg",
-	Maximize2:     "lucide/maximize-2.svg",
-	Minimize2:     "lucide/minimize-2.svg",
-	Globe:         "lucide/globe.svg",
-	GitDiff:       "lucide/git-compare.svg",
-	ListCollapse:  "lucide/list-collapse.svg",
-	Crosshair:     "lucide/crosshair.svg",
-	MessageSquare: "lucide/message-square.svg",
-	ChevronRight:  "lucide/chevron-right.svg",
-	ChevronLeft:   "lucide/chevron-left.svg",
-	Circle:        "lucide/circle.svg",
-	PlusSquare:    "lucide/square-plus.svg",
-	Laptop:        "lucide/laptop.svg",
-	LaptopMinimal: "lucide/laptop-minimal.svg",
-	Brain:         "lucide/brain.svg",
-	Wand:          "lucide/wand-sparkles.svg",
-	Package:       "lucide/package.svg",
-	Plug:          "lucide/plug.svg",
-	Monitor:       "lucide/monitor.svg",
-	Component:     "lucide/component.svg",
-	Cpu:           "lucide/cpu.svg",
-	Compose:       "lucide/square-pen.svg",
-	Hand:          "lucide/hand.svg",
-	ShieldCheck:   "lucide/shield-check.svg",
-	ShieldAlert:   "lucide/shield-alert.svg",
-	Shield:        "lucide/shield.svg",
-	Up:            "lucide/arrow-up.svg",
-	Down:          "lucide/arrow-down.svg",
-	Filter:        "lucide/filter.svg",
-	More:          "lucide/ellipsis.svg",
-	Terminal:      "lucide/terminal.svg",
-	Help:          "lucide/circle-help.svg",
-	Message:       "lucide/message-square.svg",
-	Sparkles:      "lucide/sparkles.svg",
-	Chevron:       "lucide/chevron-down.svg",
-	Arrow:         "lucide/arrow-right.svg",
-	Clock:         "lucide/clock.svg",
-	Warning:       "lucide/triangle-alert.svg",
-	Pencil:        "lucide/pencil.svg",
-	File:          "lucide/file.svg",
-	Play:          "lucide-derived/play.svg",
-	Git:           "lucide/git-branch.svg",
-	External:      "lucide/external-link.svg",
-	Star:          "lucide/star.svg",
-	StarFilled:    "lucide-derived/star-filled.svg",
-	LogIn:         "lucide/log-in.svg",
-	CalendarCheck: "lucide/calendar-check.svg",
-	Paperclip:     "lucide/paperclip.svg",
-	Slash:         "lucide/slash.svg",
-	AtSign:        "lucide/at-sign.svg",
-	Sun:           "lucide/sun.svg",
-	Info:          "lucide/info.svg",
-	HardDrive:     "lucide/hard-drive.svg",
-	Zap:           "lucide/zap.svg",
+	Plus:           "lucide/plus.svg",
+	Search:         "lucide/search.svg",
+	Settings:       "lucide/settings.svg",
+	Plugins:        "lucide/blocks.svg",
+	Chart:          "lucide/chart-column.svg",
+	Folder:         "lucide/folder.svg",
+	Refresh:        "lucide/refresh-cw.svg",
+	Send:           "lucide/send.svg",
+	Stop:           "lucide-derived/stop.svg",
+	Trash:          "lucide/trash.svg",
+	Pin:            "lucide/pin.svg",
+	Archive:        "lucide/archive.svg",
+	Fork:           "lucide/git-fork.svg",
+	Copy:           "lucide/copy.svg",
+	Check:          "lucide/check.svg",
+	X:              "lucide/x.svg",
+	Close:          "lucide/x.svg",
+	Minimize:       "lucide/minus.svg",
+	Maximize:       "lucide/square.svg",
+	Sidebar:        "lucide/panel-left.svg",
+	PanelRight:     "lucide/panel-right.svg",
+	Maximize2:      "lucide/maximize-2.svg",
+	Minimize2:      "lucide/minimize-2.svg",
+	Globe:          "lucide/globe.svg",
+	GitDiff:        "lucide/git-compare.svg",
+	ListCollapse:   "lucide/list-collapse.svg",
+	Crosshair:      "lucide/crosshair.svg",
+	MessageSquare:  "lucide/message-square.svg",
+	ChevronRight:   "lucide/chevron-right.svg",
+	ChevronLeft:    "lucide/chevron-left.svg",
+	Circle:         "lucide/circle.svg",
+	PlusSquare:     "lucide/square-plus.svg",
+	Laptop:         "lucide/laptop.svg",
+	LaptopMinimal:  "lucide/laptop-minimal.svg",
+	Brain:          "lucide/brain.svg",
+	Wand:           "lucide/wand-sparkles.svg",
+	Package:        "lucide/package.svg",
+	Plug:           "lucide/plug.svg",
+	Monitor:        "lucide/monitor.svg",
+	Component:      "lucide/component.svg",
+	Cpu:            "lucide/cpu.svg",
+	Compose:        "lucide/square-pen.svg",
+	Hand:           "lucide/hand.svg",
+	ShieldCheck:    "lucide/shield-check.svg",
+	ShieldAlert:    "lucide/shield-alert.svg",
+	Shield:         "lucide/shield.svg",
+	Up:             "lucide/arrow-up.svg",
+	Down:           "lucide/arrow-down.svg",
+	Filter:         "lucide/filter.svg",
+	More:           "lucide/ellipsis.svg",
+	Terminal:       "lucide/terminal.svg",
+	SquareTerminal: "lucide/square-terminal.svg",
+	Wrench:         "lucide/wrench.svg",
+	NotepadText:    "lucide/notepad-text.svg",
+	Help:           "lucide/circle-help.svg",
+	Message:        "lucide/message-square.svg",
+	Sparkles:       "lucide/sparkles.svg",
+	Chevron:        "lucide/chevron-down.svg",
+	Arrow:          "lucide/arrow-right.svg",
+	Clock:          "lucide/clock.svg",
+	Warning:        "lucide/triangle-alert.svg",
+	Pencil:         "lucide/pencil.svg",
+	File:           "lucide/file.svg",
+	Play:           "lucide-derived/play.svg",
+	Git:            "lucide/git-branch.svg",
+	External:       "lucide/external-link.svg",
+	Star:           "lucide/star.svg",
+	StarFilled:     "lucide-derived/star-filled.svg",
+	LogIn:          "lucide/log-in.svg",
+	CalendarCheck:  "lucide/calendar-check.svg",
+	Paperclip:      "lucide/paperclip.svg",
+	Slash:          "lucide/slash.svg",
+	AtSign:         "lucide/at-sign.svg",
+	Sun:            "lucide/sun.svg",
+	Info:           "lucide/info.svg",
+	HardDrive:      "lucide/hard-drive.svg",
+	Zap:            "lucide/zap.svg",
 }
 
 // order is the declaration order Names returns.
@@ -212,6 +218,9 @@ var order = []Name{
 	Filter,
 	More,
 	Terminal,
+	SquareTerminal,
+	Wrench,
+	NotepadText,
 	Help,
 	Message,
 	Sparkles,

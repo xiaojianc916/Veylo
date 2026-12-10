@@ -61,10 +61,12 @@ Source: `conversation-kit/src/styles/surface.css`,
 | Source | Rewrite |
 | --- | --- |
 | conversation header: 40 high, title menu left with laptop glyph + chevron, panel control right | `conversationHeader` |
-| ZCode max-w-6xl reading column, 24 px gutter, pt-14/pb-5 turn stack | `ContentWidth = 1152`, `TurnTopGap` / `RowGap` |
-| user bubble: max 36 rem, 12×16 padding, 12 radius (4 top-right), surface + hairline | `messageRow` |
-| tool activity: 16 px inline rows, kind + target + status, expandable 240 DIP drawer | `toolRow`, `reasoningRow` |
-| turn seal: “已完成，用时…” | seal row at the first assistant message of the last turn |
+| ZCode max-w-6xl reading column, 24 px gutter, pt-14/pb-5 turn stack | `ContentWidth = 1152`, `TurnTopGap` / `FlowGap` / `TextGap` |
+| user bubble: max-w-xl (576), 16×12 padding, 12 radius (4 top-right), surface + hairline | `userBubble` |
+| work items: 16 px inline summary rows on a 16 DIP rhythm, expandable folds | `workRow`, `reasoningRow`, `fold` |
+| work status line over a finished turn's folded process: 已工作 N 秒, border-b | `statusRow`, `choose` |
+| consecutive summaries fold into one group line (已查阅/已执行/已修改) | `groupRow`, `groupStatistics` |
+| work in progress: 工作 orb, shimmering 工作中, elapsed clock | `busyRow`, `loadingOrb`, `elapsed` |
 | composer: 16 radius, hairline frame, Veylo lift shadow, 14 px editor, 32 px circular submit | `composerBox`, `pSendButton` |
 | toolbar: ＋ / posture / plan chip / spacer / model / send | composer toolbar |
 | posture pill: glyph + short name; 请求批准 / 帮我批准 / 完全访问 (orange) | `pPostureChip` |
@@ -74,6 +76,43 @@ Source: `conversation-kit/src/styles/surface.css`,
 | placeholder: 问我任何问题，输入 / 使用命令 | entry and conversation composers |
 | plan dock above the composer: 计划待批准, plan path, 查看计划正文, 否决 / 修改… / 批准 | `planPanel` |
 | question panel replacing the composer: 1/2 + tag, prompt/body, numbered options, 其他, note, 跳过这题 / 下一题 / 提交, dismiss | `questionPanel` |
+
+## Timeline
+
+Source: `packages/ui/src/v4/ConversationTimeline.tsx`,
+`ConversationTurnGroup.tsx`, `ConversationRowView.tsx`,
+`conversationTurnWorkSegments.ts`, `conversationAssistantWorkItems.ts`,
+`ToolCallBlocks/{ToolLayout,ToolSummaryRow}.tsx`, `renderers/{execute,read,edit,
+search,web-fetch,skill}.tsx`, `ai-elements/{reasoning,chat-loading,message}.tsx`,
+`styles.css` (`[data-conversation-work-items]`, `animated-gradient-text`).
+
+| Source | Rewrite |
+| --- | --- |
+| `max-w-6xl` column, `px-4 @md:px-6`, `pt-14`, `pb-5`, `gap-5` | 1152 DIP column; per-row gaps: turn 56, flow 20, work 16, group 8, loading 12, prose 16 |
+| work items `flex flex-col gap-1` + `> * + * { padding-top: 12px }` | `WorkGap = 16`, rows carry their own top padding |
+| user bubble `max-w-xl rounded-xl rounded-tr-xs border bg-surface px-4 py-3 text-ui-base` | 576 wide, radii 12/4, 16×12, `Bg.Surface`, 14 DIP at 1.5 |
+| summary row `inline-flex items-center gap-2 text-ui-base`, icon `size-4`, chevron `opacity-0 group-hover:opacity-100` | `workRow`: 16 icon, 8 gaps, `rowFaint` arrow revealed by `GroupHover`, every label brightens on row hover |
+| execute row: `SquareTerminal` + 已执行/正在执行 + command `text-foreground-subtlest truncate`; failure word after it | `describeTool("shell")`, `rowFaint` command, status word |
+| read row: `Search` + 已读取 + file chip (icon + name at `text-foreground`) | `describeTool("read")` file chip |
+| reasoning: brain + 思考 + `持续了 N 秒`, streaming `正在思考` with the newest line | `reasoningSummaryChildren` |
+| reasoning panel: `pt-3`, `ml-2 border-l pl-3.5`, `max-h-60`, subtlest pre-wrap | `reasoningRow` panel; 4 DIP top inside a group |
+| executed command card: `rounded-xl border bg-panel px-4 py-3`, `$` + mono command (3 lines), output (5 lines, `leading-5`) | `toolDetail`, `commandLine`; 14 DIP mono at 20 DIP lines |
+| finished turn: `已工作 N 秒` + `border-b border-border/50 pb-2`, process folded unless the turn has no answer | `statusRow`, `foldOpen` default `!hasText` |
+| summary group: representative icon + `已查阅/已执行/已修改` statistics, `mt-2 ml-2 pl-4 border-l`, `max-h-[16lh+30*4px]`, `gap-2` | `groupRow`, capped at 456 DIP |
+| running indicator: 20 DIP orb in a 16 DIP slot, shimmer text 工作中, mono seconds | `loadingOrb` (105-point sphere morphing to Z every 8.24 s), `comp.ShineText`, `elapsed` |
+| prose: `space-y-4 whitespace-normal`, 14 DIP at the inherited 1.5 line height | split Markdown rows at 16 DIP, `markdownOptions` 1.5 |
+| turn navigator: 24 DIP rail at the left, 12 DIP shift of the transcript, 10 DIP slots of 12×2 ticks, ≥2 questions and 864 DIP of pane, ridge 2.6/1.7/1.25 capped at 2× | `turnRail`, `railTick`; the rail's hover card is not built |
+
+Known gaps, on purpose for now: `ConversationAssistantTextActions` (copy, fork
+and feedback on hover), the user row's hover actions, file diff counts and
+per-file previews on edit rows, per-thought durations (the engine keeps no
+per-row timestamps, so the label uses ZCode's “持续了几秒” fallback), the
+navigator's hover card, the failure word's dotted underline and tooltip, the
+fold and roll animations, the streaming summary's edge masks, and the
+tool-specific cards beyond the shell and file ones (workflow, subagent, MCP,
+CUa). `TestPreviewTimeline` (gated by `VEYLO_PREVIEW`) renders the running,
+finished, open, grouped, detail, two-turn and rail-hover states as PNGs.
+
 
 ## Right auxiliary dock
 

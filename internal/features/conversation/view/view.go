@@ -6,7 +6,9 @@ package view
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -19,11 +21,13 @@ import (
 	"veylo/internal/ui/icon"
 	"veylo/internal/ui/pattern"
 	"veylo/internal/ui/theme"
+	"veylo/internal/ui/token"
 )
 
-// Card layout metrics: a 40 DIP header strip (the control line plus 8), a
-// 32 DIP control and a 28 DIP title label. They are product layout, not
-// tokens, so they live here rather than in the theme.
+// ZCode timeline metrics. The turn stack is ZCode's own: a 56 DIP top gap
+// above each turn, 20 DIP between the flow items of a turn, 16 DIP between the
+// work items inside a turn (a 4 DIP gap plus 12 DIP of row padding), a 12 DIP
+// gap above the running indicator, and 24 DIP gutters in a 1152 DIP column.
 const (
 	HeaderHeight  float32 = 40
 	HeaderControl float32 = 32
@@ -34,20 +38,32 @@ const (
 	ContentWidth float32 = 1152
 	// DraftWidth is ZCode's max-w-2xl column on the new-chat page.
 	DraftWidth float32 = 672
-	// TurnTopGap is ZCode's pt-14 above a turn's first row. The 20 DIP flow
-	// gap above the user row is added on top, so two turns stand 76 DIP
-	// apart, as ZCode's pb-5 + pt-14 do.
+	// TurnTopGap is ZCode's pt-14 above a turn's first row: the user bubble.
 	TurnTopGap float32 = 56
-	// RowGap is ZCode's gap-5 between the rows of a turn.
-	RowGap float32 = 20
-	// WorkGap is ZCode's gap-1 between consecutive tool and reasoning rows,
-	// which sit in one work-items group inside the turn.
-	WorkGap float32 = 4
+	// FlowGap is ZCode's gap-5 between the flow items of a turn: the user
+	// bubble, the work block, the answer and the running indicator.
+	FlowGap float32 = 20
+	// WorkGap is the distance between two work rows (a tool or a thought).
+	WorkGap float32 = 16
+	// GroupGap is ZCode's gap-2 inside an expanded summary group.
+	GroupGap float32 = 8
+	// LoadingGap is the gap above the running indicator: gap-5 less the
+	// indicator slot's -mt-2.
+	LoadingGap float32 = 12
+	// TextGap separates two paragraphs of one answer, as ZCode's prose does.
+	TextGap float32 = 16
+	// FoldGap is ZCode's pt-5 between the work status line and the work rows.
+	FoldGap float32 = 20
 	// UserBubbleWidth is ZCode's max-w-xl user bubble.
 	UserBubbleWidth float32 = 576
 	// FoldHeight caps an expanded reasoning or tool result, as ZCode's
 	// max-h-60 does. The content scrolls inside it.
 	FoldHeight float32 = 240
+	// GroupFoldHeight caps an expanded summary group, as ZCode's
+	// max-h-[calc(16lh+30*4px)] does at its 21 DIP line height.
+	GroupFoldHeight float32 = 456
+	// RowLineHeight is ZCode's 14px text at the inherited 1.5 line height.
+	RowLineHeight float32 = 1.5
 	// DockGap is the transparent gap between the transcript's last row and the
 	// floating composer: enough air that a reply does not run into the input.
 	DockGap float32 = 48
@@ -98,6 +114,29 @@ type Model struct {
 	// Expanded keeps each reasoning or tool fold open by block key; the
 	// signals are what ui.CollapsibleBase writes.
 	Expanded map[string]*ui.Signal[bool]
+	// Now is how many seconds the running turn has run. A frame loop sets it
+	// while a turn runs, so the indicator counts up without remaking the
+	// transcript every frame.
+	Now *ui.Signal[int64]
+	// runStart is when the running turn began, found from its user message the
+	// first frame the clock runs; runSeen is how many messages that scan saw,
+	// so a new message is noticed without scanning every frame.
+	runStart time.Time
+	runSeen  int
+	// Choosable keeps the user's choice for the folds ZCode opens or closes
+	// by itself: a turn's work history and a summary group. Zero is unset, so
+	// the default still follows the turn's state; the app never writes them.
+	Choosable map[string]*ui.Signal[int8]
+	// groupItems holds the rows inside an expanded summary group, keyed by the
+	// group row's key. blocks builds it; the row reads it.
+	groupItems map[string][]block
+	// rowTurns is the turn each timeline row belongs to, in row order; the
+	// turn navigator reads it to find the row a question starts at.
+	rowTurns []string
+	// NavHover is the rail entry under the pointer, -1 for none, and NavWidth
+	// the transcript's measured width, which decides whether the rail shows.
+	NavHover *ui.Signal[int]
+	NavWidth *ui.Signal[float32]
 	// DockHeight is the last measured height of the floating composer dock,
 	// in DIPs. A watch on the dock's size sets it, so the transcript reserves
 	// exactly that much room below it.
@@ -202,6 +241,11 @@ func NewModel() Model {
 		Draft:           ui.NewSignal(""),
 		Scroll:          ui.NewScrollState(),
 		Expanded:        map[string]*ui.Signal[bool]{},
+		Now:             ui.NewSignal[int64](0),
+		Choosable:       map[string]*ui.Signal[int8]{},
+		groupItems:      map[string][]block{},
+		NavHover:        ui.NewSignal(-1),
+		NavWidth:        ui.NewSignal[float32](0),
 		DockHeight:      ui.NewSignal[float32](0),
 		ComposerFocused: ui.NewSignal(false),
 		ModelName:       ui.NewSignal(""),
@@ -1271,17 +1315,28 @@ func (m *Model) timeline() {
 	// row alone: the rest keep their elements, their Markdown and their
 	// measured heights instead of being disposed and built again.
 	rows := ui.NewMemoFunc(m.blocks, nil)
-	// The list owns the whole card, not just the reading column: a wheel over
-	// either gutter scrolls the transcript, as it does in ZCode. Each row
-	// centers its own content on ContentWidth.
-	ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
+	// ZCode's turn stack owns the space above each row, so the list itself has
+	// no gap: a row's padding is the gap its place in the turn calls for.
+	ui.Box().Style(style.Grow(1), style.Width(style.Fill), style.Position(style.Relative)).Children(func() {
 		list := ui.List(rows, func(b block) string { return b.key }, func(b block, _ ui.ListRow) {
 			m.blockRow(b)
 		}).Style(
 			style.Width(style.Fill), style.Height(style.Fill),
-			style.Gap(WorkGap),
 			style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap }),
+			// ZCode gives the transcript 12 DIP of room beside the navigator
+			// while it shows.
+			style.MarginLeft(func() float32 {
+				if m.railShown(len(railEntries(m.Projection.Get().Messages))) {
+					return 12
+				}
+				return 0
+			}),
 		)
+		list.OnWidth(func(w float32) {
+			if m.NavWidth != nil && m.NavWidth.Peek() != w {
+				m.NavWidth.Set(w)
+			}
+		})
 		list.FollowEnd()
 		if m.Scroll != nil {
 			list.TrackScroll(m.Scroll)
@@ -1289,7 +1344,190 @@ func (m *Model) timeline() {
 		// Visible is (0, -1) until the list has laid out once; until then the
 		// control stays hidden rather than flashing.
 		m.jumpToLatest(list)
+		m.turnRail(list)
 	})
+	m.clock()
+}
+
+// clock drives the running rows' elapsed time. ZCode counts "工作中 12 秒" from
+// the frame clock, so a second signal is written only when the second it shows
+// changes, and the frame loop stops when the turn does.
+func (m *Model) clock() {
+	if m.Now == nil {
+		return
+	}
+	now := m.Now
+	loop := ui.OnFrame(func(f ui.Frame) bool {
+		if start, ok := m.elapsedStart(); ok {
+			sec := int64(f.Now.Sub(start) / time.Second)
+			if sec < 0 {
+				sec = 0
+			}
+			if sec != now.Peek() {
+				now.Set(sec)
+			}
+		} else if now.Peek() != 0 {
+			now.Set(0)
+		}
+		return m.Busy.Peek()
+	})
+	ui.Watch(func() bool { return m.Busy.Get() }, func(running, _ bool) {
+		// A new turn counts from its own first message.
+		m.resetClock()
+		if running {
+			loop.Start()
+		}
+	})
+}
+
+// railShown reports whether ZCode's turn navigator has room: two questions
+// and 864 DIP of transcript.
+func (m *Model) railShown(entries int) bool {
+	if entries < 2 {
+		return false
+	}
+	if m.NavWidth == nil {
+		return true
+	}
+	return m.NavWidth.Get() >= 864
+}
+
+// railEntries are the turn navigator's entries: one per user question, in
+// order, named by the turn it opens.
+func railEntries(msgs []core.Message) []railEntry {
+	var out []railEntry
+	for index, msg := range msgs {
+		if msg.Role != core.RoleUser {
+			continue
+		}
+		for _, part := range msg.Parts {
+			if part.Kind == core.PartText && trimSpace(part.Text) != "" {
+				out = append(out, railEntry{key: turnKey(msg, index), label: part.Text})
+				break
+			}
+		}
+	}
+	return out
+}
+
+// railEntry is one entry of the turn navigator: the user question it stands
+// for and the turn key that finds its row.
+type railEntry struct {
+	key   string
+	label string
+}
+
+// railRow is the first row of a turn, or zero while the list has not laid
+// out that turn yet.
+func (m *Model) railRow(key string) int {
+	for i, turn := range m.rowTurns {
+		if turn == key {
+			return i
+		}
+	}
+	return 0
+}
+
+// turnRail is ZCode's turn navigator: a 24 DIP column of 12×2 ticks at the
+// transcript's left, one per user question, centered vertically. The tick of
+// the question at the top of the view takes the foreground ink; the pointer
+// raises that entry and its neighbors into a ridge.
+func (m *Model) turnRail(list *ui.ListElement[block, string]) {
+	if m.NavHover == nil {
+		return
+	}
+	t := theme.T()
+	ui.Dynamic(func() {
+		entries := railEntries(m.Projection.Get().Messages)
+		if !m.railShown(len(entries)) {
+			return
+		}
+		// The scroll position decides which question stands at the top; the
+		// list reports the rows it shows, not a signal, so read the scroll too.
+		_ = m.Scroll.Y()
+		first, _ := list.Visible()
+		active := 0
+		for i := range entries {
+			if m.railRow(entries[i].key) <= first {
+				active = i
+			}
+		}
+		ui.Column().Style(
+			style.Position(style.Absolute), style.Left(t.Space.Px12), style.Top(0), style.Bottom(0),
+			style.Width(24), style.ZIndex(10), style.Padding(t.Space.Px48, 0),
+			style.Justify(style.Center), style.Align(style.Start),
+		).Children(func() {
+			ui.ScrollView().Style(style.Width(24), style.MaxHeight(style.Percent(100)), style.Gap(0)).
+				ScrollbarAxes(false, false).Children(func() {
+				ui.Column().Style(style.Width(24)).Children(func() {
+					for i := range entries {
+						m.railTick(i, entries[i], active, list, t)
+					}
+				})
+			})
+		})
+	})
+}
+
+// railTick is one question's 10 DIP slot and the tick inside it. The peak of
+// the ridge is the pointer's entry at 2.6×, its neighbors 1.7× and 1.25×, as
+// ZCode's navigator scales them.
+func (m *Model) railTick(i int, entry railEntry, active int, list *ui.ListElement[block, string], t *token.Set) {
+	state := func() (float32, float32, style.Color) {
+		hover := m.NavHover.Get()
+		if hover < 0 {
+			if i == active {
+				return 1, 0.9, t.Color.Fg.Default
+			}
+			return 1, 0.58, rowFaint(t)
+		}
+		switch d := absIndex(i - hover); d {
+		case 0:
+			return 2.6, 1, t.Color.Fg.Default
+		case 1:
+			return 1.7, 0.86, rowFaint(t)
+		case 2:
+			return 1.25, 0.72, rowFaint(t)
+		default:
+			return 1, 0.58, rowFaint(t)
+		}
+	}
+	slot := ui.ButtonBase().Style(
+		style.Width(24), style.Height(10), style.Justify(style.Start), style.Align(style.Center),
+		style.Radius(2),
+	).Label(locales.ConvTurnJump(itoa(i + 1)))
+	slot.Children(func() {
+		ui.Box().Style(
+			style.Height(2), style.Radius(1),
+			style.Width(func() float32 { scale, _, _ := state(); return 12 * scale }),
+			style.Background(func() style.Color { _, _, ink := state(); return ink }),
+			style.Opacity(func() float32 { _, o, _ := state(); return o }),
+			ui.Animate(&ui.Transition{
+				Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut},
+				Size:      true, Colors: true, Opacity: true,
+			}),
+		)
+	})
+	slot.OnHover(func(in bool) {
+		if in {
+			m.NavHover.Set(i)
+			return
+		}
+		if m.NavHover.Peek() == i {
+			m.NavHover.Set(-1)
+		}
+	})
+	slot.OnClick(func() {
+		list.ScrollTo(m.railRow(entry.key), style.Start, ui.Smooth)
+	})
+}
+
+// absIndex is the distance between two rail entries.
+func absIndex(d int) int {
+	if d < 0 {
+		return -d
+	}
+	return d
 }
 
 // jumpToLatest floats the round back-to-bottom control over the bottom of the
@@ -1347,26 +1585,75 @@ type block struct {
 	// live marks the step still streaming. Its text is bound into the row as
 	// a source the Markdown view follows, not stored in text, so a token
 	// re-parses what was appended instead of remaking the row.
-	live       bool
-	first      bool
-	gap        float32
-	toolCall   *core.ToolCall
-	toolResult *core.ToolResult
+	live bool
+	// gap is the space above the row, from the turn's own stack.
+	gap float32
+	// turn and turnStatus carry the running state and the work-status line a
+	// finished turn shows above its folded process.
+	turn       string
+	turnStatus bool
+	// worked is the finished turn's duration label, empty when unknown.
+	worked string
+	// foldKey is the turn or group whose fold the header toggles.
+	foldKey string
+	// foldable says the work-status line toggles a fold; without rows behind
+	// it the label stands still.
+	foldable bool
+	// foldDefault is whether ZCode opens the fold before any click.
+	foldDefault bool
+	// state is a tool's terminal state: running, done, failed, interrupted or
+	// pending.
+	state string
+	// group marks a summary group header; its rows are groupItems[key]. A
+	// closed group still running shows the summary of its active row instead
+	// of the statistics, as ZCode rolls the current work through its header.
+	group        bool
+	groupRunning bool
+	preview      *block
+	icon         icon.Name
+	toolCall     *core.ToolCall
+	toolResult   *core.ToolResult
 	// code marks a fenced code block split out of a message, with its language
 	// and line count: a long one folds at 40 lines.
 	code      bool
 	codeLang  string
 	codeLines int
+	// reasoningAt is when the thought ran, for its "持续了 N 秒" label.
+	reasoningAt time.Duration
+	// reasoningLive marks the thought still streaming.
+	reasoningLive bool
 }
 
-// toolSummary is the one-line description ZCode shows for a tool call: the
-// tool's kind, its target and an icon. It is derived from the call's JSON
-// arguments, never from the result, so it is stable while the tool runs.
+// toolSummary is the summary ZCode shows for a tool call: the status word it
+// leads with, the target it names and an icon. It is derived from the call's
+// JSON arguments, so it is stable while the tool runs.
 type toolSummary struct {
 	label  string
 	detail string
 	icon   icon.Name
+	// toggle says the row opens a detail card, as ZCode's shell and edit rows
+	// do; a read or a search is a line and nothing more.
+	toggle bool
+	// file says the detail is a file name ZCode shows as a chip: the icon of
+	// the file beside the name at full strength.
+	file bool
+	// detailTone is the detail's ink: ZCode inks a command's text one step
+	// below the status, while a file name reads at full strength.
+	detailTone detailTone
+	// status is the extra word a failed or stopped call shows after the target.
+	status string
+	// category is the summary group the call counts in: explore, run, change,
+	// or empty for a call that stands on its own.
+	category string
 }
+
+type detailTone int
+
+const (
+	toneSubtle detailTone = iota
+	toneSubtlest
+	toneStrong
+)
 
 // blocks flattens messages into rows: a long answer becomes several rows so
 // virtualization works, and each tool call gets its own foldable row. A user
@@ -1486,81 +1773,457 @@ func codeBody(block string) string {
 	return strings.Join(lines, "\n")
 }
 
-func (m *Model) blocks() []block {
-	var out []block
-	prevWork := false
-	add := func(b block) {
-		work := b.kind == "tool" || b.kind == "reasoning"
-		switch {
-		case len(out) == 0:
-			b.gap = 0
-		case prevWork && work:
-			b.gap = WorkGap
-		default:
-			b.gap = RowGap
-		}
-		out = append(out, b)
-		prevWork = work
+// choice returns the user's choice for a fold ZCode decides by itself, as
+// an int8 signal: 1 open, 0 closed, -1 untouched. blocks reads it while it
+// builds the rows, so a click on a work-status line or a group header remakes
+// them; leaving it untouched keeps the default following the turn's state.
+func (m *Model) choice(key string) *ui.Signal[int8] {
+	if m.Choosable == nil {
+		m.Choosable = map[string]*ui.Signal[int8]{}
 	}
-	msgs := m.Projection.Get().Messages
-	for _, msg := range msgs {
-		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant {
-			continue // system reminders are implementation detail
+	sig, ok := m.Choosable[key]
+	if !ok {
+		sig = ui.NewSignal[int8](-1)
+		m.Choosable[key] = sig
+	}
+	return sig
+}
+
+// foldOpen reports whether a fold shows its rows: the user's choice when it
+// is set, otherwise the state the turn implies.
+func (m *Model) foldOpen(key string, def bool) bool {
+	switch m.choice(key).Get() {
+	case 1:
+		return true
+	case 0:
+		return false
+	}
+	return def
+}
+
+// setFold records a click on a fold's header.
+func (m *Model) setFold(key string, open bool) {
+	var v int8
+	if open {
+		v = 1
+	}
+	m.choice(key).Set(v)
+}
+
+// turnView is one user turn and everything the assistant did in it: the user
+// bubble, then the work and the answers in the order they arrived. ZCode
+// folds the work that precedes the last answer, so it needs the turn whole.
+type turnView struct {
+	key   string
+	start time.Time
+	end   time.Time
+	// user holds the user's own rows, which stay visible.
+	user []turnItem
+	// items are the assistant rows in order.
+	items []turnItem
+	// textStarts holds the item index each answer part begins at. A part is
+	// one assistant text message, rendered as several Markdown rows; ZCode
+	// keeps the last whole part outside the fold, not its last paragraph.
+	textStarts []int
+}
+
+// duration is how long the turn ran, or zero when the transcript has no
+// timestamps.
+func (t *turnView) duration(now time.Time) time.Duration {
+	if t.start.IsZero() {
+		return 0
+	}
+	end := t.end
+	if end.IsZero() {
+		end = now
+	}
+	if d := end.Sub(t.start); d > 0 {
+		return d
+	}
+	return 0
+}
+
+// hasWork reports whether the assistant used a tool or thought in the turn.
+func (t *turnView) hasWork() bool {
+	for _, it := range t.items {
+		if it.kind != "text" {
+			return true
 		}
-		first := msg.Role == core.RoleUser
-		for pi, part := range msg.Parts {
-			key := msg.ID + "/" + itoa(pi)
-			switch part.Kind {
-			case core.PartText:
-				if trimSpace(part.Text) == "" {
-					continue
-				}
-				// A committed message is complete: the caret belongs to the
-				// live row only, or a step already persisted would still
-				// reveal while its tools run.
-				pieces := m.splitBlocks(key, part.Text)
-				for si, piece := range pieces {
-					add(block{
-						kind: "text", key: key + "#" + itoa(si), msgID: msg.ID, role: msg.Role,
-						text: piece.text, first: first,
-						code: piece.code, codeLang: piece.lang, codeLines: piece.lines,
+	}
+	return false
+}
+
+// lastText is the item index the answer ZCode keeps outside the folded work
+// begins at: the first Markdown row of the turn's last answer part, or -1 when
+// the turn wrote no text. Cutting at a part's start keeps every paragraph,
+// heading and table of the answer.
+func (t *turnView) lastText() int {
+	if n := len(t.textStarts); n > 0 {
+		return t.textStarts[n-1]
+	}
+	return -1
+}
+
+// turnKey names a turn by its opening message, falling back to its place for
+// a transcript written without ids.
+func turnKey(msg core.Message, index int) string {
+	if msg.ID != "" {
+		return "turn/" + msg.ID
+	}
+	return "turn/@" + itoa(index)
+}
+
+// turnItem is one row of a turn before it becomes a block: a piece of text,
+// a thought, or a tool call with the result found beside it.
+type turnItem struct {
+	kind       string
+	key        string
+	msgID      string
+	role       core.Role
+	text       string
+	live       bool
+	at         time.Time
+	toolCall   *core.ToolCall
+	toolResult *core.ToolResult
+	code       bool
+	codeLang   string
+	codeLines  int
+}
+
+// turnsFrom groups the transcript into turns. A user message opens one; the
+// assistant rows that follow belong to it. A transcript that starts with an
+// answer still opens a turn, so the renderer never loses a row.
+func (m *Model) turnsFrom(msgs []core.Message) []turnView {
+	var turns []turnView
+	cur := -1
+	for index, msg := range msgs {
+		switch msg.Role {
+		case core.RoleUser:
+			turns = append(turns, turnView{key: turnKey(msg, index), start: msg.CreatedAt})
+			cur = len(turns) - 1
+			for _, part := range msg.Parts {
+				if part.Kind == core.PartText && trimSpace(part.Text) != "" {
+					turns[cur].user = append(turns[cur].user, turnItem{
+						kind: "text", key: turnKey(msg, index) + "/text", msgID: msg.ID,
+						role: core.RoleUser, text: part.Text,
 					})
-					first = false
 				}
-			case core.PartReasoning:
-				if part.Text == "" {
-					continue
+			}
+		case core.RoleAssistant:
+			if cur < 0 {
+				turns = append(turns, turnView{key: turnKey(msg, index), start: msg.CreatedAt})
+				cur = len(turns) - 1
+			}
+			t := &turns[cur]
+			for pi, part := range msg.Parts {
+				key := msg.ID + "/" + itoa(pi)
+				switch part.Kind {
+				case core.PartText:
+					if trimSpace(part.Text) == "" {
+						continue
+					}
+					pieces := m.splitBlocks(key, part.Text)
+					if len(pieces) > 0 {
+						t.textStarts = append(t.textStarts, len(t.items))
+					}
+					for si, piece := range pieces {
+						t.items = append(t.items, turnItem{
+							kind: "text", key: key + "#" + itoa(si), msgID: msg.ID, role: core.RoleAssistant,
+							text: piece.text, code: piece.code, codeLang: piece.lang, codeLines: piece.lines,
+						})
+					}
+				case core.PartReasoning:
+					if part.Text == "" {
+						continue
+					}
+					t.items = append(t.items, turnItem{
+						kind: "reasoning", key: key, msgID: msg.ID, role: core.RoleAssistant, text: part.Text,
+					})
+				case core.PartToolCall:
+					if part.Call == nil {
+						continue
+					}
+					t.items = append(t.items, turnItem{
+						kind: "tool", key: key, msgID: msg.ID, role: core.RoleAssistant,
+						toolCall: part.Call, toolResult: findResult(msg, part.Call.ID),
+					})
 				}
-				add(block{kind: "reasoning", key: key, msgID: msg.ID, role: msg.Role, text: part.Text, first: first})
-				first = false
-			case core.PartToolCall:
-				if part.Call == nil {
-					continue
-				}
-				add(block{
-					kind: "tool", key: key, msgID: msg.ID, role: msg.Role, first: first,
-					toolCall: part.Call, toolResult: findResult(msg, part.Call.ID),
-				})
-				first = false
+			}
+			if !msg.CreatedAt.IsZero() {
+				t.end = msg.CreatedAt
 			}
 		}
 	}
-	if m.Busy.Get() {
-		thinking := m.liveReasoning() != ""
-		if thinking {
-			add(block{kind: "reasoning", key: "live-reasoning", role: core.RoleAssistant, live: true})
+	return turns
+}
+
+// blocks flattens the transcript into rows the way ZCode lays a turn out: the
+// user bubble, then a work-status line over the folded process of a finished
+// turn, then the answer, then the running indicator.
+func (m *Model) blocks() []block {
+	msgs := m.Projection.Get().Messages
+	running := m.Busy.Get()
+	turns := m.turnsFrom(msgs)
+	if running && len(turns) == 0 {
+		// A turn that has not written a user row yet still shows its live
+		// step and its running indicator.
+		turns = append(turns, turnView{key: "turn/live"})
+	}
+	if running && len(turns) > 0 {
+		t := &turns[len(turns)-1]
+		if reasoning := m.liveReasoning(); reasoning != "" {
+			t.items = append(t.items, turnItem{
+				kind: "reasoning", key: "live-reasoning", role: core.RoleAssistant, live: true,
+			})
 		}
-		if m.liveText() != "" {
-			add(block{kind: "text", key: "live", role: core.RoleAssistant, live: true})
-		} else if !thinking {
-			// Before the first token the transcript is otherwise unchanged, so
-			// the turn has to announce itself; a silent wait reads as a
-			// dropped request, especially while retries back off. A streaming
-			// thought already announces it.
-			add(block{kind: "busy", key: "busy"})
+		if text := m.liveText(); text != "" {
+			t.items = append(t.items, turnItem{
+				kind: "text", key: "live", role: core.RoleAssistant, live: true,
+			})
 		}
 	}
+	var out []block
+	for i := range turns {
+		m.emitTurn(&turns[i], running && i == len(turns)-1, i == len(turns)-1, i > 0, &out)
+	}
+	if running && len(turns) == 0 {
+		out = append(out, block{kind: "busy", key: "busy"})
+	}
+	// The turn navigator finds each question's first row through this.
+	m.rowTurns = m.rowTurns[:0]
+	for _, b := range out {
+		m.rowTurns = append(m.rowTurns, b.turn)
+	}
 	return out
+}
+
+// emitTurn lays one turn out in ZCode's order and stack. running marks the
+// turn still streaming; last marks the newest turn, whose status the
+// projection explains; after says another turn stands above, whose pb-5 adds
+// to this turn's pt-14.
+func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
+	prev := ""
+	gapOf := func(kind string, work bool) float32 {
+		var gap float32
+		switch {
+		case prev == "":
+			// A turn opens with pt-14; the turn above it ended with pb-5.
+			gap = TurnTopGap
+			if after {
+				gap += FlowGap
+			}
+		case work && prev == "work":
+			gap = WorkGap
+		case work && prev == "status":
+			// ZCode's pt-5 under the work-status line.
+			gap = FoldGap
+		case kind == "text" && prev == "text":
+			gap = TextGap
+		case kind == "busy":
+			gap = LoadingGap
+		default:
+			gap = FlowGap
+		}
+		prev = kind
+		return gap
+	}
+	push := func(kind string, work bool, b block) {
+		b.gap = gapOf(kind, work)
+		b.turn = t.key
+		*out = append(*out, b)
+	}
+
+	for _, item := range t.user {
+		b := m.textBlock(item)
+		push("user", false, b)
+	}
+	hasText := t.lastText() >= 0
+	status := !running && (t.hasWork() || t.duration(time.Time{}) > 0)
+	if status {
+		foldKey := t.key + "/history"
+		open := m.foldOpen(foldKey, !hasText)
+		push("status", false, block{
+			kind: "status", key: foldKey + "/label", foldKey: foldKey,
+			worked: m.workedLabel(t, last), foldable: t.hasWork(), foldDefault: !hasText,
+		})
+		cut := t.lastText()
+		if cut < 0 {
+			cut = len(t.items)
+		}
+		if open {
+			m.emitItems(t, t.items[:cut], running, false, push)
+		}
+		m.emitItems(t, t.items[cut:], running, false, push)
+		return
+	}
+	m.emitItems(t, t.items, running, running, push)
+	// A turn waiting for the user shows the interaction, not a clock, as
+	// ZCode's chat loading does.
+	if running && len(m.Projection.Peek().Pending) == 0 {
+		push("busy", false, block{kind: "busy", key: "busy"})
+	}
+}
+
+// emitItems writes the assistant rows of a turn. Work items that ZCode folds
+// into a summary group stand as one group row; text and single tools stand
+// alone.
+func (m *Model) emitItems(t *turnView, items []turnItem, running bool, tail bool, push func(kind string, work bool, b block)) {
+	// The group that ends the turn keeps its running wording while the turn
+	// runs; an earlier group has closed.
+	lastWork := -1
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].kind != "text" {
+			lastWork = i
+			break
+		}
+	}
+	for i := 0; i < len(items); {
+		if items[i].kind == "text" {
+			push("text", false, m.textBlock(items[i]))
+			i++
+			continue
+		}
+		j := i
+		for j < len(items) && items[j].kind != "text" && m.groupable(items[j]) {
+			j++
+		}
+		if j < len(items) && items[j].kind != "text" {
+			j++ // a tool that stands outside the group
+		}
+		run := items[i:j]
+		endRun := i + len(run) - 1
+		tailRunning := running && tail && endRun == lastWork
+		m.emitWorkRun(run, tailRunning, push)
+		i = j
+	}
+}
+
+// emitWorkRun writes consecutive work items, grouping the ones ZCode counts
+// into a summary when there are two or more of them.
+func (m *Model) emitWorkRun(items []turnItem, tailRunning bool, push func(kind string, work bool, b block)) {
+	i := 0
+	for i < len(items) {
+		if !m.groupable(items[i]) {
+			push("work", true, m.workBlock(items[i]))
+			i++
+			continue
+		}
+		j := i
+		for j < len(items) && m.groupable(items[j]) {
+			j++
+		}
+		if j-i < 2 {
+			push("work", true, m.workBlock(items[i]))
+			i = j
+			continue
+		}
+		completed := !(tailRunning && j == len(items))
+		group := m.groupBlock(items[i:j], completed)
+		push("group", true, group)
+		i = j
+	}
+}
+
+// groupable reports whether ZCode counts an item in a summary group: a
+// thought, or a tool whose family the summary knows.
+func (m *Model) groupable(item turnItem) bool {
+	if item.kind == "reasoning" {
+		return true
+	}
+	if item.kind != "tool" || item.toolCall == nil {
+		return false
+	}
+	return toolCategory(item.toolCall.Name) != ""
+}
+
+// groupBlock is one summary group row and the rows it folds away. The rows
+// live in the model so the block itself stays comparable.
+func (m *Model) groupBlock(items []turnItem, completed bool) block {
+	key := "group/" + items[0].key
+	children := make([]block, 0, len(items))
+	for i, item := range items {
+		b := m.workBlock(item)
+		if i > 0 {
+			b.gap = GroupGap
+		}
+		children = append(children, b)
+	}
+	if m.groupItems == nil {
+		m.groupItems = map[string][]block{}
+	}
+	m.groupItems[key] = children
+	text, name := groupStatistics(items, completed)
+	out := block{kind: "group", key: key, foldKey: key, group: true, text: text, icon: name, groupRunning: !completed}
+	// The closed header names what the group is doing right now: the active
+	// row, or the last one when nothing is streaming.
+	active := len(children) - 1
+	for i := len(children) - 1; i >= 0; i-- {
+		if children[i].live || children[i].state == "running" || children[i].state == "pending" {
+			active = i
+			break
+		}
+	}
+	if active >= 0 {
+		preview := children[active]
+		out.preview = &preview
+	}
+	return out
+}
+
+// textBlock turns a text item into a row; a live one binds its source.
+func (m *Model) textBlock(item turnItem) block {
+	return block{
+		kind: "text", key: item.key, msgID: item.msgID, role: item.role, text: item.text,
+		live: item.live, code: item.code, codeLang: item.codeLang, codeLines: item.codeLines,
+	}
+}
+
+// workBlock turns a thought or a tool call into a row.
+func (m *Model) workBlock(item turnItem) block {
+	b := block{
+		kind: "reasoning", key: item.key, msgID: item.msgID, role: item.role,
+		text: item.text, live: item.live, reasoningLive: item.live,
+	}
+	if item.kind == "tool" {
+		b.kind = "tool"
+		b.toolCall, b.toolResult = item.toolCall, item.toolResult
+		b.state = m.toolState(item.toolCall, item.toolResult)
+	}
+	return b
+}
+
+// toolState is how a call ended, read once as blocks are built so a row body
+// does not subscribe the whole projection and rebuild on every token.
+func (m *Model) toolState(call *core.ToolCall, result *core.ToolResult) string {
+	if call == nil {
+		return "done"
+	}
+	if status := m.Projection.Peek().ToolStatus[call.ID]; status == "interrupted" {
+		return "interrupted"
+	}
+	if result != nil {
+		if result.IsError {
+			return "failed"
+		}
+		return "done"
+	}
+	if m.Busy.Peek() {
+		return "running"
+	}
+	return "pending"
+}
+
+// workedLabel is the work-status line ZCode writes over a finished turn's
+// process: the duration it ran, or the plain "worked" word when the
+// transcript carries no timestamps, or "stopped" for a turn that was cut.
+func (m *Model) workedLabel(t *turnView, last bool) string {
+	if status := m.Projection.Peek().TurnStatus; last && (status == "interrupted" || status == "cancelled") {
+		return locales.ConvStopped()
+	}
+	if d := t.duration(time.Time{}); d > 0 {
+		return locales.ConvWorkedFor(workDuration(d, false))
+	}
+	return locales.ConvWorked()
 }
 
 // liveText returns the text of the step still streaming. LiveState is per turn
@@ -1671,41 +2334,25 @@ func (m *Model) messageActions(msgID string, role core.Role) {
 }
 
 // blockRow lays a row across the whole scroll viewport and centers its
-// content on the reading column. Keeping the row full width is what makes a
-// wheel over either gutter scroll the transcript.
+// content on the reading column. The row's own top padding carries the turn
+// stack: ZCode gives each place in a turn its own gap, so the list holds none.
 func (m *Model) blockRow(b block) {
 	t := theme.T()
-	var top float32
-	if b.first {
-		top = TurnTopGap
-	}
-	// The list's gap is the tight work-items gap; a flow item adds the rest
-	// of ZCode's 20 DIP above itself.
-	if b.gap > WorkGap {
-		top += b.gap - WorkGap
-	}
 	ui.Row().Style(style.Width(style.Fill)).Children(func() {
-		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin), style.Padding(top, t.Space.Px24, 0, t.Space.Px24)).Children(func() {
+		ui.Column().Style(
+			style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin),
+			style.Padding(b.gap, t.Space.Px24, 0, t.Space.Px24),
+		).Children(func() {
 			m.blockBody(b)
 		})
 	})
 }
 
 func (m *Model) blockBody(b block) {
-	t := theme.T()
 	switch b.kind {
 	case "text":
 		if b.role == core.RoleUser {
-			ui.Row().Style(style.Width(style.Fill)).Children(func() {
-				ui.Spacer()
-				bubble := ui.Column().Style(style.MaxWidth(UserBubbleWidth), style.Padding(t.Space.Px12, t.Space.Px16), style.Background(t.Color.Bg.Sunken), style.Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card))
-				bubble.Children(func() {
-					comp.Text(comp.TextProps{
-						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
-					})
-					m.messageActions(b.msgID, b.role)
-				})
-			})
+			m.userBubble(b)
 			return
 		}
 		if b.live {
@@ -1732,88 +2379,243 @@ func (m *Model) blockBody(b block) {
 		})
 		m.messageActions(b.msgID, b.role)
 	case "busy":
-		ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
-			comp.Spinner(comp.SpinnerProps{Size: t.Size.IconMD})
-			comp.Text(comp.TextProps{Text: locales.ConvThinking(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		})
-	case "reasoning":
-		m.reasoningRow(b)
-	case "tool":
-		m.toolRow(b)
+		m.busyRow(b)
+	case "status":
+		m.statusRow(b)
+	case "group":
+		m.groupRow(b)
+	case "reasoning", "tool":
+		m.workRow(b, false)
 	}
 }
 
-// reasoningRow is ZCode's folded thought: a brain, the label, the last line
-// while it streams, and a chevron that turns as the panel opens.
-func (m *Model) reasoningRow(b block) {
+// userBubble is ZCode's user message: a 576 DIP card at the end of the row,
+// 12 DIP corners with the top-right squared to 4, a hairline and the surface
+// fill, 16 by 12 DIP of padding and the interface's own font size.
+func (m *Model) userBubble(b block) {
 	t := theme.T()
-	open := m.fold(b.key)
-	parts := ui.CollapsibleBase(open)
-	trigger := parts.Trigger.Style(style.Gap(t.Space.Px8), style.Align(style.Center)).
-		Label(locales.ConvReasoning())
-	trigger.Children(func() {
-		comp.Icon(comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
-		comp.Text(comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		if b.live {
-			// The live line is bound, not captured: it shows the newest line
-			// the step wrote, without remaking the row on every token.
-			line := func() string { return lastLine(m.liveReasoning()) }
-			ui.Text(line).Style(style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight), style.TextColor(t.Color.Fg.Disabled), style.MaxLines(1), style.Grow(1))
+	ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
+		bubble := ui.Column().Style(
+			style.MaxWidth(UserBubbleWidth),
+			style.Padding(t.Space.Px12, t.Space.Px16), style.Gap(t.Space.Px8),
+			style.Background(t.Color.Bg.Surface),
+			style.BorderWidth(t.Border.Hairline), style.BorderColor(rowBorder(t)),
+			style.Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card),
+		)
+		bubble.Children(func() {
+			comp.Text(comp.TextProps{
+				Text: b.text, Style: rowText(t), Color: t.Color.Fg.Default, Selectable: true,
+			})
+			m.messageActions(b.msgID, b.role)
+		})
+	})
+}
+
+// rowText is ZCode's row type: the interface's 14 DIP at the inherited 1.5
+// line height, which makes a summary row 21 DIP tall.
+func rowText(t *token.Set) token.TextStyle {
+	st := t.Text.Body
+	st.LineHeight = RowLineHeight
+	return st
+}
+
+// codeRow is ZCode's mono text in the timeline: the interface's 14 DIP at a
+// 20 DIP line, as its leading-5 does.
+func codeRow(t *token.Set) token.TextStyle {
+	st := t.Text.Code
+	st.Size = t.Text.Body.Size
+	st.LineHeight = 20.0 / st.Size
+	return st
+}
+
+// rowBorder is ZCode's hairline ink for a card or a rail: 10% white, where
+// the chrome's own border token is a little heavier.
+func rowBorder(t *token.Set) style.Color {
+	return t.Color.Border.Default.Alpha(0.625)
+}
+
+// rowFaint is ZCode's subtlest ink: the tertiary text of a command, a
+// duration or a thought's body, and the resting color of a row's arrow.
+func rowFaint(t *token.Set) style.Color {
+	return t.Color.Fg.Subtle.Alpha(0.62)
+}
+
+// muted is a row text element that turns to the foreground ink while the row
+// it belongs to is hovered, as ZCode's summary rows do.
+func muted(t *token.Set, text string, st token.TextStyle, c style.Color) ui.Element {
+	// ZCode's kind word never shrinks or wraps: it is the row's anchor, and a
+	// long command beside it gives way first (whitespace-nowrap shrink-0).
+	return comp.Text(comp.TextProps{Text: text, Style: st, Color: c}).
+		Style(
+			style.NoShrink(true), style.SingleLine(true),
+			ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)),
+		)
+}
+
+// rowMotion is ZCode's transition for a row's arrow and its hover ink: a
+// 200 ms ease-out on the pose and the opacity.
+func rowMotion() *ui.Transition {
+	return &ui.Transition{
+		Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut},
+		Pose:      true,
+		Opacity:   true,
+	}
+}
+
+// rowInkMotion is the 150 ms ease-out ZCode gives a summary row's hover ink.
+func rowInkMotion() *ui.Transition {
+	return &ui.Transition{
+		Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut},
+		Colors:    true,
+	}
+}
+
+// rowChevron is the 16 DIP disclosure arrow of a summary row: invisible
+// until the row is hovered or the panel is open, and turned a quarter when
+// open. ZCode keeps it in the row's trailing edge.
+func rowChevron(t *token.Set, open func() bool, always bool) ui.Element {
+	opacity := func() float32 {
+		if always || open() {
+			return 1
 		}
-		comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
-			Style(style.Rotate(func() float32 {
-				if open.Get() {
+		return 0
+	}
+	return comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: rowFaint(t)}).
+		Style(
+			style.NoShrink(true), ui.Animate(rowMotion()),
+			style.Opacity(opacity),
+			style.GroupHover(style.Opacity(1)),
+			style.Rotate(func() float32 {
+				if open() {
 					return 90
 				}
 				return 0
-			}))
+			}),
+		)
+}
+
+// statusRow is ZCode's work-status line over a finished turn's process:
+// "已工作 12 秒" on the reading column with a hairline under it, and a
+// chevron that folds the process away.
+func (m *Model) statusRow(b block) {
+	t := theme.T()
+	open := func() bool { return m.foldOpen(b.foldKey, b.foldDefault) }
+	row := ui.Row().Style(
+		style.Width(style.Fill), style.Padding(0, 0, t.Space.Px8, 0),
+		style.BorderWidth(0, 0, t.Border.Hairline, 0), style.BorderColor(t.Color.Border.Default.Alpha(0.3)),
+	)
+	row.Children(func() {
+		label := b.worked
+		trigger := ui.ButtonBase().Style(
+			style.Gap(t.Space.Px8), style.Align(style.Center), style.AlignSelf(style.Start),
+			style.MaxWidth(style.Percent(100)),
+		).Label(label)
+		trigger.Children(func() {
+			comp.Text(comp.TextProps{Text: label, Style: rowText(t), Color: t.Color.Fg.Subtle})
+			if b.foldable && !b.foldDefault {
+				// ZCode keeps this arrow at 70% so the line reads as chrome.
+				comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: rowFaint(t)}).
+					Style(style.NoShrink(true), ui.Animate(rowMotion()), style.Opacity(0.7), style.Rotate(func() float32 {
+						if open() {
+							return 90
+						}
+						return 0
+					}))
+			}
+		})
+		if b.foldable {
+			trigger.OnClick(func() { m.setFold(b.foldKey, !open()) })
+		}
+		ui.Spacer()
 	})
-	parts.Panel(func(panel ui.Element) {
-		panel.Style(style.PaddingTop(t.Space.Px12))
-		ui.Column().Style(style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, t.Space.Px12), style.BorderColor(t.Color.Border.Default), style.BorderWidth(0, 0, 0, t.Border.Default)).Children(func() {
-			ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
-				if b.live {
-					ui.Text(func() string { return m.liveReasoning() }).Style(
-						style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
-						style.TextColor(t.Color.Fg.Subtle),
-					).Selectable()
-					return
-				}
-				comp.Text(comp.TextProps{
-					Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Subtle, Selectable: true,
+}
+
+// groupRow is ZCode's summary group: one line naming what the grouped tools
+// did, over the rows themselves behind a left rule when it is open.
+func (m *Model) groupRow(b block) {
+	t := theme.T()
+	open := func() bool { return m.foldOpen(b.foldKey, false) }
+	ui.Column().Style(style.Width(style.Fill)).Children(func() {
+		trigger := ui.ButtonBase().Group().Style(
+			style.Gap(t.Space.Px8), style.Align(style.Center), style.AlignSelf(style.Start),
+			style.MaxWidth(style.Percent(100)),
+		).Label(b.text)
+		trigger.Children(func() {
+			// The header swaps between what the group is doing now and what it
+			// did, so its content follows the fold.
+			ui.Dynamic(func() {
+				ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
+					if !open() && b.groupRunning && b.preview != nil {
+						m.workSummaryChildren(*b.preview, false)
+					} else {
+						comp.Icon(comp.IconProps{Name: b.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+							Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+						ui.Text(b.text).Style(
+							style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight),
+							style.TextColor(t.Color.Fg.Subtle), style.MaxLines(1), style.MinWidth(0), style.Shrink(1),
+							style.GroupHover(style.TextColor(t.Color.Fg.Default)),
+						)
+					}
+					rowChevron(t, open, false)
+				})
+			})
+		})
+		trigger.OnClick(func() { m.setFold(b.foldKey, !open()) })
+		ui.Dynamic(func() {
+			if !open() {
+				return
+			}
+			ui.Column().Style(style.PaddingTop(t.Space.Px8)).Children(func() {
+				ui.ScrollView().Style(style.MaxHeight(GroupFoldHeight)).Children(func() {
+					// ZCode's rule is a pseudo-element at the group's left edge
+					// (ml-2 + pl-4), so the rows start at 24 DIP: the same x as
+					// the group's statistics. A layout border takes its pixel,
+					// hence 15 DIP of padding here.
+					ui.Column().Style(
+						style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, t.Space.Px16-1),
+						style.BorderWidth(0, 0, 0, t.Border.Hairline), style.BorderColor(rowBorder(t)),
+					).Children(func() {
+						for _, child := range m.groupItems[b.key] {
+							child := child
+							ui.Column().Style(style.PaddingTop(child.gap)).Children(func() {
+								m.workRow(child, true)
+							})
+						}
+					})
 				})
 			})
 		})
 	})
 }
 
-// toolRow is ZCode's compact tool summary. The details, including a failed
-// result, are one click away in a bordered panel that scrolls at 240 DIP.
-func (m *Model) toolRow(b block) {
+// workRow is one thought or tool summary. ZCode shows the icon, the status
+// word, the target and an arrow that only a hover reveals; inside a summary
+// group the icon is left out, because the group's rule marks the depth.
+func (m *Model) workRow(b block, inGroup bool) {
 	t := theme.T()
-	info := describeTool(b.toolCall)
+	if b.kind == "reasoning" {
+		m.reasoningRow(b, inGroup)
+		return
+	}
+	info := describeTool(b.toolCall, b.state)
+	base := style.Of(
+		style.Gap(t.Space.Px8), style.Align(style.Center), style.AlignSelf(style.Start),
+		style.MaxWidth(style.Percent(100)),
+	)
+	if !info.toggle {
+		// A read, a search or a fetch is a line: ZCode gives it no fold, so
+		// it is not a disclosure either.
+		ui.Row().Group().Style(base).Label(info.label).Children(func() {
+			m.toolSummaryChildren(b, info, inGroup)
+		})
+		return
+	}
 	open := m.fold(b.key)
 	parts := ui.CollapsibleBase(open)
-	trigger := parts.Trigger.Style(style.Gap(t.Space.Px8), style.Align(style.Center), style.MaxWidth(style.Percent(100))).
-		Label(info.label)
+	trigger := parts.Trigger.Group().Style(base).Label(info.label)
 	trigger.Children(func() {
-		comp.Icon(comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
-		comp.Text(comp.TextProps{Text: info.label, Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		if info.detail != "" {
-			comp.Text(comp.TextProps{Text: info.detail, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
-				Style(style.MaxLines(1))
-		}
-		ui.Text(func() string { return m.toolStatus(b) }).Style(
-			style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
-			style.TextColor(m.toolStatusColor(b)),
-		)
-		comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
-			Style(style.Rotate(func() float32 {
-				if open.Get() {
-					return 90
-				}
-				return 0
-			}))
+		m.toolSummaryChildren(b, info, inGroup)
+		rowChevron(t, func() bool { return open.Get() }, false)
 	})
 	parts.Panel(func(panel ui.Element) {
 		panel.Style(style.PaddingTop(t.Space.Px8))
@@ -1821,34 +2623,574 @@ func (m *Model) toolRow(b block) {
 	})
 }
 
-func (m *Model) toolStatus(b block) string {
-	if b.toolCall != nil {
-		if status := m.Projection.Get().ToolStatus[b.toolCall.ID]; status == "interrupted" {
-			return locales.ConvToolInterrupted()
+// workSummaryChildren writes one work row's leading content without its
+// disclosure arrow, so a closed summary group can show the active row's
+// summary inside its own header.
+func (m *Model) workSummaryChildren(b block, inGroup bool) {
+	if b.kind == "reasoning" {
+		m.reasoningSummaryChildren(b, inGroup)
+		return
+	}
+	m.toolSummaryChildren(b, describeTool(b.toolCall, b.state), inGroup)
+}
+
+// toolSummaryChildren is a tool row's icon, status word, target and any
+// failure word, in ZCode's order and inks.
+func (m *Model) toolSummaryChildren(b block, info toolSummary, inGroup bool) {
+	t := theme.T()
+	if !inGroup {
+		comp.Icon(comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+	}
+	if b.state == "running" {
+		comp.ShineText(comp.ShineTextProps{
+			Text: info.label, Size: t.Text.Body.Size, LineHeight: RowLineHeight,
+			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
+		})
+	} else {
+		muted(t, info.label, rowText(t), t.Color.Fg.Subtle)
+	}
+	if info.detail != "" && info.file {
+		// ZCode's file chip: the file's icon beside its name at full
+		// strength, the whole chip shrinking before the row wraps.
+		chip := ui.Row().Style(
+			style.Gap(t.Space.Px6), style.Align(style.Center),
+			style.MinWidth(0), style.Shrink(1), style.MaxWidth(240),
+		)
+		chip.Children(func() {
+			comp.Icon(comp.IconProps{Name: icon.File, Size: t.Size.IconMD, Color: t.Color.Fg.Default}).
+				Style(style.NoShrink(true))
+			ui.Text(info.detail).Style(
+				style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight),
+				style.TextColor(t.Color.Fg.Default), style.MaxLines(1), style.MinWidth(0),
+			)
+		})
+	} else if info.detail != "" {
+		tone := rowFaint(t)
+		if info.detailTone == toneStrong {
+			tone = t.Color.Fg.Default
+		}
+		ui.Text(info.detail).Style(
+			style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight), style.TextColor(tone),
+			style.MaxLines(1), style.MinWidth(0), style.Shrink(1),
+			ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)),
+		)
+	}
+	if info.status != "" {
+		comp.Text(comp.TextProps{Text: info.status, Style: rowText(t), Color: t.Color.Fg.Subtle}).
+			Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+	}
+}
+
+// reasoningRow is ZCode's folded thought: a brain, the label, the last line
+// while it streams, the duration it took, and a chevron that turns as the
+// panel opens.
+func (m *Model) reasoningRow(b block, inGroup bool) {
+	t := theme.T()
+	open := m.fold(b.key)
+	parts := ui.CollapsibleBase(open)
+	trigger := parts.Trigger.Group().Style(
+		style.Gap(t.Space.Px8), style.Align(style.Center), style.AlignSelf(style.Start),
+		style.MaxWidth(style.Percent(100)),
+	).Label(locales.ConvReasoning())
+	trigger.Children(func() {
+		m.reasoningSummaryChildren(b, inGroup)
+		rowChevron(t, func() bool { return open.Get() }, false)
+	})
+	parts.Panel(func(panel ui.Element) {
+		// ZCode pulls the thought's top padding in to 4 DIP inside a group:
+		// the group's own rule already marks the depth.
+		top := t.Space.Px12
+		if inGroup {
+			top = t.Space.Px4
+		}
+		panel.Style(style.PaddingTop(top))
+		rail := ui.Column()
+		if !inGroup {
+			rail.Style(
+				style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, reasoningTextInset),
+				style.BorderWidth(0, 0, 0, t.Border.Hairline), style.BorderColor(rowBorder(t)),
+			)
+		}
+		rail.Children(func() {
+			ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
+				if b.live {
+					ui.Text(func() string { return m.liveReasoning() }).Style(
+						style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight),
+						style.TextColor(rowFaint(t)),
+					).Selectable()
+					return
+				}
+				comp.Text(comp.TextProps{
+					Text: b.text, Style: rowText(t), Color: rowFaint(t), Selectable: true,
+				})
+			})
+		})
+	})
+}
+
+// reasoningSummaryChildren is a thought row's leading content: the brain,
+// the streaming label with its newest line, or the finished label with the
+// time it took.
+func (m *Model) reasoningSummaryChildren(b block, inGroup bool) {
+	t := theme.T()
+	if !inGroup {
+		comp.Icon(comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
+			Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+	}
+	if b.reasoningLive {
+		comp.ShineText(comp.ShineTextProps{
+			Text: locales.ConvThinkingNow(), Size: t.Text.Body.Size, LineHeight: RowLineHeight,
+			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
+		})
+		// The live line is bound, not captured: it shows the newest line the
+		// step wrote, without remaking the row on every token.
+		line := func() string { return lastLine(m.liveReasoning()) }
+		ui.Text(line).Style(
+			style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight),
+			style.TextColor(rowFaint(t)), style.MaxLines(1), style.MinWidth(0), style.Shrink(1),
+			style.GroupHover(style.TextColor(t.Color.Fg.Default)),
+		)
+		return
+	}
+	muted(t, locales.ConvReasoning(), rowText(t), t.Color.Fg.Subtle)
+	duration := locales.ConvThoughtFewSeconds()
+	if b.reasoningAt >= time.Second {
+		duration = locales.ConvThoughtDuration(itoa(int(b.reasoningAt / time.Second)))
+	}
+	comp.Text(comp.TextProps{Text: duration, Style: rowText(t), Color: rowFaint(t)}).
+		Style(style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+}
+
+// reasoningTextInset is ZCode's pl-3.5 inside a thought's left rule.
+const reasoningTextInset float32 = 14
+
+// busyRow is ZCode's running indicator: the orb, the shimmering "工作中" and
+// the seconds it has run, in the reading column's own font scale.
+func (m *Model) busyRow(b block) {
+	t := theme.T()
+	ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center), style.MinHeight(t.Space.Px20)).Children(func() {
+		// The 20 DIP orb sits in a 16 DIP slot, as ZCode's does.
+		ui.Box().Style(
+			style.Width(t.Size.IconMD), style.Height(t.Size.IconMD), style.NoShrink(true),
+			style.Align(style.Center), style.Justify(style.Center), style.Overflow(style.Visible),
+		).Children(func() {
+			m.loadingOrb()
+		})
+		comp.ShineText(comp.ShineTextProps{
+			Text: locales.ConvThinking(), Size: t.Text.Body.Size, LineHeight: RowLineHeight,
+			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
+		})
+		ui.Text(func() string { return m.elapsed() }).Style(
+			style.FontSize(t.Text.Caption.Size), style.LineHeight(RowLineHeight),
+			style.Font(t.Fonts.Code), style.TextColor(t.Color.Fg.Subtle),
+		)
+	})
+}
+
+// elapsed is how long the running turn has run, as ZCode's mono clock shows
+// it. The label follows the clock signal, so it changes once a second rather
+// than remaking the transcript.
+func (m *Model) elapsed() string {
+	var seconds int64
+	if m.Now != nil {
+		seconds = m.Now.Get()
+	}
+	if seconds < 0 {
+		seconds = 0
+	}
+	return workDuration(time.Duration(seconds)*time.Second, true)
+}
+
+// elapsedStart is when the running turn began: its last user message's time.
+// Without timestamps the clock has nothing to count from.
+func (m *Model) elapsedStart() (time.Time, bool) {
+	msgs := m.Projection.Peek().Messages
+	if len(msgs) != m.runSeen {
+		// A guide message starts the clock again, as ZCode's work segments do.
+		m.runSeen = len(msgs)
+		m.runStart = time.Time{}
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if msgs[i].Role == core.RoleUser {
+				m.runStart = msgs[i].CreatedAt
+				break
+			}
 		}
 	}
+	return m.runStart, !m.runStart.IsZero()
+}
+
+// resetClock makes the next frame find the running turn's start anew.
+func (m *Model) resetClock() {
+	m.runStart = time.Time{}
+	m.runSeen = -1
+}
+
+// workDuration writes a duration the way ZCode does: at most two units, in
+// the interface's language, with the seconds rounded up on a finished turn.
+func workDuration(d time.Duration, running bool) string {
+	if d < 0 {
+		d = 0
+	}
+	total := int(d / time.Second)
+	if !running {
+		total = int((d + 500*time.Millisecond) / time.Second)
+		if total < 1 {
+			total = 1
+		}
+	}
+	if running {
+		// ZCode's running clock counts whole seconds and writes the minutes
+		// even at zero once an hour has passed.
+		hours := total / 3600
+		minutes := (total % 3600) / 60
+		seconds := total % 60
+		if hours > 0 {
+			return locales.ConvDurationHoursMinutesSeconds(itoa(hours), itoa(minutes), itoa(seconds))
+		}
+		if minutes > 0 {
+			return locales.ConvDurationMinutesSeconds(itoa(minutes), itoa(seconds))
+		}
+		return locales.ConvDurationSeconds(itoa(seconds))
+	}
+	days := total / 86400
+	hours := (total % 86400) / 3600
+	minutes := (total % 3600) / 60
+	seconds := total % 60
 	switch {
-	case b.toolResult == nil && m.Busy.Get():
-		return locales.ConvToolRunning()
-	case b.toolResult == nil:
-		return locales.ConvToolPending()
-	case b.toolResult.IsError:
-		return locales.ConvToolFailed()
+	case days > 0:
+		return locales.ConvDurationDaysHours(itoa(days), itoa(hours))
+	case hours > 0:
+		return locales.ConvDurationHoursMinutes(itoa(hours), itoa(minutes))
+	case minutes > 0:
+		return locales.ConvDurationMinutesSeconds(itoa(minutes), itoa(seconds))
+	}
+	return locales.ConvDurationSeconds(itoa(seconds))
+}
+
+// describeTool maps a call's arguments and state to the summary ZCode shows.
+// Unknown tools fall back to their model-facing name and compact arguments.
+func describeTool(call *core.ToolCall, state string) toolSummary {
+	running := state == "running"
+	if call == nil {
+		return toolSummary{icon: icon.Wrench}
+	}
+	args := map[string]any{}
+	_ = json.Unmarshal(call.Args, &args)
+	str := func(key string) string {
+		v, _ := args[key].(string)
+		return v
+	}
+	firstLine := func(s string) string {
+		if i := strings.IndexByte(s, '\n'); i >= 0 {
+			s = s[:i]
+		}
+		return trimSpace(s)
+	}
+	summary := toolSummary{icon: icon.Component}
+	switch call.Name {
+	case "read":
+		summary = toolSummary{label: locales.ConvToolReadDone(), detail: baseName(str("path")), icon: icon.Search,
+			file: true, category: "explore"}
+		if running {
+			summary.label = locales.ConvToolReadRunning()
+		}
+	case "write":
+		summary = toolSummary{label: locales.ConvToolWriteDone(), detail: baseName(str("path")), icon: icon.Pencil,
+			file: true, toggle: true, category: "change"}
+		if running {
+			summary.label = locales.ConvToolWriteRunning()
+		}
+	case "edit":
+		summary = toolSummary{label: locales.ConvToolEditDone(), detail: baseName(str("path")), icon: icon.Pencil,
+			file: true, toggle: true, category: "change"}
+		if running {
+			summary.label = locales.ConvToolEditRunning()
+		}
+	case "shell":
+		summary = toolSummary{label: locales.ConvToolDone(), detail: firstLine(str("command")), icon: icon.SquareTerminal,
+			detailTone: toneSubtlest, toggle: true, category: "run"}
+		if running {
+			summary.label = locales.ConvToolRunningLabel()
+		}
+	case "glob":
+		summary = toolSummary{label: locales.ConvToolSearchDone(), detail: str("pattern"), icon: icon.Search,
+			category: "explore"}
+		if running {
+			summary.label = locales.ConvToolSearchRunning()
+		}
+	case "grep":
+		detail := str("pattern")
+		if path := str("path"); path != "" {
+			detail += " · " + path
+		}
+		summary = toolSummary{label: locales.ConvToolSearchDone(), detail: detail, icon: icon.Search,
+			category: "explore"}
+		if running {
+			summary.label = locales.ConvToolSearchRunning()
+		}
+	case "fetch":
+		summary = toolSummary{label: locales.ConvToolFetch(), detail: str("url"), icon: icon.Globe,
+			category: "explore"}
+		if running {
+			summary.label = locales.ConvToolFetchRunning()
+		}
+	case "skill":
+		summary = toolSummary{label: locales.ConvToolSkill(), detail: str("name"), icon: icon.Sparkles, toggle: true}
+		if running {
+			summary.label = locales.ConvToolSkillRunning()
+		}
+	case "memory":
+		summary = toolSummary{label: locales.ConvToolMemory(), detail: trimSpace(str("action") + " " + str("name")),
+			icon: icon.Brain, toggle: true}
+	case "task":
+		summary = toolSummary{label: locales.ConvToolTask(), detail: firstLine(str("prompt")), icon: icon.Fork, toggle: true}
+	case "ask":
+		summary = toolSummary{label: locales.ConvToolAsk(), detail: firstLine(str("question")), icon: icon.Help, toggle: true}
+	case "plan":
+		summary = toolSummary{label: locales.ConvToolPlan(), detail: firstLine(str("plan")), icon: icon.NotepadText, toggle: true}
+	case "todo":
+		summary = toolSummary{label: locales.ConvToolTodo(), detail: "", icon: icon.Check, toggle: true}
 	default:
-		return locales.ConvToolDone()
+		summary = toolSummary{
+			label: call.Name, detail: strings.ReplaceAll(trimSpace(string(call.Args)), "\n", " "),
+			icon: icon.Wrench, toggle: true,
+		}
 	}
+	switch state {
+	case "failed":
+		summary.status = locales.ConvToolFailed()
+	case "interrupted":
+		summary.status = locales.ConvToolInterrupted()
+	case "pending":
+		summary.status = locales.ConvToolPending()
+	}
+	return summary
 }
 
-func (m *Model) toolStatusColor(b block) style.Color {
+// toolCategory is the summary count a tool belongs to, as ZCode's groups see
+// it: a tool outside these families breaks a group.
+func toolCategory(name string) string {
+	switch name {
+	case "read", "glob", "grep", "fetch":
+		return "explore"
+	case "shell":
+		return "run"
+	case "write", "edit":
+		return "change"
+	}
+	return ""
+}
+
+// toolPath is the file a change tool touched, for the group's file count.
+func toolPath(call *core.ToolCall) string {
+	if call == nil {
+		return ""
+	}
+	args := map[string]any{}
+	_ = json.Unmarshal(call.Args, &args)
+	path, _ := args["path"].(string)
+	return trimSpace(path)
+}
+
+// groupStatistics is the line a summary group heads with: what the tools did,
+// in ZCode's wording and order, over the icon of the most telling one.
+func groupStatistics(items []turnItem, completed bool) (string, icon.Name) {
+	explore, run, unresolved := 0, 0, 0
+	files := map[string]bool{}
+	for _, item := range items {
+		if item.kind != "tool" || item.toolCall == nil {
+			continue
+		}
+		switch toolCategory(item.toolCall.Name) {
+		case "explore":
+			explore++
+		case "run":
+			run++
+		case "change":
+			if path := toolPath(item.toolCall); path != "" {
+				files[path] = true
+			} else {
+				unresolved++
+			}
+		}
+	}
+	name := icon.Brain
+	switch {
+	case len(files) > 0 || unresolved > 0:
+		name = icon.Pencil
+	case run > 0:
+		name = icon.SquareTerminal
+	case explore > 0:
+		name = icon.Search
+	}
+	var parts []string
+	pick := func(n int, one, other func(string) string) string {
+		if n == 1 {
+			return one(itoa(n))
+		}
+		return other(itoa(n))
+	}
+	if explore > 0 {
+		if completed {
+			parts = append(parts, pick(explore, locales.ConvGroupExploreDoneOne, locales.ConvGroupExploreDoneOther))
+		} else {
+			parts = append(parts, pick(explore, locales.ConvGroupExploreOne, locales.ConvGroupExploreOther))
+		}
+	}
+	if run > 0 {
+		if completed {
+			parts = append(parts, pick(run, locales.ConvGroupRunDoneOne, locales.ConvGroupRunDoneOther))
+		} else {
+			parts = append(parts, pick(run, locales.ConvGroupRunOne, locales.ConvGroupRunOther))
+		}
+	}
+	if n := len(files); n > 0 {
+		if completed {
+			parts = append(parts, pick(n, locales.ConvGroupChangeDoneOne, locales.ConvGroupChangeDoneOther))
+		} else {
+			parts = append(parts, pick(n, locales.ConvGroupChangeOne, locales.ConvGroupChangeOther))
+		}
+	}
+	if unresolved > 0 {
+		if completed {
+			parts = append(parts, pick(unresolved, locales.ConvGroupUnresolvedDoneOne, locales.ConvGroupUnresolvedDoneOther))
+		} else {
+			parts = append(parts, pick(unresolved, locales.ConvGroupUnresolvedOne, locales.ConvGroupUnresolvedOther))
+		}
+	}
+	if len(parts) == 0 {
+		return locales.ConvReasoning(), icon.Brain
+	}
+	return strings.Join(parts, locales.ConvGroupSeparator()), name
+}
+
+// loadingOrb paints ZCode's running indicator: 105 points on a turning
+// sphere, every third one showing, which every 8.24 seconds folds into a "Z"
+// and back. It rests as the Z when the desktop asks for less motion.
+func (m *Model) loadingOrb() {
 	t := theme.T()
-	if b.toolResult != nil && b.toolResult.IsError {
-		return t.Color.Danger.Fg
-	}
-	return t.Color.Fg.Subtle
+	ink := t.Color.Accent.Solid
+	sphere, targets := orbSphere(), orbZTargets()
+	box := ui.Box().Style(style.Width(20), style.Height(20), style.NoShrink(true), style.Overflow(style.Visible))
+	var started time.Time
+	box.Draw(func(p *ui.Painter, r ui.Rect) {
+		now := p.Now()
+		if started.IsZero() {
+			started = now
+		}
+		reduced := p.ReduceMotion()
+		if !reduced {
+			p.RepaintNext()
+		}
+		elapsed := float64(now.Sub(started)) / float64(time.Millisecond)
+		morph := 0.0
+		if !reduced {
+			phase := math.Mod(elapsed, 8240)
+			switch {
+			case phase < 5000:
+				morph = 0
+			case phase < 6296:
+				morph = easeOrb((phase - 5000) / 1296)
+			case phase < 7160:
+				morph = 1
+			case phase < 7952:
+				morph = 1 - easeOrb((phase-7160)/792)
+			}
+		} else {
+			morph = 1
+		}
+		angle := elapsed / 2500 * 2 * math.Pi
+		cos, sin := math.Cos(angle), math.Sin(angle)
+		for i := 0; i < orbPoints; i++ {
+			point := sphere[i]
+			sx, sy, sz := point[0], point[1], point[2]
+			orbX := 10 + 8.5*(sx*cos+sz*sin)
+			orbY := 10 - 8.5*sy
+			depth := (-sx*sin + sz*cos + 1) / 2
+			opacity := 0.0
+			if i%3 == 0 {
+				opacity = 0.35 + 0.6*depth
+			}
+			target, hasTarget := targets[i]
+			zx, zy := orbX, orbY
+			if hasTarget {
+				zx, zy = target[0], target[1]
+			}
+			stagger := morph
+			if morph != 0 && morph != 1 {
+				stagger = math.Max(0, math.Min(1, morph+(float64(i)/orbPoints-0.5)*0.06))
+			}
+			dx, dy := zx-orbX, zy-orbY
+			length := math.Hypot(dx, dy)
+			if length == 0 {
+				length = 1
+			}
+			sign := 1.0
+			if i%2 == 0 {
+				sign = -1
+			}
+			arc := math.Sin(math.Pi*stagger) * 0.45 * sign
+			x := orbX + dx*stagger - (dy/length)*arc
+			y := orbY + dy*stagger + (dx/length)*arc
+			reveal := 0.0
+			if hasTarget {
+				reveal = 1
+			}
+			a := opacity + (reveal-opacity)*stagger
+			if a < 0.005 {
+				continue
+			}
+			p.Fill(ui.Rect{X: r.X + float32(x) - 0.5, Y: r.Y + float32(y) - 0.5, W: 1, H: 1}, ink.Alpha(float32(a)), 0.5)
+		}
+	})
 }
 
-// toolDetail is the folded body: a registered renderer for this tool or display
-// kind when one exists, otherwise the tool's output.
+// orbPoints is how many circles ZCode's orb draws.
+const orbPoints = 105
+
+// orbSphere is the Fibonacci sphere the orb starts as.
+func orbSphere() [orbPoints][3]float64 {
+	var out [orbPoints][3]float64
+	for i := range out {
+		y := 1 - (float64(i)/float64(orbPoints-1))*2
+		radius := math.Sqrt(math.Max(0, 1-y*y))
+		theta := math.Pi * (3 - math.Sqrt(5)) * float64(i)
+		out[i] = [3]float64{math.Cos(theta) * radius, y, math.Sin(theta) * radius}
+	}
+	return out
+}
+
+// orbZTargets is where each point lands in the Z, in the 20 DIP view box:
+// ZCode's glyph points spread across the sphere's indices.
+func orbZTargets() map[int][2]float64 {
+	glyph := [][2]float64{
+		{3, 4}, {5, 4}, {7, 4}, {9, 4}, {13, 4}, {15, 4}, {17, 4},
+		{11, 6}, {13, 6}, {15, 6},
+		{9, 8}, {11, 8}, {13, 8},
+		{9, 10}, {11, 10},
+		{7, 12}, {9, 12}, {11, 12},
+		{5, 14}, {7, 14}, {9, 14},
+		{3, 16}, {5, 16}, {7, 16}, {11, 16}, {13, 16}, {15, 16}, {17, 16},
+	}
+	out := make(map[int][2]float64, len(glyph))
+	for i, point := range glyph {
+		out[i*orbPoints/len(glyph)] = point
+	}
+	return out
+}
+
+// easeOrb is the orb's morph curve, as ZCode's easeOrbMorph.
+func easeOrb(t float64) float64 {
+	if t < 0.5 {
+		return 4 * t * t * t
+	}
+	return 1 - math.Pow(-2*t+2, 3)/2
+}
+
+// toolDetail is the folded body: a registered renderer for this tool or
+// display kind when one exists, otherwise ZCode's tool card: the command for
+// a shell call over its output, or the result alone, in the panel surface.
 func (m *Model) toolDetail(b block) {
 	t := theme.T()
 	if m.Slot != nil && b.toolCall != nil {
@@ -1867,97 +3209,59 @@ func (m *Model) toolDetail(b block) {
 			return
 		}
 	}
-	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px12), style.Gap(t.Space.Px8), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default), style.Background(t.Color.Bg.Surface))
-	box.Children(func() {
-		switch {
-		case b.toolResult == nil:
-			comp.Text(comp.TextProps{Text: locales.ConvToolWaiting(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		case trimSpace(resultText(b.toolResult)) == "":
-			comp.Text(comp.TextProps{Text: locales.ConvToolNoOutput(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		default:
-			color := t.Color.Fg.Muted
-			if b.toolResult.IsError {
-				color = t.Color.Danger.Fg
+	card := ui.Column().Style(
+		style.Width(style.Fill), style.Padding(t.Space.Px12, t.Space.Px16), style.Gap(t.Space.Px12),
+		style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Hairline), style.BorderColor(rowBorder(t)),
+		style.Background(t.Color.Bg.Surface), style.Margin(0, 0, t.Space.Px8, 0),
+	)
+	card.Children(func() {
+		if b.toolCall != nil && b.toolCall.Name == "shell" {
+			command := shellCommand(b.toolCall)
+			if command != "" {
+				m.commandLine(command)
 			}
-			text := resultText(b.toolResult)
-			lines := strings.Split(text, "\n")
-			expanded := m.fold(b.key + ":full")
-			ui.Dynamic(func() {
-				hidden := 0
-				// Ten lines over the plan's twenty: a large output is an artifact
-				// by then, and the tail is what a failure usually needs.
-				if full := expanded.Get(); !full && len(lines) > 20 {
-					hidden = len(lines) - 20
-					text = strings.Join(lines[hidden:], "\n")
-				}
-				ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
-					comp.Text(comp.TextProps{
-						Text: text, Style: t.Text.Code, Color: color, Selectable: true,
-					})
-				})
-				if hidden > 0 {
-					more := comp.Button(comp.ButtonProps{
-						Label: locales.ConvShowAllLines(itoa(len(lines))), Variant: comp.Ghost, Size: comp.SizeSM,
-					})
-					more.OnClick(func() { expanded.Set(true) })
-				}
-			})
 		}
+		if b.toolResult == nil {
+			comp.Text(comp.TextProps{Text: locales.ConvToolWaiting(), Style: rowText(t), Color: t.Color.Fg.Subtle})
+			return
+		}
+		if trimSpace(resultText(b.toolResult)) == "" {
+			comp.Text(comp.TextProps{Text: locales.ConvToolNoOutput(), Style: rowText(t), Color: t.Color.Fg.Subtle})
+			return
+		}
+		ui.ScrollView().Style(style.MaxHeight(FoldOutputHeight)).Children(func() {
+			comp.Text(comp.TextProps{
+				Text: resultText(b.toolResult), Style: codeRow(t), Color: t.Color.Fg.Subtle, Selectable: true,
+			})
+		})
 	})
 }
 
-// describeTool maps a call's arguments to the summary ZCode shows. Unknown
-// tools fall back to their model-facing name and compact arguments.
-func describeTool(call *core.ToolCall) toolSummary {
-	if call == nil {
-		return toolSummary{icon: icon.Component}
-	}
+// FoldOutputHeight caps a tool card's output at ZCode's five lines.
+const FoldOutputHeight float32 = 100
+
+// commandLine is ZCode's command block: a shell prompt and the command in the
+// mono face, three lines tall until the user asks for the rest.
+func (m *Model) commandLine(command string) {
+	t := theme.T()
+	row := ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space.Px8), style.Align(style.Start))
+	row.Children(func() {
+		comp.Text(comp.TextProps{Text: "$", Style: codeRow(t), Color: t.Color.Fg.Subtle})
+		ui.ScrollView().Style(style.Grow(1), style.MaxHeight(FoldCommandHeight)).Children(func() {
+			comp.Text(comp.TextProps{Text: command, Style: codeRow(t), Color: t.Color.Fg.Default, Selectable: true})
+		})
+	})
+}
+
+// FoldCommandHeight caps a command at ZCode's three lines.
+const FoldCommandHeight float32 = 60
+
+// shellCommand is the command a shell call runs, for its detail card.
+func shellCommand(call *core.ToolCall) string {
 	args := map[string]any{}
 	_ = json.Unmarshal(call.Args, &args)
-	str := func(key string) string {
-		v, _ := args[key].(string)
-		return v
-	}
-	firstLine := func(s string) string {
-		if i := strings.IndexByte(s, '\n'); i >= 0 {
-			s = s[:i]
-		}
-		return trimSpace(s)
-	}
-	switch call.Name {
-	case "read":
-		return toolSummary{locales.ConvToolRead(), str("path"), icon.File}
-	case "write":
-		return toolSummary{locales.ConvToolWrite(), str("path"), icon.File}
-	case "edit":
-		return toolSummary{locales.ConvToolEdit(), str("path"), icon.Pencil}
-	case "shell":
-		return toolSummary{locales.ConvToolShell(), firstLine(str("command")), icon.Terminal}
-	case "glob":
-		return toolSummary{locales.ConvToolGlob(), str("pattern"), icon.Search}
-	case "grep":
-		detail := str("pattern")
-		if path := str("path"); path != "" {
-			detail += " · " + path
-		}
-		return toolSummary{locales.ConvToolGrep(), detail, icon.Search}
-	case "fetch":
-		return toolSummary{locales.ConvToolFetch(), str("url"), icon.Globe}
-	case "skill":
-		return toolSummary{locales.ConvToolSkill(), str("name"), icon.Sparkles}
-	case "memory":
-		return toolSummary{locales.ConvToolMemory(), trimSpace(str("action") + " " + str("name")), icon.Brain}
-	case "task":
-		return toolSummary{locales.ConvToolTask(), firstLine(str("prompt")), icon.Fork}
-	case "ask":
-		return toolSummary{locales.ConvToolAsk(), firstLine(str("question")), icon.Help}
-	case "plan":
-		return toolSummary{locales.ConvToolPlan(), firstLine(str("plan")), icon.ListCollapse}
-	case "todo":
-		return toolSummary{locales.ConvToolTodo(), "", icon.Check}
-	}
-	detail := strings.ReplaceAll(trimSpace(string(call.Args)), "\n", " ")
-	return toolSummary{call.Name, detail, icon.Component}
+	command, _ := args["command"].(string)
+	return trimSpace(command)
 }
 
 // lastLine is the streaming summary of a thought: the latest non-empty line.
