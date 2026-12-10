@@ -632,9 +632,9 @@
   "convInterruptedBody": "Check the current state before continuing. Approvals from before the restart are not reused.",
   "convContinue": "Continue",
   "convToolInterrupted": "Interrupted",
-      "convTurnJump": "Jump to question {index}",
-"convStopped": "Stopped",
-"convWorked": "Worked",
+  "convTurnJump": "Jump to question {index}",
+  "convStopped": "Stopped",
+  "convWorked": "Worked",
   "convWorkedFor": "Worked for {duration}",
   "convWorkingFor": "Working for {duration}",
   "convThinkingNow": "Thinking",
@@ -710,6 +710,46 @@
   "wbErrAPI": "The provider returned an error.",
   "wbErrGeneric": "The turn failed.",
   "wbEventsTitle": "Session events",
+  "wbTraceDuration": "Duration",
+  "wbTraceTurns": "Turns",
+  "wbTraceCalls": "Calls",
+  "wbTraceSubCalls": "Subcalls",
+  "wbTraceSearch": "Search",
+  "wbTraceKindSystem": "SYSTEM",
+  "wbTraceKindUser": "USER",
+  "wbTraceKindContext": "CONTEXT",
+  "wbTraceKindAssistant": "ASSISTANT",
+  "wbTraceKindTool": "TOOL",
+  "wbTraceKindSubTool": "SUBTOOL",
+  "wbTraceLaneInput": "Input",
+  "wbTraceLaneModel": "Model",
+  "wbTraceLaneTools": "Tools",
+  "wbTraceNoTiming": "No timing data",
+  "wbTraceNoOutput": "No output",
+  "wbTraceTurnSummary": "Turn {turn} · {count} events",
+  "@wbTraceTurnSummary": {
+    "description": "Collapsed turn summary in the trajectory ledger.",
+    "placeholders": {
+      "turn": {
+        "type": "int",
+        "example": "3"
+      },
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "wbTraceCallSummary": "{count} calls",
+  "@wbTraceCallSummary": {
+    "description": "Collapsed tool-call summary under an assistant message.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
   "wbModelRequests": "Model requests",
   "wbModelRequestsEmpty": "No provider calls yet in this session.",
   "wbCmdDiagnostics": "Export diagnostics",

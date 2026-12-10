@@ -7922,6 +7922,230 @@ func (msgs Messages) WbEventsTitle() string {
 	return Catalog.Format(msgs.locale, "wbEventsTitle", nil)
 }
 
+// WbTraceDuration says "Duration"
+// in the language the app shows.
+func WbTraceDuration() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDuration() })
+}
+
+// WbTraceDuration says "Duration"
+// in the language of msgs.
+func (msgs Messages) WbTraceDuration() string {
+	return Catalog.Format(msgs.locale, "wbTraceDuration", nil)
+}
+
+// WbTraceTurns says "Turns"
+// in the language the app shows.
+func WbTraceTurns() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTurns() })
+}
+
+// WbTraceTurns says "Turns"
+// in the language of msgs.
+func (msgs Messages) WbTraceTurns() string {
+	return Catalog.Format(msgs.locale, "wbTraceTurns", nil)
+}
+
+// WbTraceCalls says "Calls"
+// in the language the app shows.
+func WbTraceCalls() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceCalls() })
+}
+
+// WbTraceCalls says "Calls"
+// in the language of msgs.
+func (msgs Messages) WbTraceCalls() string {
+	return Catalog.Format(msgs.locale, "wbTraceCalls", nil)
+}
+
+// WbTraceSubCalls says "Subcalls"
+// in the language the app shows.
+func WbTraceSubCalls() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceSubCalls() })
+}
+
+// WbTraceSubCalls says "Subcalls"
+// in the language of msgs.
+func (msgs Messages) WbTraceSubCalls() string {
+	return Catalog.Format(msgs.locale, "wbTraceSubCalls", nil)
+}
+
+// WbTraceSearch says "Search"
+// in the language the app shows.
+func WbTraceSearch() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceSearch() })
+}
+
+// WbTraceSearch says "Search"
+// in the language of msgs.
+func (msgs Messages) WbTraceSearch() string {
+	return Catalog.Format(msgs.locale, "wbTraceSearch", nil)
+}
+
+// WbTraceKindSystem says "SYSTEM"
+// in the language the app shows.
+func WbTraceKindSystem() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindSystem() })
+}
+
+// WbTraceKindSystem says "SYSTEM"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindSystem() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindSystem", nil)
+}
+
+// WbTraceKindUser says "USER"
+// in the language the app shows.
+func WbTraceKindUser() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindUser() })
+}
+
+// WbTraceKindUser says "USER"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindUser() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindUser", nil)
+}
+
+// WbTraceKindContext says "CONTEXT"
+// in the language the app shows.
+func WbTraceKindContext() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindContext() })
+}
+
+// WbTraceKindContext says "CONTEXT"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindContext() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindContext", nil)
+}
+
+// WbTraceKindAssistant says "ASSISTANT"
+// in the language the app shows.
+func WbTraceKindAssistant() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindAssistant() })
+}
+
+// WbTraceKindAssistant says "ASSISTANT"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindAssistant() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindAssistant", nil)
+}
+
+// WbTraceKindTool says "TOOL"
+// in the language the app shows.
+func WbTraceKindTool() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindTool() })
+}
+
+// WbTraceKindTool says "TOOL"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindTool() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindTool", nil)
+}
+
+// WbTraceKindSubTool says "SUBTOOL"
+// in the language the app shows.
+func WbTraceKindSubTool() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceKindSubTool() })
+}
+
+// WbTraceKindSubTool says "SUBTOOL"
+// in the language of msgs.
+func (msgs Messages) WbTraceKindSubTool() string {
+	return Catalog.Format(msgs.locale, "wbTraceKindSubTool", nil)
+}
+
+// WbTraceLaneInput says "Input"
+// in the language the app shows.
+func WbTraceLaneInput() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceLaneInput() })
+}
+
+// WbTraceLaneInput says "Input"
+// in the language of msgs.
+func (msgs Messages) WbTraceLaneInput() string {
+	return Catalog.Format(msgs.locale, "wbTraceLaneInput", nil)
+}
+
+// WbTraceLaneModel says "Model"
+// in the language the app shows.
+func WbTraceLaneModel() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceLaneModel() })
+}
+
+// WbTraceLaneModel says "Model"
+// in the language of msgs.
+func (msgs Messages) WbTraceLaneModel() string {
+	return Catalog.Format(msgs.locale, "wbTraceLaneModel", nil)
+}
+
+// WbTraceLaneTools says "Tools"
+// in the language the app shows.
+func WbTraceLaneTools() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceLaneTools() })
+}
+
+// WbTraceLaneTools says "Tools"
+// in the language of msgs.
+func (msgs Messages) WbTraceLaneTools() string {
+	return Catalog.Format(msgs.locale, "wbTraceLaneTools", nil)
+}
+
+// WbTraceNoTiming says "No timing data"
+// in the language the app shows.
+func WbTraceNoTiming() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceNoTiming() })
+}
+
+// WbTraceNoTiming says "No timing data"
+// in the language of msgs.
+func (msgs Messages) WbTraceNoTiming() string {
+	return Catalog.Format(msgs.locale, "wbTraceNoTiming", nil)
+}
+
+// WbTraceNoOutput says "No output"
+// in the language the app shows.
+func WbTraceNoOutput() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceNoOutput() })
+}
+
+// WbTraceNoOutput says "No output"
+// in the language of msgs.
+func (msgs Messages) WbTraceNoOutput() string {
+	return Catalog.Format(msgs.locale, "wbTraceNoOutput", nil)
+}
+
+// WbTraceTurnSummary says "Turn {turn} · {count} events"
+// in the language the app shows.
+//
+// Collapsed turn summary in the trajectory ledger.
+func WbTraceTurnSummary(turn int, count int) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTurnSummary(turn, count) })
+}
+
+// WbTraceTurnSummary says "Turn {turn} · {count} events"
+// in the language of msgs.
+//
+// Collapsed turn summary in the trajectory ledger.
+func (msgs Messages) WbTraceTurnSummary(turn int, count int) string {
+	return Catalog.Format(msgs.locale, "wbTraceTurnSummary", map[string]any{"turn": turn, "count": count})
+}
+
+// WbTraceCallSummary says "{count} calls"
+// in the language the app shows.
+//
+// Collapsed tool-call summary under an assistant message.
+func WbTraceCallSummary(count int) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceCallSummary(count) })
+}
+
+// WbTraceCallSummary says "{count} calls"
+// in the language of msgs.
+//
+// Collapsed tool-call summary under an assistant message.
+func (msgs Messages) WbTraceCallSummary(count int) string {
+	return Catalog.Format(msgs.locale, "wbTraceCallSummary", map[string]any{"count": count})
+}
+
 // WbModelRequests says "Model requests"
 // in the language the app shows.
 func WbModelRequests() string {

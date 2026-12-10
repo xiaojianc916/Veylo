@@ -125,9 +125,16 @@ type App struct {
 	modelTrace modelTrace
 
 	// The auxiliary dock beside the conversation card.
-	dockAsk       *ui.Signal[string]
-	sideChatView  *chatview.SideChat
-	dockURL       *ui.Signal[string]
+	dockAsk      *ui.Signal[string]
+	sideChatView *chatview.SideChat
+	dockURL      *ui.Signal[string]
+	// The 轨迹 panel's toolbar: live search, recorded durations and the
+	// three folds. They outlive the pane so reopening it keeps the view.
+	traceQuery    *ui.Signal[string]
+	traceActual   *ui.Signal[bool]
+	traceTurns    *ui.Signal[bool]
+	traceCalls    *ui.Signal[bool]
+	traceSubs     *ui.Signal[bool]
 	dockPage      *mygo.WebView
 	titleMenuOpen *ui.Signal[bool]
 	modelMenuOpen *ui.Signal[bool]
@@ -257,6 +264,11 @@ func New(opts Options) (*App, error) {
 	a.palette = command.NewState()
 	a.palette.Label = locales.WbCommandPalette()
 	a.dockURL = ui.NewSignal("")
+	a.traceQuery = ui.NewSignal("")
+	a.traceActual = ui.NewSignal(false)
+	a.traceTurns = ui.NewSignal(false)
+	a.traceCalls = ui.NewSignal(false)
+	a.traceSubs = ui.NewSignal(false)
 	a.routePath = ui.NewSignal(a.router.Path())
 	a.uiRev = ui.NewSignal(uint64(0))
 	a.themeRev = ui.NewSignal(uint64(0))

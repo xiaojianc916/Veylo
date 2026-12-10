@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -126,77 +125,11 @@ func auditRow(e core.SessionEvent) {
 	})
 }
 
-// eventInspector is the dev-only dock panel. It shows each provider call of
-// the session plus the raw event stream of the open conversation.
-func (a *App) eventInspector() {
-	t := theme.T()
-	requests := a.modelTrace.snapshot()
-	if len(requests) > 10 {
-		requests = requests[len(requests)-10:]
-	}
-	events := a.recentEvents(200)
-	col := ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space.Px4))
-	col.Children(func() {
-		comp.Text(comp.TextProps{Text: locales.WbModelRequests(), Style: t.Text.Title, Color: t.Color.Fg.Default})
-		if len(requests) == 0 {
-			comp.Text(comp.TextProps{Text: locales.WbModelRequestsEmpty(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-		}
-		for _, r := range requests {
-			ui.Row().Style(s.Gap(t.Space.Px6), s.Align(s.Center)).Children(func() {
-				comp.Text(comp.TextProps{Text: r.At.Local().Format("15:04:05"), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
-				comp.Badge(comp.BadgeProps{Label: r.Model, Tone: comp.RoleNeutral})
-				comp.Text(comp.TextProps{Text: requestMeta(r), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
-			})
-		}
-		comp.Text(comp.TextProps{Text: locales.WbEventsTitle(), Style: t.Text.Title, Color: t.Color.Fg.Default})
-		if len(events) == 0 {
-			comp.Text(comp.TextProps{Text: locales.WbAuditEmptyHint(), Style: t.Text.Caption, Color: t.Color.Fg.Subtle})
-			return
-		}
-		scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
-		scroll.Children(func() {
-			for _, e := range events {
-				ui.Row().Style(s.Gap(t.Space.Px6)).Children(func() {
-					comp.Text(comp.TextProps{Text: itoaSeq(e.Seq), Style: t.Text.Code, Color: t.Color.Fg.Disabled})
-					comp.Text(comp.TextProps{Text: string(e.Type), Style: t.Text.Code, Color: t.Color.Fg.Muted})
-				})
-				comp.Text(comp.TextProps{
-					Text: truncateJSON(e.Payload, 200), Style: t.Text.Code, Color: t.Color.Fg.Subtle, Selectable: true,
-				})
-			}
-		})
-	})
-}
-
-// requestMeta is one line of counts, timing and outcome for the inspector.
-func requestMeta(r modelRequest) string {
-	parts := []string{fmt.Sprintf("%d msgs", r.Messages)}
-	if r.Tools > 0 {
-		parts = append(parts, fmt.Sprintf("%d tools", r.Tools))
-	}
-	parts = append(parts, r.Elapsed.Round(time.Millisecond).String())
-	if r.UsageIn > 0 || r.UsageOut > 0 {
-		parts = append(parts, fmt.Sprintf("%d→%d tok", r.UsageIn, r.UsageOut))
-	}
-	if !r.Done && r.Err == "" {
-		parts = append(parts, "running")
-	}
-	if r.Err != "" {
-		parts = append(parts, r.Err)
-	}
-	return strings.Join(parts, " · ")
-}
-
-func itoaSeq(seq uint64) string {
-	if seq == 0 {
-		return "0"
-	}
-	var out []byte
-	for seq > 0 {
-		out = append([]byte{byte('0' + seq%10)}, out...)
-		seq /= 10
-	}
-	return string(out)
+// eventInspector is the dev-only dock panel: the 轨迹 view over the open
+// conversation's session log. It reads the log once per mount; the toolbar's
+// folds and search act on that snapshot.
+func (a *App) eventInspector() ui.Element {
+	return a.tracePanel()
 }
 
 // recentEvents reads the open thread's newest events without blocking the UI
