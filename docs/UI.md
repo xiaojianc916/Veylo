@@ -277,8 +277,18 @@ Radii: 6 chips, 8 buttons/inputs, 10 settings rows, 12 bubbles, 14 popovers,
 - App state lives on `*App`; views read it directly and call methods on click.
 - Goroutines never mutate view state directly: `dispatch` routes through
   `Window.Update` (or calls directly in tests).
-- The engine publishes live snapshots; `onEngineEvent` invalidates the window
-  and reloads the open thread at most every 150 ms while streaming.
+- The chat subscription writes the newest projection and live state into
+  `chatFrames` and posts one keyed apply per frame. A batch that carries no
+  session event (a token) does not take a projection snapshot; only events do,
+  so a token stream stays at the frame rate instead of the token rate.
+- The transcript list is mounted once. Its rows come from a memo the list
+  follows, so a token diffs rows and remakes only the live one; the live row's
+  Markdown source is a binding, which parses the appended text instead of the
+  whole reply. Committed rows keep their elements and measured heights.
+- `LiveState` is the step still streaming: the loop empties it when the step's
+  message is committed, and the view also cuts this turn's committed text and
+  reasoning from the front of the live string, so a finished step never shows
+  twice.
 - Lists keep stable keys so selection, scroll and text state follow items as
   rows are added or removed.
 

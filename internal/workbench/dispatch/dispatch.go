@@ -162,7 +162,15 @@ func (d *Dispatcher) drain() {
 	d.mu.Lock()
 	d.lastDrain = d.clock.Now()
 	d.scheduled = false
+	// A post that came while the functions above ran saw scheduled true and
+	// did not arrange a drain. Without this check it would sit here until the
+	// next post, which is how a stream's final frame (the one that clears the
+	// running state) can go missing.
+	pending := len(d.queue) > 0 || len(d.keyed) > 0
 	d.mu.Unlock()
+	if pending {
+		d.schedule()
+	}
 }
 
 // after calls fn on the main thread once d elapses, or stops with the

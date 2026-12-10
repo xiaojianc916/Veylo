@@ -114,6 +114,10 @@ type App struct {
 	chatSub     *session.Subscription
 	chatCancel  context.CancelFunc
 	chatLive    *session.LiveState
+	// chatFrames is the newest state the subscription has not shown yet. The
+	// dispatcher keeps one posted function per frame, so the function reads
+	// this instead of a batch it captured (see chatFrames).
+	chatFrames chatFrames
 	// chatModelPend defers a model-profile switch until the running turn ends,
 	// so the session is rebuilt at the turn boundary the plan requires.
 	chatModelPend bool

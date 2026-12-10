@@ -7,9 +7,6 @@ import (
 	"testing"
 	"time"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/core"
@@ -76,5 +73,33 @@ func TestLongReplyFrameP95(t *testing.T) {
 	t.Logf("p95 frame = %s", p95.Round(time.Microsecond))
 	if p95 > 16*time.Millisecond {
 		t.Fatalf("p95 frame = %s, over the 16ms guard", p95)
+	}
+}
+
+// BenchmarkStreamingTokenFrame measures one frame of a live stream: the reply
+// grows by a token while a committed prologue sits above it. This is the frame
+// that used to rebuild the whole transcript, which is what made a long answer
+// stutter once it had grown.
+func BenchmarkStreamingTokenFrame(b *testing.B) {
+	m := view.NewModel()
+	m.Title.Set("Stream")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Busy.Set(true)
+	m.Projection.Set(session.Projection{Messages: []core.Message{{
+		ID: "a0", Role: core.RoleAssistant,
+		Parts: []core.Part{{Kind: core.PartText, Text: longReply()}},
+	}}})
+	tt := uitest.New(b, m.Conversation, 1200, 900)
+	tt.Frame()
+	src := longReply()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		n := 16 * (i + 1)
+		if n > len(src) {
+			n = len(src)
+		}
+		m.Live.Set(&session.LiveState{Text: src[:n]})
+		tt.Frame()
 	}
 }

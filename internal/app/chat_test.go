@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/llm"
+	"veylo/internal/agent/session"
 	"veylo/internal/base/bus"
 	"veylo/internal/base/setting"
 	"veylo/internal/contract"
@@ -503,5 +505,138 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	}
 	if list, _ := a.autom.List(context.Background()); len(list) != 0 {
 		t.Fatalf("jobs after delete = %+v", list)
+	}
+}
+
+// gatedProvider streams its reply in chunks and waits for the test between
+// them, so a frame can be looked at while the answer is still arriving.
+type gatedProvider struct {
+	chunks []string
+	gate   chan struct{}
+}
+
+func (p *gatedProvider) Family() llm.Family { return core.FamilyOpenAIChat }
+
+func (p *gatedProvider) Models(context.Context) ([]llm.ModelInfo, error) {
+	return []llm.ModelInfo{{ID: "fake"}}, nil
+}
+
+func (p *gatedProvider) Stream(context.Context, llm.Request) (llm.Stream, error) {
+	chunks := make([]llm.Chunk, 0, len(p.chunks)+1)
+	for _, text := range p.chunks {
+		chunks = append(chunks, llm.Chunk{Kind: llm.StreamText, Text: text})
+	}
+	return &gatedStream{chunks: chunks, gate: p.gate}, nil
+}
+
+type gatedStream struct {
+	chunks []llm.Chunk
+	pos    int
+	gate   chan struct{}
+}
+
+func (s *gatedStream) Recv() (llm.Chunk, error) {
+	if s.pos >= len(s.chunks) {
+		return llm.Chunk{}, io.EOF
+	}
+	if s.pos > 0 {
+		<-s.gate
+	}
+	chunk := s.chunks[s.pos]
+	s.pos++
+	return chunk, nil
+}
+
+func (s *gatedStream) Close() error { return nil }
+
+// TestStreamedReplyRendersOnceAndEnds is the three streaming symptoms seen
+// together: the live tail must not repeat text, and once the model finishes
+// the turn must leave no running indicator behind without a page switch.
+func TestStreamedReplyRendersOnceAndEnds(t *testing.T) {
+	a := newTestApp(t)
+	gate := make(chan struct{})
+	// The turn's goroutine blocks in the provider until the gate opens, and
+	// Close waits for it: release it before any failure unwinds the test.
+	var openOnce sync.Once
+	open := func() { openOnce.Do(func() { close(gate) }) }
+	t.Cleanup(open)
+	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
+		return &gatedProvider{chunks: []string{"part one ", "part two"}, gate: gate},
+			llm.ModelInfo{ID: "fake", ContextWindow: 100000, MaxOutput: 2048}, nil
+	}
+	a.router.Push("/chat")
+	a.sendChat("hi")
+
+	pump := func(cond func() bool) bool {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			a.drainPendingChat()
+			if cond() {
+				return true
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		return false
+	}
+
+	if !pump(func() bool {
+		live := a.chat.View.Live.Peek()
+		return live != nil && strings.TrimSpace(live.Text) != ""
+	}) {
+		t.Fatalf("no live text reached the model: %q / %v", a.chat.Err, a.chat.View.Busy.Peek())
+	}
+	tt := uitest.New(t, a.View(), 1200, 800)
+	tt.Advance(time.Second)
+	tt.Frame()
+	if got := strings.Count(strings.Join(tt.Texts(), "\n"), "part one"); got != 1 {
+		t.Fatalf("streaming text shown %d times, want 1: %q", got, tt.Texts())
+	}
+
+	open()
+	if !pump(func() bool {
+		snap := a.chat.View.Projection.Peek()
+		return !snap.Running && snap.TurnStatus == "completed"
+	}) {
+		t.Fatalf("turn did not finish: running=%v status=%q", a.chat.View.Projection.Peek().Running, a.chat.View.Projection.Peek().TurnStatus)
+	}
+	if a.chat.View.Busy.Peek() || a.chat.View.Live.Peek() != nil {
+		t.Fatalf("turn finished but the UI is still live: busy=%v live=%+v", a.chat.View.Busy.Peek(), a.chat.View.Live.Peek())
+	}
+	tt.Frame()
+	joined := strings.Join(tt.Texts(), "\n")
+	if !strings.Contains(joined, "part one part two") {
+		t.Fatalf("final answer missing: %q", joined)
+	}
+	if strings.Contains(joined, "工作中") {
+		t.Fatalf("a finished turn still shows a running row: %q", joined)
+	}
+}
+
+// TestChatFramesKeepsTheNewestState covers the coalescer the subscription
+// writes into: the frame function reads whatever is newest, so a snapshot that
+// ends the turn is never lost behind a later live-only update.
+func TestChatFramesKeepsTheNewestState(t *testing.T) {
+	var f chatFrames
+	gen := f.reset()
+	first := session.Projection{Running: true}
+	f.put(gen, &first, &session.LiveState{Text: "partial"})
+	f.put(gen, nil, &session.LiveState{Text: "more"})
+	snap, live := f.take()
+	if snap == nil || !snap.Running || live == nil || live.Text != "more" {
+		t.Fatalf("take = %+v / %+v", snap, live)
+	}
+	done := session.Projection{Running: false}
+	f.put(gen, &done, nil)
+	snap, live = f.take()
+	if snap == nil || snap.Running || live != nil {
+		t.Fatalf("take after the end = %+v / %+v", snap, live)
+	}
+	// A session that closed while its reader was in flight must not land on
+	// the next one: its generation no longer matches.
+	stale := session.Projection{Running: true}
+	f.reset()
+	f.put(gen, &stale, &session.LiveState{Text: "stale"})
+	if snap, live := f.take(); snap != nil || live != nil {
+		t.Fatalf("stale generation applied: %+v / %+v", snap, live)
 	}
 }

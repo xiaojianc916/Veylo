@@ -17,6 +17,10 @@ import (
 
 type MarkdownProps struct {
 	Source string
+	// Live, when set, is the source of a reply still being written. The view
+	// follows it and parses only what was appended, and its reveal runs on
+	// instead of restarting each frame; Source is then ignored.
+	Live func() string
 	// Done reports whether the reply is complete. The view is built with
 	// markdown.Stream either way: 1.0 keeps one Stream for the whole reply and
 	// lets Done finish it, instead of switching to View and dropping the reveal.
@@ -30,6 +34,9 @@ func MarkdownView(p MarkdownProps) ui.Element {
 	done := p.Done
 	if done == nil {
 		done = func() bool { return true }
+	}
+	if p.Live != nil {
+		return markdown.Stream(p.Live, done, opts).Element
 	}
 	return markdown.Stream(p.Source, done, opts).Element
 }

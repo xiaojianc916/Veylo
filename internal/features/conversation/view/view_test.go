@@ -504,3 +504,112 @@ func TestComposerModelSelectorPages(t *testing.T) {
 		t.Fatalf("choice: selected=%q open=%v", selected, m.ModelMenuOpen.Get())
 	}
 }
+
+// TestLiveTextDeduplicatesCommittedText covers the duplicated paragraphs a
+// stream showed: LiveState accumulates the turn's text across steps, so once a
+// step was committed the live block repeated it under the transcript. The live
+// row must show only what is not already a message.
+func TestLiveTextDeduplicatesCommittedText(t *testing.T) {
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "go"}}},
+		{ID: "a1", Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartText, Text: "first step. "}}},
+	}})
+	m.Busy.Set(true)
+	m.Live.Set(&session.LiveState{Text: "first step. second step"})
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	tt.Frame()
+	joined := strings.Join(tt.Texts(), "\n")
+	if got := strings.Count(joined, "first step."); got != 1 {
+		t.Fatalf("committed text shown %d times, want 1: %q", got, joined)
+	}
+	if !tt.HasText("second step") {
+		t.Fatalf("live tail missing: %q", joined)
+	}
+}
+
+// TestLiveRowFollowsStreamingTokens checks the live row keeps following its
+// source: each update must show the new text without the row being rebuilt.
+func TestLiveRowFollowsStreamingTokens(t *testing.T) {
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Busy.Set(true)
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	m.Live.Set(&session.LiveState{Text: "alpha"})
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("alpha") {
+		t.Fatalf("first token missing: %q", tt.Texts())
+	}
+	m.Live.Set(&session.LiveState{Text: "alpha beta"})
+	tt.Advance(500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("alpha beta") {
+		t.Fatalf("followed text missing: %q", tt.Texts())
+	}
+}
+
+// TestToolStatusClearsWhenTurnEnds covers a row left saying 执行中 after the
+// answer finished: the status text binds to the busy state, so it must follow
+// it even when the row itself stays mounted.
+func TestToolStatusClearsWhenTurnEnds(t *testing.T) {
+	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"path":"a"}`)}
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	m.Projection.Set(session.Projection{Messages: []core.Message{
+		{Role: core.RoleAssistant, ID: "a1", Parts: []core.Part{{Kind: core.PartToolCall, Call: &call}}},
+	}})
+	m.Busy.Set(true)
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if !tt.HasText("执行中") {
+		t.Fatalf("running status missing: %q", tt.Texts())
+	}
+	m.Busy.Set(false)
+	tt.Frame()
+	if tt.HasText("执行中") {
+		t.Fatalf("tool row still says running after the turn ended: %q", tt.Texts())
+	}
+}
+
+// TestStreamingKeepsTheViewAtTheEnd checks growing live text keeps following
+// its end; a stream that leaves the view behind shows only the first lines of
+// the answer while the model is still writing.
+func TestStreamingKeepsTheViewAtTheEnd(t *testing.T) {
+	m := view.NewModel()
+	m.Title.Set("T")
+	m.Mode.Set("auto")
+	m.ModelName.Set("fake")
+	var msgs []core.Message
+	for i := 0; i < 20; i++ {
+		n := strconv.Itoa(i)
+		msgs = append(msgs,
+			core.Message{Role: core.RoleUser, ID: "u" + n, Parts: []core.Part{{Kind: core.PartText, Text: "question " + n}}},
+			core.Message{Role: core.RoleAssistant, ID: "a" + n, Parts: []core.Part{{Kind: core.PartText, Text: strings.Repeat("answer ", 30)}}},
+		)
+	}
+	m.Projection.Set(session.Projection{Messages: msgs})
+	m.Busy.Set(true)
+	tt := uitest.New(t, m.Conversation, 900, 700)
+	tt.Frame()
+	if m.Scroll.Y()+1 < m.Scroll.MaxY() {
+		t.Fatal("list did not start at its end")
+	}
+	for i := 1; i <= 6; i++ {
+		m.Live.Set(&session.LiveState{Text: strings.Repeat("growing line ", 20*i)})
+		tt.Advance(100 * time.Millisecond)
+		tt.Frame()
+	}
+	if m.Scroll.Y()+1 < m.Scroll.MaxY() {
+		t.Fatalf("streaming left the view at %v of %v", m.Scroll.Y(), m.Scroll.MaxY())
+	}
+}

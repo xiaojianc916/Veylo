@@ -418,3 +418,36 @@ func TestManualCompactWritesBoundary(t *testing.T) {
 		t.Fatalf("history does not start with the summary: %+v", snap.History)
 	}
 }
+
+// TestStepSettlesLiveText checks the live tail is emptied once a step's message
+// is durable: the tool that follows must not run while the live block still
+// holds the text just committed, or the transcript shows that text twice.
+func TestStepSettlesLiveText(t *testing.T) {
+	liveAtTool := "<tool did not run>"
+	var a *session.Actor
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead,
+			Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			if live := a.Live(); live != nil {
+				liveAtTool = live.Text
+			}
+			return tool.TextResult("file contents"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		toolStream("read", `{"path":"a.txt"}`),
+		textStream("done"),
+	}}
+	a, _ = setupTurn(t, p, []tool.Tool{read}, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "read it", Mode: "auto"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, a)
+	if liveAtTool != "" {
+		t.Fatalf("live text at the tool was %q, want empty", liveAtTool)
+	}
+}

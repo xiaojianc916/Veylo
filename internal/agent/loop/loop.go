@@ -206,6 +206,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				}); aerr != nil {
 					return session.TurnResult{}, aerr
 				}
+				settleLive(s)
 			}
 			if errors.Is(ctx.Err(), context.Canceled) {
 				machine.Fail("cancelled")
@@ -244,6 +245,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}); err != nil {
 			return session.TurnResult{}, err
 		}
+		settleLive(s)
 
 		calls := callsOf(message)
 		if len(calls) == 0 {
@@ -693,6 +695,13 @@ func setPhase(s *session.Actor, machine *core.TurnMachine, to core.TurnPhase, st
 		return
 	}
 	s.UpdateLive(func(l *session.LiveState) { l.Phase = to })
+}
+
+// settleLive empties the live tail once a step's message is durable. LiveState
+// belongs to the step still streaming; leaving the finished text there would
+// show it twice, once as the message and once below the tools that follow.
+func settleLive(s *session.Actor) {
+	s.UpdateLive(func(l *session.LiveState) { l.Text, l.Reasoning = "", "" })
 }
 
 // modeCell is the turn-local permission posture. Tool goroutines read it

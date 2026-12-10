@@ -87,6 +87,14 @@ type Model struct {
 	// Scroll is the timeline's scroll/anchor state. It outlives the list that
 	// a streaming update makes anew, so the transcript keeps its place.
 	Scroll *ui.ScrollState
+	// committedText and committedReasoning cache what this turn already
+	// committed, so the live row can leave it out (see liveText).
+	committedText      committedCache
+	committedReasoning committedCache
+	// splits caches the Markdown split of each committed text part. The
+	// transcript is append-only, so a streaming frame reuses the split
+	// instead of scanning the whole conversation again.
+	splits map[string]mdSplit
 	// Expanded keeps each reasoning or tool fold open by block key; the
 	// signals are what ui.CollapsibleBase writes.
 	Expanded map[string]*ui.Signal[bool]
@@ -264,16 +272,22 @@ func (m *Model) Conversation() {
 			m.chrome()
 			m.pendingInteractions()
 			ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
-				// The transcript is its own dynamic region: streaming reads
-				// Projection, Busy and Live, while the composer below it is made
-				// once and keeps the editor's focus.
-				ui.Dynamic(func() {
-					m.ChatRev.Get()
-					msgs := m.Projection.Get().Messages
-					if empty := m.Empty.Get(); empty != "" && len(msgs) == 0 && !m.Busy.Get() {
+				// The transcript remounts only when it switches between the
+				// empty page and the timeline, or on a structural chat change.
+				// Streaming text does not remake it: the list's items are a
+				// memo, so a token diffs rows and the live row follows its
+				// source in place. Remaking the list per token is what made
+				// output stutter as the transcript grew.
+				ui.DynamicOn(func() timelineKey {
+					return timelineKey{
+						Rev:   m.ChatRev.Get(),
+						Empty: m.Empty.Get() != "" && len(m.Projection.Get().Messages) == 0 && !m.Busy.Get(),
+					}
+				}, func(k timelineKey) {
+					if k.Empty {
 						ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap })).Children(func() {
 							pattern.EmptyState(pattern.EmptyStateProps{
-								Icon: icon.Message, Title: empty,
+								Icon: icon.Message, Title: m.Empty.Peek(),
 								Description: locales.ConvTypeToStart(),
 							})
 						})
@@ -1243,13 +1257,25 @@ func (m *Model) send() {
 	m.OnSend(text)
 }
 
+// timelineKey decides when the transcript itself is remade. Everything that
+// changes per token arrives through the list's items memo, so it is left out
+// here on purpose.
+type timelineKey struct {
+	Rev   uint64
+	Empty bool
+}
+
 func (m *Model) timeline() {
-	blocks := m.blocks()
+	// The rows are a memo the list follows. The list diffs items by key and
+	// remakes only the rows whose block changed, so a token touches the live
+	// row alone: the rest keep their elements, their Markdown and their
+	// measured heights instead of being disposed and built again.
+	rows := ui.NewMemoFunc(m.blocks, nil)
 	// The list owns the whole card, not just the reading column: a wheel over
 	// either gutter scrolls the transcript, as it does in ZCode. Each row
 	// centers its own content on ContentWidth.
 	ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
-		list := ui.List(blocks, func(b block) string { return b.key }, func(b block, _ ui.ListRow) {
+		list := ui.List(rows, func(b block) string { return b.key }, func(b block, _ ui.ListRow) {
 			m.blockRow(b)
 		}).Style(
 			style.Width(style.Fill), style.Height(style.Fill),
@@ -1309,11 +1335,19 @@ func (m *Model) fold(key string) *ui.Signal[bool] {
 }
 
 type block struct {
-	kind       string
-	key        string
-	msg        core.Message
-	text       string
-	streaming  bool
+	kind string
+	key  string
+	// msgID and role stand in for the message. A block is compared with ==
+	// as the list diffs its rows, and a core.Message holds a parts slice, so
+	// keeping the message here would deep-compare the transcript on every
+	// token instead of the one row that changed.
+	msgID string
+	role  core.Role
+	text  string
+	// live marks the step still streaming. Its text is bound into the row as
+	// a source the Markdown view follows, not stored in text, so a token
+	// re-parses what was appended instead of remaking the row.
+	live       bool
 	first      bool
 	gap        float32
 	toolCall   *core.ToolCall
@@ -1350,6 +1384,31 @@ type mdBlock struct {
 	code  bool
 	lang  string
 	lines int
+}
+
+// mdSplit is one committed text part's split, kept so a stream does not scan
+// it again on every token.
+type mdSplit struct {
+	src    string
+	blocks []mdBlock
+}
+
+// splitBlocks returns a committed part's split from the cache when its text is
+// unchanged. Message IDs are unique and their text is immutable, so a key
+// whose text differs is a new message reusing an old ID and is re-split.
+func (m *Model) splitBlocks(key, src string) []mdBlock {
+	if len(m.splits) > 4096 {
+		clear(m.splits)
+	}
+	if e, ok := m.splits[key]; ok && e.src == src {
+		return e.blocks
+	}
+	blocks := splitMarkdownBlocks(src)
+	if m.splits == nil {
+		m.splits = map[string]mdSplit{}
+	}
+	m.splits[key] = mdSplit{src: src, blocks: blocks}
+	return blocks
 }
 
 // splitMarkdownBlocks separates fenced code from prose and splits prose at
@@ -1444,7 +1503,7 @@ func (m *Model) blocks() []block {
 		prevWork = work
 	}
 	msgs := m.Projection.Get().Messages
-	for mi, msg := range msgs {
+	for _, msg := range msgs {
 		if msg.Role != core.RoleUser && msg.Role != core.RoleAssistant {
 			continue // system reminders are implementation detail
 		}
@@ -1456,29 +1515,30 @@ func (m *Model) blocks() []block {
 				if trimSpace(part.Text) == "" {
 					continue
 				}
-				streaming := m.Busy.Get() && mi == len(msgs)-1 && pi == lastTextPart(msg)
-				pieces := splitMarkdownBlocks(part.Text)
+				// A committed message is complete: the caret belongs to the
+				// live row only, or a step already persisted would still
+				// reveal while its tools run.
+				pieces := m.splitBlocks(key, part.Text)
 				for si, piece := range pieces {
-					b := block{
-						kind: "text", key: key + "#" + itoa(si), msg: msg, text: piece.text,
-						streaming: streaming && si == len(pieces)-1, first: first,
+					add(block{
+						kind: "text", key: key + "#" + itoa(si), msgID: msg.ID, role: msg.Role,
+						text: piece.text, first: first,
 						code: piece.code, codeLang: piece.lang, codeLines: piece.lines,
-					}
-					add(b)
+					})
 					first = false
 				}
 			case core.PartReasoning:
 				if part.Text == "" {
 					continue
 				}
-				add(block{kind: "reasoning", key: key, msg: msg, text: part.Text, first: first})
+				add(block{kind: "reasoning", key: key, msgID: msg.ID, role: msg.Role, text: part.Text, first: first})
 				first = false
 			case core.PartToolCall:
 				if part.Call == nil {
 					continue
 				}
 				add(block{
-					kind: "tool", key: key, msg: msg, first: first,
+					kind: "tool", key: key, msgID: msg.ID, role: msg.Role, first: first,
 					toolCall: part.Call, toolResult: findResult(msg, part.Call.ID),
 				})
 				first = false
@@ -1486,31 +1546,75 @@ func (m *Model) blocks() []block {
 		}
 	}
 	if m.Busy.Get() {
-		if live := m.liveReasoning(); live != "" {
-			add(block{kind: "reasoning", key: "live-reasoning", text: live, streaming: true})
+		thinking := m.liveReasoning() != ""
+		if thinking {
+			add(block{kind: "reasoning", key: "live-reasoning", role: core.RoleAssistant, live: true})
 		}
-		if live := m.Live.Get(); live != nil && trimSpace(live.Text) != "" {
-			add(block{kind: "text", key: "live", msg: core.Message{Role: core.RoleAssistant}, text: live.Text, streaming: true})
-		} else {
+		if m.liveText() != "" {
+			add(block{kind: "text", key: "live", role: core.RoleAssistant, live: true})
+		} else if !thinking {
 			// Before the first token the transcript is otherwise unchanged, so
 			// the turn has to announce itself; a silent wait reads as a
-			// dropped request, especially while retries back off.
+			// dropped request, especially while retries back off. A streaming
+			// thought already announces it.
 			add(block{kind: "busy", key: "busy"})
 		}
 	}
 	return out
 }
 
-// liveReasoning returns the reasoning of the step still streaming. LiveState
-// is per turn and accumulates across its steps, so the reasoning already
-// committed after this turn's user message is cut from the front; the
-// remainder is what the summary line shows.
+// liveText returns the text of the step still streaming. LiveState is per turn
+// and accumulates over its steps, so the text already committed after this
+// turn's user message is cut from the front; the remainder is what the live
+// row shows. Without the cut a finished step would show twice: once as its
+// message and once in the live block.
+func (m *Model) liveText() string {
+	state := m.Live.Get()
+	if state == nil || state.Text == "" {
+		return ""
+	}
+	return dropCommitted(state.Text, m.committedTurn(core.PartText))
+}
+
+// liveReasoning returns the reasoning of the step still streaming, past the
+// reasoning already committed in this turn (see liveText).
 func (m *Model) liveReasoning() string {
 	state := m.Live.Get()
 	if state == nil || state.Reasoning == "" {
 		return ""
 	}
+	return dropCommitted(state.Reasoning, m.committedTurn(core.PartReasoning))
+}
+
+// dropCommitted cuts what this turn already committed from the front of a live
+// string. LiveState restarts when the loop settles a step, so a mismatch means
+// live holds the current step alone, and the whole of it is new.
+func dropCommitted(live, committed string) string {
+	if committed == "" {
+		return live
+	}
+	if strings.HasPrefix(live, committed) {
+		return live[len(committed):]
+	}
+	return live
+}
+
+// committedTurn returns the text or reasoning of this turn's committed
+// messages, concatenated in order. It is cached by the transcript's shape, so
+// a token does not walk the whole conversation.
+func (m *Model) committedTurn(kind core.PartKind) string {
 	msgs := m.Projection.Get().Messages
+	slot := &m.committedReasoning
+	if kind == core.PartText {
+		slot = &m.committedText
+	}
+	shape := itoa(len(msgs))
+	if len(msgs) > 0 {
+		shape += "|" + msgs[len(msgs)-1].ID
+	}
+	if slot.shape == shape {
+		return slot.text
+	}
 	turnStart := 0
 	for i, msg := range msgs {
 		if msg.Role == core.RoleUser {
@@ -1520,29 +1624,20 @@ func (m *Model) liveReasoning() string {
 	var committed strings.Builder
 	for _, msg := range msgs[turnStart:] {
 		for _, p := range msg.Parts {
-			if p.Kind == core.PartReasoning {
+			if p.Kind == kind {
 				committed.WriteString(p.Text)
 			}
 		}
 	}
-	reasoning := state.Reasoning
-	if prefix := committed.String(); prefix != "" {
-		if !strings.HasPrefix(reasoning, prefix) {
-			return ""
-		}
-		reasoning = reasoning[len(prefix):]
-	}
-	return reasoning
+	slot.shape, slot.text = shape, committed.String()
+	return slot.text
 }
 
-func lastTextPart(m core.Message) int {
-	last := -1
-	for i, p := range m.Parts {
-		if p.Kind == core.PartText {
-			last = i
-		}
-	}
-	return last
+// committedText and committedReasoning cache the current turn's committed
+// strings; the transcript is append-only, so its shape names the content.
+type committedCache struct {
+	shape string
+	text  string
 }
 
 func findResult(m core.Message, id core.CallID) *core.ToolResult {
@@ -1557,13 +1652,13 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 // messageActions renders the conv.message.action contributions for one
 // message. Extra values carry the message identity; the When expressions only
 // see declared context keys.
-func (m *Model) messageActions(msg core.Message) {
+func (m *Model) messageActions(msgID string, role core.Role) {
 	if m.Slot == nil {
 		return
 	}
 	t := theme.T()
 	actions := m.Slot(contract.SlotMessageAction, map[string]string{
-		"message.id": msg.ID, "message.role": string(msg.Role),
+		"message.id": msgID, "message.role": string(role),
 	})
 	if len(actions) == 0 {
 		return
@@ -1600,7 +1695,7 @@ func (m *Model) blockBody(b block) {
 	t := theme.T()
 	switch b.kind {
 	case "text":
-		if b.msg.Role == core.RoleUser {
+		if b.role == core.RoleUser {
 			ui.Row().Style(style.Width(style.Fill)).Children(func() {
 				ui.Spacer()
 				bubble := ui.Column().Style(style.MaxWidth(UserBubbleWidth), style.Padding(t.Space.Px12, t.Space.Px16), style.Background(t.Color.Bg.Sunken), style.Radius(t.Radius.Card, t.Space.Px4, t.Radius.Card, t.Radius.Card))
@@ -1608,9 +1703,20 @@ func (m *Model) blockBody(b block) {
 					comp.Text(comp.TextProps{
 						Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Default, Selectable: true,
 					})
-					m.messageActions(b.msg)
+					m.messageActions(b.msgID, b.role)
 				})
 			})
+			return
+		}
+		if b.live {
+			// The live source is a binding, not a snapshot: the Markdown
+			// view follows it and parses only what was appended, so a token
+			// costs the tail of the reply instead of all of it, and the
+			// reveal runs on across frames rather than restarting.
+			pattern.MarkdownView(pattern.MarkdownProps{
+				Live: m.liveText, Done: func() bool { return !m.Busy.Peek() }, OnLink: m.OnLink,
+			})
+			m.messageActions(b.msgID, b.role)
 			return
 		}
 		if b.code && b.codeLines > 40 {
@@ -1618,13 +1724,13 @@ func (m *Model) blockBody(b block) {
 				Code: codeBody(b.text), Language: b.codeLang,
 				CollapseAfter: 40, Expanded: m.fold(b.key),
 			})
-			m.messageActions(b.msg)
+			m.messageActions(b.msgID, b.role)
 			return
 		}
 		pattern.MarkdownView(pattern.MarkdownProps{
-			Source: b.text, Done: func() bool { return !b.streaming }, OnLink: m.OnLink,
+			Source: b.text, OnLink: m.OnLink,
 		})
-		m.messageActions(b.msg)
+		m.messageActions(b.msgID, b.role)
 	case "busy":
 		ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
 			comp.Spinner(comp.SpinnerProps{Size: t.Size.IconMD})
@@ -1648,11 +1754,11 @@ func (m *Model) reasoningRow(b block) {
 	trigger.Children(func() {
 		comp.Icon(comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle})
 		comp.Text(comp.TextProps{Text: locales.ConvReasoning(), Style: t.Text.Body, Color: t.Color.Fg.Subtle})
-		if b.streaming {
-			if line := lastLine(b.text); line != "" {
-				comp.Text(comp.TextProps{Text: line, Style: t.Text.Body, Color: t.Color.Fg.Disabled}).
-					Style(style.MaxLines(1), style.Grow(1))
-			}
+		if b.live {
+			// The live line is bound, not captured: it shows the newest line
+			// the step wrote, without remaking the row on every token.
+			line := func() string { return lastLine(m.liveReasoning()) }
+			ui.Text(line).Style(style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight), style.TextColor(t.Color.Fg.Disabled), style.MaxLines(1), style.Grow(1))
 		}
 		comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
 			Style(style.Rotate(func() float32 {
@@ -1666,6 +1772,13 @@ func (m *Model) reasoningRow(b block) {
 		panel.Style(style.PaddingTop(t.Space.Px12))
 		ui.Column().Style(style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, t.Space.Px12), style.BorderColor(t.Color.Border.Default), style.BorderWidth(0, 0, 0, t.Border.Default)).Children(func() {
 			ui.ScrollView().Style(style.MaxHeight(FoldHeight)).Children(func() {
+				if b.live {
+					ui.Text(func() string { return m.liveReasoning() }).Style(
+						style.FontSize(t.Text.Body.Size), style.LineHeight(t.Text.Body.LineHeight),
+						style.TextColor(t.Color.Fg.Subtle),
+					).Selectable()
+					return
+				}
 				comp.Text(comp.TextProps{
 					Text: b.text, Style: t.Text.Body, Color: t.Color.Fg.Subtle, Selectable: true,
 				})
@@ -1710,12 +1823,12 @@ func (m *Model) toolRow(b block) {
 
 func (m *Model) toolStatus(b block) string {
 	if b.toolCall != nil {
-		if status := m.Projection.Peek().ToolStatus[b.toolCall.ID]; status == "interrupted" {
+		if status := m.Projection.Get().ToolStatus[b.toolCall.ID]; status == "interrupted" {
 			return locales.ConvToolInterrupted()
 		}
 	}
 	switch {
-	case b.toolResult == nil && m.Busy.Peek():
+	case b.toolResult == nil && m.Busy.Get():
 		return locales.ConvToolRunning()
 	case b.toolResult == nil:
 		return locales.ConvToolPending()

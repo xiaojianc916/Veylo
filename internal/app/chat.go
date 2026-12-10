@@ -92,6 +92,61 @@ func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 	return ok
 }
 
+// chatFrames is what the next chat rebuild reads. It holds the newest
+// projection and live state rather than one closure per batch: the frame
+// dispatcher keeps only the latest posted function, so capturing the batch in
+// that closure would drop an event snapshot (the frame that ends the turn)
+// when a token batch arrived after it in the same frame.
+type chatFrames struct {
+	mu   sync.Mutex
+	gen  uint64
+	snap *session.Projection
+	live *session.LiveState
+}
+
+// put records the newest state for one subscription generation. A nil live
+// leaves the live state as it is; a snapshot supersedes every earlier one
+// because it is the whole projection. State from a session that was closed
+// while its reader was in flight is dropped by its generation.
+func (f *chatFrames) put(gen uint64, snap *session.Projection, live *session.LiveState) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if gen != f.gen {
+		return
+	}
+	if snap != nil {
+		f.snap = snap
+	}
+	if live != nil {
+		f.live = live
+	}
+}
+
+// take reads and clears what is waiting.
+func (f *chatFrames) take() (*session.Projection, *session.LiveState) {
+	f.mu.Lock()
+	snap, live := f.snap, f.live
+	f.snap, f.live = nil, nil
+	f.mu.Unlock()
+	return snap, live
+}
+
+// reset starts a new generation and drops state that belonged to the old one.
+func (f *chatFrames) reset() uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gen++
+	f.snap, f.live = nil, nil
+	return f.gen
+}
+
+// generation is the current subscription's generation.
+func (f *chatFrames) generation() uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.gen
+}
+
 // initChat prepares the conversation module and the agent runtime. A failure
 // here disables the chat surface without breaking the rest of the app.
 func (a *App) initChat() {
@@ -684,6 +739,7 @@ func (a *App) ensureChatThread(id string) {
 // updates through the frame dispatcher.
 func (a *App) attachChatSubscription(sess conversation.Session) {
 	a.closeChatSubscription()
+	gen := a.chatFrames.generation()
 	ctx, cancel := context.WithCancel(context.Background())
 	a.chatCancel = cancel
 	sub := sess.Subscribe(session.SubOptions{From: 0})
@@ -694,18 +750,29 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 			if err != nil {
 				return
 			}
-			live := batch.Live
-			a.dispatchPluginEvents(batch.Events)
-			snap := sess.Snapshot()
-			a.uiPost(func() {
-				a.chat.View.Projection.Set(snap)
-				a.chat.View.Interrupted.Set(snap.TurnStatus == "interrupted" && !snap.Running)
-				a.chat.View.Busy.Set(snap.Running)
-				if live != nil {
+			events := batch.Events
+			var snap *session.Projection
+			if len(events) > 0 {
+				a.dispatchPluginEvents(events)
+				// Only an event moves the projection. A live-only batch would
+				// otherwise copy the whole transcript on every token, which is
+				// what made a long stream stutter.
+				next := sess.Snapshot()
+				snap = &next
+			}
+			a.chatFrames.put(gen, snap, batch.Live)
+			a.uiPostKeyed("chat-stream", func() {
+				snap, live := a.chatFrames.take()
+				if snap != nil {
+					a.chat.View.Projection.Set(*snap)
+					a.chat.View.Interrupted.Set(snap.TurnStatus == "interrupted" && !snap.Running)
+					a.chat.View.Busy.Set(snap.Running)
+				}
+				if live != nil && a.chat.View.Busy.Peek() {
 					a.chatLive = live
 					a.chat.View.Live.Set(live)
 				}
-				if !snap.Running {
+				if snap != nil && !snap.Running {
 					a.chat.View.Live.Set(nil)
 					a.chatLive = nil
 					// A model switch asked for mid-turn takes effect now,
@@ -732,6 +799,7 @@ func (a *App) closeChatSubscription() {
 		a.chatSub.Close()
 		a.chatSub = nil
 	}
+	a.chatFrames.reset()
 	a.chatLive = nil
 }
 
@@ -1073,8 +1141,15 @@ func turnErrorLabel(code string) string {
 
 // uiPost runs fn on the UI thread, coalesced to one rebuild per frame.
 func (a *App) uiPost(fn func()) {
+	a.uiPostKeyed("chat", fn)
+}
+
+// uiPostKeyed is uiPost under a key of its own. Posts sharing a key replace
+// each other, so a stream's frame apply keeps a distinct key: another keyed
+// update must not drop it and leave the newest state unapplied.
+func (a *App) uiPostKeyed(key any, fn func()) {
 	if a.uiDispatch != nil {
-		a.uiDispatch.PostKeyed("chat", fn)
+		a.uiDispatch.PostKeyed(key, fn)
 		return
 	}
 	// No window yet (view tests): queue and run at the next frame, so the
