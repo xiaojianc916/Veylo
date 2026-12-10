@@ -1607,9 +1607,11 @@ type block struct {
 	// group marks a summary group header; its rows are groupItems[key]. A
 	// closed group still running shows the summary of its active row instead
 	// of the statistics, as ZCode rolls the current work through its header.
+	// preview is a value, not a pointer: the group row must stay equal while
+	// tokens stream, or the list would remake it on every token.
 	group        bool
 	groupRunning bool
-	preview      *block
+	preview      summaryPreview
 	icon         icon.Name
 	toolCall     *core.ToolCall
 	toolResult   *core.ToolResult
@@ -2164,10 +2166,34 @@ func (m *Model) groupBlock(items []turnItem, completed bool) block {
 		}
 	}
 	if active >= 0 {
-		preview := children[active]
-		out.preview = &preview
+		out.preview = summaryPreviewOf(children[active])
 	}
 	return out
+}
+
+// summaryPreview is a group header's active row, reduced to what the header
+// draws: a value, so a streaming token does not remake the row.
+type summaryPreview struct {
+	reasoning bool
+	live      bool
+	duration  time.Duration
+	state     string
+	info      toolSummary
+	valid     bool
+}
+
+// summaryPreviewOf reads a work block into a header preview.
+func summaryPreviewOf(b block) summaryPreview {
+	p := summaryPreview{valid: true}
+	if b.kind == "reasoning" {
+		p.reasoning = true
+		p.live = b.reasoningLive
+		p.duration = b.reasoningAt
+		return p
+	}
+	p.state = b.state
+	p.info = describeTool(b.toolCall, b.state)
+	return p
 }
 
 // textBlock turns a text item into a row; a live one binds its source.
@@ -2545,8 +2571,8 @@ func (m *Model) groupRow(b block) {
 			// did, so its content follows the fold.
 			ui.Dynamic(func() {
 				ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
-					if !open() && b.groupRunning && b.preview != nil {
-						m.workSummaryChildren(*b.preview, false)
+					if !open() && b.groupRunning && b.preview.valid {
+						m.previewSummaryChildren(b.preview)
 					} else {
 						comp.Icon(comp.IconProps{Name: b.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
 							Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
@@ -2606,7 +2632,7 @@ func (m *Model) workRow(b block, inGroup bool) {
 		// A read, a search or a fetch is a line: ZCode gives it no fold, so
 		// it is not a disclosure either.
 		ui.Row().Group().Style(base).Label(info.label).Children(func() {
-			m.toolSummaryChildren(b, info, inGroup)
+			m.toolSummaryChildren(info, b.state, inGroup)
 		})
 		return
 	}
@@ -2614,7 +2640,7 @@ func (m *Model) workRow(b block, inGroup bool) {
 	parts := ui.CollapsibleBase(open)
 	trigger := parts.Trigger.Group().Style(base).Label(info.label)
 	trigger.Children(func() {
-		m.toolSummaryChildren(b, info, inGroup)
+		m.toolSummaryChildren(info, b.state, inGroup)
 		rowChevron(t, func() bool { return open.Get() }, false)
 	})
 	parts.Panel(func(panel ui.Element) {
@@ -2628,21 +2654,31 @@ func (m *Model) workRow(b block, inGroup bool) {
 // summary inside its own header.
 func (m *Model) workSummaryChildren(b block, inGroup bool) {
 	if b.kind == "reasoning" {
-		m.reasoningSummaryChildren(b, inGroup)
+		m.reasoningSummaryChildren(b.reasoningLive, b.reasoningAt, inGroup)
 		return
 	}
-	m.toolSummaryChildren(b, describeTool(b.toolCall, b.state), inGroup)
+	m.toolSummaryChildren(describeTool(b.toolCall, b.state), b.state, inGroup)
+}
+
+// previewSummaryChildren writes the closed group header's active row, which
+// is a summary value rather than a block.
+func (m *Model) previewSummaryChildren(p summaryPreview) {
+	if p.reasoning {
+		m.reasoningSummaryChildren(p.live, p.duration, false)
+		return
+	}
+	m.toolSummaryChildren(p.info, p.state, false)
 }
 
 // toolSummaryChildren is a tool row's icon, status word, target and any
 // failure word, in ZCode's order and inks.
-func (m *Model) toolSummaryChildren(b block, info toolSummary, inGroup bool) {
+func (m *Model) toolSummaryChildren(info toolSummary, state string, inGroup bool) {
 	t := theme.T()
 	if !inGroup {
 		comp.Icon(comp.IconProps{Name: info.icon, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
 			Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
 	}
-	if b.state == "running" {
+	if state == "running" {
 		comp.ShineText(comp.ShineTextProps{
 			Text: info.label, Size: t.Text.Body.Size, LineHeight: RowLineHeight,
 			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
@@ -2694,7 +2730,7 @@ func (m *Model) reasoningRow(b block, inGroup bool) {
 		style.MaxWidth(style.Percent(100)),
 	).Label(locales.ConvReasoning())
 	trigger.Children(func() {
-		m.reasoningSummaryChildren(b, inGroup)
+		m.reasoningSummaryChildren(b.reasoningLive, b.reasoningAt, inGroup)
 		rowChevron(t, func() bool { return open.Get() }, false)
 	})
 	parts.Panel(func(panel ui.Element) {
@@ -2732,13 +2768,13 @@ func (m *Model) reasoningRow(b block, inGroup bool) {
 // reasoningSummaryChildren is a thought row's leading content: the brain,
 // the streaming label with its newest line, or the finished label with the
 // time it took.
-func (m *Model) reasoningSummaryChildren(b block, inGroup bool) {
+func (m *Model) reasoningSummaryChildren(live bool, at time.Duration, inGroup bool) {
 	t := theme.T()
 	if !inGroup {
 		comp.Icon(comp.IconProps{Name: icon.Brain, Size: t.Size.IconMD, Color: t.Color.Fg.Subtle}).
 			Style(style.NoShrink(true), ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
 	}
-	if b.reasoningLive {
+	if live {
 		comp.ShineText(comp.ShineTextProps{
 			Text: locales.ConvThinkingNow(), Size: t.Text.Body.Size, LineHeight: RowLineHeight,
 			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
@@ -2755,8 +2791,8 @@ func (m *Model) reasoningSummaryChildren(b block, inGroup bool) {
 	}
 	muted(t, locales.ConvReasoning(), rowText(t), t.Color.Fg.Subtle)
 	duration := locales.ConvThoughtFewSeconds()
-	if b.reasoningAt >= time.Second {
-		duration = locales.ConvThoughtDuration(itoa(int(b.reasoningAt / time.Second)))
+	if at >= time.Second {
+		duration = locales.ConvThoughtDuration(itoa(int(at / time.Second)))
 	}
 	comp.Text(comp.TextProps{Text: duration, Style: rowText(t), Color: rowFaint(t)}).
 		Style(style.GroupHover(style.TextColor(t.Color.Fg.Default)))
@@ -3193,6 +3229,9 @@ func easeOrb(t float64) float64 {
 // a shell call over its output, or the result alone, in the panel surface.
 func (m *Model) toolDetail(b block) {
 	t := theme.T()
+	// A registered renderer draws above the card; it never replaces it. A
+	// contribution that renders nothing must not leave an empty fold, which is
+	// how opening a tool row could show nothing at all.
 	if m.Slot != nil && b.toolCall != nil {
 		values := map[string]string{
 			"tool.name": b.toolCall.Name, "tool.call": string(b.toolCall.ID),
@@ -3202,12 +3241,7 @@ func (m *Model) toolDetail(b block) {
 			values["tool.display"] = displayKind(b.toolResult.Display)
 			values["tool.display_json"] = string(b.toolResult.Display)
 		}
-		if rendered := m.Slot(contract.SlotToolRenderer, values); len(rendered) > 0 {
-			for _, el := range rendered {
-				_ = el
-			}
-			return
-		}
+		_ = m.Slot(contract.SlotToolRenderer, values)
 	}
 	card := ui.Column().Style(
 		style.Width(style.Fill), style.Padding(t.Space.Px12, t.Space.Px16), style.Gap(t.Space.Px12),

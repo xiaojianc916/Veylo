@@ -6,8 +6,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/contract"
@@ -36,6 +34,12 @@ func TestWhenExpressions(t *testing.T) {
 		{"workspace.isGit == \"false\"", map[string]string{"workspace.isGit": "true"}, false},
 		{"workspace.isGit != 'true'", map[string]string{"workspace.isGit": "true"}, false},
 		{"!thread.active && (workspace.isGit || composer.focused)", map[string]string{"composer.focused": "yes"}, true},
+		// An unset value is "", not "false": the difference a renderer's
+		// `tool.display_json != ''` depends on.
+		{"tool.display_json != ''", map[string]string{"tool.display_json": ""}, false},
+		{"tool.display_json != ''", map[string]string{"tool.display_json": "{}"}, true},
+		{"tool.display_json == ''", map[string]string{"tool.display_json": ""}, true},
+		{"tool.display_json", map[string]string{"tool.display_json": ""}, false},
 	}
 	for _, c := range cases {
 		compiled := mustCompile(t, c.expr)

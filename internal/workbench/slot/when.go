@@ -198,10 +198,14 @@ func (p *parser) parseOperand() (operand, error) {
 		return func(Context) string { return ident }, nil
 	}
 	return func(ctx Context) string {
-		v := ctx.Get(ident)
-		if v == "" {
-			return "false"
-		}
-		return v
+		// An unset value is the empty string: `x != ''` must be false, and a
+		// bare x is false as truthy("") is. Mapping it to "false" made every
+		// `x != ''` condition true, which is how a tool renderer registered
+		// for a display payload drew an empty card for every tool call.
+		// An unset value is the empty string: `x != ''` must be false, and a
+		// bare x is false as truthy("") is. Mapping it to "false" made every
+		// `x != ''` condition true, which is how a tool renderer registered
+		// for a display payload drew an empty card for every tool call.
+		return ctx.Get(ident)
 	}, nil
 }
