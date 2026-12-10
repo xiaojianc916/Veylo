@@ -283,27 +283,31 @@ func (r *Runtime) sessionEnd() func(context.Context) {
 // would reject, and the omission is reported instead of being silent.
 func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 	dialect := r.cfg.Model.Caps.SchemaDialect
-	if dialect == "" {
-		return set
-	}
 	kept := make([]tool.Entry, 0, len(set.Entries))
-	for _, entry := range set.Entries {
-		converted, err := llm.ConvertSchema(dialect, entry.Spec.Schema)
-		if err != nil {
-			message := fmt.Sprintf("tool %s is unavailable for %s: %v", entry.Canonical, r.cfg.Model.ID, err)
-			if r.deps.Diagnostic != nil {
-				r.reportedMu.Lock()
-				seen := r.reported[message]
-				r.reported[message] = true
-				r.reportedMu.Unlock()
-				if !seen {
-					r.deps.Diagnostic(message)
+	if dialect == "" {
+		// No dialect means every schema passes through, but the tool-count
+		// deferral below still applies: it is about prompt size, not schema
+		// shape.
+		kept = append(kept, set.Entries...)
+	} else {
+		for _, entry := range set.Entries {
+			converted, err := llm.ConvertSchema(dialect, entry.Spec.Schema)
+			if err != nil {
+				message := fmt.Sprintf("tool %s is unavailable for %s: %v", entry.Canonical, r.cfg.Model.ID, err)
+				if r.deps.Diagnostic != nil {
+					r.reportedMu.Lock()
+					seen := r.reported[message]
+					r.reported[message] = true
+					r.reportedMu.Unlock()
+					if !seen {
+						r.deps.Diagnostic(message)
+					}
 				}
+				continue
 			}
-			continue
+			entry.Spec.Schema = converted
+			kept = append(kept, entry)
 		}
-		entry.Spec.Schema = converted
-		kept = append(kept, entry)
 	}
 	// A large set costs prompt tokens on every request. Past the threshold the
 	// non-core tools are listed by name only; tool_search loads one back.
@@ -319,6 +323,11 @@ func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 			}
 			kept[i].Deferred = true
 		}
+	}
+	if dialect == "" && len(set.Entries) <= 40 {
+		// Nothing to convert or defer: keep the already-frozen set and its
+		// digest without allocating a replacement every turn.
+		return set
 	}
 	return tool.NewToolSet(kept)
 }

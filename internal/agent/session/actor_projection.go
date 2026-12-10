@@ -8,7 +8,10 @@ import (
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
-const ProjectionVersion = 3
+//
+// v4 persists tool result Display documents, which resumed Read hydration and
+// the rich timeline need.
+const ProjectionVersion = 4
 
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.

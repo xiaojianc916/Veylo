@@ -526,7 +526,11 @@ func readStateIssue(state *tool.ReadState, abs string, info os.FileInfo) string 
 	if entry.Partial {
 		return "File has not been fully read. The earlier read was partial; read the whole file before writing to it."
 	}
-	if entry.Size != info.Size() || entry.ModTime.UnixNano() != info.ModTime().UnixNano() {
+	// Compare mtime at millisecond precision: a Read display persisted for
+	// resume only carries UnixMilli, and the digest below is the authority for
+	// content anyway. Nanosecond equality would reject every hydrated entry on
+	// filesystems whose mtime is not millisecond-aligned.
+	if entry.Size != info.Size() || entry.ModTime.UnixMilli() != info.ModTime().UnixMilli() {
 		return "File has been modified since read, either by the user or by a linter. Read it again before attempting to write it."
 	}
 	// mtime can be preserved by a tool that rewrites a file; the digest is the

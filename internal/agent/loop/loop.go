@@ -426,6 +426,14 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 	}
 	for _, call := range calls.Complete() {
 		cp := call
+		if !json.Valid(cp.Args) {
+			// Arguments are assembled from model-controlled fragments; a
+			// provider that stops mid-token leaves invalid JSON, which cannot
+			// be persisted as a RawMessage. Normalize it here so the turn
+			// survives and the schema validator rejects the call with a
+			// model-visible error instead of the process panicking.
+			cp.Args = json.RawMessage(`{}`)
+		}
 		message.Parts = append(message.Parts, core.Part{Kind: core.PartToolCall, Call: &cp})
 	}
 	// An empty stream is not a successful turn: without this the conversation
@@ -531,7 +539,8 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 				}
 			}
 		}
-		summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), summarize)
+		keep := e.deps.KeepResults + 4
+		summary, err := prompt.Compact(ctx, history, keep, s.Seq(), summarize)
 		if err == nil && summary.Text != "" {
 			_ = s.Append(ctx, core.SessionEvent{
 				Type: core.TypeCompactBoundary, Turn: turn, Step: step,
@@ -539,6 +548,16 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 			})
 			if e.deps.Hooks != nil {
 				_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID(), Turn: turn})
+			}
+			// Re-attach the newest full reads the summary dropped. The reminder
+			// is persisted after the boundary, so it survives subsequent steps
+			// (history is re-read from the projection after tool execution).
+			if restored := restoredReadFiles(history, keep, e.deps.Bounds.WorkspaceRoot); restored != "" {
+				_ = e.remind(ctx, s, turn, step, restored)
+				summary.Messages = append(summary.Messages, core.Message{
+					Role:  core.RoleUser,
+					Parts: []core.Part{{Kind: core.PartText, Text: restored}},
+				})
 			}
 			return summary.Messages
 		}
@@ -734,13 +753,15 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 	if len(history) < 2 {
 		return errors.New("the conversation is too short to compact")
 	}
-	summary, err := prompt.Compact(ctx, history, e.deps.KeepResults+4, s.Seq(), e.deps.Summarize)
+	keep := e.deps.KeepResults + 4
+	summary, err := prompt.Compact(ctx, history, keep, s.Seq(), e.deps.Summarize)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(summary.Text) == "" {
 		return errors.New("the summarizer returned an empty summary")
 	}
+	restored := restoredReadFiles(history, keep, e.deps.Bounds.WorkspaceRoot)
 	if err := s.Append(ctx, core.SessionEvent{
 		Type: core.TypeCompactBoundary,
 		Payload: must(core.CompactBoundaryData{
@@ -751,6 +772,16 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 	}
 	if e.deps.Hooks != nil {
 		_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID()})
+	}
+	if restored != "" {
+		// Manual compaction has no turn to attach the reminder to; the event
+		// still lands after the boundary and is visible to the next turn.
+		return s.Append(ctx, core.SessionEvent{
+			Type: core.TypeMessageReminder,
+			Payload: must(core.MessageData{Message: core.Message{
+				Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: restored}},
+			}}),
+		})
 	}
 	return nil
 }

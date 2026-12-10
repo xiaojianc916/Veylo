@@ -1,0 +1,1323 @@
+{
+  "suite_version": "1.0.0",
+  "generated_at": "2026-12-10T14:35:09.2264917Z",
+  "environment": {
+    "os": "windows",
+    "arch": "amd64",
+    "num_cpu": 20,
+    "go_version": "go1.27.3",
+    "commit": "46401bd",
+    "cpu_note": "13th Gen Intel(R) Core(TM) i5-13500HX"
+  },
+  "capability": [
+    {
+      "id": "stream.text-aggregation",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "流式文本片段聚合成一条消息",
+      "weight": 2,
+      "status": "pass",
+      "detail": "3 text chunks + usage merged into one message",
+      "duration_ms": 9.698
+    },
+    {
+      "id": "stream.reasoning-separated",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "推理流与正文分流",
+      "weight": 1,
+      "status": "pass",
+      "detail": "reasoning parts stay separate from visible text",
+      "duration_ms": 1.244
+    },
+    {
+      "id": "stream.tool-arg-deltas",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "工具参数按 index 分片聚合",
+      "weight": 2,
+      "status": "pass",
+      "detail": "split arguments reassembled and executed once",
+      "duration_ms": 4.072
+    },
+    {
+      "id": "stream.empty-response",
+      "category": "stream",
+      "ref": "core",
+      "title": "空响应被判为失败而不是空回复",
+      "weight": 2,
+      "status": "pass",
+      "detail": "empty stream fails the turn with no assistant message",
+      "duration_ms": 1.089
+    },
+    {
+      "id": "stream.length-continuation",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "输出被截断时自动续写",
+      "weight": 2,
+      "status": "pass",
+      "detail": "finish_reason=length continued once and joined both halves",
+      "duration_ms": 2.24
+    },
+    {
+      "id": "stream.multi-step",
+      "category": "stream",
+      "ref": "both",
+      "title": "工具→模型→工具→回答的多步回合",
+      "weight": 3,
+      "status": "pass",
+      "detail": "3 model calls, 2 tool calls, final answer",
+      "duration_ms": 5.546
+    },
+    {
+      "id": "stream.usage-accounting",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "跨步 token 用量累加",
+      "weight": 2,
+      "status": "pass",
+      "detail": "usage from both steps is accumulated in the projection and turn.ended",
+      "duration_ms": 2.151
+    },
+    {
+      "id": "stream.retry-before-content",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "首个事件前的失败自动重试",
+      "weight": 2,
+      "status": "pass",
+      "detail": "one retryable 503 retried once before any content",
+      "duration_ms": 501.638
+    },
+    {
+      "id": "stream.midstream-error",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "流中断保留部分文本且不重试",
+      "weight": 2,
+      "status": "pass",
+      "detail": "content already seen → no retry; partial answer kept and marked truncated",
+      "duration_ms": 2.671
+    },
+    {
+      "id": "stream.cancel-preserves-partial",
+      "category": "stream",
+      "ref": "both",
+      "title": "取消保留部分回答",
+      "weight": 3,
+      "status": "pass",
+      "detail": "cancel mid-stream keeps partial text, ends exactly once",
+      "duration_ms": 26.571
+    },
+    {
+      "id": "stream.max-steps",
+      "category": "stream",
+      "ref": "zcode",
+      "title": "达到步数上限时停止并说明原因",
+      "weight": 2,
+      "status": "pass",
+      "detail": "MaxSteps=1 stopped after the first model step with reason step_limit",
+      "duration_ms": 1.854
+    },
+    {
+      "id": "stream.malformed-tool-args",
+      "category": "stream",
+      "ref": "core",
+      "title": "畸形工具参数不崩溃且历史不丢失",
+      "weight": 3,
+      "status": "pass",
+      "detail": "invalid JSON args fail closed, history stays paired, and the process survives",
+      "duration_ms": 49.942
+    },
+    {
+      "id": "session.steer-at-step-boundary",
+      "category": "session",
+      "ref": "both",
+      "title": "运行中插话在下一步生效",
+      "weight": 2,
+      "status": "pass",
+      "detail": "steer queued during step 1 was injected at step 2",
+      "duration_ms": 1.596
+    },
+    {
+      "id": "prompt.sections",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "系统提示分区与日期提醒",
+      "weight": 2,
+      "status": "pass",
+      "detail": "environment/model/git/context blocks plus dynamic date reminder",
+      "duration_ms": 3.201
+    },
+    {
+      "id": "prompt.tools-sorted",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "工具 schema 按名字稳定排序",
+      "weight": 1,
+      "status": "pass",
+      "detail": "apply_patch … write",
+      "duration_ms": 1.065
+    },
+    {
+      "id": "prompt.schema-dialect",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "不支持的 schema 方言会剔除工具并诊断",
+      "weight": 2,
+      "status": "pass",
+      "detail": "anyOf tools removed, expressible tools kept",
+      "duration_ms": 1.629
+    },
+    {
+      "id": "prompt.deferred-tool-search",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "超过 40 个工具时按需检索 schema",
+      "weight": 2,
+      "status": "pass",
+      "detail": "45 extras deferred; tool_search returned the requested schema",
+      "duration_ms": 2.654
+    },
+    {
+      "id": "prompt.deferral-default-dialect",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "未声明方言时仍按数量延迟工具",
+      "weight": 2,
+      "status": "pass",
+      "detail": "deferral is independent of the schema dialect",
+      "duration_ms": 2.734
+    },
+    {
+      "id": "prompt.repair",
+      "category": "prompt",
+      "ref": "zcode",
+      "title": "历史修复保证每个调用恰好一个结果",
+      "weight": 3,
+      "status": "pass",
+      "detail": "missing result synthesized, orphan result dropped",
+      "duration_ms": 0
+    },
+    {
+      "id": "compaction.micro",
+      "category": "compaction",
+      "ref": "zcode",
+      "title": "旧工具结果被 microcompact 压缩",
+      "weight": 2,
+      "status": "pass",
+      "detail": "12 old results replaced; errors untouched; no boundary",
+      "duration_ms": 2.105
+    },
+    {
+      "id": "compaction.summary",
+      "category": "compaction",
+      "ref": "zcode",
+      "title": "预算耗尽时写入摘要边界",
+      "weight": 3,
+      "status": "pass",
+      "detail": "summary boundary persisted and history replaced from the boundary",
+      "duration_ms": 2.14
+    },
+    {
+      "id": "compaction.manual",
+      "category": "compaction",
+      "ref": "both",
+      "title": "手动压缩 API",
+      "weight": 1,
+      "status": "pass",
+      "detail": "Actor.Compact wrote a boundary and updated the projection",
+      "duration_ms": 2.121
+    },
+    {
+      "id": "compaction.errors-preserved",
+      "category": "compaction",
+      "ref": "zcode",
+      "title": "microcompact 保留错误结果",
+      "weight": 2,
+      "status": "pass",
+      "detail": "successful result compacted, failed result kept verbatim",
+      "duration_ms": 0
+    },
+    {
+      "id": "compaction.read-restore",
+      "category": "compaction",
+      "ref": "zcode",
+      "title": "压缩后回补最近的完整 Read",
+      "weight": 3,
+      "status": "pass",
+      "detail": "the newest full read was re-attached after the summary boundary",
+      "duration_ms": 2.651
+    },
+    {
+      "id": "tools-fs.read-window",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "Read 的 offset/limit 与行号",
+      "weight": 2,
+      "status": "pass",
+      "detail": "lines 10-14 of 100, display carries the range",
+      "duration_ms": 1.073
+    },
+    {
+      "id": "tools-fs.read-unchanged",
+      "category": "tools-fs",
+      "ref": "zcode",
+      "title": "重复读返回未变更提示",
+      "weight": 1,
+      "status": "pass",
+      "detail": "identical repeat collapses to a stub; a different window reads again",
+      "duration_ms": 1.572
+    },
+    {
+      "id": "tools-fs.read-errors",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "缺失/空/目录/二进制与相近文件名",
+      "weight": 2,
+      "status": "pass",
+      "detail": "four distinct, actionable read errors",
+      "duration_ms": 2.126
+    },
+    {
+      "id": "tools-fs.write-create",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "Write 创建新文件",
+      "weight": 1,
+      "status": "pass",
+      "detail": "nested path created atomically",
+      "duration_ms": 2.299
+    },
+    {
+      "id": "tools-fs.write-read-before",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "覆盖前必须读过文件",
+      "weight": 3,
+      "status": "pass",
+      "detail": "unread overwrite rejected, read-then-write succeeds",
+      "duration_ms": 1.604
+    },
+    {
+      "id": "tools-fs.write-stale",
+      "category": "tools-fs",
+      "ref": "zcode",
+      "title": "读取后外部修改会被 stale 检测拒绝",
+      "weight": 3,
+      "status": "pass",
+      "detail": "stale detection blocks a lost update; a re-read clears it",
+      "duration_ms": 3.138
+    },
+    {
+      "id": "tools-fs.write-encoding",
+      "category": "tools-fs",
+      "ref": "zcode",
+      "title": "写入保持 BOM 与 CRLF",
+      "weight": 2,
+      "status": "pass",
+      "detail": "BOM preserved and LF content written with the file's CRLF",
+      "duration_ms": 2.576
+    },
+    {
+      "id": "tools-fs.edit-exact",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "精确 edit 与 diff display",
+      "weight": 2,
+      "status": "pass",
+      "detail": "unique exact replacement plus a one-line diff document",
+      "duration_ms": 2.596
+    },
+    {
+      "id": "tools-fs.edit-fuzzy",
+      "category": "tools-fs",
+      "ref": "zcode",
+      "title": "缩进漂移的模糊匹配",
+      "weight": 2,
+      "status": "pass",
+      "detail": "line-trimmed matcher repaired an indentation mismatch",
+      "duration_ms": 2.017
+    },
+    {
+      "id": "tools-fs.edit-ambiguous",
+      "category": "tools-fs",
+      "ref": "both",
+      "title": "多处匹配拒绝猜测",
+      "weight": 2,
+      "status": "pass",
+      "detail": "unique match refused; replace_all replaces both",
+      "duration_ms": 2.4
+    },
+    {
+      "id": "tools-fs.patch",
+      "category": "tools-fs",
+      "ref": "zcode",
+      "title": "apply_patch 的 Add/Update 与预检",
+      "weight": 2,
+      "status": "pass",
+      "detail": "add+update applied; failed context check wrote nothing",
+      "duration_ms": 3.222
+    },
+    {
+      "id": "tools-search.glob-order",
+      "category": "tools-search",
+      "ref": "both",
+      "title": "Glob 的 brace 模式与 mtime 排序",
+      "weight": 2,
+      "status": "pass",
+      "detail": "brace pattern matched both extensions, newest first",
+      "duration_ms": 2.135
+    },
+    {
+      "id": "tools-search.grep-modes",
+      "category": "tools-search",
+      "ref": "zcode",
+      "title": "Grep 的 content/count/context/limit",
+      "weight": 3,
+      "status": "pass",
+      "detail": "content with context, per-file counts, files list and head_limit window",
+      "duration_ms": 2.071
+    },
+    {
+      "id": "tools-search.grep-type-multiline",
+      "category": "tools-search",
+      "ref": "zcode",
+      "title": "Grep 的 type 过滤与跨行模式",
+      "weight": 2,
+      "status": "pass",
+      "detail": "type=go excluded TypeScript; multiline matched across the newline",
+      "duration_ms": 2.638
+    },
+    {
+      "id": "tools-shell.exit-code",
+      "category": "tools-shell",
+      "ref": "both",
+      "title": "Shell 输出与退出码",
+      "weight": 2,
+      "status": "pass",
+      "detail": "stdout captured with [exit 0]; exit 3 surfaced as an error",
+      "duration_ms": 798.888
+    },
+    {
+      "id": "tools-shell.timeout",
+      "category": "tools-shell",
+      "ref": "both",
+      "title": "Shell 超时终止",
+      "weight": 2,
+      "status": "pass",
+      "detail": "killed after 250 ms (total 271ms)",
+      "duration_ms": 273.031
+    },
+    {
+      "id": "tools-shell.background",
+      "category": "tools-shell",
+      "ref": "zcode",
+      "title": "后台命令、输出读取与终止",
+      "weight": 3,
+      "status": "pass",
+      "detail": "background task stopped; terminal status cancelled",
+      "duration_ms": 325.068
+    },
+    {
+      "id": "tools-shell.output-cap",
+      "category": "tools-shell",
+      "ref": "zcode",
+      "title": "超大输出被截断标记",
+      "weight": 1,
+      "status": "pass",
+      "detail": "40000-byte output capped to 30748 bytes with a marker",
+      "duration_ms": 454.648
+    },
+    {
+      "id": "tools-web.egress-guard",
+      "category": "tools-web",
+      "ref": "zcode",
+      "title": "私网/回环地址阻断",
+      "weight": 3,
+      "status": "pass",
+      "detail": "loopback egress refused before any request",
+      "duration_ms": 2.331
+    },
+    {
+      "id": "tools-web.html-text-cache",
+      "category": "tools-web",
+      "ref": "zcode",
+      "title": "HTML 转文本与响应缓存",
+      "weight": 2,
+      "status": "pass",
+      "detail": "tags stripped, script dropped, second fetch served from cache",
+      "duration_ms": 3.493
+    },
+    {
+      "id": "tools-web.redirect-limit",
+      "category": "tools-web",
+      "ref": "zcode",
+      "title": "重定向逐跳校验并限次",
+      "weight": 2,
+      "status": "pass",
+      "detail": "redirect loop stopped at the hop limit",
+      "duration_ms": 2.508
+    },
+    {
+      "id": "tools-web.content-type",
+      "category": "tools-web",
+      "ref": "zcode",
+      "title": "非文本响应被拒绝",
+      "weight": 1,
+      "status": "pass",
+      "detail": "octet-stream refused; only text-bearing types pass",
+      "duration_ms": 2.344
+    },
+    {
+      "id": "permissions.mode-matrix",
+      "category": "permissions",
+      "ref": "both",
+      "title": "四种模式的权限矩阵",
+      "weight": 3,
+      "status": "pass",
+      "detail": "17 mode×effect cells match the declared matrix",
+      "duration_ms": 6.425
+    },
+    {
+      "id": "permissions.rules-precedence",
+      "category": "permissions",
+      "ref": "both",
+      "title": "规则的 allow/deny 优先级与动态目标",
+      "weight": 3,
+      "status": "pass",
+      "detail": "specific deny beats allow; tool-wide rules apply; dynamic target forced to ask",
+      "duration_ms": 4.497
+    },
+    {
+      "id": "permissions.boundaries",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "工作区边界、授权根与保护路径",
+      "weight": 3,
+      "status": "pass",
+      "detail": "outside asks, authorized root allows, protected writes ask, protected reads allow",
+      "duration_ms": 5.965
+    },
+    {
+      "id": "permissions.approval-batch",
+      "category": "permissions",
+      "ref": "both",
+      "title": "批量审批卡与两次写入",
+      "weight": 3,
+      "status": "pass",
+      "detail": "one scoped interaction carried both calls; both files written after approval",
+      "duration_ms": 4.881
+    },
+    {
+      "id": "permissions.pre-approval-rule",
+      "category": "permissions",
+      "ref": "oi",
+      "title": "预先写入的允许规则绕过审批",
+      "weight": 2,
+      "status": "pass",
+      "detail": "a stored allow rule ran the write in ask mode with no approval card",
+      "duration_ms": 3.739
+    },
+    {
+      "id": "permissions.remember-rule",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "审批“总是允许”持久化规则",
+      "weight": 3,
+      "status": "pass",
+      "detail": "remember created one session rule; the second write needed no approval",
+      "duration_ms": 4.283
+    },
+    {
+      "id": "permissions.plan-mode",
+      "category": "permissions",
+      "ref": "both",
+      "title": "Plan 模式隐藏写工具并拒绝写入",
+      "weight": 3,
+      "status": "pass",
+      "detail": "write schema hidden; the call failed closed and wrote nothing",
+      "duration_ms": 2.389
+    },
+    {
+      "id": "permissions.plan-control-tools",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "Plan 模式仍允许控制类工具",
+      "weight": 3,
+      "status": "pass",
+      "detail": "submit_plan, ask_user, todo and exit_plan_mode all ran in plan mode",
+      "duration_ms": 1.545
+    },
+    {
+      "id": "permissions.denial-explained",
+      "category": "permissions",
+      "ref": "both",
+      "title": "拒绝原因进入模型上下文",
+      "weight": 2,
+      "status": "pass",
+      "detail": "the user's denial reason reached the next model request",
+      "duration_ms": 3.053
+    },
+    {
+      "id": "permissions.enter-exit-plan",
+      "category": "permissions",
+      "ref": "both",
+      "title": "回合内进入/退出 plan 模式",
+      "weight": 3,
+      "status": "pass",
+      "detail": "plan write denied, exit switched to autoedit, second write succeeded",
+      "duration_ms": 3.956
+    },
+    {
+      "id": "permissions.outside-fail-closed",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "无人审批时边界写入失败关闭",
+      "weight": 3,
+      "status": "pass",
+      "detail": "boundary write denied when no interactor can approve",
+      "duration_ms": 1.51
+    },
+    {
+      "id": "permissions.protected-approved",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "保护路径写入需要审批",
+      "weight": 2,
+      "status": "pass",
+      "detail": "protected .git write produced exactly one approval card",
+      "duration_ms": 3.508
+    },
+    {
+      "id": "permissions.unknown-tool",
+      "category": "permissions",
+      "ref": "core",
+      "title": "未知工具失败关闭",
+      "weight": 2,
+      "status": "pass",
+      "detail": "unknown tool answered with a model-visible error, turn intact",
+      "duration_ms": 2.085
+    },
+    {
+      "id": "permissions.invalid-schema",
+      "category": "permissions",
+      "ref": "zcode",
+      "title": "schema 校验拒绝缺参数调用",
+      "weight": 2,
+      "status": "pass",
+      "detail": "missing content rejected before Plan, no side effect",
+      "duration_ms": 0.969
+    },
+    {
+      "id": "session.protocol-invariants",
+      "category": "session",
+      "ref": "core",
+      "title": "事件序列与调用/结果配对",
+      "weight": 3,
+      "status": "pass",
+      "detail": "sequence monotonic; 3 calls each with exactly one result; 1 turn start/end",
+      "duration_ms": 6.046
+    },
+    {
+      "id": "session.projection-pure",
+      "category": "session",
+      "ref": "zcode",
+      "title": "fork 重放得到相同投影",
+      "weight": 3,
+      "status": "pass",
+      "detail": "fork copied all events and produced the same projection",
+      "duration_ms": 3.742
+    },
+    {
+      "id": "session.snapshot-resume",
+      "category": "session",
+      "ref": "zcode",
+      "title": "关闭再打开恢复投影",
+      "weight": 3,
+      "status": "pass",
+      "detail": "snapshot persisted at the idle boundary; reopen restored the projection",
+      "duration_ms": 3.387
+    },
+    {
+      "id": "session.model-switch",
+      "category": "session",
+      "ref": "oi",
+      "title": "会话中切换模型在下一回合生效",
+      "weight": 2,
+      "status": "pass",
+      "detail": "model set mid-session was used by the next turn's request and recorded",
+      "duration_ms": 2.543
+    },
+    {
+      "id": "session.mode-persist",
+      "category": "session",
+      "ref": "core",
+      "title": "会话模式在未显式传参时生效",
+      "weight": 2,
+      "status": "pass",
+      "detail": "TurnInput without Mode inherited the session's stored auto mode",
+      "duration_ms": 3.574
+    },
+    {
+      "id": "session.read-hydration",
+      "category": "session",
+      "ref": "zcode",
+      "title": "恢复后无需重读即可编辑",
+      "weight": 3,
+      "status": "pass",
+      "detail": "read state rebuilt from the persisted read display after reopen",
+      "duration_ms": 3.716
+    },
+    {
+      "id": "session.crash-recovery",
+      "category": "session",
+      "ref": "zcode",
+      "title": "崩溃恢复补齐中断结果",
+      "weight": 3,
+      "status": "pass",
+      "detail": "2 calls repaired (1 maybe-executed, 1 never ran), 1 turn ended, no re-execution",
+      "duration_ms": 0.962
+    },
+    {
+      "id": "session.fork-independent",
+      "category": "session",
+      "ref": "both",
+      "title": "fork 后两个会话互不影响",
+      "weight": 2,
+      "status": "pass",
+      "detail": "fork's new turn did not touch the parent projection",
+      "duration_ms": 1.548
+    },
+    {
+      "id": "session.rewind-files",
+      "category": "session",
+      "ref": "both",
+      "title": "Rewind 恢复文件改动",
+      "weight": 3,
+      "status": "pass",
+      "detail": "exact pre-image restored the file to absent and recorded change.restored",
+      "duration_ms": 4.512
+    },
+    {
+      "id": "hooks.prompt-deny",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "UserPromptSubmit 拒绝提示词",
+      "weight": 2,
+      "status": "pass",
+      "detail": "prompt rejected before any user message or turn event",
+      "duration_ms": 1.501
+    },
+    {
+      "id": "hooks.prompt-context",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "UserPromptSubmit 注入上下文",
+      "weight": 1,
+      "status": "pass",
+      "detail": "hook context appended to the user message, not to the system prompt",
+      "duration_ms": 1.132
+    },
+    {
+      "id": "hooks.pretool-rewrite",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "PreToolUse 改写参数并重新校验",
+      "weight": 3,
+      "status": "pass",
+      "detail": "hook args replaced the call; the rewrite was planned and executed",
+      "duration_ms": 4.333
+    },
+    {
+      "id": "hooks.pretool-deny",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "PreToolUse 拒绝阻止执行",
+      "weight": 3,
+      "status": "pass",
+      "detail": "hook deny recorded with source=hook and no side effect",
+      "duration_ms": 3.05
+    },
+    {
+      "id": "hooks.posttool-failure",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "PostToolUseFailure 在工具失败时触发",
+      "weight": 1,
+      "status": "pass",
+      "detail": "one error result produced exactly one failure hook",
+      "duration_ms": 1.554
+    },
+    {
+      "id": "hooks.stop-continue",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "Stop hook 要求再来一步",
+      "weight": 2,
+      "status": "pass",
+      "detail": "one Continue ran one extra model step; the second Stop ended the turn",
+      "duration_ms": 2.003
+    },
+    {
+      "id": "hooks.permission-allow",
+      "category": "hooks",
+      "ref": "zcode",
+      "title": "PermissionRequest hook 放行审批",
+      "weight": 2,
+      "status": "pass",
+      "detail": "hook allowed the ask without a user approval card",
+      "duration_ms": 3.551
+    },
+    {
+      "id": "subagents.foreground",
+      "category": "subagents",
+      "ref": "both",
+      "title": "前台子代理返回报告且参数完整",
+      "weight": 3,
+      "status": "pass",
+      "detail": "spec forwarded (agent/prompt/mode/steps/workspace/parent), report returned inline",
+      "duration_ms": 2.006
+    },
+    {
+      "id": "subagents.background",
+      "category": "subagents",
+      "ref": "both",
+      "title": "后台子代理立即返回",
+      "weight": 2,
+      "status": "pass",
+      "detail": "background spawn returned immediately with a task notice",
+      "duration_ms": 0.999
+    },
+    {
+      "id": "subagents.unavailable",
+      "category": "subagents",
+      "ref": "core",
+      "title": "无 spawner 时任务 tool 失败关闭",
+      "weight": 2,
+      "status": "pass",
+      "detail": "task tool reports unavailability instead of faking a child",
+      "duration_ms": 2.304
+    },
+    {
+      "id": "subagents.spawn-error",
+      "category": "subagents",
+      "ref": "both",
+      "title": "spawn 失败作为工具错误返回",
+      "weight": 2,
+      "status": "pass",
+      "detail": "spawn error surfaced to the model without failing the turn",
+      "duration_ms": 1.012
+    },
+    {
+      "id": "extensions.skill",
+      "category": "extensions",
+      "ref": "zcode",
+      "title": "Skill 目录与按需加载",
+      "weight": 2,
+      "status": "pass",
+      "detail": "catalog in the system prompt; body and arguments loaded by the tool",
+      "duration_ms": 0.989
+    },
+    {
+      "id": "extensions.skill-suggestion",
+      "category": "extensions",
+      "ref": "zcode",
+      "title": "未知技能给出相近名称",
+      "weight": 1,
+      "status": "pass",
+      "detail": "levenshtein suggestion repaired the typo",
+      "duration_ms": 1.546
+    },
+    {
+      "id": "extensions.memory-scopes",
+      "category": "extensions",
+      "ref": "zcode",
+      "title": "记忆的作用域、搜索与删除",
+      "weight": 2,
+      "status": "pass",
+      "detail": "user/project scopes isolated; search and delete work; index rebuilt",
+      "duration_ms": 2.009
+    },
+    {
+      "id": "extensions.todo",
+      "category": "extensions",
+      "ref": "both",
+      "title": "Todo 写入、投影与读取",
+      "weight": 2,
+      "status": "pass",
+      "detail": "list stored in the projection and read back by TodoRead",
+      "duration_ms": 2.006
+    },
+    {
+      "id": "extensions.ask-user",
+      "category": "extensions",
+      "ref": "both",
+      "title": "ask_user 的持久化交互",
+      "weight": 2,
+      "status": "pass",
+      "detail": "question requested, answered, and both events persisted",
+      "duration_ms": 1.5
+    },
+    {
+      "id": "extensions.submit-plan",
+      "category": "extensions",
+      "ref": "zcode",
+      "title": "submit_plan 审批",
+      "weight": 2,
+      "status": "pass",
+      "detail": "plan review request delivered and approval returned to the model",
+      "duration_ms": 2.006
+    },
+    {
+      "id": "extensions.custom-tool",
+      "category": "extensions",
+      "ref": "zcode",
+      "title": "MCP 形状的注册工具可调用",
+      "weight": 2,
+      "status": "pass",
+      "detail": "a source-qualified plugin/MCP tool joined the turn's frozen set",
+      "duration_ms": 1.42
+    }
+  ],
+  "performance": [
+    {
+      "name": "TurnEmpty",
+      "iterations": 3,
+      "ns_op": 225649,
+      "bytes_op": 245788,
+      "allocs_op": 991
+    },
+    {
+      "name": "TurnOneTool",
+      "iterations": 3,
+      "ns_op": 1538418,
+      "bytes_op": 484596,
+      "allocs_op": 2593
+    },
+    {
+      "name": "TurnFourSteps",
+      "iterations": 3,
+      "ns_op": 4729724,
+      "bytes_op": 1048478,
+      "allocs_op": 5510
+    },
+    {
+      "name": "TurnParallelTools8",
+      "iterations": 3,
+      "ns_op": 7669329,
+      "bytes_op": 808181,
+      "allocs_op": 6578
+    },
+    {
+      "name": "Read1MB",
+      "iterations": 3,
+      "ns_op": 44772143,
+      "bytes_op": 45101305,
+      "allocs_op": 718379
+    },
+    {
+      "name": "Read2000Lines",
+      "iterations": 3,
+      "ns_op": 1725116,
+      "bytes_op": 2279932,
+      "allocs_op": 11351
+    },
+    {
+      "name": "Grep200Files",
+      "iterations": 3,
+      "ns_op": 9529619,
+      "bytes_op": 1268624,
+      "allocs_op": 3233
+    },
+    {
+      "name": "Glob1000Files",
+      "iterations": 3,
+      "ns_op": 17260667,
+      "bytes_op": 879252,
+      "allocs_op": 10364
+    },
+    {
+      "name": "EditExact",
+      "iterations": 3,
+      "ns_op": 790693,
+      "bytes_op": 47111,
+      "allocs_op": 120
+    },
+    {
+      "name": "EditFuzzy",
+      "iterations": 3,
+      "ns_op": 747698,
+      "bytes_op": 9593,
+      "allocs_op": 116
+    },
+    {
+      "name": "ApplyPatch",
+      "iterations": 3,
+      "ns_op": 789497,
+      "bytes_op": 29640,
+      "allocs_op": 376
+    },
+    {
+      "name": "WriteAtomic",
+      "iterations": 3,
+      "ns_op": 970124,
+      "bytes_op": 208182,
+      "allocs_op": 105
+    },
+    {
+      "name": "PromptAssemble20",
+      "iterations": 3,
+      "ns_op": 7005,
+      "bytes_op": 15960,
+      "allocs_op": 34
+    },
+    {
+      "name": "PromptAssemble1000",
+      "iterations": 3,
+      "ns_op": 187285,
+      "bytes_op": 490714,
+      "allocs_op": 1014
+    },
+    {
+      "name": "Estimate1000Messages",
+      "iterations": 3,
+      "ns_op": 56334,
+      "bytes_op": 0,
+      "allocs_op": 0
+    },
+    {
+      "name": "Microcompact500",
+      "iterations": 3,
+      "ns_op": 289258,
+      "bytes_op": 368296,
+      "allocs_op": 2976
+    },
+    {
+      "name": "Repair1000",
+      "iterations": 3,
+      "ns_op": 1350975,
+      "bytes_op": 631069,
+      "allocs_op": 2021
+    },
+    {
+      "name": "ProjectionReplay1000",
+      "iterations": 3,
+      "ns_op": 3944728,
+      "bytes_op": 2126844,
+      "allocs_op": 5563
+    },
+    {
+      "name": "SessionOpen1000",
+      "iterations": 3,
+      "ns_op": 7227188,
+      "bytes_op": 6698396,
+      "allocs_op": 5123
+    },
+    {
+      "name": "EventAppend",
+      "iterations": 3,
+      "ns_op": 2730,
+      "bytes_op": 1968,
+      "allocs_op": 4
+    },
+    {
+      "name": "Fork1000",
+      "iterations": 3,
+      "ns_op": 5353992,
+      "bytes_op": 3927456,
+      "allocs_op": 6634
+    },
+    {
+      "name": "ConcurrentTurns8",
+      "iterations": 3,
+      "ns_op": 1057443,
+      "bytes_op": 1960017,
+      "allocs_op": 7828
+    },
+    {
+      "name": "SchemaValidate",
+      "iterations": 3,
+      "ns_op": 13038,
+      "bytes_op": 4307,
+      "allocs_op": 97
+    },
+    {
+      "name": "PolicyDecide",
+      "iterations": 3,
+      "ns_op": 1455775,
+      "bytes_op": 21448,
+      "allocs_op": 333
+    },
+    {
+      "name": "ResolveToolSet50",
+      "iterations": 3,
+      "ns_op": 46288,
+      "bytes_op": 45276,
+      "allocs_op": 432
+    },
+    {
+      "name": "ToolSearch",
+      "iterations": 3,
+      "ns_op": 10608,
+      "bytes_op": 4880,
+      "allocs_op": 61
+    },
+    {
+      "name": "ShellForeground",
+      "iterations": 3,
+      "ns_op": 372836800,
+      "bytes_op": 249760,
+      "allocs_op": 1613
+    },
+    {
+      "name": "JSONEncodeEvent",
+      "iterations": 3,
+      "ns_op": 2183,
+      "bytes_op": 1153,
+      "allocs_op": 3
+    },
+    {
+      "name": "TokenEstimate1MB",
+      "iterations": 3,
+      "ns_op": 416309,
+      "bytes_op": 0,
+      "allocs_op": 0
+    }
+  ],
+  "bench_specs": [
+    {
+      "Name": "TurnEmpty",
+      "Title": "空回合（1 次模型调用）",
+      "Category": "turn",
+      "Impact": "每次对话往返的固定开销",
+      "Weight": 3,
+      "BudgetNS": 1000000
+    },
+    {
+      "Name": "TurnOneTool",
+      "Title": "单工具回合（读文件后回答）",
+      "Category": "turn",
+      "Impact": "最常见的一问一工具路径",
+      "Weight": 3,
+      "BudgetNS": 4000000
+    },
+    {
+      "Name": "TurnFourSteps",
+      "Title": "四步工具回合",
+      "Category": "turn",
+      "Impact": "多步任务的循环与事件开销",
+      "Weight": 3,
+      "BudgetNS": 15000000
+    },
+    {
+      "Name": "TurnParallelTools8",
+      "Title": "8 个并行只读工具",
+      "Category": "turn",
+      "Impact": "并行调度与冲突分组",
+      "Weight": 2,
+      "BudgetNS": 24000000
+    },
+    {
+      "Name": "Read1MB",
+      "Title": "读取 1 MB 文本",
+      "Category": "tools-fs",
+      "Impact": "大文件读取与行号格式化",
+      "Weight": 3,
+      "BudgetNS": 120000000
+    },
+    {
+      "Name": "Read2000Lines",
+      "Title": "读取 2000 行窗口",
+      "Category": "tools-fs",
+      "Impact": "默认窗口的常规读取",
+      "Weight": 2,
+      "BudgetNS": 6000000
+    },
+    {
+      "Name": "Grep200Files",
+      "Title": "跨 200 文件 grep",
+      "Category": "tools-search",
+      "Impact": "代码库内容检索",
+      "Weight": 2,
+      "BudgetNS": 35000000
+    },
+    {
+      "Name": "Glob1000Files",
+      "Title": "1000 文件 glob",
+      "Category": "tools-search",
+      "Impact": "文件模式匹配与 mtime 排序",
+      "Weight": 2,
+      "BudgetNS": 60000000
+    },
+    {
+      "Name": "EditExact",
+      "Title": "精确 edit",
+      "Category": "tools-fs",
+      "Impact": "常规替换路径",
+      "Weight": 2,
+      "BudgetNS": 3000000
+    },
+    {
+      "Name": "EditFuzzy",
+      "Title": "模糊 edit（缩进/引号漂移）",
+      "Category": "tools-fs",
+      "Impact": "模型参数漂移时的修复路径",
+      "Weight": 2,
+      "BudgetNS": 3000000
+    },
+    {
+      "Name": "ApplyPatch",
+      "Title": "apply_patch 多段更新",
+      "Category": "tools-fs",
+      "Impact": "结构化补丁的全量预检与写入",
+      "Weight": 2,
+      "BudgetNS": 3000000
+    },
+    {
+      "Name": "WriteAtomic",
+      "Title": "原子写文件",
+      "Category": "tools-fs",
+      "Impact": "写入与编码保持",
+      "Weight": 2,
+      "BudgetNS": 4000000
+    },
+    {
+      "Name": "PromptAssemble20",
+      "Title": "组装 20 条历史",
+      "Category": "prompt",
+      "Impact": "短会话每步的 prompt 开销",
+      "Weight": 3,
+      "BudgetNS": 100000
+    },
+    {
+      "Name": "PromptAssemble1000",
+      "Title": "组装 1000 条历史",
+      "Category": "prompt",
+      "Impact": "长会话每步的 prompt 开销",
+      "Weight": 3,
+      "BudgetNS": 1000000
+    },
+    {
+      "Name": "Estimate1000Messages",
+      "Title": "估算 1000 条消息 tokens",
+      "Category": "prompt",
+      "Impact": "压缩阈值判断的每次开销",
+      "Weight": 2,
+      "BudgetNS": 250000
+    },
+    {
+      "Name": "Microcompact500",
+      "Title": "microcompact 500 条结果",
+      "Category": "compaction",
+      "Impact": "旧工具结果的压缩",
+      "Weight": 2,
+      "BudgetNS": 1500000
+    },
+    {
+      "Name": "Repair1000",
+      "Title": "修复 1000 条历史",
+      "Category": "prompt",
+      "Impact": "每个 provider 请求前的协议修复",
+      "Weight": 2,
+      "BudgetNS": 5000000
+    },
+    {
+      "Name": "ProjectionReplay1000",
+      "Title": "重放 1000 个事件",
+      "Category": "session",
+      "Impact": "打开会话的投影成本",
+      "Weight": 3,
+      "BudgetNS": 15000000
+    },
+    {
+      "Name": "SessionOpen1000",
+      "Title": "打开含 1000 轮的会话",
+      "Category": "session",
+      "Impact": "恢复长线程的用户等待",
+      "Weight": 3,
+      "BudgetNS": 25000000
+    },
+    {
+      "Name": "EventAppend",
+      "Title": "追加单个事件",
+      "Category": "session",
+      "Impact": "每步事件写入吞吐",
+      "Weight": 3,
+      "BudgetNS": 12000
+    },
+    {
+      "Name": "SchemaValidate",
+      "Title": "校验工具参数 schema",
+      "Category": "tools-fs",
+      "Impact": "每次工具调用的前置校验",
+      "Weight": 2,
+      "BudgetNS": 50000
+    },
+    {
+      "Name": "PolicyDecide",
+      "Title": "权限决策",
+      "Category": "permissions",
+      "Impact": "每次工具调用的策略判断",
+      "Weight": 3,
+      "BudgetNS": 4000000
+    },
+    {
+      "Name": "ResolveToolSet50",
+      "Title": "解析 50 个工具的集合",
+      "Category": "prompt",
+      "Impact": "每轮重新解析工具集",
+      "Weight": 2,
+      "BudgetNS": 200000
+    },
+    {
+      "Name": "ToolSearch",
+      "Title": "deferred 工具检索",
+      "Category": "prompt",
+      "Impact": "超大工具集的按需加载",
+      "Weight": 1,
+      "BudgetNS": 80000
+    },
+    {
+      "Name": "Fork1000",
+      "Title": "fork 1000 事件会话",
+      "Category": "session",
+      "Impact": "从历史分叉新会话",
+      "Weight": 2,
+      "BudgetNS": 15000000
+    },
+    {
+      "Name": "ConcurrentTurns8",
+      "Title": "8 个会话并发回合",
+      "Category": "turn",
+      "Impact": "多会话并行时的伸缩性",
+      "Weight": 2,
+      "BudgetNS": 5000000
+    },
+    {
+      "Name": "ShellForeground",
+      "Title": "前台 shell 往返",
+      "Category": "tools-shell",
+      "Impact": "进程启动与输出捕获",
+      "Weight": 1,
+      "BudgetNS": 1500000000
+    },
+    {
+      "Name": "JSONEncodeEvent",
+      "Title": "事件 JSON 编码",
+      "Category": "session",
+      "Impact": "事件写入的序列化成本",
+      "Weight": 2,
+      "BudgetNS": 20000
+    },
+    {
+      "Name": "TokenEstimate1MB",
+      "Title": "估算 1 MB 文本 tokens",
+      "Category": "prompt",
+      "Impact": "大结果进入预算判断的成本",
+      "Weight": 1,
+      "BudgetNS": 1500000
+    }
+  ]
+}

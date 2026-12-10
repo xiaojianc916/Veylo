@@ -390,6 +390,12 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	if in.Mode != "" {
 		mode = in.Mode
 	}
+	// The resolved session defaults are what the runner must use. Passing only
+	// the caller's input would ignore a model or mode set on the session: the
+	// loop falls back to the runtime default and the turn.started event would
+	// describe a model the request never used.
+	in.Model = model
+	in.Mode = mode
 	digest := a.deps.Toolset
 	var tools map[string]string
 	if a.deps.ToolMap != nil {

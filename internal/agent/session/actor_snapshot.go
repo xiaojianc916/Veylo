@@ -29,6 +29,10 @@ type toolResult struct {
 	CallID  core.CallID `json:"call"`
 	Content []core.Part `json:"content"`
 	IsError bool        `json:"is_error"`
+	// Display carries the tool's rich card, which for Read includes the hash
+	// and stat a resumed edit needs. Without it a restart silently loses
+	// read-before-edit credentials.
+	Display json.RawMessage `json:"display,omitempty"`
 }
 
 func exportProjection(p *projState) json.RawMessage {
@@ -41,7 +45,7 @@ func exportProjection(p *projState) json.RawMessage {
 		Results: map[core.CallID]toolResult{},
 	}
 	for k, v := range p.results {
-		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError}
+		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display}
 	}
 	for _, id := range p.order {
 		if it, ok := p.pending[id]; ok {
@@ -81,7 +85,9 @@ func importProjection(data json.RawMessage) (*projState, bool) {
 		p.status[k] = v
 	}
 	for k, v := range s.Results {
-		res := &core.ToolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError}
+		res := &core.ToolResult{
+			CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display,
+		}
 		p.results[k] = res
 	}
 	for _, it := range s.Pending {

@@ -298,6 +298,13 @@ func modeDefault(in Input) Verdict {
 	execAndBeyond := tool.EffectNetwork | tool.EffectOutside | tool.EffectExternal | tool.EffectDestructive
 	switch in.Mode {
 	case ModePlan:
+		if e == 0 {
+			// A plan that declares no effects is a control action: asking the
+			// user, submitting a plan, maintaining the todo list, switching
+			// modes. The tool contract forbids it from doing anything, so plan
+			// mode must not deny the tools that make plan mode usable.
+			return d(Allow, "plan mode: control action")
+		}
 		if e.Has(tool.EffectRead) && !hasAny(e, sideEffects) {
 			return d(Allow, "plan mode: read-only")
 		}

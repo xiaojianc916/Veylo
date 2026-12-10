@@ -524,10 +524,12 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 		Call: p.call.ID, Name: p.call.Name, Status: out.Status, Executed: out.Executed,
 		Display: result.Display,
 	}
-	if out.Status != "denied" {
-		msg := core.Message{ID: string(p.call.ID), Role: core.RoleTool, Parts: result.Content}
-		payload.Result = &core.MessageData{Message: msg}
-	}
+	// Denials are results too: the model must learn why the call did not run,
+	// or prompt.Repair will synthesize a vague "No result was recorded" and the
+	// model has no signal to change approach. The status still distinguishes a
+	// denial from a failed execution for the timeline.
+	msg := core.Message{ID: string(p.call.ID), Role: core.RoleTool, Parts: result.Content}
+	payload.Result = &core.MessageData{Message: msg}
 	e.emit(ctx, req, core.SessionEvent{
 		Type: core.TypeToolFinished, Turn: req.Turn, Step: req.Step, Payload: mustPayload(payload),
 	})
