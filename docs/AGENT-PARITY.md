@@ -73,7 +73,7 @@ internal/agent
 | A3 | Write：read-before-write、stale 拒绝、原子写、编码/换行保持、diff | 完成；`TestWriteRequiresReadAndPreservesLineEndings` |
 | A4 | Edit：8 级匹配、replace_all、同文拒绝、stale、引号风格、diff | 完成；`TestEditFuzzyAndReplaceAll`、`TestEditDetectsStaleFile` |
 | A5 | ApplyPatch：Add/Delete/Update/Move、上下文比对、全量预检 | 完成；`TestApplyPatchAddUpdateMoveDelete`、`TestApplyPatchVerifiesBeforeWriting` |
-| A6 | Glob/Grep：mtime 排序、100 条上限、output_mode、context、multiline、type、head_limit | 完成；`TestGrepModesAndContext`、`TestGlobBraceAndLimit` |
+| A6 | Glob/Grep：mtime 排序、100 条上限、output_mode、context、multiline、type、head_limit | 完成；`TestGrepModesAndContext`、`TestGlobBraceAndLimit`；Windows 主路径走内置 rg 16（`search_rg_windows_test.go`），Go 实现保留为回退 |
 | A7 | Shell：timeout、后台任务、进程树终止、输出上限、只读判定 | 完成；`TestShellBackgroundAndTaskOutput`、`TestShellForegroundExitCode` |
 | A8 | WebFetch/WebSearch：HTML→文本、私网/元数据阻断、重定向校验、缓存、搜索过滤 | 完成；`TestFetch*`、`web_test.go` 内部用例 |
 | A9 | TodoRead、Enter/ExitPlanMode、TaskOutput、TaskStop | 完成；`TestTodoReadAndPlanModeTools`、`TestTaskStop` |

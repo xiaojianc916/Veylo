@@ -154,7 +154,7 @@ func (a *App) initChat() {
 	// One resident PowerShell parser for the whole app; it starts on the first
 	// PowerShell plan and every later call reuses it (plan 5.11).
 	a.shellPS = shellparse.NewPowerShellHelper()
-	if err := tools.RegisterWith(toolsReg, tools.Options{PowerShell: a.shellPS}); err != nil {
+	if err := tools.RegisterWith(toolsReg, tools.Options{PowerShell: a.shellPS, RgBinDir: a.paths.Bin}); err != nil {
 		a.logger.Warn("register chat tools", "err", err)
 		return
 	}

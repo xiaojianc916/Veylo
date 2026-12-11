@@ -27,7 +27,7 @@ func DataDir() (string, error) {
 }
 
 func EnsureDirs(dir string) error {
-	for _, sub := range []string{"", "plugins", "logs", "artifacts"} {
+	for _, sub := range []string{"", "plugins", "logs", "artifacts", "bin"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			return err
 		}
@@ -40,6 +40,9 @@ type Paths struct {
 	Database  string
 	Plugins   string
 	Artifacts string
+	// Bin holds executables the app installs itself from embedded copies, such
+	// as the bundled ripgrep build the Grep tool runs.
+	Bin       string
 	LogFile   string
 	WindowKey string
 }
@@ -50,6 +53,7 @@ func PathsFor(dir string) Paths {
 		Database:  filepath.Join(dir, "veylo.db"),
 		Plugins:   filepath.Join(dir, "plugins"),
 		Artifacts: filepath.Join(dir, "artifacts"),
+		Bin:       filepath.Join(dir, "bin"),
 		LogFile:   filepath.Join(dir, "logs", "veylo.log"),
 		WindowKey: "veylo-main",
 	}

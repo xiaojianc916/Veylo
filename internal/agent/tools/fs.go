@@ -28,6 +28,10 @@ type Options struct {
 	// addresses. Production leaves it false; tests that run an httptest
 	// server set it true.
 	AllowPrivateHosts bool
+	// RgBinDir is where the embedded ripgrep binary is installed on first
+	// use. Empty keeps Grep on the Go implementation (tests, platforms
+	// without a vendored build).
+	RgBinDir string
 }
 
 func Register(reg *tool.Registry) error { return RegisterWith(reg, Options{}) }
@@ -50,7 +54,7 @@ func BuiltinsWith(o Options) []tool.Tool { return builtins(o) }
 func builtins(o Options) []tool.Tool {
 	return []tool.Tool{
 		readTool{}, writeTool{}, editTool{}, applyPatchTool{},
-		shellTool{ps: o.PowerShell}, globTool{}, grepTool{},
+		shellTool{ps: o.PowerShell}, globTool{}, grepTool{rgDir: o.RgBinDir},
 		fetchTool{allowPrivate: o.AllowPrivateHosts, cache: &sync.Map{}}, webSearchTool{allowPrivate: o.AllowPrivateHosts}, skillTool{}, memoryTool{}, taskTool{},
 		taskOutputTool{}, taskStopTool{}, askTool{}, planTool{}, enterPlanTool{},
 		exitPlanTool{}, todoTool{}, todoReadTool{}, toolSearchTool{},

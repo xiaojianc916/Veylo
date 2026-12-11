@@ -154,7 +154,7 @@ allowlist（子代理）
 | `edit` | 8 级匹配（exact/quote/行号前缀/转义/Unicode 转义/trim/缩进/块锚点）、replace_all、stale、diff |
 | `apply_patch` | Add/Delete/Update/Move、上下文比对、全量预检后写入 |
 | `glob` | `**`、`{a,b}`、按 mtime 排序、100 条上限 |
-| `grep` | content/files/count、上下文、多行、type、head_limit/offset、大小写 |
+| `grep` | Windows 走内置 rg 16（`tools/ripgrep`，首次解包到 `<data>/bin`）：content/files/count、上下文、多行、type、head_limit/offset、大小写、ignore 文件；其它平台或 rg 起不来时回退纯 Go 实现 |
 | `shell` | 方言解析、只读目标、timeout、后台任务、进程树终止；捕获上限 8MB，超限由执行层 spill |
 | `web_fetch` | http(s)、私网/元数据阻断、重定向逐跳校验、HTML→文本、缓存、大小/类型限制 |
 | `web_search` | 查询、域名 allow/block、结果上限 |
