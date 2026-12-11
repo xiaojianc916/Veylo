@@ -20,23 +20,29 @@ type DayStat struct {
 	Cost       float64
 }
 
-type ModelStat struct {
+// ModelDayStat is one model's tokens on one local day. The usage page's trend
+// chart draws input and output, as the reference does.
+type ModelDayStat struct {
+	Day    string
 	Model  string
 	Input  int
 	Output int
-	Calls  int
-	Cost   float64
 }
 
-type Summary struct {
-	Input      int
-	Output     int
-	CacheRead  int
-	CacheWrite int
-	Calls      int
-	Cost       float64
-	ByDay      []DayStat
-	ByModel    []ModelStat
+// ThreadDay is one day a thread recorded a turn. The usage page counts a
+// conversation once per window, not once per active day.
+type ThreadDay struct {
+	Thread string
+	Day    string
+}
+
+// Ledger is the raw usage book the page aggregates: days of totals, model
+// totals per day, and the days each thread was active. The window toggle and
+// the heatmap's 26 weeks are derived from it, so one read serves every range.
+type Ledger struct {
+	Daily      []DayStat
+	ModelDays  []ModelDayStat
+	ThreadDays []ThreadDay
 }
 
 // record stores one turn idempotently and updates the cached today total.
@@ -103,16 +109,18 @@ func (m *Module) Today(ctx context.Context) (contract.TokenUsage, error) {
 	return u, nil
 }
 
-// Summary aggregates the last days of usage by day and by model; days <= 0
-// means 30.
-func (m *Module) Summary(ctx context.Context, days int) (Summary, error) {
+// Ledger reads the usage book for the last days, days <= 0 meaning the 26
+// weeks the heatmap spans. The three queries are the page's whole read: the
+// overview, the heatmap and the trend all derive from them.
+func (m *Module) Ledger(ctx context.Context, days int) (Ledger, error) {
 	if days <= 0 {
-		days = 30
+		days = 182
 	}
 	now := time.Now()
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).
 		AddDate(0, 0, -days+1)
-	var out Summary
+	var out Ledger
+
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT strftime('%Y-%m-%d', created_at, 'unixepoch', 'localtime') AS day,
 		        SUM(input_tokens), SUM(output_tokens), SUM(cache_read), SUM(cache_write),
@@ -128,13 +136,7 @@ func (m *Module) Summary(ctx context.Context, days int) (Summary, error) {
 			rows.Close()
 			return out, db.Classify(err)
 		}
-		out.Input += d.Input
-		out.Output += d.Output
-		out.CacheRead += d.CacheRead
-		out.CacheWrite += d.CacheWrite
-		out.Calls += d.Calls
-		out.Cost += d.Cost
-		out.ByDay = append(out.ByDay, d)
+		out.Daily = append(out.Daily, d)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -142,19 +144,41 @@ func (m *Module) Summary(ctx context.Context, days int) (Summary, error) {
 	}
 
 	rows, err = m.deps.DB.Read().QueryContext(ctx,
-		`SELECT model, SUM(input_tokens), SUM(output_tokens), COUNT(*), SUM(cost)
+		`SELECT strftime('%Y-%m-%d', created_at, 'unixepoch', 'localtime') AS day,
+		        model, SUM(input_tokens), SUM(output_tokens)
 		 FROM usage_records WHERE created_at >= ?
-		 GROUP BY model ORDER BY SUM(input_tokens + output_tokens) DESC`, since.Unix())
+		 GROUP BY day, model ORDER BY day, model`, since.Unix())
+	if err != nil {
+		return out, db.Classify(err)
+	}
+	for rows.Next() {
+		var d ModelDayStat
+		if err := rows.Scan(&d.Day, &d.Model, &d.Input, &d.Output); err != nil {
+			rows.Close()
+			return out, db.Classify(err)
+		}
+		out.ModelDays = append(out.ModelDays, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, db.Classify(err)
+	}
+
+	rows, err = m.deps.DB.Read().QueryContext(ctx,
+		`SELECT DISTINCT thread_id,
+		        strftime('%Y-%m-%d', created_at, 'unixepoch', 'localtime') AS day
+		 FROM usage_records WHERE created_at >= ?
+		 ORDER BY day, thread_id`, since.Unix())
 	if err != nil {
 		return out, db.Classify(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var d ModelStat
-		if err := rows.Scan(&d.Model, &d.Input, &d.Output, &d.Calls, &d.Cost); err != nil {
+		var d ThreadDay
+		if err := rows.Scan(&d.Thread, &d.Day); err != nil {
 			return out, db.Classify(err)
 		}
-		out.ByModel = append(out.ByModel, d)
+		out.ThreadDays = append(out.ThreadDays, d)
 	}
 	return out, db.Classify(rows.Err())
 }

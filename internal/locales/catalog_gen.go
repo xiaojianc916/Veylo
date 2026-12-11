@@ -1826,6 +1826,198 @@ func (msgs Messages) UsageTodayBadge(tokens string) string {
 	return Catalog.Format(msgs.locale, "usageTodayBadge", map[string]any{"tokens": tokens})
 }
 
+// UsageOverview says "Overview"
+// in the language the app shows.
+func UsageOverview() string {
+	return i18n.Say(func(l string) string { return In(l).UsageOverview() })
+}
+
+// UsageOverview says "Overview"
+// in the language of msgs.
+func (msgs Messages) UsageOverview() string {
+	return Catalog.Format(msgs.locale, "usageOverview", nil)
+}
+
+// UsageSpan7 says "Last 7 days"
+// in the language the app shows.
+func UsageSpan7() string {
+	return i18n.Say(func(l string) string { return In(l).UsageSpan7() })
+}
+
+// UsageSpan7 says "Last 7 days"
+// in the language of msgs.
+func (msgs Messages) UsageSpan7() string {
+	return Catalog.Format(msgs.locale, "usageSpan7", nil)
+}
+
+// UsageSpan30 says "Last 30 days"
+// in the language the app shows.
+func UsageSpan30() string {
+	return i18n.Say(func(l string) string { return In(l).UsageSpan30() })
+}
+
+// UsageSpan30 says "Last 30 days"
+// in the language of msgs.
+func (msgs Messages) UsageSpan30() string {
+	return Catalog.Format(msgs.locale, "usageSpan30", nil)
+}
+
+// UsageTokenUsage says "Token usage"
+// in the language the app shows.
+func UsageTokenUsage() string {
+	return i18n.Say(func(l string) string { return In(l).UsageTokenUsage() })
+}
+
+// UsageTokenUsage says "Token usage"
+// in the language of msgs.
+func (msgs Messages) UsageTokenUsage() string {
+	return Catalog.Format(msgs.locale, "usageTokenUsage", nil)
+}
+
+// UsageThreads says "Conversations"
+// in the language the app shows.
+func UsageThreads() string {
+	return i18n.Say(func(l string) string { return In(l).UsageThreads() })
+}
+
+// UsageThreads says "Conversations"
+// in the language of msgs.
+func (msgs Messages) UsageThreads() string {
+	return Catalog.Format(msgs.locale, "usageThreads", nil)
+}
+
+// UsageMessages says "Messages"
+// in the language the app shows.
+func UsageMessages() string {
+	return i18n.Say(func(l string) string { return In(l).UsageMessages() })
+}
+
+// UsageMessages says "Messages"
+// in the language of msgs.
+func (msgs Messages) UsageMessages() string {
+	return Catalog.Format(msgs.locale, "usageMessages", nil)
+}
+
+// UsageActiveDays says "Active days"
+// in the language the app shows.
+func UsageActiveDays() string {
+	return i18n.Say(func(l string) string { return In(l).UsageActiveDays() })
+}
+
+// UsageActiveDays says "Active days"
+// in the language of msgs.
+func (msgs Messages) UsageActiveDays() string {
+	return Catalog.Format(msgs.locale, "usageActiveDays", nil)
+}
+
+// UsageStreak says "Streak"
+// in the language the app shows.
+func UsageStreak() string {
+	return i18n.Say(func(l string) string { return In(l).UsageStreak() })
+}
+
+// UsageStreak says "Streak"
+// in the language of msgs.
+func (msgs Messages) UsageStreak() string {
+	return Catalog.Format(msgs.locale, "usageStreak", nil)
+}
+
+// UsageTopModel says "Most used model"
+// in the language the app shows.
+func UsageTopModel() string {
+	return i18n.Say(func(l string) string { return In(l).UsageTopModel() })
+}
+
+// UsageTopModel says "Most used model"
+// in the language of msgs.
+func (msgs Messages) UsageTopModel() string {
+	return Catalog.Format(msgs.locale, "usageTopModel", nil)
+}
+
+// UsageHeatmapTitle says "Token heatmap · last 26 weeks"
+// in the language the app shows.
+func UsageHeatmapTitle() string {
+	return i18n.Say(func(l string) string { return In(l).UsageHeatmapTitle() })
+}
+
+// UsageHeatmapTitle says "Token heatmap · last 26 weeks"
+// in the language of msgs.
+func (msgs Messages) UsageHeatmapTitle() string {
+	return Catalog.Format(msgs.locale, "usageHeatmapTitle", nil)
+}
+
+// UsageTrendTitle says "Daily token trend"
+// in the language the app shows.
+func UsageTrendTitle() string {
+	return i18n.Say(func(l string) string { return In(l).UsageTrendTitle() })
+}
+
+// UsageTrendTitle says "Daily token trend"
+// in the language of msgs.
+func (msgs Messages) UsageTrendTitle() string {
+	return Catalog.Format(msgs.locale, "usageTrendTitle", nil)
+}
+
+// UsageHeatLess says "Less"
+// in the language the app shows.
+func UsageHeatLess() string {
+	return i18n.Say(func(l string) string { return In(l).UsageHeatLess() })
+}
+
+// UsageHeatLess says "Less"
+// in the language of msgs.
+func (msgs Messages) UsageHeatLess() string {
+	return Catalog.Format(msgs.locale, "usageHeatLess", nil)
+}
+
+// UsageHeatMore says "More"
+// in the language the app shows.
+func UsageHeatMore() string {
+	return i18n.Say(func(l string) string { return In(l).UsageHeatMore() })
+}
+
+// UsageHeatMore says "More"
+// in the language of msgs.
+func (msgs Messages) UsageHeatMore() string {
+	return Catalog.Format(msgs.locale, "usageHeatMore", nil)
+}
+
+// UsageTrendEmpty says "No per-model ledger in this range yet."
+// in the language the app shows.
+func UsageTrendEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).UsageTrendEmpty() })
+}
+
+// UsageTrendEmpty says "No per-model ledger in this range yet."
+// in the language of msgs.
+func (msgs Messages) UsageTrendEmpty() string {
+	return Catalog.Format(msgs.locale, "usageTrendEmpty", nil)
+}
+
+// UsageHeatTooltip says "{date}: {tokens} token"
+// in the language the app shows.
+func UsageHeatTooltip(date string, tokens string) string {
+	return i18n.Say(func(l string) string { return In(l).UsageHeatTooltip(date, tokens) })
+}
+
+// UsageHeatTooltip says "{date}: {tokens} token"
+// in the language of msgs.
+func (msgs Messages) UsageHeatTooltip(date string, tokens string) string {
+	return Catalog.Format(msgs.locale, "usageHeatTooltip", map[string]any{"date": date, "tokens": tokens})
+}
+
+// UsageHintTokens says "{tokens} token"
+// in the language the app shows.
+func UsageHintTokens(tokens string) string {
+	return i18n.Say(func(l string) string { return In(l).UsageHintTokens(tokens) })
+}
+
+// UsageHintTokens says "{tokens} token"
+// in the language of msgs.
+func (msgs Messages) UsageHintTokens(tokens string) string {
+	return Catalog.Format(msgs.locale, "usageHintTokens", map[string]any{"tokens": tokens})
+}
+
 // ModelTitle says "Models"
 // in the language the app shows.
 func ModelTitle() string {

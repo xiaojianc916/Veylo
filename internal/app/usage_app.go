@@ -12,6 +12,9 @@ import (
 // modelPrices implements usage.PriceSource over the model profiles.
 type modelPrices struct{ a *App }
 
+// usageDays is the ledger the usage page reads: the heatmap's 26 whole weeks.
+const usageDays = 182
+
 func (p modelPrices) Price(model string) (contract.Pricing, bool) {
 	for _, profile := range p.a.modelState.Profiles {
 		if profile.Model != model {
@@ -33,33 +36,35 @@ func (a *App) usageChanged() {
 	a.uiPost(a.refreshUsageNew)
 }
 
-// refreshUsageNew reloads the usage summary without blocking the UI.
+// refreshUsageNew reloads the usage ledger without blocking the UI.
 func (a *App) refreshUsageNew() {
 	if a.usageMod == nil || a.usage.Loading {
 		return
 	}
 	a.usage.Loading = true
 	go func() {
-		sum, err := a.usageMod.Summary(context.Background(), 30)
+		ledger, err := a.usageMod.Ledger(context.Background(), usageDays)
 		a.uiPost(func() {
 			a.usage.Loading = false
 			if err != nil {
-				a.logger.Warn("usage summary", "err", err)
+				a.logger.Warn("usage ledger", "err", err)
 				return
 			}
-			data := usageview.PageData{
-				Input: sum.Input, Output: sum.Output, CacheRead: sum.CacheRead,
-				CacheWrite: sum.CacheWrite, Calls: sum.Calls, Days: 30, Cost: sum.Cost,
-			}
-			for _, d := range sum.ByDay {
+			data := usageview.PageData{Ready: true}
+			for _, d := range ledger.Daily {
 				data.Daily = append(data.Daily, usageview.Day{
-					Label: d.Day, Input: d.Input, Output: d.Output,
-					CacheRead: d.CacheRead, CacheWrite: d.CacheWrite, Calls: d.Calls, Cost: d.Cost,
+					Day: d.Day, Input: d.Input, Output: d.Output,
+					CacheRead: d.CacheRead, CacheWrite: d.CacheWrite, Calls: d.Calls,
 				})
 			}
-			for _, m := range sum.ByModel {
-				data.Models = append(data.Models, usageview.Model{
-					Name: m.Model, Input: m.Input, Output: m.Output, Calls: m.Calls, Cost: m.Cost,
+			for _, m := range ledger.ModelDays {
+				data.ModelDays = append(data.ModelDays, usageview.ModelDay{
+					Day: m.Day, Model: m.Model, Input: m.Input, Output: m.Output,
+				})
+			}
+			for _, td := range ledger.ThreadDays {
+				data.ThreadDays = append(data.ThreadDays, usageview.ThreadDay{
+					Thread: td.Thread, Day: td.Day,
 				})
 			}
 			a.usage.View.Data.Set(data)
@@ -69,7 +74,7 @@ func (a *App) refreshUsageNew() {
 	}()
 }
 
-// prepareUsagePage loads the summary the first time the page opens. It writes,
+// prepareUsagePage loads the ledger the first time the page opens. It writes,
 // so tick calls it through prepareRoute, never a view body; the page only
 // draws.
 func (a *App) prepareUsagePage() {

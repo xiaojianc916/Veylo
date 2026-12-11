@@ -232,14 +232,14 @@ func TestUsageSettingsPageUsesNewRecords(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if a.usage.Loaded && a.usage.View.Data.Peek().Calls > 0 {
+		if a.usage.Loaded && len(a.usage.View.Data.Peek().Daily) > 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 	a.router.Push("/settings/usage")
 	tt := uitest.New(t, a.View(), 1200, 800)
-	for _, want := range []string{"用量", "按日期", "1.5k", "500"} {
+	for _, want := range []string{"用量", "概览", "Token 用量", "2.0K", "gpt-x"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
