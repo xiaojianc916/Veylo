@@ -26,11 +26,21 @@ type MarkdownProps struct {
 	// lets Done finish it, instead of switching to View and dropping the reveal.
 	Done   func() bool
 	OnLink func(url string)
+	// Size overrides the prose size in DIPs; zero keeps the interface body
+	// size. The trajectory inspector uses 13, as the harness's preview does.
+	Size float32
+	// Quiet inks the prose and its inline code in the secondary color, for a
+	// preview inside an inspector rather than a message the user is reading.
+	Quiet bool
 }
 
 func MarkdownView(p MarkdownProps) ui.Element {
 	t := theme.T()
-	opts := markdownOptions(t, p.OnLink)
+	size := t.Text.Body.Size
+	if p.Size > 0 {
+		size = p.Size
+	}
+	opts := markdownOptions(t, p.OnLink, size, p.Quiet)
 	done := p.Done
 	if done == nil {
 		done = func() bool { return true }
@@ -44,21 +54,25 @@ func MarkdownView(p MarkdownProps) ui.Element {
 // markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
 // tables match the rest of the interface. The reading scale follows ZCode:
 // 14 DIP at the inherited 1.5 line height, with 18/16/14 DIP headings.
-func markdownOptions(t *token.Set, onLink func(string)) *markdown.Options {
+func markdownOptions(t *token.Set, onLink func(string), size float32, quiet bool) *markdown.Options {
+	text, strong, code := t.Color.Fg.Default, t.Color.Fg.Default, t.Syntax.Foreground
+	if quiet {
+		text, strong, code = t.Color.Fg.Muted, t.Color.Fg.Muted, t.Color.Fg.Muted
+	}
 	th := &markdown.Theme{
-		FontSize: t.Text.Body.Size,
+		FontSize: size,
 		// ZCode's prose inherits the interface's 1.5 line height: 21 DIP at
 		// the 14 DIP reading size.
 		LineHeight:     1.5,
 		CodeFont:       t.Fonts.Code,
 		CodeLineHeight: 1.5,
-		Text:           t.Color.Fg.Default,
+		Text:           text,
 		Muted:          t.Color.Fg.Muted,
 		Link:           t.Color.Fg.Link,
-		Strong:         t.Color.Fg.Default,
+		Strong:         strong,
 		StrongWeight:   600,
 		LinkWeight:     500,
-		Code:           t.Syntax.Foreground,
+		Code:           code,
 		CodeBackground: t.Syntax.InlineBackground,
 		CodeSize:       0.875,
 		InlineCodeSize: 0.9,

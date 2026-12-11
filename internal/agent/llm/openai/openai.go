@@ -287,6 +287,10 @@ type wireChunk struct {
 	Usage *struct {
 		PromptTokens     int `json:"prompt_tokens"`
 		CompletionTokens int `json:"completion_tokens"`
+		// Reasoning is a subset of CompletionTokens on reasoning models.
+		CompletionTokensDetails struct {
+			ReasoningTokens int `json:"reasoning_tokens"`
+		} `json:"completion_tokens_details"`
 	} `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
@@ -323,7 +327,11 @@ func (s *stream) Recv() (llm.Chunk, error) {
 			return llm.Chunk{}, &llm.APIError{Message: chunk.Error.Message, Code: chunk.Error.Type}
 		}
 		if chunk.Usage != nil {
-			usage := &core.TokenUsage{InputTokens: chunk.Usage.PromptTokens, OutputTokens: chunk.Usage.CompletionTokens}
+			usage := &core.TokenUsage{
+				InputTokens:     chunk.Usage.PromptTokens,
+				OutputTokens:    chunk.Usage.CompletionTokens,
+				ReasoningTokens: chunk.Usage.CompletionTokensDetails.ReasoningTokens,
+			}
 			return llm.Chunk{Kind: llm.StreamUsage, Usage: usage}, nil
 		}
 		if len(chunk.Choices) == 0 {

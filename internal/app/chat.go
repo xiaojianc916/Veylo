@@ -291,6 +291,10 @@ func (a *App) wireChatView(m *chatview.Model) {
 	m.OnSend = a.sendChat
 	m.OnStop = a.stopChat
 	m.OnRespond = a.respondChat
+	m.ShowTrace = mygo.IsDev()
+	m.ViewMode = a.traceMode
+	m.OnViewMode = func(string) { a.invalidate() }
+	m.TraceView = func(bottomPad float32) ui.Element { return a.tracePanel(bottomPad) }
 	m.Skills = a.paletteSkills
 	m.OnWorkspace = a.ChooseWorkspace
 	m.OnToggleDock = a.toggleDock
@@ -710,6 +714,8 @@ func (a *App) ensureChatThread(id string) {
 	a.chat.Opening = true
 	a.chat.Pending = contract.ThreadID(id)
 	a.chat.Err = ""
+	a.traceMode.Set("chat")
+	a.traceSel.Set(-1)
 	a.closeChatSubscription()
 	a.chatSession = nil
 	a.chat.View = a.newChatView()
@@ -884,6 +890,8 @@ func (a *App) openChatThreadUI(id contract.ThreadID, sess conversation.Session) 
 	a.closeChatSubscription()
 	a.chatSession = sess
 	a.chatModelPend = false
+	a.traceMode.Set("chat")
+	a.traceSel.Set(-1)
 	a.chat.View.Thread = id
 	a.chat.View.Title.Set(a.chatTitle(string(id)))
 	snap := sess.Snapshot()

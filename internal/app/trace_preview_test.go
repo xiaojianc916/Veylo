@@ -43,10 +43,20 @@ func TestPreviewTracePanel(t *testing.T) {
 	shell := func(id, command, result string) []core.SessionEvent {
 		call := core.ToolCall{ID: core.CallID(id), Name: "shell", Args: json.RawMessage(`{"command":` + quote(command) + `}`)}
 		return []core.SessionEvent{
-			traceEvent(t, core.TypeMessageAssistant, at(0), traceMessageData(
-				traceTextPart("Let's look at scripts/buildplugins (probably a shell script or source), and find references to buildplugins.exe in the repo."),
-				core.Part{Kind: core.PartToolCall, Call: &call},
-			)),
+			traceEvent(t, core.TypeMessageAssistant, at(0), core.MessageData{
+				Message: core.Message{Parts: []core.Part{
+					{Kind: core.PartReasoning, Text: "The command's output will tell whether the binary is tracked."},
+					traceTextPart("Let me inspect the repository before changing anything."),
+					{Kind: core.PartToolCall, Call: &call},
+				}},
+				Trace: &core.MessageTrace{
+					StartedAt:     at(0).Add(-5*time.Second - 390*time.Millisecond),
+					FirstTokenAt:  at(0).Add(-4*time.Second - 506*time.Millisecond),
+					CompletedAt:   at(0),
+					Usage:         core.TokenUsage{OutputTokens: 323, ReasoningTokens: 115},
+					UsageReported: true,
+				},
+			}),
 			traceEvent(t, core.TypeToolStarted, at(0), core.ToolStartedData{Call: call.ID, Name: "shell"}),
 			traceEvent(t, core.TypeToolFinished, at(40*time.Second), core.ToolFinishedData{
 				Call: call.ID, Name: "shell", Status: "ok",
@@ -113,24 +123,52 @@ func TestPreviewTracePanel(t *testing.T) {
 	a.traceTurns = ui.NewSignal(false)
 	a.traceCalls = ui.NewSignal(false)
 	a.traceSubs = ui.NewSignal(false)
+	a.traceMode = ui.NewSignal("chat")
+	a.traceSel = ui.NewSignal(-1)
+	a.traceTab = ui.NewSignal(traceTabOverview)
+	a.traceThink = ui.NewSignal(true)
+	a.traceScroll = ui.NewScrollState()
 	led := buildTrace(events)
+	detail := os.Getenv("VEYLO_PREVIEW_DETAIL") != ""
+	if detail {
+		for i, row := range led.rows {
+			if row.kind == traceMessage {
+				a.traceSel.Set(i)
+				break
+			}
+		}
+		switch tab := os.Getenv("VEYLO_PREVIEW_DETAIL_TAB"); tab {
+		case traceTabPreview, traceTabRaw:
+			a.traceTab.Set(tab)
+		}
+	}
 
+	width, height := float32(800), float32(880)
+	if detail {
+		width = 1280
+	}
 	tt := uitest.New(t, func() {
 		ui.Column().Style(
 			style.Width(style.Percent(100)), style.Height(style.Percent(100)),
 			style.Background(style.RGB(35, 35, 36)),
 		).Children(func() {
-			ui.Column().Style(style.Width(800), style.Height(880)).Children(func() {
-				a.traceSurface(led)
+			ui.Column().Style(style.Width(width), style.Height(height)).Children(func() {
+				a.traceSurface(led, 0)
 			})
 		})
-	}, 800, 880)
+	}, width, height)
 	if lang := os.Getenv("VEYLO_PREVIEW_LANG"); lang != "" {
 		tt.SetLocale(lang)
 	}
 	tt.Frame()
 	img := tt.Image()
 	out := filepath.Join(dir, "trace-panel.png")
+	if detail {
+		out = filepath.Join(dir, "trace-detail.png")
+		if tab := os.Getenv("VEYLO_PREVIEW_DETAIL_TAB"); tab != "" {
+			out = filepath.Join(dir, "trace-detail-"+tab+".png")
+		}
+	}
 	file, err := os.Create(out)
 	if err != nil {
 		t.Fatal(err)

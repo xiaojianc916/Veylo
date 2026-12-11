@@ -101,12 +101,14 @@ type Message struct {
 }
 
 // TokenUsage is token accounting for one request, including cache reads and
-// writes.
+// writes. ReasoningTokens is the part of OutputTokens a reasoning model spent
+// thinking; providers that do not report it leave it at zero.
 type TokenUsage struct {
 	InputTokens      int
 	OutputTokens     int
 	CacheReadTokens  int
 	CacheWriteTokens int
+	ReasoningTokens  int
 }
 
 func (u TokenUsage) Add(v TokenUsage) TokenUsage {
@@ -115,6 +117,7 @@ func (u TokenUsage) Add(v TokenUsage) TokenUsage {
 		OutputTokens:     u.OutputTokens + v.OutputTokens,
 		CacheReadTokens:  u.CacheReadTokens + v.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens + v.CacheWriteTokens,
+		ReasoningTokens:  u.ReasoningTokens + v.ReasoningTokens,
 	}
 }
 

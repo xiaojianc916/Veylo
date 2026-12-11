@@ -218,6 +218,49 @@ func TestPreviewTimeline(t *testing.T) {
 		tt.Frame()
 		write("timeline-rail-hover.png")
 	}
+
+	// The conversation's second view: the segmented switch in the title bar and
+	// the trajectory body above the floating composer. The stub stands in for
+	// the app's ledger, whose own preview lives beside this file. A new host is
+	// made for each mode because the preview closure is only rebuilt when the
+	// app asks for a frame, which this Model cannot do on its own.
+	m.ShowTrace = true
+	m.OnViewMode = func(string) {}
+	m.TraceView = func(bottomPad float32) ui.Element {
+		tk := theme.T()
+		body := ui.Column().Style(
+			style.Width(style.Fill), style.Height(style.Fill), style.Padding(24),
+			style.Background(tk.Color.Bg.Canvas),
+		)
+		body.Children(func() {
+			ui.Text("轨迹视图").Style(style.FontSize(16), style.TextColor(tk.Color.Fg.Default))
+			ui.Text(fmt.Sprintf("bottom pad %.0f", bottomPad)).Style(
+				style.FontSize(12), style.TextColor(tk.Color.Fg.Subtle),
+			)
+		})
+		return body
+	}
+	for _, modeName := range []string{"trace", "chat"} {
+		m.ViewMode.Set(modeName)
+		host := uitest.New(t, func() {
+			theme.Enter(theme.NewResolver(reg).Resolve(theme.Inputs{Mode: mode}))
+			defer theme.Exit()
+			tk := theme.T()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(tk.Color.Bg.Canvas)).Children(func() {
+				m.Conversation()
+			})
+		}, 1200, 900)
+		host.Frame()
+		host.Frame()
+		f, err := os.Create(filepath.Join(dir, "view-switch-"+modeName+".png"))
+		if err != nil {
+			t.Fatalf("preview file: %v", err)
+		}
+		if err := png.Encode(f, host.Image()); err != nil {
+			t.Fatalf("encode: %v", err)
+		}
+		_ = f.Close()
+	}
 }
 
 // jsonQuote writes s as a JSON string value, for the fixture's tool arguments.

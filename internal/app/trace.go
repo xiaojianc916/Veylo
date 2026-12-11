@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -176,7 +177,8 @@ func traceLane(kind traceKind) int {
 
 // traceRow is one ledger record. Text is what the row shows; a tool row also
 // keeps its name, arguments and result apart so the row can lay them out as
-// the harness does: name, arguments, then an arrow and the result.
+// the harness does: name, arguments, then an arrow and the result. The detail
+// fields feed the inspector beside the ledger.
 type traceRow struct {
 	kind      traceKind
 	text      string
@@ -190,10 +192,31 @@ type traceRow struct {
 	end       time.Time
 	turn      int
 	group     int
+	step      int
+	requestNo int
 	request   bool
 	call      core.CallID
 	child     core.SessionID
 	source    int
+	// raw is the payload the row was built from, shown by 原始内容.
+	raw       json.RawMessage
+	eventType core.SessionEventType
+	detail    *traceDetail
+}
+
+// traceDetail is what the inspector shows for one row: the request's usage
+// and timing, the message parts, and the calls that belong to it.
+type traceDetail struct {
+	status        string
+	usage         core.TokenUsage
+	usageReported bool
+	startedAt     time.Time
+	firstTokenAt  time.Time
+	completedAt   time.Time
+	thinking      string
+	output        string
+	model         string
+	callRows      []int
 }
 
 // traceSpan is one record in the three-lane timeline.
@@ -214,20 +237,25 @@ type traceLedger struct {
 // traceEntry is one drawn row: a record, or a collapsed group's summary.
 type traceEntry struct {
 	row     traceRow
+	index   int
 	summary string
 }
 
 // buildTrace projects the session log into trajectory rows. Tool rows come
 // from the assistant message's calls, then take their result and timing from
 // tool.started and tool.finished, so the ledger keeps the model's order even
-// though the log records the execution later.
+// though the log records the execution later. Each assistant message is one
+// request: its trace metadata feeds the inspector's token and timing rows.
 func buildTrace(events []core.SessionEvent) traceLedger {
 	var led traceLedger
 	turn := 0
 	group := 0
+	requestNo := 0
+	lastStep := 0
 	prev := time.Time{}
 	byCall := map[core.CallID]int{}
 	byChild := map[core.SessionID]int{}
+	groupTools := map[[2]int][]int{}
 
 	appendRow := func(row traceRow) int {
 		row.source = len(led.rows)
@@ -240,39 +268,48 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 		}
 		return at
 	}
+	systemRow := func(e core.SessionEvent, text string) {
+		appendRow(traceRow{
+			kind: traceSystem, text: text, start: e.At, end: e.At, turn: turn,
+			step: lastStep, raw: e.Payload, eventType: e.Type,
+			detail: &traceDetail{status: "completed", startedAt: e.At, completedAt: e.At},
+		})
+	}
 
 	for _, e := range events {
 		switch e.Type {
 		case core.TypeSessionCreated:
 			d, _ := core.DecodeEventPayload[core.SessionCreatedData](e)
-			text := traceFields(
+			systemRow(e, traceFields(
 				"thread="+d.Thread, "workspace="+d.Workspace, "origin="+d.Origin,
-			)
-			appendRow(traceRow{kind: traceSystem, text: text, start: e.At, end: e.At, turn: turn})
+			))
 		case core.TypeSessionForked:
 			d, _ := core.DecodeEventPayload[core.SessionForkedData](e)
-			appendRow(traceRow{
-				kind: traceSystem, text: "session.forked · from " + string(d.From) + " @" + strconv.FormatUint(d.AtSeq, 10),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, "session.forked · from "+string(d.From)+" @"+strconv.FormatUint(d.AtSeq, 10))
 		case core.TypeSessionModel:
 			d, _ := core.DecodeEventPayload[core.ModelSetData](e)
-			appendRow(traceRow{
-				kind: traceSystem, text: traceFields("model="+d.Model, "profile="+d.Profile),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, traceFields("model="+d.Model, "profile="+d.Profile))
 		case core.TypeSessionMode:
 			d, _ := core.DecodeEventPayload[core.ModeSetData](e)
-			appendRow(traceRow{kind: traceSystem, text: "mode=" + d.Mode, start: e.At, end: e.At, turn: turn})
+			systemRow(e, "mode="+d.Mode)
 		case core.TypeTurnStarted:
 			turn++
+			lastStep = 0
 		case core.TypeMessageUser:
 			d, err := core.DecodeEventPayload[core.MessageData](e)
 			if err != nil {
 				continue
 			}
 			if text := traceMessageText(d.Message.Parts); text != "" {
-				appendRow(traceRow{kind: traceUser, text: text, start: startAt(e.At), end: e.At, turn: turn})
+				start := startAt(e.At)
+				appendRow(traceRow{
+					kind: traceUser, text: text, start: start, end: e.At, turn: turn,
+					step: e.Step + 1, raw: e.Payload, eventType: e.Type,
+					detail: &traceDetail{
+						status: "completed", output: text,
+						startedAt: start, completedAt: e.At,
+					},
+				})
 			}
 		case core.TypeMessageReminder:
 			d, err := core.DecodeEventPayload[core.MessageData](e)
@@ -280,7 +317,15 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 				continue
 			}
 			if text := traceMessageText(d.Message.Parts); text != "" {
-				appendRow(traceRow{kind: traceContext, text: text, start: startAt(e.At), end: e.At, turn: turn})
+				start := startAt(e.At)
+				appendRow(traceRow{
+					kind: traceContext, text: text, start: start, end: e.At, turn: turn,
+					step: e.Step + 1, raw: e.Payload, eventType: e.Type,
+					detail: &traceDetail{
+						status: "completed", output: text,
+						startedAt: start, completedAt: e.At,
+					},
+				})
 			}
 		case core.TypeMessageAssistant:
 			d, err := core.DecodeEventPayload[core.MessageData](e)
@@ -288,13 +333,39 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 				continue
 			}
 			group++
-			request := true
+			requestNo++
+			lastStep = e.Step + 1
 			start := startAt(e.At)
-			text := traceMessageText(d.Message.Parts)
+			finish := e.At
+			step := e.Step + 1
+			detail := &traceDetail{
+				status: "completed", model: d.Message.Model,
+				startedAt: start, completedAt: finish,
+			}
+			if d.Trace != nil {
+				detail.usage = d.Trace.Usage
+				detail.usageReported = d.Trace.UsageReported
+				if !d.Trace.StartedAt.IsZero() {
+					detail.startedAt = d.Trace.StartedAt
+					start = d.Trace.StartedAt
+				}
+				detail.firstTokenAt = d.Trace.FirstTokenAt
+				if !d.Trace.CompletedAt.IsZero() {
+					detail.completedAt = d.Trace.CompletedAt
+					finish = d.Trace.CompletedAt
+				}
+			}
+			thinking, text := traceMessageParts(d.Message.Parts)
+			detail.thinking = thinking
+			detail.output = text
+			request := true
+			toolKey := [2]int{turn, group}
 			if text != "" {
 				appendRow(traceRow{
-					kind: traceMessage, text: text, start: start, end: e.At,
-					turn: turn, group: group, request: request,
+					kind: traceMessage, text: text, start: start, end: finish,
+					turn: turn, group: group, step: step, requestNo: requestNo,
+					request: request, raw: e.Payload, eventType: e.Type,
+					detail: detail,
 				})
 				request = false
 			}
@@ -302,13 +373,19 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 				if p.Kind != core.PartToolCall || p.Call == nil {
 					continue
 				}
+				toolDetail := &traceDetail{
+					status: "running", model: d.Message.Model,
+					startedAt: start,
+				}
 				idx := appendRow(traceRow{
 					kind: traceTool, name: p.Call.Name, args: traceCompactJSON(p.Call.Args),
-					start: start, end: start, turn: turn, group: group,
-					request: request, call: p.Call.ID,
+					start: start, end: start, turn: turn, group: group, step: step,
+					requestNo: requestNo, request: request, call: p.Call.ID,
+					raw: e.Payload, eventType: e.Type, detail: toolDetail,
 				})
 				request = false
 				byCall[p.Call.ID] = idx
+				groupTools[toolKey] = append(groupTools[toolKey], idx)
 			}
 		case core.TypeToolStarted:
 			d, err := core.DecodeEventPayload[core.ToolStartedData](e)
@@ -317,10 +394,15 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			}
 			if idx, ok := byCall[d.Call]; ok {
 				led.rows[idx].start = e.At
+				if led.rows[idx].detail != nil {
+					led.rows[idx].detail.startedAt = e.At
+				}
 				continue
 			}
 			idx := appendRow(traceRow{
 				kind: traceTool, name: d.Name, start: e.At, end: e.At, turn: turn,
+				step: lastStep, raw: e.Payload, eventType: e.Type,
+				detail: &traceDetail{status: "running", startedAt: e.At},
 			})
 			byCall[d.Call] = idx
 		case core.TypeToolFinished:
@@ -331,7 +413,9 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			idx, ok := byCall[d.Call]
 			if !ok {
 				idx = appendRow(traceRow{
-					kind: traceTool, name: d.Name, start: e.At, turn: turn,
+					kind: traceTool, name: d.Name, start: e.At, end: e.At, turn: turn,
+					step: lastStep, raw: e.Payload, eventType: e.Type,
+					detail: &traceDetail{status: "running", startedAt: e.At},
 				})
 				byCall[d.Call] = idx
 			}
@@ -341,49 +425,36 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			row.hasResult = true
 			row.result = traceResultText(d.Result)
 			row.noOutput = row.result == ""
+			row.raw = e.Payload
+			row.eventType = e.Type
+			if row.detail != nil {
+				row.detail.status = traceToolStatus(d.Status)
+				row.detail.completedAt = e.At
+			}
 		case core.TypeInteractionRequested:
 			d, err := core.DecodeEventPayload[core.InteractionRequestedData](e)
 			if err != nil {
 				continue
 			}
-			appendRow(traceRow{
-				kind: traceSystem, text: traceInteraction(d.Interaction),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, traceInteraction(d.Interaction))
 		case core.TypeInteractionResolved:
 			d, err := core.DecodeEventPayload[core.InteractionResolvedData](e)
 			if err != nil {
 				continue
 			}
-			appendRow(traceRow{
-				kind: traceSystem, text: traceFields("interaction resolved", "by="+d.By),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, traceFields("interaction resolved", "by="+d.By))
 		case core.TypeCompactBoundary:
 			d, _ := core.DecodeEventPayload[core.CompactBoundaryData](e)
-			appendRow(traceRow{
-				kind: traceContext, text: "compact boundary · upto seq " + strconv.FormatUint(d.UptoSeq, 10),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, "compact boundary · upto seq "+strconv.FormatUint(d.UptoSeq, 10))
 		case core.TypeCompactMicro:
 			d, _ := core.DecodeEventPayload[core.CompactMicroData](e)
-			appendRow(traceRow{
-				kind: traceContext, text: "micro compact · " + strconv.Itoa(d.Calls) + " calls",
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, "micro compact · "+strconv.Itoa(d.Calls)+" calls")
 		case core.TypeChangeRecorded:
 			d, _ := core.DecodeEventPayload[core.ChangeRecordedData](e)
-			appendRow(traceRow{
-				kind:  traceSystem,
-				text:  traceFields("change.recorded", "turn="+string(d.Turn), "level="+strconv.Itoa(d.Level)),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, traceFields("change.recorded", "turn="+string(d.Turn), "level="+strconv.Itoa(d.Level)))
 		case core.TypeChangeRestored:
 			d, _ := core.DecodeEventPayload[core.ChangeRestoredData](e)
-			appendRow(traceRow{
-				kind: traceSystem, text: "change.restored · turn=" + string(d.Turn),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, "change.restored · turn="+string(d.Turn))
 		case core.TypeSubagentSpawned:
 			d, _ := core.DecodeEventPayload[core.SubagentSpawnedData](e)
 			name := d.Agent
@@ -392,7 +463,9 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			}
 			idx := appendRow(traceRow{
 				kind: traceSubTool, name: name, text: traceFields("child="+string(d.Child), d.Workspace),
-				start: e.At, end: e.At, turn: turn, call: d.Call,
+				start: e.At, end: e.At, turn: turn, step: lastStep, call: d.Call,
+				raw: e.Payload, eventType: e.Type,
+				detail: &traceDetail{status: "running", startedAt: e.At},
 			})
 			byChild[d.Child] = idx
 		case core.TypeSubagentFinished:
@@ -401,7 +474,9 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			if !ok {
 				idx = appendRow(traceRow{
 					kind: traceSubTool, name: "subagent", text: "child=" + string(d.Child),
-					start: e.At, turn: turn,
+					start: e.At, end: e.At, turn: turn, step: lastStep,
+					raw: e.Payload, eventType: e.Type,
+					detail: &traceDetail{status: "running", startedAt: e.At},
 				})
 				byChild[d.Child] = idx
 			}
@@ -410,14 +485,26 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 			row.hasResult = true
 			row.result = d.Status
 			row.isError = d.Status != "" && d.Status != "ok"
+			row.raw = e.Payload
+			row.eventType = e.Type
+			if row.detail != nil {
+				row.detail.status = traceToolStatus(d.Status)
+				row.detail.completedAt = e.At
+			}
 		case core.TypeRecoveryApplied:
 			d, _ := core.DecodeEventPayload[core.RecoveryAppliedData](e)
-			appendRow(traceRow{
-				kind: traceSystem, text: traceFields("recovery.applied", strings.Join(d.Repairs, ", ")),
-				start: e.At, end: e.At, turn: turn,
-			})
+			systemRow(e, traceFields("recovery.applied", strings.Join(d.Repairs, ", ")))
 		}
 		prev = e.At
+	}
+	// A message's preview lists the calls of its own request. Linking after
+	// the loop catches results that arrived after the message was recorded.
+	for i := range led.rows {
+		row := &led.rows[i]
+		if row.kind != traceMessage || row.detail == nil || row.group == 0 {
+			continue
+		}
+		row.detail.callRows = groupTools[[2]int{row.turn, row.group}]
 	}
 
 	for _, row := range led.rows {
@@ -459,7 +546,7 @@ func traceDisplay(rows []traceRow, query string, collapseTurns, collapseCalls, c
 		out := make([]traceEntry, 0, len(kept))
 		for _, row := range kept {
 			if row.turn <= 0 {
-				out = append(out, traceEntry{row: row})
+				out = append(out, traceEntry{row: row, index: row.source})
 				continue
 			}
 			if !seen[row.turn] {
@@ -473,7 +560,7 @@ func traceDisplay(rows []traceRow, query string, collapseTurns, collapseCalls, c
 	out := make([]traceEntry, 0, len(kept))
 	for i := 0; i < len(kept); i++ {
 		row := kept[i]
-		out = append(out, traceEntry{row: row})
+		out = append(out, traceEntry{row: row, index: row.source})
 		if !collapseCalls || row.kind != traceMessage || row.group <= 0 {
 			continue
 		}
@@ -567,15 +654,17 @@ func traceBars(spans []traceSpan, trackW float32, actual bool) []traceBar {
 
 type traceBar struct{ x, w float32 }
 
-// tracePanel is the dock pane: the toolbar, the timeline over all records,
-// and the ledger the toolbar's folds and search act on.
-func (a *App) tracePanel() ui.Element {
-	return a.traceSurface(buildTrace(a.recentEvents(200)))
+// tracePanel is the conversation card's trajectory view: the toolbar, the
+// timeline over all records, and the ledger the toolbar's folds and search act
+// on. bottomPad keeps the last rows clear of the floating composer.
+func (a *App) tracePanel(bottomPad float32) ui.Element {
+	return a.traceSurface(buildTrace(a.recentEvents(0)), bottomPad)
 }
 
 // traceSurface draws a built ledger: the toolbar and timeline stay fixed and
-// the ledger scrolls, as ui-trajectory's view does.
-func (a *App) traceSurface(led traceLedger) ui.Element {
+// the ledger scrolls, as ui-trajectory's view does. A selected record opens the
+// inspector on the right of the ledger.
+func (a *App) traceSurface(led traceLedger, bottomPad float32) ui.Element {
 	t := theme.T()
 	c := traceColorsFor(t.Appearance)
 	root := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(t.Color.Bg.Canvas))
@@ -587,19 +676,46 @@ func (a *App) traceSurface(led traceLedger) ui.Element {
 			turns := a.traceTurns.Get()
 			calls := a.traceCalls.Get()
 			subs := a.traceSubs.Get()
+			selected := a.traceSel.Get()
 			a.traceTimeline(c, t, led, query, actual)
 			entries := traceDisplay(led.rows, query, turns, calls, subs)
-			scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1))
-			scroll.Children(func() {
-				ui.Column().Style(s.Width(s.Fill)).Children(func() {
-					for _, entry := range entries {
-						a.traceRow(c, t, entry)
-					}
+			body := ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip))
+			body.Children(func() {
+				scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Height(s.Fill))
+				if a.traceScroll != nil {
+					scroll = scroll.TrackScroll(a.traceScroll)
+				}
+				scroll.Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.PaddingBottom(bottomPad)).Children(func() {
+						if len(entries) == 0 {
+							ui.Row().Style(
+								s.Width(s.Fill), s.Height(72), s.Justify(s.Center), s.Align(s.Center),
+							).Children(func() {
+								traceText(locales.WbTraceEmpty(), 12, s.Weight(400), 1.5, c.caption, false, 1)
+							})
+							return
+						}
+						for _, entry := range entries {
+							a.traceRow(c, t, entry, selected)
+						}
+					})
 				})
+				if selected >= 0 && selected < len(led.rows) {
+					a.traceDetails(c, t, led, selected, bottomPad)
+				}
 			})
 		})
 	})
 	return root
+}
+
+// traceEventColumnWidth is the harness's first column: 84 DIP for Chinese
+// labels, 122 for the longer English kind names.
+func traceEventColumnWidth() float32 {
+	if strings.HasPrefix(i18n.Locale(), "zh") {
+		return 84
+	}
+	return 122
 }
 
 func (a *App) traceToolbar(c traceColors, t *token.Set) ui.Element {
@@ -741,7 +857,7 @@ func (a *App) traceTimeline(c traceColors, t *token.Set, led traceLedger, query 
 	})
 }
 
-func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry) {
+func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry, selected int) {
 	if entry.summary != "" {
 		row := ui.Row().Style(
 			s.Width(s.Fill), s.Height(traceSummaryHeight), s.Background(t.Color.Bg.Canvas),
@@ -749,7 +865,7 @@ func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry) {
 			s.Hover(s.Background(t.Color.State.Hover)),
 		)
 		row.Children(func() {
-			ui.Row().Style(s.Width(traceEventWidth))
+			ui.Row().Style(s.Width(traceEventColumnWidth()))
 			content := ui.Row().Style(
 				s.Grow(1), s.Padding(0, 8, 0, 4), s.Align(s.Center), s.Overflow(s.Clip),
 			)
@@ -763,14 +879,30 @@ func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry) {
 	}
 
 	row := entry.row
-	elem := ui.Row().Style(
+	isSelected := selected == row.source
+	elem := ui.ButtonBase().Style(
 		s.Width(s.Fill), s.Height(traceRowHeight), s.Background(t.Color.Bg.Canvas),
 		s.BorderWidth(0, 0, 0.5, 0), s.BorderColor(c.line1),
 		s.Hover(s.Background(t.Color.State.Hover)),
-	)
+		s.When(isSelected, s.Background(t.Color.State.SelectedInactive)),
+	).Label(traceRowLabel(row))
+	elem.OnClick(func() {
+		a.traceSel.Set(row.source)
+		a.traceTab.Set(traceTabOverview)
+	})
 	elem.Children(func() {
+		if isSelected {
+			rail := c.business
+			if row.isError {
+				rail = c.error
+			}
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0),
+				s.Width(3), s.Background(rail),
+			)
+		}
 		event := ui.Row().Style(
-			s.Width(traceEventWidth), s.Height(s.Fill), s.Padding(0, 4, 0, 36),
+			s.Width(traceEventColumnWidth()), s.Height(s.Fill), s.Padding(0, 4, 0, 36),
 			s.Align(s.Center), s.Justify(s.End),
 		)
 		event.Children(func() {
@@ -818,6 +950,18 @@ func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry) {
 			})
 		}
 	})
+}
+
+// traceRowLabel names a row for assistive technology.
+func traceRowLabel(row traceRow) string {
+	_, _, kind := traceColors{}.tag(row.kind)
+	switch {
+	case row.text != "":
+		return kind + " " + row.text
+	case row.name != "":
+		return kind + " " + row.name
+	}
+	return kind
 }
 
 func (a *App) traceToolContent(c traceColors, row traceRow) {
@@ -877,6 +1021,38 @@ func traceHex(c s.Color) string {
 	return "#" + string([]byte{
 		hex[c.R>>4], hex[c.R&15], hex[c.G>>4], hex[c.G&15], hex[c.B>>4], hex[c.B&15],
 	})
+}
+
+// traceMessageParts keeps the model's thinking and answer apart for the
+// inspector. Whitespace and paragraph breaks survive; the ledger's one-line
+// summary is traceMessageText.
+func traceMessageParts(parts []core.Part) (thinking, text string) {
+	var think, answer []string
+	for _, part := range parts {
+		switch part.Kind {
+		case core.PartReasoning:
+			if strings.TrimSpace(part.Text) != "" {
+				think = append(think, part.Text)
+			}
+		case core.PartText:
+			if strings.TrimSpace(part.Text) != "" {
+				answer = append(answer, part.Text)
+			}
+		}
+	}
+	return strings.Join(think, "\n\n"), strings.Join(answer, "\n\n")
+}
+
+// traceToolStatus maps a tool event's status onto the inspector's three states.
+func traceToolStatus(status string) string {
+	switch status {
+	case "", "ok", "completed":
+		return "completed"
+	case "running":
+		return "running"
+	default:
+		return "failed"
+	}
 }
 
 func traceMessageText(parts []core.Part) string {

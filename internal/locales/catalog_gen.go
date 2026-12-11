@@ -8102,18 +8102,6 @@ func (msgs Messages) WbErrGeneric() string {
 	return Catalog.Format(msgs.locale, "wbErrGeneric", nil)
 }
 
-// WbEventsTitle says "Session events"
-// in the language the app shows.
-func WbEventsTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WbEventsTitle() })
-}
-
-// WbEventsTitle says "Session events"
-// in the language of msgs.
-func (msgs Messages) WbEventsTitle() string {
-	return Catalog.Format(msgs.locale, "wbEventsTitle", nil)
-}
-
 // WbTraceDuration says "Duration"
 // in the language the app shows.
 func WbTraceDuration() string {
@@ -8336,6 +8324,430 @@ func WbTraceCallSummary(count int) string {
 // Collapsed tool-call summary under an assistant message.
 func (msgs Messages) WbTraceCallSummary(count int) string {
 	return Catalog.Format(msgs.locale, "wbTraceCallSummary", map[string]any{"count": count})
+}
+
+// ConvViewChat says "Chat"
+// in the language the app shows.
+func ConvViewChat() string {
+	return i18n.Say(func(l string) string { return In(l).ConvViewChat() })
+}
+
+// ConvViewChat says "Chat"
+// in the language of msgs.
+func (msgs Messages) ConvViewChat() string {
+	return Catalog.Format(msgs.locale, "convViewChat", nil)
+}
+
+// ConvViewTrace says "Trajectory"
+// in the language the app shows.
+func ConvViewTrace() string {
+	return i18n.Say(func(l string) string { return In(l).ConvViewTrace() })
+}
+
+// ConvViewTrace says "Trajectory"
+// in the language of msgs.
+func (msgs Messages) ConvViewTrace() string {
+	return Catalog.Format(msgs.locale, "convViewTrace", nil)
+}
+
+// WbTraceTabSummary says "Summary"
+// in the language the app shows.
+func WbTraceTabSummary() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTabSummary() })
+}
+
+// WbTraceTabSummary says "Summary"
+// in the language of msgs.
+func (msgs Messages) WbTraceTabSummary() string {
+	return Catalog.Format(msgs.locale, "wbTraceTabSummary", nil)
+}
+
+// WbTraceTabPreview says "Preview"
+// in the language the app shows.
+func WbTraceTabPreview() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTabPreview() })
+}
+
+// WbTraceTabPreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) WbTraceTabPreview() string {
+	return Catalog.Format(msgs.locale, "wbTraceTabPreview", nil)
+}
+
+// WbTraceTabRaw says "Raw content"
+// in the language the app shows.
+func WbTraceTabRaw() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTabRaw() })
+}
+
+// WbTraceTabRaw says "Raw content"
+// in the language of msgs.
+func (msgs Messages) WbTraceTabRaw() string {
+	return Catalog.Format(msgs.locale, "wbTraceTabRaw", nil)
+}
+
+// WbTraceDetailSource says "Source"
+// in the language the app shows.
+func WbTraceDetailSource() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailSource() })
+}
+
+// WbTraceDetailSource says "Source"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailSource() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailSource", nil)
+}
+
+// WbTraceDetailStatus says "Status"
+// in the language the app shows.
+func WbTraceDetailStatus() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailStatus() })
+}
+
+// WbTraceDetailStatus says "Status"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailStatus() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailStatus", nil)
+}
+
+// WbTraceDetailToken says "Token"
+// in the language the app shows.
+func WbTraceDetailToken() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailToken() })
+}
+
+// WbTraceDetailToken says "Token"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailToken() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailToken", nil)
+}
+
+// WbTraceDetailReasoning says "Reasoning"
+// in the language the app shows.
+func WbTraceDetailReasoning() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailReasoning() })
+}
+
+// WbTraceDetailReasoning says "Reasoning"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailReasoning() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailReasoning", nil)
+}
+
+// WbTraceDetailContent says "Content"
+// in the language the app shows.
+func WbTraceDetailContent() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailContent() })
+}
+
+// WbTraceDetailContent says "Content"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailContent() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailContent", nil)
+}
+
+// WbTraceDetailThinking says "Thinking"
+// in the language the app shows.
+func WbTraceDetailThinking() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailThinking() })
+}
+
+// WbTraceDetailThinking says "Thinking"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailThinking() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailThinking", nil)
+}
+
+// WbTraceDetailArguments says "Arguments"
+// in the language the app shows.
+func WbTraceDetailArguments() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailArguments() })
+}
+
+// WbTraceDetailArguments says "Arguments"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailArguments() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailArguments", nil)
+}
+
+// WbTraceDetailResult says "Result"
+// in the language the app shows.
+func WbTraceDetailResult() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailResult() })
+}
+
+// WbTraceDetailResult says "Result"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailResult() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailResult", nil)
+}
+
+// WbTraceDetailTiming says "Request timing"
+// in the language the app shows.
+func WbTraceDetailTiming() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailTiming() })
+}
+
+// WbTraceDetailTiming says "Request timing"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailTiming() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailTiming", nil)
+}
+
+// WbTraceDetailTime says "Time"
+// in the language the app shows.
+func WbTraceDetailTime() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailTime() })
+}
+
+// WbTraceDetailTime says "Time"
+// in the language of msgs.
+func (msgs Messages) WbTraceDetailTime() string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailTime", nil)
+}
+
+// WbTraceTimingStarted says "Started at"
+// in the language the app shows.
+func WbTraceTimingStarted() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTimingStarted() })
+}
+
+// WbTraceTimingStarted says "Started at"
+// in the language of msgs.
+func (msgs Messages) WbTraceTimingStarted() string {
+	return Catalog.Format(msgs.locale, "wbTraceTimingStarted", nil)
+}
+
+// WbTraceTimingTotal says "Total"
+// in the language the app shows.
+func WbTraceTimingTotal() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTimingTotal() })
+}
+
+// WbTraceTimingTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) WbTraceTimingTotal() string {
+	return Catalog.Format(msgs.locale, "wbTraceTimingTotal", nil)
+}
+
+// WbTraceTimingTTFT says "First token"
+// in the language the app shows.
+func WbTraceTimingTTFT() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTimingTTFT() })
+}
+
+// WbTraceTimingTTFT says "First token"
+// in the language of msgs.
+func (msgs Messages) WbTraceTimingTTFT() string {
+	return Catalog.Format(msgs.locale, "wbTraceTimingTTFT", nil)
+}
+
+// WbTraceTimingGeneration says "Generation"
+// in the language the app shows.
+func WbTraceTimingGeneration() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTimingGeneration() })
+}
+
+// WbTraceTimingGeneration says "Generation"
+// in the language of msgs.
+func (msgs Messages) WbTraceTimingGeneration() string {
+	return Catalog.Format(msgs.locale, "wbTraceTimingGeneration", nil)
+}
+
+// WbTraceTimingThroughput says "Throughput"
+// in the language the app shows.
+func WbTraceTimingThroughput() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTimingThroughput() })
+}
+
+// WbTraceTimingThroughput says "Throughput"
+// in the language of msgs.
+func (msgs Messages) WbTraceTimingThroughput() string {
+	return Catalog.Format(msgs.locale, "wbTraceTimingThroughput", nil)
+}
+
+// WbTraceStatusCompleted says "Completed"
+// in the language the app shows.
+func WbTraceStatusCompleted() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceStatusCompleted() })
+}
+
+// WbTraceStatusCompleted says "Completed"
+// in the language of msgs.
+func (msgs Messages) WbTraceStatusCompleted() string {
+	return Catalog.Format(msgs.locale, "wbTraceStatusCompleted", nil)
+}
+
+// WbTraceStatusRunning says "Running"
+// in the language the app shows.
+func WbTraceStatusRunning() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceStatusRunning() })
+}
+
+// WbTraceStatusRunning says "Running"
+// in the language of msgs.
+func (msgs Messages) WbTraceStatusRunning() string {
+	return Catalog.Format(msgs.locale, "wbTraceStatusRunning", nil)
+}
+
+// WbTraceStatusFailed says "Failed"
+// in the language the app shows.
+func WbTraceStatusFailed() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceStatusFailed() })
+}
+
+// WbTraceStatusFailed says "Failed"
+// in the language of msgs.
+func (msgs Messages) WbTraceStatusFailed() string {
+	return Catalog.Format(msgs.locale, "wbTraceStatusFailed", nil)
+}
+
+// WbTraceNotRecorded says "Not recorded"
+// in the language the app shows.
+func WbTraceNotRecorded() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceNotRecorded() })
+}
+
+// WbTraceNotRecorded says "Not recorded"
+// in the language of msgs.
+func (msgs Messages) WbTraceNotRecorded() string {
+	return Catalog.Format(msgs.locale, "wbTraceNotRecorded", nil)
+}
+
+// WbTraceCloseDetails says "Close details"
+// in the language the app shows.
+func WbTraceCloseDetails() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceCloseDetails() })
+}
+
+// WbTraceCloseDetails says "Close details"
+// in the language of msgs.
+func (msgs Messages) WbTraceCloseDetails() string {
+	return Catalog.Format(msgs.locale, "wbTraceCloseDetails", nil)
+}
+
+// WbTraceEmpty says "No events yet"
+// in the language the app shows.
+func WbTraceEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceEmpty() })
+}
+
+// WbTraceEmpty says "No events yet"
+// in the language of msgs.
+func (msgs Messages) WbTraceEmpty() string {
+	return Catalog.Format(msgs.locale, "wbTraceEmpty", nil)
+}
+
+// WbTraceTurnLabel says "Turn {turn}"
+// in the language the app shows.
+//
+// A trajectory location before the record's step is known.
+func WbTraceTurnLabel(turn int) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceTurnLabel(turn) })
+}
+
+// WbTraceTurnLabel says "Turn {turn}"
+// in the language of msgs.
+//
+// A trajectory location before the record's step is known.
+func (msgs Messages) WbTraceTurnLabel(turn int) string {
+	return Catalog.Format(msgs.locale, "wbTraceTurnLabel", map[string]any{"turn": turn})
+}
+
+// WbTraceDetailLocation says "Turn {turn} · Step {step}"
+// in the language the app shows.
+//
+// The event inspector's location: the turn and the step inside it.
+func WbTraceDetailLocation(turn int, step int) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceDetailLocation(turn, step) })
+}
+
+// WbTraceDetailLocation says "Turn {turn} · Step {step}"
+// in the language of msgs.
+//
+// The event inspector's location: the turn and the step inside it.
+func (msgs Messages) WbTraceDetailLocation(turn int, step int) string {
+	return Catalog.Format(msgs.locale, "wbTraceDetailLocation", map[string]any{"turn": turn, "step": step})
+}
+
+// WbTraceRequestLabel says "Request #{request}"
+// in the language the app shows.
+//
+// One model request in a session, numbered from one.
+func WbTraceRequestLabel(request int) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceRequestLabel(request) })
+}
+
+// WbTraceRequestLabel says "Request #{request}"
+// in the language of msgs.
+//
+// One model request in a session, numbered from one.
+func (msgs Messages) WbTraceRequestLabel(request int) string {
+	return Catalog.Format(msgs.locale, "wbTraceRequestLabel", map[string]any{"request": request})
+}
+
+// WbTraceUnitMilliseconds says "{value} ms"
+// in the language the app shows.
+//
+// A duration under one second.
+func WbTraceUnitMilliseconds(value string) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceUnitMilliseconds(value) })
+}
+
+// WbTraceUnitMilliseconds says "{value} ms"
+// in the language of msgs.
+//
+// A duration under one second.
+func (msgs Messages) WbTraceUnitMilliseconds(value string) string {
+	return Catalog.Format(msgs.locale, "wbTraceUnitMilliseconds", map[string]any{"value": value})
+}
+
+// WbTraceUnitSeconds says "{value} s"
+// in the language the app shows.
+//
+// A duration of one second or more, with two decimals.
+func WbTraceUnitSeconds(value string) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceUnitSeconds(value) })
+}
+
+// WbTraceUnitSeconds says "{value} s"
+// in the language of msgs.
+//
+// A duration of one second or more, with two decimals.
+func (msgs Messages) WbTraceUnitSeconds(value string) string {
+	return Catalog.Format(msgs.locale, "wbTraceUnitSeconds", map[string]any{"value": value})
+}
+
+// WbTraceUnitTokens says "{value} tok"
+// in the language the app shows.
+//
+// A token count.
+func WbTraceUnitTokens(value string) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceUnitTokens(value) })
+}
+
+// WbTraceUnitTokens says "{value} tok"
+// in the language of msgs.
+//
+// A token count.
+func (msgs Messages) WbTraceUnitTokens(value string) string {
+	return Catalog.Format(msgs.locale, "wbTraceUnitTokens", map[string]any{"value": value})
+}
+
+// WbTraceUnitTokensPerSecond says "{value} tok/s"
+// in the language the app shows.
+//
+// Decoding throughput.
+func WbTraceUnitTokensPerSecond(value string) string {
+	return i18n.Say(func(l string) string { return In(l).WbTraceUnitTokensPerSecond(value) })
+}
+
+// WbTraceUnitTokensPerSecond says "{value} tok/s"
+// in the language of msgs.
+//
+// Decoding throughput.
+func (msgs Messages) WbTraceUnitTokensPerSecond(value string) string {
+	return Catalog.Format(msgs.locale, "wbTraceUnitTokensPerSecond", map[string]any{"value": value})
 }
 
 // WbModelRequests says "Model requests"

@@ -352,6 +352,7 @@ func (s *responsesStream) Recv() (llm.Chunk, error) {
 				InputTokens:     event.Response.Usage.InputTokens,
 				OutputTokens:    event.Response.Usage.OutputTokens,
 				CacheReadTokens: event.Response.Usage.InputTokensDetails.CachedTokens,
+				ReasoningTokens: event.Response.Usage.OutputTokensDetails.ReasoningTokens,
 			}
 			s.done = true
 			s.pending = append(s.pending, llm.Chunk{Kind: llm.StreamDone, Reason: event.Response.StopReason})

@@ -157,6 +157,38 @@ func TestPlainReply(t *testing.T) {
 	}
 }
 
+func TestAssistantRecordsRequestTrace(t *testing.T) {
+	p := &scriptedProvider{scripts: []func() llm.Stream{textStream("Hello")}}
+	a, _ := setupTurn(t, p, nil, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "hi", Mode: "auto"}); err != nil {
+		t.Fatalf("Submit: %v", err)
+	}
+	waitIdle(t, a)
+	var trace *core.MessageTrace
+	for _, event := range a.Recent(0) {
+		if event.Type != core.TypeMessageAssistant {
+			continue
+		}
+		data, err := core.DecodeEventPayload[core.MessageData](event)
+		if err != nil {
+			t.Fatalf("decode message: %v", err)
+		}
+		trace = data.Trace
+	}
+	if trace == nil {
+		t.Fatal("assistant message has no request trace")
+	}
+	if trace.Usage.OutputTokens != 2 || !trace.UsageReported {
+		t.Fatalf("trace usage = %+v reported %v", trace.Usage, trace.UsageReported)
+	}
+	if trace.StartedAt.IsZero() || trace.FirstTokenAt.IsZero() || trace.CompletedAt.IsZero() {
+		t.Fatalf("trace timing = %+v", trace)
+	}
+	if trace.FirstTokenAt.Before(trace.StartedAt) || trace.CompletedAt.Before(trace.FirstTokenAt) {
+		t.Fatalf("trace order = %v %v %v", trace.StartedAt, trace.FirstTokenAt, trace.CompletedAt)
+	}
+}
+
 func TestEmptyReplyFailsTurn(t *testing.T) {
 	p := &scriptedProvider{scripts: []func() llm.Stream{
 		func() llm.Stream { return &fakeStream{} },

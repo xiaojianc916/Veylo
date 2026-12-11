@@ -109,10 +109,24 @@ type TurnEndedData struct {
 	Model  string     `json:"model,omitempty"`
 }
 
+// MessageTrace records what one model request spent and when it happened.
+// It is optional: logs written before the trajectory inspector existed replay
+// with a nil Trace and the inspector falls back to event timestamps.
+type MessageTrace struct {
+	StartedAt    time.Time  `json:"started_at,omitempty"`
+	FirstTokenAt time.Time  `json:"first_token_at,omitempty"`
+	CompletedAt  time.Time  `json:"completed_at,omitempty"`
+	Usage        TokenUsage `json:"usage,omitempty"`
+	// UsageReported distinguishes a provider that reported zero tokens from
+	// one that reported nothing at all.
+	UsageReported bool `json:"usage_reported,omitempty"`
+}
+
 // MessageData records a complete message. Streaming never appears here;
 // only the final message is durable.
 type MessageData struct {
-	Message Message `json:"message"`
+	Message Message       `json:"message"`
+	Trace   *MessageTrace `json:"trace,omitempty"`
 }
 
 // ToolDecidedData records the policy decision and where it came from.

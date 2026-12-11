@@ -192,9 +192,9 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			History: history, Dynamic: dynamic,
 		})
 
-		message, used, finishReason, err := e.stream(ctx, s, step, assembled, modelName)
+		message, trace, finishReason, err := e.stream(ctx, s, step, assembled, modelName)
 		if err != nil {
-			usage = usage.Add(used)
+			usage = usage.Add(trace.Usage)
 			// A partial answer is preserved even when the turn fails or is
 			// cancelled: losing what the model already said makes "continue"
 			// impossible.
@@ -202,7 +202,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				message.Truncated = true
 				if aerr := s.Append(ctx, core.SessionEvent{
 					Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
-					Payload: must(core.MessageData{Message: message}),
+					Payload: must(core.MessageData{Message: message, Trace: tracePtr(trace)}),
 				}); aerr != nil {
 					return session.TurnResult{}, aerr
 				}
@@ -228,7 +228,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			}, nil
 		}
 		setPhase(s, machine, core.PhaseStreaming, step)
-		usage = usage.Add(used)
+		usage = usage.Add(trace.Usage)
 		// Freeze each call's canonical ID into the persisted message, so replay
 		// does not depend on what the registry looks like later.
 		for i := range message.Parts {
@@ -241,7 +241,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 		if err := s.Append(ctx, core.SessionEvent{
 			Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
-			Payload: must(core.MessageData{Message: message}),
+			Payload: must(core.MessageData{Message: message, Trace: tracePtr(trace)}),
 		}); err != nil {
 			return session.TurnResult{}, err
 		}
@@ -343,7 +343,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 }
 
-func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt, model string) (core.Message, core.TokenUsage, string, error) {
+func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembled prompt.Prompt, model string) (core.Message, core.MessageTrace, string, error) {
 	if model == "" {
 		model = e.deps.Model.ID
 	}
@@ -361,43 +361,49 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		req.Reasoning = e.deps.Reasoning()
 	}
 	var stream llm.Stream
+	started := time.Now()
 	err := llm.Retry(ctx, llm.RetryPolicy{MaxAttempts: 4, BaseDelay: 500 * time.Millisecond}, func(ctx context.Context) error {
 		var err error
 		stream, err = e.deps.Provider.Stream(ctx, req)
 		return err
 	})
 	if err != nil {
-		return core.Message{}, core.TokenUsage{}, "", err
+		return core.Message{}, core.MessageTrace{}, "", err
 	}
 	defer stream.Close()
 
 	message := core.Message{ID: string(core.NewCallID()), Role: core.RoleAssistant, CreatedAt: time.Now(), Model: e.deps.Model.ID}
 	calls := llm.NewCalls()
 	var usage core.TokenUsage
+	trace := core.MessageTrace{StartedAt: started}
 	finishReason := ""
 	contentSeen := false
 	for {
 		chunk, err := stream.Recv()
 		if err == io.EOF {
+			trace.CompletedAt = time.Now()
 			break
 		}
 		if err != nil {
+			trace.CompletedAt = time.Now()
 			if !contentSeen {
-				return core.Message{}, usage, "", err
+				return core.Message{}, trace, "", err
 			}
 			// A broken stream after content is not retried: repeating could
 			// duplicate tool calls. Keep the text and fail the turn.
 			message.Truncated = true
 			message.Parts = append(message.Parts, core.Part{Kind: core.PartText, Text: "\n[stream interrupted]"})
-			return message, usage, finishReason, err
+			return message, trace, finishReason, err
 		}
 		switch chunk.Kind {
 		case llm.StreamText:
 			contentSeen = true
+			traceFirstToken(&trace)
 			appendText(&message, core.PartText, chunk.Text)
 			s.UpdateLive(func(l *session.LiveState) { l.Step = step; l.Text += chunk.Text })
 		case llm.StreamReasoning:
 			contentSeen = true
+			traceFirstToken(&trace)
 			if chunk.Opaque != nil {
 				message.Parts = append(message.Parts, core.Part{Kind: core.PartReasoning, Opaque: chunk.Opaque})
 				continue
@@ -406,6 +412,7 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 			s.UpdateLive(func(l *session.LiveState) { l.Step = step; l.Reasoning += chunk.Text })
 		case llm.StreamCall:
 			contentSeen = true
+			traceFirstToken(&trace)
 			calls.Add(*chunk.Call)
 			s.UpdateLive(func(l *session.LiveState) {
 				l.Step = step
@@ -417,6 +424,8 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		case llm.StreamUsage:
 			if chunk.Usage != nil {
 				usage = usage.Add(*chunk.Usage)
+				trace.Usage = usage
+				trace.UsageReported = true
 			}
 		case llm.StreamDone:
 			if chunk.Reason != "" {
@@ -440,9 +449,27 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 	// records a completed reply with no content, and the user sees nothing at
 	// all — no text and no error — as if the message was never sent.
 	if len(message.Parts) == 0 {
-		return core.Message{}, usage, finishReason, errors.New("the model returned an empty response")
+		return core.Message{}, trace, finishReason, errors.New("the model returned an empty response")
 	}
-	return message, usage, finishReason, nil
+	trace.Usage = usage
+	return message, trace, finishReason, nil
+}
+
+// traceFirstToken stamps the first content chunk of a request. Providers that
+// stream usage before content still get the right first-token delay.
+func traceFirstToken(trace *core.MessageTrace) {
+	if trace.FirstTokenAt.IsZero() {
+		trace.FirstTokenAt = time.Now()
+	}
+}
+
+// tracePtr returns the trace pointer a message payload stores, or nil when the
+// request recorded nothing worth keeping.
+func tracePtr(trace core.MessageTrace) *core.MessageTrace {
+	if trace.StartedAt.IsZero() && trace.CompletedAt.IsZero() && trace.Usage == (core.TokenUsage{}) {
+		return nil
+	}
+	return &trace
 }
 
 func appendText(m *core.Message, kind core.PartKind, text string) {

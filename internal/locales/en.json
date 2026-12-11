@@ -745,7 +745,6 @@
   "wbErrNetwork": "Network error while contacting the provider.",
   "wbErrAPI": "The provider returned an error.",
   "wbErrGeneric": "The turn failed.",
-  "wbEventsTitle": "Session events",
   "wbTraceDuration": "Duration",
   "wbTraceTurns": "Turns",
   "wbTraceCalls": "Calls",
@@ -783,6 +782,106 @@
       "count": {
         "type": "int",
         "example": "4"
+      }
+    }
+  },
+  "convViewChat": "Chat",
+  "convViewTrace": "Trajectory",
+  "wbTraceTabSummary": "Summary",
+  "wbTraceTabPreview": "Preview",
+  "wbTraceTabRaw": "Raw content",
+  "wbTraceDetailSource": "Source",
+  "wbTraceDetailStatus": "Status",
+  "wbTraceDetailToken": "Token",
+  "wbTraceDetailReasoning": "Reasoning",
+  "wbTraceDetailContent": "Content",
+  "wbTraceDetailThinking": "Thinking",
+  "wbTraceDetailArguments": "Arguments",
+  "wbTraceDetailResult": "Result",
+  "wbTraceDetailTiming": "Request timing",
+  "wbTraceDetailTime": "Time",
+  "wbTraceTimingStarted": "Started at",
+  "wbTraceTimingTotal": "Total",
+  "wbTraceTimingTTFT": "First token",
+  "wbTraceTimingGeneration": "Generation",
+  "wbTraceTimingThroughput": "Throughput",
+  "wbTraceStatusCompleted": "Completed",
+  "wbTraceStatusRunning": "Running",
+  "wbTraceStatusFailed": "Failed",
+  "wbTraceNotRecorded": "Not recorded",
+  "wbTraceCloseDetails": "Close details",
+  "wbTraceEmpty": "No events yet",
+  "wbTraceTurnLabel": "Turn {turn}",
+  "@wbTraceTurnLabel": {
+    "description": "A trajectory location before the record's step is known.",
+    "placeholders": {
+      "turn": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "wbTraceDetailLocation": "Turn {turn} · Step {step}",
+  "@wbTraceDetailLocation": {
+    "description": "The event inspector's location: the turn and the step inside it.",
+    "placeholders": {
+      "turn": {
+        "type": "int",
+        "example": "1"
+      },
+      "step": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "wbTraceRequestLabel": "Request #{request}",
+  "@wbTraceRequestLabel": {
+    "description": "One model request in a session, numbered from one.",
+    "placeholders": {
+      "request": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "wbTraceUnitMilliseconds": "{value} ms",
+  "@wbTraceUnitMilliseconds": {
+    "description": "A duration under one second.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "884"
+      }
+    }
+  },
+  "wbTraceUnitSeconds": "{value} s",
+  "@wbTraceUnitSeconds": {
+    "description": "A duration of one second or more, with two decimals.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "5.39"
+      }
+    }
+  },
+  "wbTraceUnitTokens": "{value} tok",
+  "@wbTraceUnitTokens": {
+    "description": "A token count.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "323"
+      }
+    }
+  },
+  "wbTraceUnitTokensPerSecond": "{value} tok/s",
+  "@wbTraceUnitTokensPerSecond": {
+    "description": "Decoding throughput.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "71.7"
       }
     }
   },

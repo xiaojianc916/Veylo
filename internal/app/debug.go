@@ -125,13 +125,6 @@ func auditRow(e core.SessionEvent) {
 	})
 }
 
-// eventInspector is the dev-only dock panel: the 轨迹 view over the open
-// conversation's session log. It reads the log once per mount; the toolbar's
-// folds and search act on that snapshot.
-func (a *App) eventInspector() ui.Element {
-	return a.tracePanel()
-}
-
 // recentEvents reads the open thread's newest events without blocking the UI
 // for long: it is a ring copy, guarded by the actor's lock.
 func (a *App) recentEvents(limit int) []core.SessionEvent {
@@ -186,7 +179,8 @@ func (a *App) ExportDiagnostics() {
 	a.invalidate()
 }
 
-// registerDebugPanels adds the audit page and the dev-only event inspector.
+// registerDebugPanels adds the audit page. The trajectory view is no longer a
+// dock panel: it is the conversation's second view, beside the transcript.
 func (a *App) registerDebugPanels() {
 	if a.slots == nil {
 		return
@@ -197,15 +191,6 @@ func (a *App) registerDebugPanels() {
 		Group: contract.GroupSettingsSystem, Rank: 25, Source: slot.Builtin,
 		Render: func(_ slot.Context) ui.Element {
 			a.auditPage()
-			return ui.Element{}
-		},
-	})
-	_ = a.slots.Add(slot.Contribution{
-		ID: "app.dock.events", Slot: contract.SlotDockPanel,
-		Title: locales.WbEventsTitle(), Icon: "terminal",
-		Rank: 90, When: "app.dev", Source: slot.Builtin,
-		Render: func(_ slot.Context) ui.Element {
-			a.eventInspector()
 			return ui.Element{}
 		},
 	})

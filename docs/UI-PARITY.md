@@ -114,6 +114,44 @@ CUa). `TestPreviewTimeline` (gated by `VEYLO_PREVIEW`) renders the running,
 finished, open, grouped, detail, two-turn and rail-hover states as PNGs.
 
 
+## Trajectory view
+
+Source: `dsh-client-ui-trajectory/src/client` (`TrajectoryView.tsx`,
+`TrajectoryToolbar`, `TrajectoryTimeline`, `TrajectoryTable` and
+`TrajectoryTable.module.css`), plus the conversation's View tab row in
+`dsh-client-ui-conversation/src/client/skeleton/ConversationSession.tsx` and
+`ConversationRoot.module.css`.
+
+The trajectory is the open conversation's second view, not a dock panel
+(dev builds only). The title bar carries a segmented 对话 / 轨迹 switch: a
+sunken track with a raised active pill, Veylo's own treatment of the
+reference's underlined tabs.
+
+| Source | Rewrite |
+| --- | --- |
+| View tab labels 对话 / 轨迹; selected view persists per session | `Model.ShowTrace`, `Model.ViewMode`, `viewSwitch`; the app wires `tracePanel` as `TraceView` |
+| 32 DIP toolbar: 时长 + three fold actions, 164 DIP search field | `traceToolbar`, `traceDurationToggle`, `traceFoldAction` |
+| 50 DIP three-lane timeline, 44 DIP labels, 30 DIP ledger rows | `traceTimeline`, `traceRow` |
+| First column 84 DIP for Chinese, 122 otherwise; kind tag 19 high | `traceEventColumnWidth`, `traceTagHeight` |
+| Selected row `interactive-bg-active`, 3 DIP selection rail | `traceRow` selected state |
+| Details aside `clamp(320px, 38%, 440px)`, 0.5 DIP left border | `traceDetails` |
+| Details header 42 high, 12/8 inset, kind tag + 第 N 轮 · 第 M 步 + × | `traceDetailHeader` |
+| Detail tabs 34 high, 9 inline padding, blue active + 2 DIP underline | `traceDetailTabs` |
+| Summary fields on a 94 DIP label column, 22 DIP rows, 14 DIP inset | `traceField`, `traceOverviewSection` |
+| 预览: 思考 quote with a 2 DIP left rule, answer Markdown, tool calls | `traceMessagePreview`, `traceThinkingToggle` |
+| 请求计时: start, total, first token, generation, throughput | `traceTimingRows` |
+| 原始内容: the event payload | `traceDetailRaw` |
+
+The engine records the per-request metadata the card needs on each assistant
+message: `core.MessageTrace` keeps the request's start, first-token and
+completion stamps, its `TokenUsage` (including reasoning tokens where the
+provider reports them) and whether usage was reported at all. Older logs have
+no trace; the card then shows its event-derived start and 未记录 for the
+fields the request did not measure. `TestPreviewTracePanel` (gated by
+`VEYLO_PREVIEW`, `VEYLO_PREVIEW_DETAIL` adds the inspector) renders the ledger
+and the detail card as PNGs.
+
+
 ## Right auxiliary dock
 
 Source: `packages/workbench/src/parts/auxiliary-dock.tsx`,

@@ -189,6 +189,14 @@ type Model struct {
 	OnExport      func()
 	OnDelete      func()
 	TitleMenuOpen *ui.Signal[bool]
+	// ShowTrace exposes the conversation's second view, the trajectory
+	// ledger, and draws the switch beside the title. ViewMode is "chat" or
+	// "trace"; OnViewMode records the choice, and TraceView builds the ledger
+	// with the bottom clearance the floating composer needs.
+	ShowTrace  bool
+	ViewMode   *ui.Signal[string]
+	OnViewMode func(mode string)
+	TraceView  func(bottomPad float32) ui.Element
 	// Notice reports a non-fatal compatibility issue, such as a tool the
 	// current model cannot express.
 	Notice *ui.Signal[string]
@@ -264,6 +272,7 @@ func NewModel() Model {
 		DockOpen:        ui.NewSignal(false),
 		Pinned:          ui.NewSignal(false),
 		TitleMenuOpen:   ui.NewSignal(false),
+		ViewMode:        ui.NewSignal("chat"),
 		Notice:          ui.NewSignal(""),
 		Empty:           ui.NewSignal(""),
 		Interrupted:     ui.NewSignal(false),
@@ -313,31 +322,51 @@ func (m *Model) Conversation() {
 	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			m.header()
-			m.chrome()
-			m.pendingInteractions()
-			ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
-				// The transcript remounts only when it switches between the
-				// empty page and the timeline, or on a structural chat change.
-				// Streaming text does not remake it: the list's items are a
-				// memo, so a token diffs rows and the live row follows its
-				// source in place. Remaking the list per token is what made
-				// output stutter as the transcript grew.
-				ui.DynamicOn(func() timelineKey {
-					return timelineKey{
-						Rev:   m.ChatRev.Get(),
-						Empty: m.Empty.Get() != "" && len(m.Projection.Get().Messages) == 0 && !m.Busy.Get(),
-					}
-				}, func(k timelineKey) {
-					if k.Empty {
-						ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap })).Children(func() {
-							pattern.EmptyState(pattern.EmptyStateProps{
-								Icon: icon.Message, Title: m.Empty.Peek(),
-								Description: locales.ConvTypeToStart(),
-							})
+			// The view switch is tracked here rather than read in the body: a
+			// signal read outside a binding is what the retained model forbids.
+			ui.DynamicOn(func() string {
+				if !m.ShowTrace || m.ViewMode == nil || m.TraceView == nil {
+					return "chat"
+				}
+				return m.ViewMode.Get()
+			}, func(mode string) {
+				trace := mode == "trace"
+				if !trace {
+					m.chrome()
+					m.pendingInteractions()
+				}
+				ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
+					if trace {
+						// The dock height is measured after the first layout, so
+						// bind it instead of reading it in the body.
+						ui.DynamicOn(func() float32 { return m.dockHeight() }, func(h float32) {
+							m.TraceView(h + DockGap)
 						})
 						return
 					}
-					m.timeline()
+					// The transcript remounts only when it switches between the
+					// empty page and the timeline, or on a structural chat change.
+					// Streaming text does not remake it: the list's items are a
+					// memo, so a token diffs rows and the live row follows its
+					// source in place. Remaking the list per token is what made
+					// output stutter as the transcript grew.
+					ui.DynamicOn(func() timelineKey {
+						return timelineKey{
+							Rev:   m.ChatRev.Get(),
+							Empty: m.Empty.Get() != "" && len(m.Projection.Get().Messages) == 0 && !m.Busy.Get(),
+						}
+					}, func(k timelineKey) {
+						if k.Empty {
+							ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap })).Children(func() {
+								pattern.EmptyState(pattern.EmptyStateProps{
+									Icon: icon.Message, Title: m.Empty.Peek(),
+									Description: locales.ConvTypeToStart(),
+								})
+							})
+							return
+						}
+						m.timeline()
+					})
 				})
 			})
 		})
@@ -436,12 +465,67 @@ func (m *Model) header() {
 	row := ui.Row().Style(style.Height(HeaderHeight), style.Width(style.Fill), style.Padding(0, t.Space.Px20), style.Gap(t.Space.Px6), style.Align(style.Center))
 	row.Children(func() {
 		m.titleCluster()
+		m.viewSwitch()
 		ui.Spacer()
 		if m.Slot != nil {
 			for _, action := range m.Slot(contract.SlotThreadHeaderAction, nil) {
 				_ = action
 			}
 		}
+	})
+}
+
+// viewSwitch is the segmented 对话 / 轨迹 control just after the title.
+// It is this app's own treatment, not the reference's underlined tabs: a
+// sunken track with a raised active pill, so the two views read as one control.
+func (m *Model) viewSwitch() {
+	if !m.ShowTrace || m.ViewMode == nil {
+		return
+	}
+	t := theme.T()
+	track := ui.Row().Style(
+		style.Height(26), style.MarginLeft(10), style.Padding(2), style.Gap(2), style.Radius(8), style.Align(style.Center),
+		style.Background(t.Color.Bg.Sunken),
+		style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle),
+	)
+	track.Children(func() {
+		ui.Dynamic(func() {
+			active := m.ViewMode.Get()
+			for _, option := range []struct{ id, label string }{
+				{"chat", locales.ConvViewChat()},
+				{"trace", locales.ConvViewTrace()},
+			} {
+				on := active == option.id
+				color := t.Color.Fg.Muted
+				if on {
+					color = t.Color.Fg.Default
+				}
+				btn := ui.ButtonBase().Style(
+					style.Height(20), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center),
+					style.TextColor(color),
+					style.When(on,
+						style.Background(t.Color.Bg.Raised),
+						style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default),
+					),
+					style.When(!on, style.Hover(style.Background(t.Color.State.Hover), style.TextColor(t.Color.Fg.Default))),
+				).Label(option.label)
+				id := option.id
+				btn.OnClick(func() {
+					if m.ViewMode.Peek() == id {
+						return
+					}
+					m.ViewMode.Set(id)
+					if m.OnViewMode != nil {
+						m.OnViewMode(id)
+					}
+				})
+				btn.Children(func() {
+					ui.Text(option.label).Style(
+						style.FontSize(12), style.FontWeight(500), style.LineHeight(1.5), style.TextColor(color),
+					)
+				})
+			}
+		})
 	})
 }
 

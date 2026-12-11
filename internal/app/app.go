@@ -130,11 +130,19 @@ type App struct {
 	dockURL      *ui.Signal[string]
 	// The 轨迹 panel's toolbar: live search, recorded durations and the
 	// three folds. They outlive the pane so reopening it keeps the view.
-	traceQuery    *ui.Signal[string]
-	traceActual   *ui.Signal[bool]
-	traceTurns    *ui.Signal[bool]
-	traceCalls    *ui.Signal[bool]
-	traceSubs     *ui.Signal[bool]
+	traceQuery  *ui.Signal[string]
+	traceActual *ui.Signal[bool]
+	traceTurns  *ui.Signal[bool]
+	traceCalls  *ui.Signal[bool]
+	traceSubs   *ui.Signal[bool]
+	// The conversation's view switch and the trajectory inspector: the
+	// selected record (-1 for none), the detail tab, and the thinking fold.
+	traceMode  *ui.Signal[string]
+	traceSel   *ui.Signal[int]
+	traceTab   *ui.Signal[string]
+	traceThink *ui.Signal[bool]
+	// traceScroll keeps the ledger's place when a selection remakes its rows.
+	traceScroll   *ui.ScrollState
 	dockPage      *mygo.WebView
 	titleMenuOpen *ui.Signal[bool]
 	modelMenuOpen *ui.Signal[bool]
@@ -269,6 +277,11 @@ func New(opts Options) (*App, error) {
 	a.traceTurns = ui.NewSignal(false)
 	a.traceCalls = ui.NewSignal(false)
 	a.traceSubs = ui.NewSignal(false)
+	a.traceMode = ui.NewSignal("chat")
+	a.traceSel = ui.NewSignal(-1)
+	a.traceTab = ui.NewSignal(traceTabOverview)
+	a.traceThink = ui.NewSignal(true)
+	a.traceScroll = ui.NewScrollState()
 	a.routePath = ui.NewSignal(a.router.Path())
 	a.uiRev = ui.NewSignal(uint64(0))
 	a.themeRev = ui.NewSignal(uint64(0))
