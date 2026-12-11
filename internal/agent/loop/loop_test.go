@@ -202,8 +202,14 @@ func TestEmptyReplyFailsTurn(t *testing.T) {
 	if snap.TurnStatus != "failed" || !strings.Contains(snap.TurnReason, "empty response") {
 		t.Fatalf("turn outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
 	}
-	if len(snap.Messages) != 1 {
+	if len(snap.Messages) != 2 {
+		// The user turn and the one nudge reminder; no assistant reply.
 		t.Fatalf("messages = %+v", snap.Messages)
+	}
+	for _, m := range snap.Messages {
+		if m.Role == core.RoleAssistant {
+			t.Fatalf("assistant message recorded for an empty turn: %+v", m)
+		}
 	}
 }
 
@@ -390,9 +396,15 @@ func TestEnvironmentAndDateReachThePrompt(t *testing.T) {
 	}
 	waitIdle(t, actor)
 	system := provider.last.System
-	for _, want := range []string{"# Environment", "Primary working directory: /work", "Current branch: main", "Status: (clean)", "# Context management"} {
+	for _, want := range []string{"# Environment", "Primary working directory: /work", "# Context management"} {
 		if !strings.Contains(system, want) {
 			t.Fatalf("system missing %q:\n%s", want, system)
+		}
+	}
+	// Git state is volatile and must stay out of the cached prefix.
+	for _, volatile := range []string{"Current branch: main", "Status: (clean)"} {
+		if strings.Contains(system, volatile) {
+			t.Fatalf("system prefix contains volatile %q:\n%s", volatile, system)
 		}
 	}
 	var dynamic strings.Builder
@@ -401,8 +413,10 @@ func TestEnvironmentAndDateReachThePrompt(t *testing.T) {
 			dynamic.WriteString(p.Text)
 		}
 	}
-	if !strings.Contains(dynamic.String(), "# Current date") {
-		t.Fatalf("date block missing: %q", dynamic.String())
+	for _, want := range []string{"Current branch: main", "Status: (clean)", "# Current date"} {
+		if !strings.Contains(dynamic.String(), want) {
+			t.Fatalf("dynamic missing %q: %q", want, dynamic.String())
+		}
 	}
 }
 
@@ -429,7 +443,8 @@ func TestManualCompactWritesBoundary(t *testing.T) {
 	provider := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
 	actor, _ := setupTurnWith(t, provider, nil, "auto", func(deps *loop.Deps) {
 		deps.KeepResults = 1
-		deps.Summarize = func(context.Context, []core.Message) (string, error) {
+		deps.KeepTokens = 1
+		deps.Summarize = func(context.Context, prompt.CompactRequest) (string, error) {
 			return "<summary>intent: test\nnext: continue</summary>", nil
 		}
 	})
@@ -448,6 +463,11 @@ func TestManualCompactWritesBoundary(t *testing.T) {
 	}
 	if len(snap.History) == 0 || !strings.Contains(snap.History[0].Parts[0].Text, "intent: test") {
 		t.Fatalf("history does not start with the summary: %+v", snap.History)
+	}
+	// The boundary is the last summarized message, not the head: the newest
+	// message must stay in the model's context.
+	if len(snap.History) < 2 {
+		t.Fatalf("compaction dropped the kept messages: %+v", snap.History)
 	}
 }
 
@@ -481,5 +501,167 @@ func TestStepSettlesLiveText(t *testing.T) {
 	waitIdle(t, a)
 	if liveAtTool != "" {
 		t.Fatalf("live text at the tool was %q, want empty", liveAtTool)
+	}
+}
+
+func TestEmptyResponseIsNudgedOnce(t *testing.T) {
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream { return &fakeStream{chunks: []llm.Chunk{{Kind: llm.StreamDone, Reason: "stop"}}} },
+		textStream("done"),
+	}}
+	a, _ := setupTurn(t, p, nil, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "hi", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, a)
+	if p.calls != 2 {
+		t.Fatalf("provider calls = %d, want a nudge and a retry", p.calls)
+	}
+	if got := a.Snapshot().Messages[len(a.Snapshot().Messages)-1].Parts[0].Text; got != "done" {
+		t.Fatalf("final = %q", got)
+	}
+}
+
+func TestCutoffMidToolCallIsNotExecuted(t *testing.T) {
+	ran := false
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead,
+			Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			ran = true
+			return tool.TextResult("contents"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream {
+			return &fakeStream{chunks: []llm.Chunk{
+				{Kind: llm.StreamText, Text: "calling"},
+				{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "read", Args: `{"path":"a"}`}},
+				{Kind: llm.StreamDone, Reason: "max_tokens"},
+			}}
+		},
+		textStream("done"),
+	}}
+	a, _ := setupTurn(t, p, []tool.Tool{read}, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, a)
+	if ran {
+		t.Fatal("a call cut off by the output limit was executed")
+	}
+	if p.calls != 2 {
+		t.Fatalf("provider calls = %d", p.calls)
+	}
+	var failedResult bool
+	for _, m := range a.Snapshot().Messages {
+		for _, part := range m.Parts {
+			if part.Kind == core.PartToolResult && part.Result != nil && part.Result.IsError {
+				failedResult = true
+			}
+		}
+	}
+	if !failedResult {
+		t.Fatal("the not-executed call has no result")
+	}
+}
+
+func TestRepeatedFailureStopsTurn(t *testing.T) {
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead,
+			Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			return tool.ErrorResult("boom"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{toolStream("read", `{"path":"a"}`)}}
+	a, _ := setupTurn(t, p, []tool.Tool{read}, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, a)
+	if p.calls != 4 {
+		t.Fatalf("provider calls = %d, want 4 before stopping", p.calls)
+	}
+	if got := a.Snapshot().TurnReason; got != "stuck" {
+		t.Fatalf("turn reason = %q", got)
+	}
+}
+
+func TestSubagentGetsAReportStep(t *testing.T) {
+	read := tool.Func{
+		S: tool.Spec{ID: "builtin/fs/read", Title: "read", MaxEffects: tool.EffectRead,
+			Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)},
+		PlanFn: func(context.Context, tool.Env, json.RawMessage) (tool.Plan, error) {
+			return tool.Plan{Effects: tool.EffectRead}, nil
+		},
+		RunFn: func(context.Context, tool.Env, tool.Call, tool.Plan) (tool.Result, error) {
+			return tool.TextResult("contents"), nil
+		},
+	}
+	p := &scriptedProvider{scripts: []func() llm.Stream{
+		toolStream("read", `{"path":"a"}`),
+		textStream("final report"),
+	}}
+	a, _ := setupTurnWith(t, p, []tool.Tool{read}, "auto", func(deps *loop.Deps) {
+		deps.MaxSteps = 1
+		deps.Subagent = true
+	})
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, a)
+	if p.calls != 2 {
+		t.Fatalf("provider calls = %d, want the tool step and the report step", p.calls)
+	}
+	if len(p.last.Tools) != 0 {
+		t.Fatalf("report step was offered %d tools", len(p.last.Tools))
+	}
+	if got := a.Snapshot().TurnReason; got != "step_limit" {
+		t.Fatalf("turn reason = %q", got)
+	}
+}
+
+func TestRefusalAndPauseAreHandled(t *testing.T) {
+	refuse := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream {
+			return &fakeStream{chunks: []llm.Chunk{
+				{Kind: llm.StreamText, Text: "I cannot"},
+				{Kind: llm.StreamDone, Reason: "refusal"},
+			}}
+		},
+		textStream("should not run"),
+	}}
+	a, _ := setupTurn(t, refuse, nil, "auto")
+	if err := a.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, a)
+	if refuse.calls != 1 {
+		t.Fatalf("refusal called the model %d times", refuse.calls)
+	}
+	if got := a.Snapshot().TurnReason; got != "refusal" {
+		t.Fatalf("refusal reason = %q", got)
+	}
+
+	pause := &scriptedProvider{scripts: []func() llm.Stream{
+		func() llm.Stream {
+			return &fakeStream{chunks: []llm.Chunk{{Kind: llm.StreamDone, Reason: "pause_turn"}}}
+		},
+		textStream("ok"),
+	}}
+	b, _ := setupTurn(t, pause, nil, "auto")
+	if err := b.Submit(context.Background(), session.TurnInput{Text: "go", Mode: "auto"}); err != nil {
+		t.Fatal(err)
+	}
+	waitIdle(t, b)
+	if pause.calls != 2 {
+		t.Fatalf("pause_turn calls = %d", pause.calls)
 	}
 }

@@ -163,7 +163,7 @@ func readSchema() json.RawMessage {
 
 func readToolSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/fs/read", Title: "Read file", MaxEffects: tool.EffectRead,
+		ID: "builtin/fs/read", Title: "Read file", MaxEffects: tool.EffectRead, Untrusted: true,
 		Description: "Reads a file from the local filesystem.\n\n" +
 			"- `file_path` must be an absolute path.\n" +
 			"- Reads up to 2000 lines by default.\n" +

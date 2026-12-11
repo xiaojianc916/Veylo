@@ -21,6 +21,7 @@ import (
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/hook"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/spill"
 	"veylo/internal/agent/store"
 	"veylo/internal/agent/tool"
 )
@@ -51,9 +52,13 @@ type Deps struct {
 	Post func(event core.SurfaceEvent)
 	// MaxParallel bounds one wave. Zero means 8.
 	MaxParallel int
-	// MaxOutputBytes turns larger results into artifacts. Zero means 64 KiB.
+	// MaxOutputBytes truncates or spills results larger than this. Zero means
+	// 256 KiB.
 	MaxOutputBytes int
-	Clock          interface{ Now() time.Time }
+	// Spill saves an oversized result so the model can page through it. Nil
+	// falls back to truncating and, when Blobs is set, storing an artifact.
+	Spill *spill.Spiller
+	Clock interface{ Now() time.Time }
 }
 
 type Request struct {
@@ -497,9 +502,7 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 		p.executed = core.ExecutedNo
 	}
 	result := p.result
-	if !result.IsError && p.status == "ok" {
-		result = e.trim(ctx, req.Session, p.call, p.tool.Spec().MaxOutput, result)
-	}
+	// PostToolUse hooks run before trimming so they can see the whole output.
 	if e.deps.Hooks != nil && p.status != "denied" {
 		event := hook.PostToolUse
 		if result.IsError {
@@ -513,6 +516,19 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 			result.Content = append(result.Content, core.Part{Kind: core.PartText, Text: res.Context})
 		}
 	}
+	if !result.IsError && p.status == "ok" {
+		result = e.trim(ctx, req.Session, p.call, p.tool.Spec().MaxOutput, result)
+	}
+	if p.executed == core.ExecutedYes && len(result.Activated) > 0 {
+		names := make([]string, 0, len(result.Activated))
+		for _, id := range result.Activated {
+			names = append(names, string(id))
+		}
+		e.emit(ctx, req, core.SessionEvent{
+			Type: core.TypeToolsActivated, Turn: req.Turn, Step: req.Step,
+			Payload: mustPayload(core.ToolsActivatedData{Names: names}),
+		})
+	}
 	out := Outcome{
 		Call: p.call, Plan: p.plan, Result: result, Verdict: p.verdict,
 		Status: p.status, Executed: p.executed, Denied: p.denied || p.status == "denied" || p.status == "cancelled",
@@ -520,9 +536,13 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	if out.Executed == "" {
 		out.Executed = core.ExecutedNo
 	}
+	tainted := false
+	if p.tool != nil {
+		tainted = p.tool.Spec().Untrusted
+	}
 	payload := core.ToolFinishedData{
 		Call: p.call.ID, Name: p.call.Name, Status: out.Status, Executed: out.Executed,
-		Display: result.Display,
+		Display: result.Display, Note: result.Note, Tainted: tainted,
 	}
 	// Denials are results too: the model must learn why the call did not run,
 	// or prompt.Repair will synthesize a vague "No result was recorded" and the
@@ -548,6 +568,22 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 	if len(text) <= limit {
 		return result
 	}
+	// Keep media and other non-text parts; only the text is replaced.
+	nonText := make([]core.Part, 0, len(result.Content))
+	for _, part := range result.Content {
+		if part.Kind != core.PartText {
+			nonText = append(nonText, part)
+		}
+	}
+	if e.deps.Spill != nil {
+		if spilled, ok := e.deps.Spill.Write(string(session), string(call.ID), call.Name, text); ok {
+			result.Content = append([]core.Part{{Kind: core.PartText, Text: spilled.Preview}}, nonText...)
+			// The note names the file; prompt assembly places it after the
+			// result, outside any untrusted-data frame.
+			result.Note = spilled.Note
+			return result
+		}
+	}
 	if e.deps.Blobs != nil {
 		ref, err := e.deps.Blobs.Put(ctx, strings.NewReader(text))
 		if err == nil {
@@ -561,14 +597,14 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 			ref.Name = call.Name + ".txt"
 			result.Artifacts = append(result.Artifacts, ref)
 			preview := truncateUTF8(text, limit/4)
-			result.Content = []core.Part{{
+			result.Content = append([]core.Part{{
 				Kind: core.PartText,
-				Text: fmt.Sprintf("%s\n\n[output truncated: %d bytes stored as artifact %s]\n%s",
-					preview, len(text), ref.Hash, ""),
-			}}
+				Text: fmt.Sprintf("%s\n\n[output truncated: %d bytes stored as artifact %s]", preview, len(text), ref.Hash),
+			}}, nonText...)
 			return result
 		}
 	}
+	result.Content = append([]core.Part{{Kind: core.PartText, Text: truncateUTF8(text, limit)}}, nonText...)
 	return result
 }
 

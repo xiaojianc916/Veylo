@@ -137,6 +137,9 @@ type Boundaries struct {
 	// Protected are paths that always need approval to write, such as .git
 	// internals, the workspace settings file and the user's shell profiles.
 	Protected []string
+	// Sensitive are credential stores no tool may read or write, even in auto
+	// mode. No rule or hook can widen this.
+	Sensitive []string
 }
 
 type Input struct {
@@ -168,6 +171,12 @@ func Decide(in Input) Verdict {
 			abs = filepath.Join(in.Bounds.WorkspaceRoot, abs)
 		}
 		abs = resolvePath(abs)
+		if matchesAny(abs, in.Bounds.Sensitive) {
+			// Credential stores are a hard limit: not even auto mode or an
+			// "always allow" rule may reach them.
+			final = stricter(final, Verdict{Decision: Deny, Source: "boundary", Reason: "path is a credential store"})
+			continue
+		}
 		if outsideRoots(abs, in.Bounds.WorkspaceRoot, in.Bounds.Authorized) {
 			final = stricter(final, Verdict{Decision: Ask, Source: "boundary", Reason: "path is outside the workspace"})
 			continue

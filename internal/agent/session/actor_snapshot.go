@@ -22,6 +22,9 @@ type projSnapshot struct {
 	TurnReason string                     `json:"turn_reason,omitempty"`
 	Boundary   uint64                     `json:"boundary"`
 	Summary    string                     `json:"summary"`
+	Carry      core.CompactCarry          `json:"carry,omitempty"`
+	Replaced   int                        `json:"replaced,omitempty"`
+	Compact    string                     `json:"compact,omitempty"`
 	Todos      []core.TodoItem            `json:"todos,omitempty"`
 }
 
@@ -33,6 +36,10 @@ type toolResult struct {
 	// and stat a resumed edit needs. Without it a restart silently loses
 	// read-before-edit credentials.
 	Display json.RawMessage `json:"display,omitempty"`
+	// Note is harness guidance kept beside the result, not inside it.
+	Note string `json:"note,omitempty"`
+	// Tainted marks output that is evidence, not instructions.
+	Tainted bool `json:"tainted,omitempty"`
 }
 
 func exportProjection(p *projState) json.RawMessage {
@@ -41,11 +48,12 @@ func exportProjection(p *projState) json.RawMessage {
 		Model: p.model, Mode: p.mode, Running: p.running,
 		TurnStatus: p.turn, TurnReason: p.reason,
 		Boundary: p.boundary, Summary: p.summary,
+		Carry: p.carry, Replaced: p.replaced, Compact: p.compact,
 		Todos:   p.todos,
 		Results: map[core.CallID]toolResult{},
 	}
 	for k, v := range p.results {
-		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display}
+		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display, Note: v.Note, Tainted: v.Tainted}
 	}
 	for _, id := range p.order {
 		if it, ok := p.pending[id]; ok {
@@ -80,13 +88,16 @@ func importProjection(data json.RawMessage) (*projState, bool) {
 	p.reason = s.TurnReason
 	p.boundary = s.Boundary
 	p.summary = s.Summary
+	p.carry = s.Carry
+	p.replaced = s.Replaced
+	p.compact = s.Compact
 	p.todos = s.Todos
 	for k, v := range s.Status {
 		p.status[k] = v
 	}
 	for k, v := range s.Results {
 		res := &core.ToolResult{
-			CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display,
+			CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display, Note: v.Note, Tainted: v.Tainted,
 		}
 		p.results[k] = res
 	}

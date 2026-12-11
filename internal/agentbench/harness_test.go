@@ -537,7 +537,7 @@ type agentOptions struct {
 	hooks       *hook.Set
 	seedRules   []policy.Rule
 	interact    core.Interactor
-	summarize   func(context.Context, []core.Message) (string, error)
+	summarize   prompt.SummarizeFunc
 	// tracker builds the change tracker once the workspace exists.
 	tracker   func(root string) exec.Tracker
 	rewinder  session.Rewinder

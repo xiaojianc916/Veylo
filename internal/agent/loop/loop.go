@@ -75,18 +75,27 @@ type Deps struct {
 	Spawner tool.Spawner
 	// Interact answers ask_user and submit_plan; nil disables them.
 	Interact core.Interactor
-	// Summarize compacts history when the budget runs out. Nil disables
-	// summary compaction.
-	Summarize func(ctx context.Context, old []core.Message) (string, error)
+	// Summarize compacts history when the budget runs out. It receives the
+	// request shape the loop built, so a cached compaction can reuse the
+	// session's own system prompt and tools. Nil disables summary compaction.
+	Summarize prompt.SummarizeFunc
+	// Logf receives diagnostics such as a failed compaction. Nil discards them.
+	Logf func(format string, args ...any)
 	// Reasoning returns the provider effort for each model call, so a level
 	// changed between turns applies without rebuilding the engine. Nil sends
 	// the provider's default.
 	Reasoning func() string
 	// MaxSteps ends a turn after this many model calls. Zero means 100.
 	MaxSteps int
+	// Subagent marks a delegated child: when its step budget runs out it gets
+	// one last step without tools to write its report.
+	Subagent bool
 	// KeepResults is how many recent tool results microcompaction leaves
 	// intact.
 	KeepResults int
+	// KeepTokens overrides how much recent context a summary compaction keeps
+	// verbatim. Zero derives it from the window and the estimate.
+	KeepTokens int
 	// MicroThreshold and SummaryThreshold are the compaction fractions; zero
 	// uses prompt.MicroThreshold and prompt.SummaryThreshold.
 	MicroThreshold   float64
@@ -133,14 +142,51 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		system = prompt.DefaultSystem()
 	}
 	environment := e.environment()
+	if modelName != "" {
+		// The prompt names the model actually used: a session that switched
+		// models must not keep describing the runtime default.
+		environment.Model = modelName
+	}
+	// The provider caches the prompt prefix, so the workspace-derived blocks are
+	// computed once per turn and not once per step. A memory write or a skill
+	// reload during a step must not change the system prompt mid-turn; a git
+	// change goes to the trailing dynamic block instead of the prefix.
+	static := append([]string(nil), environment.Sections()...)
+	static = append(static, e.deps.Static...)
+	if e.deps.Source != nil {
+		static = append(static, e.deps.Source.Static(in.Workspace)...)
+	}
+	if e.deps.Skills != nil && in.Workspace != "" {
+		if listing := strings.TrimSpace(e.deps.Skills.Listing(in.Workspace)); listing != "" {
+			static = append(static, listing)
+		}
+	}
+	volatile := environment.Dynamic()
 	history := s.Snapshot().History
-	compactedOnce := false
+	// Two overflows at most: each one compacts from a condensed transcript and
+	// retries the same step, so a conversation that still does not fit ends
+	// with a clear error instead of a loop.
+	overflows := 0
+	rejectedTokens := 0
 	continuations := 0
-	repeats := map[string]int{}
+	cutoffs := 0
+	nudgedEmpty := false
+	warnedSteps := false
+	// wrapUp gives a subagent (or a stuck turn) one last step without tools to
+	// write its report.
+	wrapUp := false
+	wrapReason := "step_limit"
+	failures := map[string]int{}
 
 	for step := 0; ; step++ {
 		if step >= e.deps.MaxSteps {
-			return session.TurnResult{Status: "completed", Reason: "step_limit", Usage: usage, Model: modelName}, nil
+			if !wrapUp && e.deps.Subagent {
+				wrapUp = true
+				wrapReason = "step_limit"
+				_ = e.remind(ctx, s, in.Turn, step, "Step budget reached. Do not call any more tools. Write your final report now: what you found, what you changed, and what is unfinished.")
+			} else {
+				return session.TurnResult{Status: "completed", Reason: wrapReason, Usage: usage, Model: modelName}, nil
+			}
 		}
 		mode = modes.Get()
 		setPhase(s, machine, core.PhaseAwaitingModel, step)
@@ -156,17 +202,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			history = s.Snapshot().History
 		}
 
-		history = e.compactIfNeeded(ctx, s, history, in.Turn, step, false)
-		static := append([]string(nil), environment.Sections()...)
-		static = append(static, e.deps.Static...)
-		if e.deps.Source != nil {
-			static = append(append([]string(nil), static...), e.deps.Source.Static(in.Workspace)...)
-		}
-		if e.deps.Skills != nil && in.Workspace != "" {
-			if listing := strings.TrimSpace(e.deps.Skills.Listing(in.Workspace)); listing != "" {
-				static = append(append([]string(nil), static...), listing)
-			}
-		}
 		toolSet := e.deps.ToolSet
 		if e.deps.Resolve != nil {
 			if current := e.deps.Resolve(); current != nil {
@@ -174,7 +209,15 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			}
 		}
 		toolSet = modeTools(toolSet, mode)
-		dynamic := e.dynamicReminders(s)
+		if wrapUp {
+			// The final step exists only for the report: the model is not
+			// offered a tool it may not call.
+			toolSet = tool.NewToolSet(nil)
+		}
+		toolDefs := e.toolDefs(toolSet)
+		history = e.compactIfNeeded(ctx, s, history, in.Turn, step, system, toolDefs, false, false, 0)
+		dynamic := append([]string(nil), volatile...)
+		dynamic = append(dynamic, e.dynamicReminders(s)...)
 		if mode == policy.ModePlan {
 			dynamic = append(dynamic, "Plan mode is active. Writes and side-effecting shell commands are denied until the plan is approved; explore with read-only tools and submit the plan.")
 		}
@@ -183,12 +226,17 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				dynamic = append(dynamic, fmt.Sprintf("Context is about %d%% full. Prefer targeted reads and cite file paths instead of pasting large blocks; older turns may be summarized soon.", used*100/window))
 			}
 		}
-		if remaining := e.deps.MaxSteps - step; remaining > 0 && remaining <= 3 {
-			dynamic = append(dynamic, fmt.Sprintf("Only %d model step(s) remain before this turn stops. Finish the current task, or summarize what is left.", remaining))
+		// One wrap-up warning, early enough to plan: about a fifth of the step
+		// budget, capped at ten steps.
+		if !warnedSteps && !wrapUp && e.deps.MaxSteps > 1 {
+			if remaining := e.deps.MaxSteps - step; remaining <= stepWarnThreshold(e.deps.MaxSteps) {
+				warnedSteps = true
+				dynamic = append(dynamic, fmt.Sprintf("Step %d of %d (%d remaining including this step). Plan to finish and verify your work before the step limit.", step+1, e.deps.MaxSteps, remaining))
+			}
 		}
 		dynamic = append(dynamic, prompt.DateBlock(e.now()))
 		assembled := prompt.Assemble(prompt.Input{
-			System: system, Tools: e.toolDefs(toolSet), Static: static,
+			System: system, Tools: toolDefs, Static: static,
 			History: history, Dynamic: dynamic,
 		})
 
@@ -213,10 +261,14 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				s.UpdateLive(func(l *session.LiveState) { l.Phase = core.PhaseError })
 				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
 			}
-			// Overflow: compact once and retry the same step.
-			if llm.IsContextOverflow(err) && !compactedOnce {
-				compactedOnce = true
-				history = e.compactIfNeeded(ctx, s, history, in.Turn, step, true)
+			// Overflow: the provider counted more tokens than the window holds.
+			// Compact from a condensed transcript, keep the request well below
+			// the rejected size, and retry the same step (twice at most).
+			if llm.IsContextOverflow(err) && overflows < 2 {
+				overflows++
+				rejectedTokens = prompt.Estimate(history)
+				cap := rejectedTokens / 2
+				history = e.compactIfNeeded(ctx, s, history, in.Turn, step, system, toolDefs, true, true, cap)
 				step--
 				continue
 			}
@@ -229,35 +281,71 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 		setPhase(s, machine, core.PhaseStreaming, step)
 		usage = usage.Add(trace.Usage)
-		// Freeze each call's canonical ID into the persisted message, so replay
-		// does not depend on what the registry looks like later.
-		for i := range message.Parts {
-			part := &message.Parts[i]
-			if part.Kind == core.PartToolCall && part.Call != nil && part.Call.Canonical == "" {
-				if entry, ok := toolSet.Lookup(part.Call.Name); ok {
-					part.Call.Canonical = string(entry.Canonical)
+		// An empty reply is not recorded as an assistant message: the loop
+		// nudges it once, and a second empty reply fails the turn.
+		if len(message.Parts) > 0 {
+			// Freeze each call's canonical ID into the persisted message, so
+			// replay does not depend on what the registry looks like later.
+			for i := range message.Parts {
+				part := &message.Parts[i]
+				if part.Kind == core.PartToolCall && part.Call != nil && part.Call.Canonical == "" {
+					if entry, ok := toolSet.Lookup(part.Call.Name); ok {
+						part.Call.Canonical = string(entry.Canonical)
+					}
 				}
 			}
-		}
-		if err := s.Append(ctx, core.SessionEvent{
-			Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
-			Payload: must(core.MessageData{Message: message, Trace: tracePtr(trace)}),
-		}); err != nil {
-			return session.TurnResult{}, err
+			if err := s.Append(ctx, core.SessionEvent{
+				Type: core.TypeMessageAssistant, Turn: in.Turn, Step: step,
+				Payload: must(core.MessageData{Message: message, Trace: tracePtr(trace)}),
+			}); err != nil {
+				return session.TurnResult{}, err
+			}
 		}
 		settleLive(s)
 
 		calls := callsOf(message)
+		if strings.EqualFold(strings.TrimSpace(finishReason), "refusal") {
+			setPhase(s, machine, core.PhaseCompleting, step)
+			return session.TurnResult{Status: "completed", Reason: "refusal", Usage: usage, Model: modelName}, nil
+		}
 		if len(calls) == 0 {
 			// A reply cut off by the output limit is continued instead of
 			// being reported as a complete answer. The cap prevents a model
 			// that keeps hitting the limit from looping forever.
-			if isLengthStop(finishReason) && continuations < 3 {
-				continuations++
-				setPhase(s, machine, core.PhaseAggregatingResults, step)
-				_ = e.remind(ctx, s, in.Turn, step, "Your previous reply was cut off by the output token limit. Continue exactly where it stopped; do not repeat the earlier text.")
-				history = s.Snapshot().History
+			if isLengthStop(finishReason) {
+				if continuations < 3 {
+					continuations++
+					setPhase(s, machine, core.PhaseAggregatingResults, step)
+					note := "Your previous reply was cut off by the output token limit. Continue exactly where it stopped; do not repeat the earlier text."
+					if !hasText(message) {
+						note = "Your previous response reached the output token limit while still reasoning, before any answer or tool call. Reason less and take one small, concrete step now."
+					}
+					_ = e.remind(ctx, s, in.Turn, step, note)
+					history = s.Snapshot().History
+					continue
+				}
+				return session.TurnResult{Status: "completed", Reason: "max_tokens", Usage: usage, Model: modelName}, nil
+			}
+			// The report step is the last one: its text is the result.
+			if wrapUp {
+				setPhase(s, machine, core.PhaseCompleting, step)
+				return session.TurnResult{Status: "completed", Reason: wrapReason, Usage: usage, Model: modelName}, nil
+			}
+			// The server paused a long turn: ask it to continue.
+			if strings.EqualFold(strings.TrimSpace(finishReason), "pause_turn") {
 				continue
+			}
+			// An empty answer is almost always a slip: ask once for more, then
+			// fail rather than record a silent completed turn.
+			if !hasText(message) {
+				if !nudgedEmpty && step+1 < e.deps.MaxSteps {
+					nudgedEmpty = true
+					setPhase(s, machine, core.PhaseAggregatingResults, step)
+					_ = e.remind(ctx, s, in.Turn, step, "Your last response was empty. Continue with the task, or give your final answer.")
+					history = s.Snapshot().History
+					continue
+				}
+				return session.TurnResult{Status: "failed", Reason: "the model returned an empty response", Code: "error", Usage: usage, Model: modelName}, nil
 			}
 			if e.deps.Hooks != nil {
 				res := e.deps.Hooks.StopRun(ctx, hook.Input{Session: s.ID(), Turn: in.Turn})
@@ -279,23 +367,33 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			return session.TurnResult{Status: "completed", Usage: usage, Model: modelName}, nil
 		}
 
+		// After the step budget ran out, the report is the final step: no call
+		// from it is executed.
+		if wrapUp {
+			_ = e.notExecuted(ctx, s, in.Turn, step, calls, "not executed: the step budget is used up. Report now without tools.")
+			setPhase(s, machine, core.PhaseCompleting, step)
+			return session.TurnResult{Status: "completed", Reason: wrapReason, Usage: usage, Model: modelName}, nil
+		}
+		// A response cut off in the middle of a tool call must not run that
+		// call: its arguments are incomplete. The model re-issues it smaller.
+		if isLengthStop(finishReason) {
+			cutoffs++
+			_ = e.notExecuted(ctx, s, in.Turn, step, calls, "not executed: the response reached the output token limit before this tool call was complete. Re-issue it; split large content across smaller calls.")
+			if cutoffs >= 3 {
+				return session.TurnResult{Status: "completed", Reason: "max_tokens", Usage: usage, Model: modelName}, nil
+			}
+			_ = e.remind(ctx, s, in.Turn, step, "Your previous response reached the output token limit in the middle of a tool call, so none of its tool calls ran. Re-issue them in smaller steps: split large file contents across several write or edit calls.")
+			history = s.Snapshot().History
+			continue
+		}
+
 		rules, err := e.rules(ctx, s)
 		if err != nil {
 			return session.TurnResult{}, err
 		}
-		// Three identical calls in a row usually mean the model is stuck; a
-		// reminder is injected rather than stopping a turn that may be right.
-		repeat := ""
-		for _, call := range calls {
-			key := call.Name + "\x00" + string(call.Args)
-			repeats[key]++
-			if repeats[key] == 3 {
-				repeat = call.Name
-			}
-		}
 		setPhase(s, machine, core.PhaseSchedulingTools, step)
 		setPhase(s, machine, core.PhaseExecutingTools, step)
-		e.deps.Exec.Run(ctx, exec.Request{
+		outcomes := e.deps.Exec.Run(ctx, exec.Request{
 			Session: s.ID(), Turn: in.Turn, Step: step,
 			Mode: mode, ToolSet: toolSet, Bounds: e.deps.Bounds,
 			Rules: rules, Headless: false,
@@ -335,9 +433,32 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			},
 		}, calls)
 		setPhase(s, machine, core.PhaseAggregatingResults, step)
-		if repeat != "" {
-			_ = e.remind(ctx, s, in.Turn, step, fmt.Sprintf(
-				"You have called %s three times with the same arguments. Check the result before calling it again.", repeat))
+		// Count failed calls that are retried unchanged. The second failure
+		// warns; the fourth stops the turn (a subagent still writes a report).
+		stuck := 0
+		for _, outcome := range outcomes {
+			key := outcome.Call.Name + "\x00" + string(outcome.Call.Args)
+			switch outcome.Status {
+			case "ok":
+				delete(failures, key)
+			case "error":
+				failures[key]++
+				if failures[key] > stuck {
+					stuck = failures[key]
+				}
+			}
+		}
+		if stuck == 2 {
+			_ = e.remind(ctx, s, in.Turn, step, "This exact call (same tool, same input) has now failed twice this turn. Do not run it again unchanged: read the error, check your assumptions, and change approach.")
+		}
+		if stuck >= 4 {
+			if e.deps.Subagent {
+				wrapUp = true
+				wrapReason = "stuck"
+				_ = e.remind(ctx, s, in.Turn, step, "You are repeating a tool call that keeps failing. Do not call any more tools. Write your final report now: what you found, what you changed, what failed (with the error), and what is unfinished.")
+			} else {
+				return session.TurnResult{Status: "completed", Reason: "stuck", Usage: usage, Model: modelName}, nil
+			}
 		}
 		history = s.Snapshot().History
 	}
@@ -423,7 +544,10 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 			})
 		case llm.StreamUsage:
 			if chunk.Usage != nil {
-				usage = usage.Add(*chunk.Usage)
+				// Usage chunks are cumulative snapshots (Anthropic reports the
+				// prompt at message_start and the final output at
+				// message_delta), so take the maximum instead of summing.
+				usage = usageMax(usage, *chunk.Usage)
 				trace.Usage = usage
 				trace.UsageReported = true
 			}
@@ -445,14 +569,28 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 		}
 		message.Parts = append(message.Parts, core.Part{Kind: core.PartToolCall, Call: &cp})
 	}
-	// An empty stream is not a successful turn: without this the conversation
-	// records a completed reply with no content, and the user sees nothing at
-	// all — no text and no error — as if the message was never sent.
-	if len(message.Parts) == 0 {
-		return core.Message{}, trace, finishReason, errors.New("the model returned an empty response")
-	}
+	// An empty stream is not retried here: the loop asks the model once for a
+	// real answer, then fails the turn if it stays silent.
 	trace.Usage = usage
 	return message, trace, finishReason, nil
+}
+
+// usageMax merges cumulative usage reports: a provider may report the prompt
+// first and the final output later, so the latest snapshot wins per field.
+func usageMax(a, b core.TokenUsage) core.TokenUsage {
+	max := func(x, y int) int {
+		if y > x {
+			return y
+		}
+		return x
+	}
+	return core.TokenUsage{
+		InputTokens:      max(a.InputTokens, b.InputTokens),
+		OutputTokens:     max(a.OutputTokens, b.OutputTokens),
+		CacheReadTokens:  max(a.CacheReadTokens, b.CacheReadTokens),
+		CacheWriteTokens: max(a.CacheWriteTokens, b.CacheWriteTokens),
+		ReasoningTokens:  max(a.ReasoningTokens, b.ReasoningTokens),
+	}
 }
 
 // traceFirstToken stamps the first content chunk of a request. Providers that
@@ -527,13 +665,28 @@ func (r *recordedInteractor) Request(ctx context.Context, in core.Interaction) (
 	return resp, err
 }
 
-func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int, force bool) []core.Message {
+// compactIfNeeded trims or summarizes history when the next request would
+// cross the compaction point. condensed starts with a transcript instead of
+// resending the history (after an overflow), and cap bounds that transcript.
+func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int, system string, tools []prompt.ToolDef, force, condensed bool, cap int) []core.Message {
 	window := e.deps.Model.ContextWindow
 	if window <= 0 {
 		return history
 	}
-	used := prompt.Estimate(history)
-	action := prompt.DecideAt(used, window, e.deps.MicroThreshold, e.deps.SummaryThreshold)
+	// Anchor on the provider's own count when there is one; fall back to the
+	// full text estimate only when no request since the last compaction
+	// reported usage.
+	used, anchored := prompt.EstimateAnchored(history)
+	if !anchored {
+		used = prompt.Estimate(history)
+	}
+	reserve := compactionReserve(window, e.deps.Model.MaxOutput)
+	summaryLimit := prompt.CompactionLimit(window, reserve, e.summaryFraction())
+	// Microcompaction is a fraction of the effective compaction point, not of
+	// the raw window: reserving output can move the summary limit below 70% of
+	// the window, and the two bands must never cross.
+	microLimit := int(e.microFraction() * float64(summaryLimit))
+	action := prompt.DecideLimits(used, microLimit, summaryLimit)
 	if force {
 		action = prompt.ActionSummary
 	}
@@ -551,45 +704,137 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		if e.deps.Summarize == nil {
 			return history
 		}
-		// PreCompact hooks may name facts the summary must keep. They cannot
-		// block compaction, so a failure is just a diagnostic.
-		summarize := e.deps.Summarize
+		snap := s.Snapshot()
+		opts := prompt.CompactOptions{
+			KeepTokens:  e.compactionKeep(window, used),
+			Seqs:        snap.HistorySeqs,
+			Prev:        snap.Compaction,
+			PrevSummary: snap.Summary,
+			System:      system,
+			Tools:       tools,
+			// PreCompact hooks may name facts the summary must keep. They cannot
+			// block compaction, so a failure is just a diagnostic.
+			ForceCondensed: condensed,
+			Window:         window,
+			Reserve:        reserve,
+			Cap:            cap,
+			Root:           e.deps.Bounds.WorkspaceRoot,
+		}
 		if e.deps.Hooks != nil {
 			if res := e.deps.Hooks.Run(ctx, hook.PreCompact, hook.Input{Session: s.ID(), Turn: turn}); strings.TrimSpace(res.Context) != "" {
-				notes := res.Context
-				summarize = func(ctx context.Context, old []core.Message) (string, error) {
-					text, err := e.deps.Summarize(ctx, old)
-					if err != nil {
-						return text, err
-					}
-					return text + "\n\nFacts to preserve:\n" + notes, nil
-				}
+				opts.Focus = res.Context
 			}
 		}
-		keep := e.deps.KeepResults + 4
-		summary, err := prompt.Compact(ctx, history, keep, s.Seq(), summarize)
-		if err == nil && summary.Text != "" {
-			_ = s.Append(ctx, core.SessionEvent{
-				Type: core.TypeCompactBoundary, Turn: turn, Step: step,
-				Payload: must(core.CompactBoundaryData{UptoSeq: summary.UptoSeq, Summary: summary.Text}),
-			})
-			if e.deps.Hooks != nil {
-				_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID(), Turn: turn})
-			}
-			// Re-attach the newest full reads the summary dropped. The reminder
-			// is persisted after the boundary, so it survives subsequent steps
-			// (history is re-read from the projection after tool execution).
-			if restored := restoredReadFiles(history, keep, e.deps.Bounds.WorkspaceRoot); restored != "" {
-				_ = e.remind(ctx, s, turn, step, restored)
-				summary.Messages = append(summary.Messages, core.Message{
-					Role:  core.RoleUser,
-					Parts: []core.Part{{Kind: core.PartText, Text: restored}},
-				})
-			}
-			return summary.Messages
+		summary, err := prompt.Compact(ctx, history, opts, e.deps.Summarize)
+		if err != nil {
+			e.logf("compaction failed: %v", err)
+			return history
 		}
+		if summary.Text == "" {
+			return history
+		}
+		// The dropped part is what the summary replaced: the next boundary sits
+		// at its last message, and the kept messages must stay in context.
+		cut := historyCutIndex(snap.HistorySeqs, summary.UptoSeq)
+		if err := s.Append(ctx, core.SessionEvent{
+			Type: core.TypeCompactBoundary, Turn: turn, Step: step,
+			Payload: must(core.CompactBoundaryData{
+				UptoSeq: summary.UptoSeq, Summary: summary.Text, Carry: summary.Carry,
+				ReplacedTokens: summary.ReplacedTokens, Mode: summary.Mode.String(),
+			}),
+		}); err != nil {
+			e.logf("compaction boundary: %v", err)
+			return history
+		}
+		if e.deps.Hooks != nil {
+			_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID(), Turn: turn})
+		}
+		var dropped []core.Message
+		if cut > 0 && cut <= len(history) {
+			dropped = history[:cut]
+		}
+		history = s.Snapshot().History
+		// Re-attach the newest full reads the summary dropped. The reminder is
+		// persisted after the boundary, so it survives subsequent steps.
+		if restored := restoredReadFiles(dropped, e.deps.Bounds.WorkspaceRoot); restored != "" {
+			_ = e.remind(ctx, s, turn, step, restored)
+			history = s.Snapshot().History
+		}
+		return history
 	}
 	return history
+}
+
+// compactionReserve is the output room kept free when the compaction point is
+// computed: at least 8k, never more than a quarter of the window.
+func compactionReserve(window, maxOutput int) int {
+	if window <= 0 {
+		return 0
+	}
+	reserve := maxOutput
+	if reserve < 8192 {
+		reserve = 8192
+	}
+	if reserve > window/4 {
+		reserve = window / 4
+	}
+	return reserve
+}
+
+// compactionKeep is how much recent context stays verbatim: a slice of the
+// window and never more than a quarter of what the compaction replaces.
+func (e *Engine) compactionKeep(window, used int) int {
+	if e.deps.KeepTokens > 0 {
+		return e.deps.KeepTokens
+	}
+	keep := prompt.DefaultKeepTokens
+	if window > 0 {
+		if v := window / 8; v < keep {
+			keep = v
+		}
+	}
+	if used > 0 {
+		if v := used / 4; v < keep {
+			keep = v
+		}
+	}
+	if keep < 2000 {
+		keep = 2000
+	}
+	return keep
+}
+
+// historyCutIndex is the first history index whose event is newer than the
+// boundary; everything before it was summarized.
+func historyCutIndex(seqs []uint64, upto uint64) int {
+	for i, seq := range seqs {
+		if seq > upto {
+			return i
+		}
+	}
+	return len(seqs)
+}
+
+func (e *Engine) logf(format string, args ...any) {
+	if e.deps.Logf != nil {
+		e.deps.Logf(format, args...)
+	}
+}
+
+// microFraction and summaryFraction apply the configured thresholds, falling
+// back to the package defaults for values outside the usable range.
+func (e *Engine) microFraction() float64 {
+	if f := e.deps.MicroThreshold; f > 0 && f < 1 {
+		return f
+	}
+	return prompt.MicroThreshold
+}
+
+func (e *Engine) summaryFraction() float64 {
+	if f := e.deps.SummaryThreshold; f > 0 && f <= 1 {
+		return f
+	}
+	return prompt.SummaryThreshold
 }
 
 func (e *Engine) toolDefs(set *tool.ToolSet) []prompt.ToolDef {
@@ -663,6 +908,51 @@ func (e *Engine) remind(ctx context.Context, s *session.Actor, turn core.TurnID,
 		Type: core.TypeMessageReminder, Turn: turn, Step: step,
 		Payload: must(core.MessageData{Message: msg}),
 	})
+}
+
+// hasText reports whether a message carries any visible answer.
+func hasText(m core.Message) bool {
+	for _, part := range m.Parts {
+		if part.Kind == core.PartText && strings.TrimSpace(part.Text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// stepWarnThreshold is when the model gets its one wrap-up warning: about a
+// fifth of the step budget, capped at ten steps.
+func stepWarnThreshold(maxSteps int) int {
+	threshold := maxSteps / 5
+	if threshold < 1 {
+		threshold = 1
+	}
+	if threshold > 10 {
+		threshold = 10
+	}
+	return threshold
+}
+
+// notExecuted closes calls the loop refuses to run (a cut-off response, or a
+// report step after the budget). Every call still gets exactly one result, so
+// the history stays valid.
+func (e *Engine) notExecuted(ctx context.Context, s *session.Actor, turn core.TurnID, step int, calls []tool.Call, reason string) error {
+	for _, call := range calls {
+		msg := core.Message{
+			ID: string(call.ID), Role: core.RoleTool,
+			Parts: []core.Part{{Kind: core.PartText, Text: reason}},
+		}
+		if err := s.Append(ctx, core.SessionEvent{
+			Type: core.TypeToolFinished, Turn: turn, Step: step,
+			Payload: must(core.ToolFinishedData{
+				Call: call.ID, Name: call.Name, Status: "error", Executed: core.ExecutedNo,
+				Result: &core.MessageData{Message: msg},
+			}),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (e *Engine) rules(ctx context.Context, s *session.Actor) ([]policy.Rule, error) {
@@ -776,23 +1066,54 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 	if e.deps.Summarize == nil {
 		return errors.New("summary compaction is not configured")
 	}
-	history := s.Snapshot().History
+	snap := s.Snapshot()
+	history := snap.History
 	if len(history) < 2 {
 		return errors.New("the conversation is too short to compact")
 	}
-	keep := e.deps.KeepResults + 4
-	summary, err := prompt.Compact(ctx, history, keep, s.Seq(), e.deps.Summarize)
+	window := e.deps.Model.ContextWindow
+	reserve := compactionReserve(window, e.deps.Model.MaxOutput)
+	used, anchored := prompt.EstimateAnchored(history)
+	if !anchored {
+		used = prompt.Estimate(history)
+	}
+	system := e.deps.System
+	if strings.TrimSpace(system) == "" {
+		system = prompt.DefaultSystem()
+	}
+	toolSet := e.deps.ToolSet
+	if e.deps.Resolve != nil {
+		if current := e.deps.Resolve(); current != nil {
+			toolSet = current
+		}
+	}
+	summary, err := prompt.Compact(ctx, history, prompt.CompactOptions{
+		KeepTokens:  e.compactionKeep(window, used),
+		Seqs:        snap.HistorySeqs,
+		Prev:        snap.Compaction,
+		PrevSummary: snap.Summary,
+		System:      system,
+		Tools:       e.toolDefs(toolSet),
+		Window:      window,
+		Reserve:     reserve,
+		Root:        e.deps.Bounds.WorkspaceRoot,
+	}, e.deps.Summarize)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(summary.Text) == "" {
-		return errors.New("the summarizer returned an empty summary")
+		return errors.New("the conversation is too short to compact")
 	}
-	restored := restoredReadFiles(history, keep, e.deps.Bounds.WorkspaceRoot)
+	cut := historyCutIndex(snap.HistorySeqs, summary.UptoSeq)
+	var dropped []core.Message
+	if cut > 0 && cut <= len(history) {
+		dropped = history[:cut]
+	}
 	if err := s.Append(ctx, core.SessionEvent{
 		Type: core.TypeCompactBoundary,
 		Payload: must(core.CompactBoundaryData{
-			UptoSeq: summary.UptoSeq, Summary: summary.Text,
+			UptoSeq: summary.UptoSeq, Summary: summary.Text, Carry: summary.Carry,
+			ReplacedTokens: summary.ReplacedTokens, Mode: summary.Mode.String(),
 		}),
 	}); err != nil {
 		return err
@@ -800,7 +1121,7 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 	if e.deps.Hooks != nil {
 		_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID()})
 	}
-	if restored != "" {
+	if restored := restoredReadFiles(dropped, e.deps.Bounds.WorkspaceRoot); restored != "" {
 		// Manual compaction has no turn to attach the reminder to; the event
 		// still lands after the boundary and is visible to the next turn.
 		return s.Append(ctx, core.SessionEvent{
@@ -817,11 +1138,10 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 // dropped. Without this the model loses the exact text it had just inspected
 // and spends steps re-reading. It is bounded by file count and bytes so a
 // restore cannot immediately trigger another compaction.
-func restoredReadFiles(history []core.Message, keep int, workspaceRoot string) string {
-	if keep <= 0 || keep >= len(history) || workspaceRoot == "" {
+func restoredReadFiles(dropped []core.Message, workspaceRoot string) string {
+	if len(dropped) == 0 || workspaceRoot == "" {
 		return ""
 	}
-	dropped := history[:len(history)-keep]
 	type fileRef struct {
 		path string
 		at   int

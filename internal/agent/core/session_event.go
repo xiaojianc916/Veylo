@@ -32,11 +32,18 @@ const (
 	TypeCompactBoundary SessionEventType = "compact.boundary"
 	TypeCompactMicro    SessionEventType = "compact.micro"
 
+	// TypeToolsActivated records tools a tool_search call made callable, so the
+	// discovery is auditable and a future rewind can undo it.
+	TypeToolsActivated SessionEventType = "tools.activated"
+
 	TypeChangeRecorded SessionEventType = "change.recorded"
 	TypeChangeRestored SessionEventType = "change.restored"
 
 	TypeSubagentSpawned  SessionEventType = "subagent.spawned"
 	TypeSubagentFinished SessionEventType = "subagent.finished"
+	// TypeSubagentReport carries a background child's final report into the
+	// parent session. The report is untrusted evidence, not user text.
+	TypeSubagentReport SessionEventType = "subagent.report"
 
 	TypeRecoveryApplied SessionEventType = "recovery.applied"
 )
@@ -157,6 +164,11 @@ type ToolFinishedData struct {
 	// data, never executed, and the timeline renders it through a registered
 	// renderer.
 	Display json.RawMessage `json:"display,omitempty"`
+	// Note is harness guidance that follows the result in the model context,
+	// kept separate so it is not framed as tool output.
+	Note string `json:"note,omitempty"`
+	// Tainted marks a result whose content is untrusted evidence.
+	Tainted bool `json:"tainted,omitempty"`
 }
 
 // ExecutedFlag says whether a call could have had a side effect.
@@ -178,13 +190,59 @@ type InteractionResolvedData struct {
 	Answer json.RawMessage `json:"answer,omitempty"`
 }
 
+// CompactCarry is what a compaction preserves beside its prose summary: the
+// user's own messages (verbatim, so constraints survive) and the files the
+// agent read or changed (so a later step knows what it already touched).
+type CompactCarry struct {
+	UserMessages  []string `json:"user_messages,omitempty"`
+	FilesRead     []string `json:"files_read,omitempty"`
+	FilesModified []string `json:"files_modified,omitempty"`
+}
+
+// MergeOrdered appends the entries of next that are not already in list,
+// preserving list's order and capping the result at max.
+func (c CompactCarry) MergeOrdered(next CompactCarry, maxUsers, maxFiles int) CompactCarry {
+	merge := func(dst, src []string, max int) []string {
+		seen := make(map[string]bool, len(dst)+len(src))
+		out := make([]string, 0, len(dst)+len(src))
+		for _, s := range append(append([]string(nil), dst...), src...) {
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			out = append(out, s)
+		}
+		if max > 0 && len(out) > max {
+			out = out[len(out)-max:]
+		}
+		return out
+	}
+	return CompactCarry{
+		UserMessages:  merge(c.UserMessages, next.UserMessages, maxUsers),
+		FilesRead:     merge(c.FilesRead, next.FilesRead, maxFiles),
+		FilesModified: merge(c.FilesModified, next.FilesModified, maxFiles),
+	}
+}
+
 type CompactBoundaryData struct {
 	UptoSeq uint64 `json:"upto_seq"`
 	Summary string `json:"summary"`
+	// Carry is what the summary keeps verbatim; it merges with the previous
+	// boundary's carry across repeated compactions.
+	Carry CompactCarry `json:"carry,omitempty"`
+	// ReplacedTokens is the estimated input size the boundary replaced.
+	ReplacedTokens int `json:"replaced_tokens,omitempty"`
+	// Mode is "cached" or "condensed": how the summary was requested.
+	Mode string `json:"mode,omitempty"`
 }
 
 type CompactMicroData struct {
 	Calls int `json:"calls"`
+}
+
+// ToolsActivatedData names the canonical tools a search made available.
+type ToolsActivatedData struct {
+	Names []string `json:"names"`
 }
 
 // ChangeRecordedData records a rollback checkpoint.
@@ -219,6 +277,18 @@ type SubagentSpawnedData struct {
 type SubagentFinishedData struct {
 	Child  SessionID `json:"child"`
 	Status string    `json:"status"`
+}
+
+// SubagentReportData is a background child's report, delivered as an event at
+// the parent's next step boundary (or shown on its own when the parent is
+// idle).
+type SubagentReportData struct {
+	Child  SessionID  `json:"child"`
+	Agent  string     `json:"agent,omitempty"`
+	Status string     `json:"status,omitempty"`
+	Report string     `json:"report"`
+	Footer string     `json:"footer,omitempty"`
+	Usage  TokenUsage `json:"usage,omitempty"`
 }
 
 type RecoveryAppliedData struct {

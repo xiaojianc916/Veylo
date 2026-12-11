@@ -56,6 +56,7 @@ func newMCPTool(m *Manager, s *server, def ToolDef) (*mcpTool, error) {
 			Schema:      def.InputSchema,
 			MaxEffects:  effects,
 			Timeout:     CallTimeout,
+			Untrusted:   true,
 		},
 	}, nil
 }

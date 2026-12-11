@@ -354,13 +354,17 @@ func promptCases() []capabilityCase {
 				out := h.submit("hello", "auto")
 				requireEq(t, out.status(), "completed")
 				req := h.provider.lastRequest()
-				for _, want := range []string{"# Environment", "# Model", "# gitStatus", "# Context management"} {
+				for _, want := range []string{"# Environment", "# Model", "# Context management"} {
 					requireContains(t, req.System, want)
 				}
+				// Git state moves every turn, so it belongs after the history
+				// instead of in the provider-cached system prefix.
+				requireNotContains(t, req.System, "# gitStatus")
 				last := req.Messages[len(req.Messages)-1]
-				requireContains(t, last.Parts[0].Text, "# Current date")
-				requireContains(t, last.Parts[0].Text, "Today's date is")
-				return "environment/model/git/context blocks plus dynamic date reminder"
+				for _, want := range []string{"# gitStatus", "# Current date", "Today's date is"} {
+					requireContains(t, last.Parts[0].Text, want)
+				}
+				return "stable environment/model/context prefix plus dynamic git and date blocks"
 			},
 		},
 		{

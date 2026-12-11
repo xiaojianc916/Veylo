@@ -12,7 +12,7 @@ import (
 
 func taskSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/agent/task", Title: "Subagent",
+		ID: "builtin/agent/task", Title: "Subagent", Untrusted: true,
 		Description: "Run a subagent with its own context and return its report. Use it for focused research, review or work that would flood the main conversation.",
 		MaxEffects:  0,
 		Schema:      taskSchema(), MaxOutput: 64 << 10,
@@ -28,7 +28,8 @@ func taskSchema() json.RawMessage {
 			"prompt":{"type":"string","description":"Complete task description; the child cannot see this conversation"},
 			"mode":{"type":"string","description":"Optional permission mode override"},
 			"maxSteps":{"type":"integer","minimum":1,"maximum":100},
-			"background":{"type":"boolean","description":"Return immediately and deliver the report as a reminder"}
+			"background":{"type":"boolean","description":"Return immediately and deliver the report as a reminder"},
+			"output_schema":{"type":"object","description":"Optional JSON Schema the final report must satisfy"}
 		}
 	}`)
 }
@@ -63,15 +64,22 @@ func (taskTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		return tool.ErrorResult("Subagents are not available in this session."), nil
 	}
 	background := boolArg(m, "background", false)
+	var outputSchema json.RawMessage
+	if v, ok := m["output_schema"]; ok && v != nil {
+		if raw, err := json.Marshal(v); err == nil {
+			outputSchema = raw
+		}
+	}
 	child, err := env.Spawner.Spawn(ctx, tool.ChildSpec{
-		Agent:      agentName,
-		Parent:     env.Session,
-		Call:       call.ID,
-		Prompt:     prompt,
-		Workspace:  env.WorkspaceRoot,
-		Mode:       stringArg(m, "mode"),
-		MaxSteps:   intArg(m, "maxSteps", 0),
-		Background: background,
+		Agent:        agentName,
+		Parent:       env.Session,
+		Call:         call.ID,
+		Prompt:       prompt,
+		Workspace:    env.WorkspaceRoot,
+		Mode:         stringArg(m, "mode"),
+		MaxSteps:     intArg(m, "maxSteps", 0),
+		Background:   background,
+		OutputSchema: outputSchema,
 	})
 	if err != nil {
 		return tool.ErrorResult(fmt.Sprintf("Cannot start subagent %q: %v", agentName, err)), nil

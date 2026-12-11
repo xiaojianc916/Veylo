@@ -54,6 +54,7 @@ func (h *Host) newTool(man *manifest.Plugin, decl manifest.Tool) (*pluginTool, e
 			MaxEffects:  effects,
 			Timeout:     h.opts.Timeout,
 			Deferred:    decl.Deferred,
+			Untrusted:   true,
 		},
 	}, nil
 }

@@ -131,9 +131,10 @@ New in this pass:
   dropped tool through `Deps.Diagnostic`, and the chat view shows a
   non-fatal "部分工具不可用" banner. The model form can select the dialect.
 - `task` supports `background: true`: the tool returns immediately, the child
-  runs outside the parent turn, and its report arrives as a `message.reminder`.
-  Foreground children emit `subagent.finished` when they settle; both record
-  `subagent.spawned` with the task call ID.
+  runs outside the parent turn, and its report arrives as a `subagent.report`
+  event (structured, tainted, with footer and usage). A headless parent starts
+  a turn to act on it. Foreground children emit `subagent.finished` when they
+  settle; both record `subagent.spawned` with the task call ID.
 - Startup recovery scans `subagent.spawned` / `subagent.finished`, reopens each
   unfinished child with the actor's normal recovery, records
   `subagent.finished{interrupted}`, and is idempotent. Parent recovery attaches
@@ -156,6 +157,18 @@ environment/git/date prompt sections, output-token continuation, structured
 compaction summaries, the full hook event set, skill suggestions, memory search,
 Anthropic prompt caching and image parts through the blob store. The checklist
 and the remaining incremental items live in `docs/AGENT-PARITY.md`.
+
+A 2026-12-11 pass took the transferable parts of `egoist/oi` without replacing
+the ZCode vocabulary: the cached prompt prefix is now byte-stable (git and date
+move to the trailing dynamic block, static sources are read once per turn);
+context estimates anchor on the provider's reported usage; compaction chooses a
+token budget, carries the user's messages and touched files forward, and falls
+back to a condensed transcript; oversized tool output spills to a readable file
+instead of being lost; untrusted output is framed and credential stores are a
+hard deny; the turn loop nudges empty replies, never runs cut-off calls, and
+stops after four identical failures; the turn-1 tool surface is tiered; and
+background subagent reports are typed events with footer, usage and an optional
+`output_schema`. `docs/AGENT-PARITY.md` records the P-I checklist.
 
 ## Locales (plan §3.11)
 

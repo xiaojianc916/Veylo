@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -91,23 +90,25 @@ func eventTypes(events []core.SessionEvent) []string {
 	return out
 }
 
-func TestBackgroundReportIsDeliveredAsReminder(t *testing.T) {
+func TestBackgroundReportIsDeliveredAsEvent(t *testing.T) {
 	a := newTestApp(t)
 	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
 		return &chatProvider{}, llm.ModelInfo{ID: "fake", ContextWindow: 100000, MaxOutput: 2048}, nil
 	}
-	parent := core.SessionID("parent-reminder")
-	a.appendParentReminder(context.Background(), parent, "Background subagent \"Explore\" finished")
+	parent := core.SessionID("parent-report")
+	a.appendParentReport(context.Background(), parent, core.SubagentReportData{
+		Child: "child-1", Agent: "Explore", Status: "completed", Report: "done",
+	})
 	events, err := conversation.NewEventLog(a.convDB.DB).Read(context.Background(), parent, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := false
 	for _, e := range events {
-		if e.Type == core.TypeMessageReminder {
-			var data core.MessageData
+		if e.Type == core.TypeSubagentReport {
+			var data core.SubagentReportData
 			if json.Unmarshal(e.Payload, &data) == nil {
-				found = strings.Contains(data.Message.Parts[0].Text, "Explore")
+				found = data.Agent == "Explore" && data.Report == "done"
 			}
 		}
 	}

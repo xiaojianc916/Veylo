@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -63,6 +64,15 @@ func TestSubagentSystemAddsIsolationRules(t *testing.T) {
 
 // TestSubagentModeNeverEscalates checks plan 5.17's permission intersection: a
 // child cannot be looser than its parent, and an empty child mode is Ask.
+func TestSubagentWithSchemaStatesTheContract(t *testing.T) {
+	system := subagentWithSchema("base instructions", json.RawMessage(`{"type":"object","required":["summary"]}`))
+	for _, want := range []string{"base instructions", "single JSON value", `"required":["summary"]`} {
+		if !strings.Contains(system, want) {
+			t.Fatalf("system missing %q: %s", want, system)
+		}
+	}
+}
+
 func TestSubagentModeNeverEscalates(t *testing.T) {
 	if got := intersectMode("auto", policy.ModePlan); got != "plan" {
 		t.Fatalf("auto under plan = %q", got)

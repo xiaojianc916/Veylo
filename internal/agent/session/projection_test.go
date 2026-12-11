@@ -1,6 +1,7 @@
 package session
 
 import (
+	"strings"
 	"testing"
 
 	"veylo/internal/agent/core"
@@ -104,6 +105,28 @@ func TestProjectionReducer(t *testing.T) {
 				}
 				if p.CompactedUpto != 1 || p.Summary != "earlier" {
 					t.Fatalf("compact = %d %q", p.CompactedUpto, p.Summary)
+				}
+			},
+		},
+		{
+			name: "subagent report becomes a tainted history message",
+			seq: []core.SessionEvent{
+				ev(1, core.TypeSubagentReport, must(core.SubagentReportData{
+					Child: "s2", Agent: "explore", Status: "completed",
+					Report: "found it in main.go", Footer: "[agent explore]",
+				})),
+			},
+			want: func(t *testing.T, p Projection) {
+				if len(p.Messages) != 1 || len(p.History) != 1 {
+					t.Fatalf("messages=%d history=%d", len(p.Messages), len(p.History))
+				}
+				m := p.History[0]
+				if !m.Tainted || m.Role != core.RoleSystem {
+					t.Fatalf("report message = %+v", m)
+				}
+				text := m.Parts[0].Text
+				if !strings.Contains(text, "found it in main.go") || !strings.Contains(text, "[agent explore]") {
+					t.Fatalf("report text = %q", text)
 				}
 			},
 		},

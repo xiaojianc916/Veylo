@@ -22,7 +22,10 @@ func compactionCases() []capabilityCase {
 			Title: "旧工具结果被 microcompact 压缩", Weight: 2,
 			Run: func(t *testing.T) string {
 				model := benchModel()
-				model.ContextWindow = 20000
+				// 20 × 3000-byte results estimate near 15k tokens. With a 30k
+				// window the effective summary point is ~18.5k and micro starts
+				// at 70% of it (~13k), so the usage lands in the micro band.
+				model.ContextWindow = 30000
 				h := newAgentHarness(t, agentOptions{
 					model: model,
 					seed: func(_ string, log *store.Memory, id core.SessionID) {
@@ -65,7 +68,7 @@ func compactionCases() []capabilityCase {
 				model.ContextWindow = 15000
 				h := newAgentHarness(t, agentOptions{
 					model: model,
-					summarize: func(context.Context, []core.Message) (string, error) {
+					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
 						return "BENCH-SUMMARY: earlier tool work", nil
 					},
 					seed: func(_ string, log *store.Memory, id core.SessionID) {
@@ -84,7 +87,7 @@ func compactionCases() []capabilityCase {
 				requireContains(t, data.Summary, "BENCH-SUMMARY")
 				require(t, out.proj.CompactedUpto > 0, "projection did not record the compact boundary")
 				request := h.provider.lastRequest()
-				requireContains(t, request.Messages[0].Parts[0].Text, "Summary of the earlier conversation:")
+				requireContains(t, request.Messages[0].Parts[0].Text, "<conversation-summary>")
 				requireContains(t, request.Messages[0].Parts[0].Text, "BENCH-SUMMARY")
 				return "summary boundary persisted and history replaced from the boundary"
 			},
@@ -94,7 +97,7 @@ func compactionCases() []capabilityCase {
 			Title: "手动压缩 API", Weight: 1,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{
-					summarize: func(context.Context, []core.Message) (string, error) {
+					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
 						return "MANUAL-SUMMARY", nil
 					},
 					seed: func(_ string, log *store.Memory, id core.SessionID) {
@@ -159,7 +162,7 @@ func compactionCases() []capabilityCase {
 				const marker = "RESTORED-FILE-MARKER-8f2a"
 				h := newAgentHarness(t, agentOptions{
 					model: model,
-					summarize: func(context.Context, []core.Message) (string, error) {
+					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
 						return "SUMMARY", nil
 					},
 					seed: func(root string, log *store.Memory, id core.SessionID) {

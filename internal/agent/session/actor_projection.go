@@ -2,6 +2,8 @@ package session
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 
 	"veylo/internal/agent/core"
 )
@@ -9,9 +11,9 @@ import (
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
 //
-// v4 persists tool result Display documents, which resumed Read hydration and
-// the rich timeline need.
-const ProjectionVersion = 4
+// v5 persists the compaction carry (user messages and touched files) and
+// derives per-message sequence numbers for token-budget compaction.
+const ProjectionVersion = 5
 
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.
@@ -20,12 +22,16 @@ type Projection struct {
 	// shows it.
 	Messages []core.Message
 	// History is what the model sees: the summary boundary, then messages.
-	History []core.Message
-	Usage   core.TokenUsage
-	Pending []core.Interaction
-	Model   string
-	Mode    string
-	Running bool
+	// HistorySeqs is parallel to it: the event sequence each message came from,
+	// used to place a new compaction boundary exactly at the last dropped
+	// message.
+	History     []core.Message
+	HistorySeqs []uint64
+	Usage       core.TokenUsage
+	Pending     []core.Interaction
+	Model       string
+	Mode        string
+	Running     bool
 	// TurnStatus and TurnReason describe the most recently finished turn. They
 	// outlive it so reopening a thread still explains a failure, even when a
 	// turn ended with nobody watching.
@@ -34,6 +40,12 @@ type Projection struct {
 	TurnCode      string
 	CompactedUpto uint64
 	Summary       string
+	// Compaction carries what the latest boundary kept verbatim, for the next
+	// compaction to merge.
+	Compaction core.CompactCarry
+	// CompactionReplaced and CompactionMode describe the latest boundary.
+	CompactionReplaced int
+	CompactionMode     string
 	// Todos is the task list the model last wrote with the todo tool.
 	Todos []core.TodoItem
 	// ToolStatus is the terminal status of each tool call, so the timeline can
@@ -58,6 +70,9 @@ type projState struct {
 	code     string
 	boundary uint64
 	summary  string
+	carry    core.CompactCarry
+	replaced int
+	compact  string
 	todos    []core.TodoItem
 }
 
@@ -99,6 +114,9 @@ func (p *projState) reduce(e core.SessionEvent) {
 	case core.TypeMessageUser, core.TypeMessageAssistant, core.TypeMessageReminder:
 		var data core.MessageData
 		if json.Unmarshal(e.Payload, &data) == nil && len(data.Message.Parts) > 0 {
+			// Keep the request's reported usage on the message: it is the anchor
+			// for the next context estimate, and it must survive a snapshot.
+			data.Message.Trace = data.Trace
 			p.base = append(p.base, data.Message)
 			p.seqs = append(p.seqs, e.Seq)
 			if e.Type == core.TypeMessageAssistant {
@@ -114,10 +132,36 @@ func (p *projState) reduce(e core.SessionEvent) {
 					Content: data.Result.Message.Parts,
 					IsError: data.Status == "error",
 					Display: data.Display,
+					Note:    data.Note,
+					Tainted: data.Tainted,
 				}
 				p.results[data.Call] = res
 			}
 			p.status[data.Call] = data.Status
+		}
+	case core.TypeSubagentReport:
+		var data core.SubagentReportData
+		if json.Unmarshal(e.Payload, &data) == nil && strings.TrimSpace(data.Report) != "" {
+			status := data.Status
+			if status == "" {
+				status = "finished"
+			}
+			agent := data.Agent
+			if agent == "" {
+				agent = "subagent"
+			}
+			text := fmt.Sprintf("Background agent %q finished (%s):\n%s", agent, status, strings.TrimSpace(data.Report))
+			if strings.TrimSpace(data.Footer) != "" {
+				text += "\n" + strings.TrimSpace(data.Footer)
+			}
+			// The report is evidence, not something the user said: a system
+			// message marked tainted is framed at prompt assembly.
+			msg := core.Message{
+				ID: string(data.Child), Role: core.RoleSystem, Tainted: true,
+				Parts: []core.Part{{Kind: core.PartText, Text: text}},
+			}
+			p.base = append(p.base, msg)
+			p.seqs = append(p.seqs, e.Seq)
 		}
 	case core.TypeInteractionRequested:
 		var data core.InteractionRequestedData
@@ -151,6 +195,9 @@ func (p *projState) reduce(e core.SessionEvent) {
 		if json.Unmarshal(e.Payload, &data) == nil {
 			p.boundary = data.UptoSeq
 			p.summary = data.Summary
+			p.carry = data.Carry
+			p.replaced = data.ReplacedTokens
+			p.compact = data.Mode
 		}
 	}
 }
@@ -189,16 +236,17 @@ func (p *projState) snapshot() Projection {
 	}
 
 	history := make([]core.Message, 0, len(msgs)+1)
+	historySeqs := make([]uint64, 0, len(msgs)+1)
 	if p.boundary > 0 && p.summary != "" {
-		history = append(history, core.Message{Role: core.RoleSystem, Parts: []core.Part{{
-			Kind: core.PartText, Text: "Summary of the earlier conversation:\n" + p.summary,
-		}}})
+		history = append(history, core.CompactionMessage(p.summary, p.carry))
+		historySeqs = append(historySeqs, p.boundary)
 	}
 	for i, m := range msgs {
 		if p.seqs[i] <= p.boundary {
 			continue
 		}
 		history = append(history, m)
+		historySeqs = append(historySeqs, p.seqs[i])
 	}
 
 	pending := make([]core.Interaction, 0, len(p.order))
@@ -212,10 +260,12 @@ func (p *projState) snapshot() Projection {
 		statuses[id] = s
 	}
 	return Projection{
-		Messages: msgs, History: history, Usage: p.usage, Pending: pending,
+		Messages: msgs, History: history, HistorySeqs: historySeqs,
+		Usage: p.usage, Pending: pending,
 		Model: p.model, Mode: p.mode, Running: p.running,
 		TurnStatus: p.turn, TurnReason: p.reason, TurnCode: p.code,
 		CompactedUpto: p.boundary, Summary: p.summary,
+		Compaction: p.carry, CompactionReplaced: p.replaced, CompactionMode: p.compact,
 		Todos:      append([]core.TodoItem(nil), p.todos...),
 		ToolStatus: statuses,
 	}

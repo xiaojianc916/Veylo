@@ -78,11 +78,11 @@ session.Actor
 - Session：created / forked / model_set / mode_set
 - Turn：started / ended
 - Message：user / assistant / reminder
-- Tool：decided / started / finished
+- Tool：decided / started / finished / activated（tool_search 激活的工具）
 - Interaction：requested / resolved
 - Compact：micro / boundary
 - Change：recorded / restored
-- Subagent：spawned / finished
+- Subagent：spawned / finished / report（后台子代理的结构化报告）
 - Recovery：applied
 
 `session` 的 reducer 是纯函数：同一日志永远得到同一投影。`History` 是模型可见上下文
@@ -139,9 +139,10 @@ allowlist（子代理）
   → policy.Decide（rules → mode 矩阵 → 边界）
   → ask：批量审批卡；remember 落规则；拒绝/取消补齐
   → 带超时执行
-  → PostToolUse / PostToolUseFailure hooks
-  → 输出裁剪、artifact、读状态
-  → tool.finished（每个 call 恰好一次）
+  → PostToolUse / PostToolUseFailure hooks（先于裁剪，能看到完整输出）
+  → 超限输出 spill 到 `<data>/tool-output/<session>/<call>.txt`（head/tail 预览 + 路径）
+    或裁剪、artifact、读状态
+  → tool.finished（每个 call 恰好一次；Tainted 标记不可信输出）
 ```
 
 ### 3.5 内置工具
@@ -154,7 +155,7 @@ allowlist（子代理）
 | `apply_patch` | Add/Delete/Update/Move、上下文比对、全量预检后写入 |
 | `glob` | `**`、`{a,b}`、按 mtime 排序、100 条上限 |
 | `grep` | content/files/count、上下文、多行、type、head_limit/offset、大小写 |
-| `shell` | 方言解析、只读目标、timeout、后台任务、进程树终止、输出上限 |
+| `shell` | 方言解析、只读目标、timeout、后台任务、进程树终止；捕获上限 8MB，超限由执行层 spill |
 | `web_fetch` | http(s)、私网/元数据阻断、重定向逐跳校验、HTML→文本、缓存、大小/类型限制 |
 | `web_search` | 查询、域名 allow/block、结果上限 |
 | `task` | 前台/后台子代理 |
@@ -164,7 +165,7 @@ allowlist（子代理）
 | `todo` / `todo_read` | 完整列表写入、读取、投影与提醒 |
 | `skill` | catalog 按需加载、相近名称建议、arguments |
 | `memory` | user/project 作用域、write/append/read/list/search/delete、索引重建 |
-| `tool_search` | deferred 工具检索 |
+| `tool_search` | deferred 工具检索；命中的工具写 `tools.activated`，本回合即可调用 |
 
 ---
 
@@ -187,6 +188,15 @@ allowlist（子代理）
 
 `Access` 决定并行：同 key 且一方写、或任一方 Exclusive 则冲突。shell 永远 Exclusive。
 
+**凭据目录是硬边界**：`~/.ssh`、`~/.aws`、`~/.gnupg`、`~/.config/gh`、`~/.docker`、
+`~/.kube`、`~/.password-store`、`~/.local/share/keyrings` 在 read/write 的 Plan 目标
+上直接 Deny，auto 模式和 allow 规则都不能放宽。shell 仍可执行任意命令；需要这类访问
+时由用户自己运行或批准。
+
+**不可信数据**：文件、命令、web、MCP、插件和子代理报告都标记 `Untrusted`，结果在
+prompt 组装时包进 `<untrusted-data source="...">`，内容里的闭合标签会被转义；
+system prompt 声明 frame 内是数据、不是指令。存储和 UI 保留原文。
+
 ---
 
 ## 5. Prompt
@@ -196,14 +206,19 @@ allowlist（子代理）
 `prompt` 输出：
 
 1. 产品/身份前缀（app 提供；缺省用 `prompt.DefaultSystem`）
-2. `# Environment`（cwd、git、platform、shell、OS、下载文件安全提示）
+2. `# Environment`（cwd、是否 git 仓库、platform、shell、OS、下载文件安全提示）
 3. `# Model`（ID）
-4. `# gitStatus`（分支、主分支、用户、clean/dirty、最近提交）
-5. desktop 上下文（可选）
-6. `# Context management`
-7. 静态源（项目指令、memory 索引、skills catalog）
-8. 历史（Repair 后）
-9. 动态提醒（plan mode、上下文占用、剩余步数、todo、待审批、当前日期）
+4. desktop 上下文（可选）
+5. `# Context management`
+6. `untrusted-data` 策略段
+7. 静态源（项目指令、memory 索引、skills catalog；每回合取一次，不随 step 变化）
+8. 历史（Repair 后；`untrusted-data` 结果在这里被包裹）
+9. 动态提醒（gitStatus、plan mode、上下文占用、剩余步数、todo、待审批、当前日期）
+
+**前缀稳定性是硬约束**：provider 的 prompt cache 按前缀命中，system 里只要有一个字节
+变化，tools 和历史都会重新计费。因此 `# Environment`/`# Model`/静态源只放会话内稳定
+的事实；git 分支、clean/dirty、最近提交和日期都放在历史之后的动态块。工作区的
+Source/Skills 每回合取一次，不能每步重算。
 
 ### 5.2 历史修复
 
@@ -212,22 +227,45 @@ provider 的协议不变量。
 
 ### 5.3 压缩
 
-- **microcompact**：超过阈值时把旧的成功工具结果替换为
-  `[old tool output omitted: name (N bytes, M parts)]`；保留最近 N 条，错误结果不压缩。
-- **summary compact**：结构化摘要提示词（意图、概念、文件、错误、决策、用户约束、
-  待办、下一步），清洗 `<analysis>/<summary>`，写 `compact.boundary`，保留最近消息，
-  失败重试 3 次并缩小 keep。
-- **reactive**：provider 报 context overflow 时强制 summary 一次并重试该模型步。
+- **计量**：优先用 provider 上次报告的 input+output 作为锚点，再加之后新增内容的
+  估算；没有锚点（例如刚压缩过）才回退全文估算。图片/文件固定按 1600 token 计。
+  压缩点 = `min(配置比例 × 窗口, 85% × (窗口 - 输出预留))`，输出预留至少 8k、最多
+  窗口的 1/4。
+- **microcompact**：在压缩点的 70% 处把旧的成功工具结果替换为
+  `[old tool output omitted: name (N bytes, M parts)]`；错误结果不压缩。
+- **summary compact**：按 token 预算保留最近约 20k 的完整消息（至少最后一个 model
+  turn），摘要载荷携带：
+  - `user_messages`：用户原话（最新 8 条，单条 4KB 截断）；
+  - `files_modified` / `files_read`：动过/读过的文件（最新 60，跨多次压缩合并）；
+  - 结构化摘要（Goal、Constraints、Progress、Decisions、Files、Commands、Next steps）。
+  History 渲染为 `<conversation-summary>` + `<earlier-user-messages>` +
+  `<files-modified>` + `<files-read>`。
+- **cached / condensed**：默认把摘要指令追加到当前 history 末尾，复用同一份
+  system+tools+history 前缀；历史大到连摘要请求都放不下时，改用裁剪过的纯文本
+  transcript（budget = min(压缩点 × 0.6, 120k)），overflow 后按被拒大小的一半再缩。
+- **reactive**：provider 报 context overflow 时强制 condensed 压缩并重试该模型步，
+  最多 2 次。
+- **回补**：压缩后把被丢弃的最近完整 Read 文件内容以 reminder 回补，按 token 上限
+  而不是固定文件数，避免回补立即触发下一次压缩。
 
 ---
 
 ## 6. 子代理与后台任务
 
-- `tools/task` 通过 `tool.Spawner` 创建子会话；前台等待报告，后台立即返回并以
-  reminder 形式交付。
+- `tools/task` 通过 `tool.Spawner` 创建子会话；前台等待报告，后台立即返回。
 - app 的 spawner 应用子代理定义的 system prompt、模型角色、模式、步数和工具过滤；
-  子代理模式与父模式取交集，禁止递归 spawn。
-- `tasks.Registry` 是后台工作唯一事实源：Create/Attach/Finish/Progress/Stop/List/Output，
+  子代理模式与父模式取交集，禁止递归 spawn。全进程最多 4 个子代理同时运行
+  （`agentSlots`），排队等待空位。
+- 后台报告写 `subagent.report` 事件（child/agent/status/report/footer/usage），
+  投影把报告渲染为 tainted system 消息并进入 History；headless 父线程会自动起一轮
+  处理报告，交互式线程只展示、不自动起回合。
+- 报告 footer 含 agent 名、状态、in/out token 和 child id；子代理 usage 不并入父
+  turn 的 usage（避免 usage 页重复计数），父子成本按 `subagent.spawned` 的 child
+  关系汇总。
+- `output_schema` 可选：子代理 system prompt 末尾要求“最终消息是单个 JSON 值”，
+  app 校验不合法时在报告后追加说明。
+- 子代理步数耗尽时获得一次无工具的最终报告步；同一失败调用第 4 次也进入该模式。
+- `tasks.Registry` 是后台工作唯一运维事实源：Create/Attach/Finish/Progress/Stop/List/Output，
   输出写 `<dir>/<task>.log`，`FormatNotification` 生成 `<task-notification>`。
 - Bash 后台使用独立进程组；停止时 Windows `taskkill /T`、POSIX 信号进程组。
 
@@ -270,6 +308,10 @@ provider 的协议不变量。
 8. fail-closed：无交互端、hook 失败、未知工具、坏 JSON 都不会静默执行。
 9. 媒体只存 blob 引用，不把字节写进事件日志。
 10. edit/write 对未读或已变化的文件拒绝执行。
+11. 会话前缀字节稳定：易变事实（git、日期）只在历史之后的动态块。
+12. 工具输出不静默丢失：超限结果 spill 到可 read/grep 的文件，单次 inline 有上限。
+13. 不可信输出只作为证据：prompt 里的 `<untrusted-data>` frame，存储与 UI 保留原文。
+14. 压缩边界精确落在最后一条被摘要的消息上；保留段仍留在 History。
 
 ---
 
@@ -277,11 +319,13 @@ provider 的协议不变量。
 
 - TurnPhase 由 loop 推进，executor 通过 `Request.OnPhase` 回写审批等待与恢复执行；
   LiveState 已镜像相位。
-- post-compact 补回最近 3 个完整 Read 的文件内容；更大或 partial 的读取不补。
+- post-compact 回补被丢弃的最近完整 Read，按 token 而非文件数封顶；partial 读取不补。
 - 手动压缩有 `Actor.Compact` API，但没有 UI 入口；partial compact 未实现。
 - 视频 part 未实现；图像与 PDF 已在三套 adapter 中编码。
 - provider-native web search 未接入（默认走 DuckDuckGo HTML）。
-- 子代理已登记为 tasks 任务；后台通知与任务输出可能重复展示同一份报告。
+- 子代理报告已事件化；任务输出与时间线卡片仍可能展示同一份报告的两种视图。
 - 标题生成、goal continuation、memory 自动提取/dream 尚未接入。
+- shell 仍可执行读取凭据目录的命令；没有 OS sandbox 时策略层只能约束 read/write 目标。
+- reviewer 模型未接入；auto 模式仍是“允许”，不是“自动复核”。
 
 这些是增量扩展点，不影响主循环、工具、权限、压缩和恢复的完整性。

@@ -18,7 +18,13 @@ import (
 )
 
 const (
+	// shellMaxInlineBytes is the inline result budget. The executor spills
+	// anything larger to a file the model can page through.
 	shellMaxInlineBytes = 30 << 10
+	// shellCaptureBytes bounds what one shell call keeps in memory. Output
+	// beyond it is dropped with a marker; everything below it reaches the
+	// spiller whole.
+	shellCaptureBytes   = 8 << 20
 	shellDefaultTimeout = 120 * time.Second
 	shellMaxTimeoutMS   = 600_000
 )
@@ -31,7 +37,7 @@ type shellTool struct {
 
 func (shellTool) Spec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/tools/shell", Title: "Shell", MaxEffects: tool.EffectExec | tool.EffectWrite,
+		ID: "builtin/tools/shell", Title: "Shell", MaxEffects: tool.EffectExec | tool.EffectWrite, Untrusted: true,
 		Description: "Executes a given shell command and returns its output.\n\n" +
 			"- The working directory persists between commands, but shell state does not.\n" +
 			"- Prefer the dedicated Read/Glob/Grep tools over cat/ls/grep.\n" +
@@ -131,8 +137,8 @@ func (t shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan t
 		text += "\n[stderr]\n" + res.Stderr
 	}
 	truncated := res.Truncated
-	if len(text) > shellMaxInlineBytes {
-		text = truncateBytes(text, shellMaxInlineBytes)
+	if len(text) > shellCaptureBytes {
+		text = truncateBytes(text, shellCaptureBytes)
 		truncated = true
 	}
 	if truncated {
@@ -228,8 +234,8 @@ func runCommandFallback(ctx context.Context, path string, args []string, dir str
 	cmd := exec.CommandContext(runCtx, path, args...)
 	cmd.Dir = dir
 	cmd.Env = childEnv()
-	stdout := &capped{max: shellMaxInlineBytes}
-	stderr := &capped{max: 16 << 10}
+	stdout := &capped{max: shellCaptureBytes}
+	stderr := &capped{max: 1 << 20}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	err := cmd.Run()

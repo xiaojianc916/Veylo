@@ -17,6 +17,7 @@ import (
 	"veylo/internal/agent/policy"
 	"veylo/internal/agent/prompt"
 	"veylo/internal/agent/session"
+	"veylo/internal/agent/spill"
 	"veylo/internal/agent/store"
 	"veylo/internal/agent/tasks"
 	"veylo/internal/agent/tool"
@@ -44,6 +45,12 @@ type Config struct {
 	// uses the prompt defaults (0.70 / 0.85).
 	MicroThreshold   float64
 	SummaryThreshold float64
+	// OutputDir is where oversized tool output is spilled so the model can page
+	// through it. Empty disables spilling.
+	OutputDir string
+	// ToolSurface selects the turn-1 tool list. Empty or "tiered" keeps rarely
+	// used and external tools behind tool_search; "full" sends every schema.
+	ToolSurface string
 	// Reasoning returns the effort for each model call, so a session picks up
 	// a level changed from the composer without reopening. nil sends none.
 	Reasoning func() string
@@ -86,8 +93,10 @@ type Deps struct {
 	Diagnostic func(message string)
 	// Logf receives session diagnostics (unknown events, skipped payloads).
 	Logf func(format string, args ...any)
-	// Summarize compacts history when the context budget runs out.
-	Summarize func(ctx context.Context, old []core.Message) (string, error)
+	// Summarize compacts history when the context budget runs out. It receives
+	// the request shape the loop built, so a cached compaction can reuse the
+	// session's own system prompt and tools.
+	Summarize prompt.SummarizeFunc
 }
 
 // Runtime is the public agent facade. It assembles one session actor per
@@ -130,6 +139,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 	wiring := exec.Deps{
 		Hooks: r.deps.Hooks, Interactor: r.deps.Interact, Rules: r.deps.Rules,
 		Changes: r.deps.Changes, Blobs: r.deps.Blobs,
+		Spill: spill.New(r.cfg.OutputDir),
 		Emit: func(ctx context.Context, events []core.SessionEvent) error {
 			if holder.actor == nil {
 				return nil
@@ -160,9 +170,9 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		Shell:      r.deps.Shell,
 		Spawner:    r.deps.Spawner,
 		Interact:   r.deps.Interact,
-		Summarize:  r.deps.Summarize, MaxSteps: r.cfg.MaxSteps,
+		Summarize:  r.deps.Summarize, MaxSteps: r.cfg.MaxSteps, Subagent: r.cfg.Subagent,
 		MicroThreshold: r.cfg.MicroThreshold, SummaryThreshold: r.cfg.SummaryThreshold,
-		Reasoning: r.cfg.Reasoning,
+		Reasoning: r.cfg.Reasoning, Logf: r.deps.Logf,
 	})
 	actor, err := session.NewActor(ctx, session.ActorDeps{
 		Log: r.deps.Log, Snapshots: r.deps.Snapshots, Drafts: r.deps.Drafts, Runner: runner,
@@ -309,27 +319,51 @@ func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 			kept = append(kept, entry)
 		}
 	}
-	// A large set costs prompt tokens on every request. Past the threshold the
-	// non-core tools are listed by name only; tool_search loads one back.
-	if len(kept) > 40 {
-		for i := range kept {
-			switch string(kept[i].Canonical) {
-			case "builtin/fs/read", "builtin/fs/write", "builtin/fs/edit",
-				"builtin/fs/apply_patch", "builtin/fs/glob", "builtin/fs/grep",
-				"builtin/tools/shell", "builtin/agent/task", "builtin/agent/task_output",
-				"builtin/agent/task_stop", "builtin/agent/enter_plan_mode",
-				"builtin/agent/exit_plan_mode", "builtin/agent/tool_search":
-				continue
+	// The turn-1 surface is tiered: rarely used built-ins and every external
+	// tool stay behind tool_search, so the prompt carries fewer schemas and the
+	// model chooses from a shorter list. "full" keeps the old behavior.
+	if r.cfg.ToolSurface == "full" {
+		if len(kept) > 40 {
+			for i := range kept {
+				if !coreTool(kept[i].Canonical) {
+					kept[i].Deferred = true
+				}
 			}
-			kept[i].Deferred = true
+		}
+	} else {
+		for i := range kept {
+			if deferByDefault(kept[i].Canonical) {
+				kept[i].Deferred = true
+			}
 		}
 	}
-	if dialect == "" && len(set.Entries) <= 40 {
-		// Nothing to convert or defer: keep the already-frozen set and its
-		// digest without allocating a replacement every turn.
-		return set
-	}
 	return tool.NewToolSet(kept)
+}
+
+// deferByDefault reports the tools that rarely earn their schema on turn 1:
+// the web, skills, user memory and everything installed by MCP or a plugin.
+// They stay callable through tool_search.
+func deferByDefault(id tool.ID) bool {
+	switch string(id) {
+	case "builtin/web/fetch", "builtin/web/search", "builtin/prompt/skill", "builtin/memory/memory":
+		return true
+	}
+	name := string(id)
+	return strings.HasPrefix(name, "mcp/") || strings.HasPrefix(name, "plugin/")
+}
+
+// coreTool is the always-listed set used when the surface is "full" and the
+// registry is large: the tools a turn almost always needs.
+func coreTool(id tool.ID) bool {
+	switch string(id) {
+	case "builtin/fs/read", "builtin/fs/write", "builtin/fs/edit",
+		"builtin/fs/apply_patch", "builtin/fs/glob", "builtin/fs/grep",
+		"builtin/tools/shell", "builtin/agent/task", "builtin/agent/task_output",
+		"builtin/agent/task_stop", "builtin/agent/enter_plan_mode",
+		"builtin/agent/exit_plan_mode", "builtin/agent/tool_search":
+		return true
+	}
+	return false
 }
 
 // actorHolder lets the event callback reach the actor that is created after

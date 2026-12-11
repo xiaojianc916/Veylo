@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"veylo/internal/agent/exec"
 	"veylo/internal/agent/hook"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/spill"
 	"veylo/internal/agent/store"
 	"veylo/internal/agent/tool"
 )
@@ -350,6 +353,65 @@ func TestOutputBudgetCreatesArtifact(t *testing.T) {
 	}
 	if len(resultText(out[0].Result)) >= len(big) {
 		t.Fatal("truncated result was not shortened")
+	}
+}
+
+func TestOutputBudgetSpillsToReadableFile(t *testing.T) {
+	big := strings.Repeat("line\n", 5000)
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{
+		id: "builtin/tools/shell", effects: tool.EffectExec,
+		run: func(context.Context, tool.Call) (tool.Result, error) { return tool.TextResult(big), nil },
+	})
+	set := tool.Resolve(reg, nil, nil)
+	dir := t.TempDir()
+	e := exec.New(exec.Deps{Spill: spill.New(filepath.Join(dir, "data")), MaxOutputBytes: 1000})
+	out := e.Run(context.Background(), baseRequest(set, &recorder{}, policy.ModeAuto), ids("shell"))
+	if out[0].Result.Note == "" || !strings.Contains(out[0].Result.Note, "full output is saved at") {
+		t.Fatalf("note = %q", out[0].Result.Note)
+	}
+	if len(out[0].Result.Artifacts) != 0 {
+		t.Fatalf("spill should replace the artifact: %+v", out[0].Result.Artifacts)
+	}
+	if len(resultText(out[0].Result)) >= len(big) {
+		t.Fatal("preview was not shortened")
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "data", "tool-output", "*", "*.txt"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("spilled files = %v, %v", files, err)
+	}
+	saved, err := os.ReadFile(files[0])
+	if err != nil || string(saved) != big {
+		t.Fatalf("saved output = %d bytes, %v", len(saved), err)
+	}
+	if !strings.Contains(resultText(out[0].Result), "not shown") {
+		t.Fatalf("preview missing marker: %q", resultText(out[0].Result))
+	}
+}
+
+func TestToolsActivatedIsRecorded(t *testing.T) {
+	reg := tool.NewRegistry()
+	_ = reg.Add(&toolFunc{
+		id: "builtin/agent/tool_search", effects: tool.EffectRead,
+		run: func(context.Context, tool.Call) (tool.Result, error) {
+			return tool.Result{
+				Content:   []core.Part{{Kind: core.PartText, Text: "found"}},
+				Activated: []tool.ID{"mcp/github/search"},
+			}, nil
+		},
+	})
+	set := tool.Resolve(reg, nil, nil)
+	rec := &recorder{}
+	e := exec.New(exec.Deps{Emit: rec.emit, MaxOutputBytes: 0})
+	e.Run(context.Background(), baseRequest(set, rec, policy.ModeAuto), ids("tool_search"))
+	found := false
+	for _, typ := range rec.types() {
+		if typ == core.TypeToolsActivated {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("events = %v", rec.types())
 	}
 }
 

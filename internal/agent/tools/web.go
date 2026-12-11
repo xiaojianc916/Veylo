@@ -30,7 +30,7 @@ const (
 
 func fetchSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/web/fetch", Title: "Fetch URL",
+		ID: "builtin/web/fetch", Title: "Fetch URL", Untrusted: true,
 		Description: "Fetch an HTTP(S) URL and return its content as readable text. HTML is converted to text; only text, JSON, XML and CSV responses are returned. Private, loopback and link-local hosts are refused.",
 		MaxEffects:  tool.EffectNetwork,
 		Schema: json.RawMessage(`{
@@ -313,7 +313,7 @@ func htmlToText(page string) string {
 
 func webSearchSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/web/search", Title: "Web search",
+		ID: "builtin/web/search", Title: "Web search", Untrusted: true,
 		Description: "Search the web. Returns result blocks with titles and URLs.\n\n" +
 			"- `allowed_domains` / `blocked_domains` filter results.\n" +
 			"- After answering from results, end with a \"Sources:\" list of the URLs you used as markdown links.",

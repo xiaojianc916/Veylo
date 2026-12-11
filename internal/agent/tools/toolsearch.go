@@ -47,8 +47,13 @@ func (toolSearchTool) Run(ctx context.Context, env tool.Env, call tool.Call, pla
 	}
 	var b strings.Builder
 	b.WriteString("Deferred tools you can call directly:\n")
+	activated := make([]tool.ID, 0, len(found))
 	for _, t := range found {
 		fmt.Fprintf(&b, "\n%s (%s): %s\nparameters: %s\n", t.Model, t.Canonical, t.Description, string(t.Schema))
+		activated = append(activated, t.Canonical)
 	}
-	return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: b.String()}}}, nil
+	return tool.Result{
+		Content:   []core.Part{{Kind: core.PartText, Text: b.String()}},
+		Activated: activated,
+	}, nil
 }

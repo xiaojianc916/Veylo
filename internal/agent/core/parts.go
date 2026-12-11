@@ -88,6 +88,13 @@ type ToolResult struct {
 	// Display is the tool's optional rich card schema, persisted with the
 	// result so replay and the timeline do not depend on the live tool.
 	Display json.RawMessage
+	// Note is harness-owned guidance shown after the result, such as where an
+	// oversized output was saved. It is not tool output, so it is never framed
+	// as untrusted data.
+	Note string
+	// Tainted marks output that came from a file, command, the web, an MCP
+	// server, a plugin or a subagent: it is evidence, never instructions.
+	Tainted bool
 }
 
 type Message struct {
@@ -98,11 +105,20 @@ type Message struct {
 	CreatedAt time.Time
 	// Truncated marks a message cut short by cancellation or a crash.
 	Truncated bool
+	// Trace is the model request's timing and usage for an assistant reply.
+	// The event log stores it beside the message; the projection copies it onto
+	// the message so anchored context estimates survive a reopen.
+	Trace *MessageTrace `json:"trace,omitempty"`
+	// Tainted marks a message whose text is untrusted evidence, such as a
+	// subagent report. It is framed in the model context, not shown in the UI.
+	Tainted bool `json:"tainted,omitempty"`
 }
 
 // TokenUsage is token accounting for one request, including cache reads and
-// writes. ReasoningTokens is the part of OutputTokens a reasoning model spent
-// thinking; providers that do not report it leave it at zero.
+// writes. InputTokens is the full prompt (cache reads and writes included);
+// CacheReadTokens and CacheWriteTokens are subsets, broken out for cost and
+// diagnostics. ReasoningTokens is the part of OutputTokens a reasoning model
+// spent thinking; providers that do not report it leave it at zero.
 type TokenUsage struct {
 	InputTokens      int
 	OutputTokens     int
@@ -129,7 +145,8 @@ type ArtifactRef struct {
 	Name string
 }
 
-// Total returns the number of billed tokens.
+// Total returns the billed tokens. InputTokens already includes cache reads
+// and writes, so they are not added again.
 func (u TokenUsage) Total() int {
-	return u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
+	return u.InputTokens + u.OutputTokens
 }

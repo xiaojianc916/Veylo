@@ -161,6 +161,10 @@ type Spec struct {
 	MaxOutput  int
 	// Deferred tools are listed by name only until the model searches for them.
 	Deferred bool
+	// Untrusted marks a tool whose output is evidence, not instructions: file
+	// contents, commands, the web, MCP servers, plugins and subagent reports.
+	// Their results are framed as untrusted data in the model context.
+	Untrusted bool
 }
 
 // Plan is what a tool intends to do, declared before it does anything. It has
@@ -188,6 +192,13 @@ type Result struct {
 	Display   json.RawMessage
 	Artifacts []core.ArtifactRef
 	IsError   bool
+	// Note is harness-owned text shown to the model after the result (for
+	// example, where an oversized output was saved). It is not part of the
+	// tool's content, so it stays outside an untrusted-data frame.
+	Note string
+	// Activated lists tools this call made callable (tool_search). The executor
+	// records them as tools.activated.
+	Activated []ID
 }
 
 type ChildSpec struct {
@@ -205,6 +216,9 @@ type ChildSpec struct {
 	Mode       string
 	MaxSteps   int
 	Background bool
+	// OutputSchema, when set, asks the child's final report to be a JSON value
+	// matching it.
+	OutputSchema json.RawMessage
 }
 
 type Child interface {

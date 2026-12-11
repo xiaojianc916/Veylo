@@ -160,6 +160,9 @@ func (a *App) initChat() {
 	}
 	a.chatTools = toolsReg
 	a.agentTasks = tasks.New(filepath.Join(a.paths.Dir, "tasks"))
+	// Four subagents at once is enough to parallelize research without letting
+	// one prompt fan out into an unbounded tree of model calls.
+	a.agentSlots = make(chan struct{}, 4)
 
 	registry, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -391,6 +394,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		Bounds: policy.Boundaries{
 			WorkspaceRoot: scope.Root,
 			Protected:     protectedPaths(scope.Root),
+			Sensitive:     sensitivePaths(),
 			// User memory is app data the agent owns; treat it as an
 			// authorized root so writing a note is not an outside-workspace
 			// boundary prompt.
@@ -400,6 +404,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		MicroThreshold:   a.agentMicroThreshold(scope),
 		SummaryThreshold: a.agentSummaryThreshold(scope),
 		Environment:      a.agentEnvironment(scope),
+		OutputDir:        filepath.Join(a.paths.Dir, "agent"),
 	}
 	changes, rewinder := a.changeTrackerDeps(scope.Root)
 	deps := agent.Deps{
@@ -447,8 +452,11 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 
 // summarizeHistory implements prompt compaction's summarizer through the
 // compact role model, falling back to the main role when no compact profile is
-// configured. It runs on the turn's goroutine, never on the UI thread.
-func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string, error) {
+// configured. The request arrives fully built: cached mode carries the
+// session's own system prompt and tools so the provider's cached prefix is
+// reused; condensed mode carries a transcript that already fits the window.
+// It runs on the turn's goroutine, never on the UI thread.
+func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (string, error) {
 	if a.models == nil {
 		return "", fmt.Errorf("models are not available")
 	}
@@ -463,21 +471,18 @@ func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string,
 	if err != nil {
 		return "", err
 	}
-	var transcript strings.Builder
-	for _, m := range old {
-		fmt.Fprintf(&transcript, "%s: %s\n", string(m.Role), flattenedText(m))
-	}
 	maxTokens := info.MaxOutput
-	if maxTokens <= 0 || maxTokens > 2048 {
-		maxTokens = 2048
+	if maxTokens <= 0 || maxTokens > 8192 {
+		maxTokens = 8192
 	}
-	stream, err := provider.Stream(ctx, llm.Request{
-		Model:       info.ID,
-		System:      prompt.CompactSystemPrompt(),
-		Messages:    []core.Message{{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: transcript.String()}}}},
-		MaxTokens:   maxTokens,
-		Temperature: 0.2,
-	})
+	request := llm.Request{
+		Model: info.ID, System: req.System, Messages: req.Messages,
+		MaxTokens: maxTokens, Temperature: 0.2,
+	}
+	if len(req.Tools) > 0 {
+		request.Tools = compactToolSchemas(req.Tools)
+	}
+	stream, err := provider.Stream(ctx, request)
 	if err != nil {
 		return "", err
 	}
@@ -498,29 +503,14 @@ func (a *App) summarizeHistory(ctx context.Context, old []core.Message) (string,
 	return prompt.CleanSummary(summary.String()), nil
 }
 
-// flattenedText renders one message as plain text for summarization. Tool
-// calls and results are included because the summary has to preserve them.
-func flattenedText(m core.Message) string {
-	var b strings.Builder
-	for _, p := range m.Parts {
-		switch p.Kind {
-		case core.PartText:
-			b.WriteString(p.Text)
-		case core.PartToolCall:
-			if p.Call != nil {
-				fmt.Fprintf(&b, "[called %s %.200s]", p.Call.Name, p.Call.Args)
-			}
-		case core.PartToolResult:
-			if p.Result != nil {
-				for _, rp := range p.Result.Content {
-					if rp.Kind == core.PartText {
-						b.WriteString(rp.Text)
-					}
-				}
-			}
-		}
+// compactToolSchemas converts the session's tool definitions for the summary
+// request, so a cached compaction sees the same tools prefix as the session.
+func compactToolSchemas(defs []prompt.ToolDef) []llm.ToolSchema {
+	out := make([]llm.ToolSchema, 0, len(defs))
+	for _, d := range defs {
+		out = append(out, llm.ToolSchema{Name: d.Name, Description: d.Description, Parameters: d.Parameters})
 	}
-	return b.String()
+	return out
 }
 
 // agentDiagnostic reports a non-fatal model/tool compatibility issue in the

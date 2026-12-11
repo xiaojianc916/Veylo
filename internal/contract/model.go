@@ -55,6 +55,8 @@ type ModelChanged struct {
 	At     time.Time
 }
 
+// TokenUsage is token accounting for one request. InputTokens is the full
+// prompt, with cache reads and writes included as subsets.
 type TokenUsage struct {
 	InputTokens      int
 	OutputTokens     int
@@ -74,5 +76,5 @@ func (u TokenUsage) Add(v TokenUsage) TokenUsage {
 }
 
 func (u TokenUsage) Total() int {
-	return u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
+	return u.InputTokens + u.OutputTokens
 }

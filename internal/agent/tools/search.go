@@ -29,7 +29,7 @@ const (
 
 func globSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/fs/glob", Title: "Glob", MaxEffects: tool.EffectRead,
+		ID: "builtin/fs/glob", Title: "Glob", MaxEffects: tool.EffectRead, Untrusted: true,
 		Description: "Fast file pattern matching. Supports glob patterns like \"**/*.js\" or \"src/**/*.ts\". Returns matching file paths sorted by modification time.",
 		Schema: json.RawMessage(`{
 			"type":"object","required":["pattern"],
@@ -124,7 +124,7 @@ func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan
 
 func grepSpec() tool.Spec {
 	return tool.Spec{
-		ID: "builtin/fs/grep", Title: "Grep", MaxEffects: tool.EffectRead,
+		ID: "builtin/fs/grep", Title: "Grep", MaxEffects: tool.EffectRead, Untrusted: true,
 		Description: "Content search built on ripgrep-like semantics. Prefer this over `grep`/`rg` via Bash — results integrate with the permission UI and file links.\n\n" +
 			"- Full regex syntax (e.g. \"log.*Error\", \"function\\\\s+\\\\w+\"). Ripgrep, not grep — escape literal braces (`interface\\{\\}`).\n" +
 			"- Filter with `glob` (e.g. \"**/*.tsx\") or `type` (e.g. \"js\", \"py\", \"rust\").\n" +

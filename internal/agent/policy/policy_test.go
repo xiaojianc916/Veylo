@@ -155,6 +155,32 @@ func TestProtectedPathAsks(t *testing.T) {
 	}
 }
 
+func TestSensitivePathDeniedEvenInAuto(t *testing.T) {
+	root := t.TempDir()
+	secretDir := filepath.Join(root, ".ssh")
+	secret := filepath.Join(secretDir, "id_rsa")
+	for _, effects := range []tool.Effects{tool.EffectRead, tool.EffectWrite} {
+		plan := tool.Plan{Effects: effects, Targets: []tool.Target{{Kind: tool.TargetPath, Value: secret}}}
+		got := policy.Decide(policy.Input{
+			Mode: policy.ModeAuto, ToolName: "read", Plan: plan,
+			Bounds: policy.Boundaries{WorkspaceRoot: root, Sensitive: []string{secretDir}},
+		})
+		if got.Decision != policy.Deny || got.Source != "boundary" {
+			t.Fatalf("sensitive %v = %s from %s", effects, got.Decision, got.Source)
+		}
+	}
+	// An allow rule cannot widen it.
+	allow := policy.Rule{ID: "r", Text: "read(**)", Action: policy.ActionAllow}
+	plan := tool.Plan{Effects: tool.EffectRead, Targets: []tool.Target{{Kind: tool.TargetPath, Value: secret}}}
+	got := policy.Decide(policy.Input{
+		Mode: policy.ModeAuto, ToolName: "read", Plan: plan, Rules: []policy.Rule{allow},
+		Bounds: policy.Boundaries{WorkspaceRoot: root, Sensitive: []string{secretDir}},
+	})
+	if got.Decision != policy.Deny {
+		t.Fatalf("rule widened a sensitive path: %s", got.Decision)
+	}
+}
+
 func TestHookSemantics(t *testing.T) {
 	allowRule := policy.Rule{ID: "r", Text: "shell(git status)", Action: policy.ActionAllow}
 	plan := tool.Plan{Effects: tool.EffectExec, Targets: []tool.Target{cmdTarget("git", "status")}}

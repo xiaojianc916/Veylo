@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"veylo/internal/agent"
@@ -48,6 +49,18 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	if !ok {
 		return nil, fmt.Errorf("no subagent named %q", agentName)
 	}
+	// A slot bounds how many children run at once. It is held until the child
+	// settles, then released by childRun.
+	release, err := s.acquireSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keepSlot := false
+	defer func() {
+		if !keepSlot {
+			release()
+		}
+	}()
 
 	provider, info, err := s.a.subagentProvider(ctx, def.Model)
 	if err != nil {
@@ -67,15 +80,20 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	if maxSteps <= 0 {
 		maxSteps = 20
 	}
+	system := subagentSystem(def)
+	if len(spec.OutputSchema) > 0 {
+		system = subagentWithSchema(system, spec.OutputSchema)
+	}
 
 	scope := s.a.scopeForRoot(spec.Workspace)
 	cfg := agent.Config{
 		Provider: provider,
 		Model:    info,
-		System:   subagentSystem(def),
+		System:   system,
 		Bounds: policy.Boundaries{
 			WorkspaceRoot: spec.Workspace,
 			Protected:     protectedPaths(spec.Workspace),
+			Sensitive:     sensitivePaths(),
 			Authorized:    []string{filepath.Join(s.a.paths.Dir, "memory")},
 		},
 		MaxSteps:    maxSteps,
@@ -83,6 +101,7 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		DenyTools:   append(toolIDs(s.a.chatTools, def.Disallowed), "builtin/agent/task"),
 		Subagent:    true,
 		Environment: s.a.agentEnvironment(scope),
+		OutputDir:   filepath.Join(s.a.paths.Dir, "agent"),
 	}
 	parentHeadless := false
 	parentMode := policy.ModeAsk
@@ -132,7 +151,7 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		actor.Close()
 		return nil, err
 	}
-	child := &childRun{sess: actor, tasks: s.a.agentTasks}
+	child := &childRun{sess: actor, tasks: s.a.agentTasks, release: release, schema: spec.OutputSchema}
 	if s.a.agentTasks != nil {
 		task := s.a.agentTasks.Create(tasks.KindAgent, agentName, spec.Parent, spec.Call)
 		child.taskID = task.ID
@@ -145,10 +164,27 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	if spec.Background {
 		// The tool call returns immediately; the wait must not inherit the
 		// turn's context, which ends as soon as the step settles.
+		keepSlot = true
 		go s.background(spec, child, agentName)
 		return child, nil
 	}
+	keepSlot = true
 	return &trackedChild{child: child, a: s.a, parent: spec.Parent}, nil
+}
+
+// acquireSlot reserves one subagent slot for the app, or returns a no-op when
+// no limit is configured. The release is idempotent.
+func (s childSpawner) acquireSlot(ctx context.Context) (func(), error) {
+	if s.a.agentSlots == nil {
+		return func() {}, nil
+	}
+	select {
+	case s.a.agentSlots <- struct{}{}:
+		var once sync.Once
+		return func() { once.Do(func() { <-s.a.agentSlots }) }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // trackedChild emits subagent.finished after a foreground child settles.
@@ -173,9 +209,12 @@ func (t *trackedChild) Wait(ctx context.Context) (tool.Result, error) {
 }
 
 // background waits for a child outside the parent turn, records the finish and
-// injects the report as a reminder so the next turn sees it.
+// delivers a structured report event. The parent sees it at its next step (or
+// as a standalone report when idle); a headless parent starts a turn to act on
+// it, which is what makes "delegate and continue" work for automation.
 func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName string) {
-	res, err := child.Wait(context.Background())
+	ctx := context.Background()
+	res, err := child.Wait(ctx)
 	status := "completed"
 	text := resultText(res.Content)
 	if err != nil {
@@ -184,12 +223,35 @@ func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName
 	} else if res.IsError {
 		status = "failed"
 	}
-	s.a.recordSubagentFinished(context.Background(), spec.Parent, child.Session(), status)
-	body := fmt.Sprintf("Background subagent %q finished (%s):\n%s", agentName, status, text)
-	if err != nil {
-		body = fmt.Sprintf("Background subagent %q failed: %v", agentName, err)
+	s.a.recordSubagentFinished(ctx, spec.Parent, child.Session(), status)
+	footer := fmt.Sprintf("[agent %s · %s · %d in / %d out tokens · id %s]",
+		agentName, status, child.usage.InputTokens, child.usage.OutputTokens, child.Session())
+	s.a.appendParentReport(ctx, spec.Parent, core.SubagentReportData{
+		Child: child.Session(), Agent: agentName, Status: status, Report: text,
+		Footer: footer, Usage: child.usage,
+	})
+	// A headless thread has nobody to read the report: start a turn so the
+	// parent can act on it.
+	if s.a.conv == nil || s.a.convDB == nil {
+		return
 	}
-	s.a.appendParentReminder(context.Background(), spec.Parent, body)
+	thread, terr := s.a.conv.Thread(ctx, contract.ThreadID(spec.Parent))
+	if terr != nil || !thread.Headless {
+		return
+	}
+	sess, serr := s.a.conv.Session(ctx, contract.ThreadID(spec.Parent))
+	if serr != nil {
+		s.a.logger.Warn("deliver subagent report", "err", serr)
+		return
+	}
+	if sess.Snapshot().Running {
+		return
+	}
+	_ = sess.Submit(ctx, session.TurnInput{
+		Text:      "A background agent finished. Read its report above and continue the work if it changes the plan.",
+		Mode:      thread.Mode,
+		Workspace: string(thread.Workspace),
+	})
 }
 
 func (s childSpawner) recordSpawned(ctx context.Context, spec tool.ChildSpec, child core.SessionID) {
@@ -225,7 +287,10 @@ func (a *App) recordSubagentFinished(ctx context.Context, parent, child core.Ses
 	}
 }
 
-func (a *App) appendParentReminder(ctx context.Context, parent core.SessionID, text string) {
+// appendParentReport records a background child's report as a typed event, so
+// the timeline can render it as a card and the model receives it as framed
+// evidence rather than a user message.
+func (a *App) appendParentReport(ctx context.Context, parent core.SessionID, report core.SubagentReportData) {
 	if parent == "" || a.conv == nil {
 		return
 	}
@@ -234,12 +299,8 @@ func (a *App) appendParentReminder(ctx context.Context, parent core.SessionID, t
 		a.logger.Warn("deliver subagent report", "err", err)
 		return
 	}
-	msg := core.Message{
-		ID: string(core.NewCallID()), Role: core.RoleUser,
-		Parts: []core.Part{{Kind: core.PartText, Text: text}},
-	}
 	if err := sess.Append(ctx, core.SessionEvent{
-		Type: core.TypeMessageReminder, Payload: mustJSON(core.MessageData{Message: msg}),
+		Type: core.TypeSubagentReport, Payload: mustJSON(report),
 	}); err != nil {
 		a.logger.Warn("deliver subagent report", "err", err)
 	}
@@ -303,6 +364,13 @@ func subagentSystem(def integrations.AgentDefinition) string {
 	return system + "\n\nYou cannot spawn another subagent and you cannot ask the user questions."
 }
 
+// subagentWithSchema appends the structured-report requirement to a child's
+// system prompt. The child's final message is the whole report, so the schema
+// is stated once, with no surrounding prose.
+func subagentWithSchema(system string, schema json.RawMessage) string {
+	return system + "\n\nYour final message must be a single JSON value (no prose around it) matching this JSON Schema:\n" + string(schema)
+}
+
 // toolIDs maps definition tool names to canonical IDs. A name may be the
 // model-facing name (read) or the canonical ID (builtin/fs/read); unknown
 // names are ignored, because a stale definition must not break the session.
@@ -338,6 +406,12 @@ type childRun struct {
 	sess   *session.Actor
 	tasks  *tasks.Registry
 	taskID string
+	// release returns the subagent slot; nil when no limit is configured.
+	release func()
+	// schema is the optional JSON Schema the report must satisfy.
+	schema json.RawMessage
+	// usage is the child's total token usage, captured when it settles.
+	usage core.TokenUsage
 }
 
 func (c *childRun) Session() core.SessionID { return c.sess.ID() }
@@ -345,12 +419,21 @@ func (c *childRun) Session() core.SessionID { return c.sess.ID() }
 // Wait blocks until the child turn ends. Cancelling the parent's context
 // cancels the child and reports why.
 func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
+	defer func() {
+		if c.release != nil {
+			c.release()
+		}
+	}()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		snap := c.sess.Snapshot()
 		if !snap.Running {
 			text := lastAssistantText(snap.Messages)
+			c.usage = snap.Usage
+			if len(c.schema) > 0 && strings.TrimSpace(text) != "" && !json.Valid([]byte(strings.TrimSpace(text))) {
+				text += "\n(note: the report is not valid JSON for the requested output_schema)"
+			}
 			c.sess.Close()
 			if strings.TrimSpace(text) == "" {
 				c.finish(tasks.StatusFailed, "the subagent finished without a report")
@@ -361,6 +444,7 @@ func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
 		}
 		select {
 		case <-ctx.Done():
+			c.usage = c.sess.Snapshot().Usage
 			c.sess.Cancel("subagent cancelled")
 			c.sess.Close()
 			c.finish(tasks.StatusFailed, "cancelled")

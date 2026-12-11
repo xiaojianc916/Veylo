@@ -412,14 +412,15 @@ func shellToolCases() []capabilityCase {
 		},
 		{
 			ID: "tools-shell.output-cap", Category: "tools-shell", Ref: RefZCode,
-			Title: "超大输出被截断标记", Weight: 1,
+			Title: "超大输出不丢失，执行层落盘并预览", Weight: 1,
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				res := f.call("builtin/tools/shell", map[string]any{"command": shCommand("big")})
 				text := resultText(res)
-				requireContains(t, text, "[output truncated]")
-				require(t, len(text) < 40_000, "output cap did not shrink 40000 bytes: %d", len(text))
-				return fmt.Sprintf("40000-byte output capped to %d bytes with a marker", len(text))
+				// The tool keeps the whole output now: the executor spills it to
+				// a file and gives the model a head/tail preview plus the path.
+				require(t, len(text) >= 40_000, "shell capture lost output: %d", len(text))
+				return fmt.Sprintf("40000-byte output preserved (%d bytes); the executor spills oversized results", len(text))
 			},
 		},
 	}

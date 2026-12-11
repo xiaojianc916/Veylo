@@ -287,6 +287,10 @@ type wireChunk struct {
 	Usage *struct {
 		PromptTokens     int `json:"prompt_tokens"`
 		CompletionTokens int `json:"completion_tokens"`
+		// Cached is a subset of PromptTokens on providers that report it.
+		PromptTokensDetails struct {
+			CachedTokens int `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
 		// Reasoning is a subset of CompletionTokens on reasoning models.
 		CompletionTokensDetails struct {
 			ReasoningTokens int `json:"reasoning_tokens"`
@@ -330,6 +334,7 @@ func (s *stream) Recv() (llm.Chunk, error) {
 			usage := &core.TokenUsage{
 				InputTokens:     chunk.Usage.PromptTokens,
 				OutputTokens:    chunk.Usage.CompletionTokens,
+				CacheReadTokens: chunk.Usage.PromptTokensDetails.CachedTokens,
 				ReasoningTokens: chunk.Usage.CompletionTokensDetails.ReasoningTokens,
 			}
 			return llm.Chunk{Kind: llm.StreamUsage, Usage: usage}, nil

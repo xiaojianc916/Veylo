@@ -136,6 +136,21 @@ internal/agent
 - Golden trajectory 与 crash injection 通过。
 - agent 仍不导入 app/mygo；新增 `tasks` 包只依赖 core/kit。
 
+### P-I 上下文经济学与证据边界 — 完成
+
+对照 `egoist/oi` 的增量改造；不替换 ZCode 的事件词汇与主循环语义，只细化实现。
+
+| # | 交付 | 验收 |
+| --- | --- | --- |
+| I1 | 前缀稳定：gitStatus/日期移到 history 之后的动态块；Source/Skills 每回合取一次 | `TestEnvironmentSections`、agentbench `prompt.sections` |
+| I2 | anchored 计量、输出预留压缩点、micro 按压缩点比例 | `TestEstimateAnchoredUsesReportedUsage`、`TestCompactionLimits` |
+| I3 | 压缩 token 预算、用户原话/文件清单 carry、cached/condensed 摘要、精确 boundary | `TestCompactCarriesUsersAndFiles`、`TestCompactFallsBackToCondensed`、`compaction.*` |
+| I4 | 大输出 spill 到 `<data>/tool-output`，8MB 捕获上限，模型可 read/grep 翻页 | `TestWriteSavesWholeOutputAndNamesIt`、`TestOutputBudgetSpillsToReadableFile` |
+| I5 | taint frame + 凭据目录硬拒绝 | `TestUntrustedResultsAreFramed`、`TestSensitivePathDeniedEvenInAuto` |
+| I6 | 空回 nudge、截断不执行、卡死 4 次、子代理报告步、pause/refusal | loop 新增用例 |
+| I7 | tiered 工具面（web/skill/memory/MCP/插件默认 deferred）+ `tools.activated` | `TestFilterToolsTiersTheSurface`、`TestToolsActivatedIsRecorded` |
+| I8 | 子代理报告事件、footer/usage、`output_schema`、4 并发上限 | projection/recover/spawn 用例 |
+
 ## 4. 进度日志
 
 ### 2026-12-09
@@ -153,6 +168,24 @@ internal/agent
 - P-D：`Actor.Compact` 手动压缩；Read display 持久化读元数据，resume 后水合 ReadState。
 - P-E：app 全进程共享 tasks 注册表，子代理登记为 agent 任务并可被 TaskStop 取消。
 - 全仓测试、vet、archcheck -strict 通过；golden 已按新工具集与 Write 文案更新。
+
+### 2026-12-11
+
+- P-I 完成（对照 egoist/oi）：
+  - 上下文前缀稳定：`EnvInfo.Sections` 只留稳定块，`EnvInfo.Dynamic` 承载 git；静态源
+    与 skills 每回合取一次。`prompt.UntrustedPolicy` 是固定段落。
+  - 计量：`prompt.EstimateAnchored`、`CompactionLimit`、`DecideLimits`；usage 统一为
+    “InputTokens 含 cache”，Anthropic adapter 归一，cost 先扣 cache。
+  - 压缩：`prompt.Compact` 按 token 预算选切点、carry 用户原话与文件清单、cached 与
+    condensed 两种摘要请求；`HistorySeqs` 让 boundary 精确落在最后被摘要的消息；
+    ProjectionVersion 5。
+  - 输出：`internal/agent/spill`；exec 在 PostToolUse 之后 spill，shell 捕获上限 8MB。
+  - 证据边界：`Spec.Untrusted` → `ToolResult.Tainted` → prompt frame；凭据目录硬拒绝。
+  - 回合韧性：空回 nudge、截断不执行、失败计数（2 警告/4 停止）、步数预算提醒、
+    子代理无工具报告步、pause_turn/refusal。
+  - 工具面：tiered deferred；`tools.activated` 事件。
+  - 子代理：`subagent.report` 事件、footer、usage、`output_schema`、全进程 4 并发。
+- 全仓 `go test ./...`、`go vet ./...`、`archcheck -strict`、agentbench 通过。
 
 ### 后续（不影响主循环）
 

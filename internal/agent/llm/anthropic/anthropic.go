@@ -396,8 +396,12 @@ func (s *stream) Recv() (llm.Chunk, error) {
 		case "message_start":
 			if ev.Message != nil {
 				u := ev.Message.Usage
+				// The wire reports the uncached prompt separately; TokenUsage
+				// carries the full prompt with cache reads as a subset, which is
+				// what anchored context estimates and usage totals need.
 				return llm.Chunk{Kind: llm.StreamUsage, Usage: &core.TokenUsage{
-					InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+					InputTokens:     u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
+					OutputTokens:    u.OutputTokens,
 					CacheReadTokens: u.CacheReadInputTokens, CacheWriteTokens: u.CacheCreationInputTokens,
 				}}, nil
 			}

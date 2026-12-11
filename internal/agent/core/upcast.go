@@ -13,8 +13,9 @@ func LatestVersion(t SessionEventType) uint16 {
 		TypeToolDecided, TypeToolStarted, TypeToolFinished,
 		TypeInteractionRequested, TypeInteractionResolved,
 		TypeCompactBoundary, TypeCompactMicro,
+		TypeToolsActivated,
 		TypeChangeRecorded, TypeChangeRestored,
-		TypeSubagentSpawned, TypeSubagentFinished,
+		TypeSubagentSpawned, TypeSubagentFinished, TypeSubagentReport,
 		TypeRecoveryApplied:
 		return 1
 	}

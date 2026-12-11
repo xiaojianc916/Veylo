@@ -81,7 +81,10 @@ func (m *Module) record(ctx context.Context, r Record) error {
 	return nil
 }
 
-// cost prices one turn with the injected price source.
+// cost prices one turn with the injected price source. Cache reads and writes
+// are subsets of InputTokens and are not priced separately yet, so they are
+// subtracted before the full input rate is applied; otherwise a cached session
+// would be billed twice for the same prefix.
 func (m *Module) cost(model string, u contract.TokenUsage) float64 {
 	if m.deps.Prices == nil || model == "" {
 		return 0
@@ -90,7 +93,11 @@ func (m *Module) cost(model string, u contract.TokenUsage) float64 {
 	if !ok {
 		return 0
 	}
-	return float64(u.InputTokens)/1e6*pricing.InputPerMTok +
+	uncached := u.InputTokens - u.CacheReadTokens - u.CacheWriteTokens
+	if uncached < 0 {
+		uncached = 0
+	}
+	return float64(uncached)/1e6*pricing.InputPerMTok +
 		float64(u.OutputTokens)/1e6*pricing.OutputPerMTok
 }
 

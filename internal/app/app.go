@@ -105,7 +105,9 @@ type App struct {
 	// agentTasks is shared by every chat and subagent runtime, so a task
 	// started in one can be read or stopped from another through the same
 	// registry the model sees.
-	agentTasks  *tasks.Registry
+	agentTasks *tasks.Registry
+	// agentSlots bounds how many subagents run at once across the app.
+	agentSlots  chan struct{}
 	shellPS     *shellparse.PowerShellHelper
 	uiTheme     *theme.Resolver
 	uiDispatch  *dispatch.Dispatcher

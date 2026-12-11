@@ -16,6 +16,25 @@ import (
 	"veylo/internal/locales"
 )
 
+// sensitivePaths are credential stores no tool may read or write, even in auto
+// mode. They are a hard boundary: a rule cannot allow them, and the agent is
+// expected to ask the user to run a command that needs one.
+func sensitivePaths() []string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return nil
+	}
+	dirs := []string{
+		".ssh", ".aws", ".gnupg", ".config/gh", ".docker", ".kube",
+		".password-store", ".local/share/keyrings",
+	}
+	out := make([]string, 0, len(dirs))
+	for _, dir := range dirs {
+		out = append(out, filepath.Join(home, filepath.FromSlash(dir)))
+	}
+	return out
+}
+
 // commandRunner runs command hooks through base/proc, so a hook gets the same
 // process-tree kill, closed stdin, non-interactive environment, credential
 // stripping and Windows output decoding as every other child process.

@@ -74,7 +74,10 @@ func readGitHead(path string) string {
 	return ""
 }
 
-// Sections renders the stable environment blocks in prompt order.
+// Sections renders the stable blocks of the session prefix in prompt order.
+// Only facts that do not change while a session runs belong here: the prefix
+// is cached by the provider, and one changed byte makes every later block a
+// cache miss. Git state is volatile and lives in Dynamic.
 func (e EnvInfo) Sections() []string {
 	var out []string
 	if block := e.environmentBlock(); block != "" {
@@ -83,13 +86,21 @@ func (e EnvInfo) Sections() []string {
 	if block := e.modelBlock(); block != "" {
 		out = append(out, block)
 	}
-	if block := e.gitBlock(); block != "" {
-		out = append(out, block)
-	}
 	if strings.TrimSpace(e.Desktop) != "" {
 		out = append(out, strings.TrimSpace(e.Desktop))
 	}
 	if block := ContextManagementBlock(); block != "" {
+		out = append(out, block)
+	}
+	return out
+}
+
+// Dynamic renders the blocks that change while a session runs. They are placed
+// after the history, so a new commit or a dirty tree never invalidates the
+// cached system prompt.
+func (e EnvInfo) Dynamic() []string {
+	var out []string
+	if block := e.gitBlock(); block != "" {
 		out = append(out, block)
 	}
 	return out
@@ -127,7 +138,7 @@ func (e EnvInfo) gitBlock() string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("# gitStatus\nThis is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.\n")
+	b.WriteString("# gitStatus\nThis is the git state observed for this turn. It reflects work done so far in the session.\n")
 	if e.Branch != "" {
 		fmt.Fprintf(&b, "Current branch: %s\n", e.Branch)
 	}
