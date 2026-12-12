@@ -1,309 +1,190 @@
-# Native UI architecture
+# 界面
 
-The window is one MyGo 1.0 retained Native UI tree. Views run once, when a
-region mounts, and the widgets follow the signals they bind; nothing rebuilds
-the tree per frame. There is no React tree, no DOM, no CSS cascade:
-`internal/app` is a set of view functions, `internal/ui/token` holds the design
-tokens, and MyGo paints the result with the platform's text and GPU renderer.
-
-### 0. Retained model (MyGo 1.0)
-
-MyGo 1.0 replaced the immediate-mode engine: `ui.View(func())` runs its body
-once per mount, and a change repaints only what a signal drives. The migration
-is documented at <https://mygo.run/zh/docs/ui/migration>; the rules this code
-follows are:
-
-- **State lives in signals.** Every field a widget binds to is a
-  `*ui.Signal[T]` owned by the app or a feature model, created once by a
-  constructor (`chatview.NewModel`, `automation.NewState`, …). Plain fields are
-  read once, at mount.
-- **Views are dynamic regions, not per-frame functions.** A part whose
-  structure depends on state is wrapped in `ui.Dynamic(func(){ …signal.Get()…
-  })`, `ui.Show`, `ui.For` or `ui.DynamicOn`. Streaming text rebuilds only the
-  transcript; the composer sits outside it and keeps the editor's focus.
-- **Looks are style states.** Hover, press, focus, disabled, checked and
-  invalid faces are `s.Hover(…)`, `s.Pressed(…)`, `s.FocusVisible(…)`,
-  `s.Disabled(…)`, `s.Checked(…)`, `s.Invalid(…)`, `s.When(cond, …)`, so the
-  engine repaints them with no view run. Style attributes are packed with
-  `s.Of`; the chained element modifiers of 0.x are gone.
-- **Events are handlers.** `el.Clicked()` became `el.OnClick(func(){…})`,
-  `Changed()` became `OnChange`, `Submitted()` became `OnSubmit`; widgets take
-  signals instead of pointers (`ui.TextInput(sig)`, `ui.Checkbox(sig, label)`).
-- **The theme outlives the frame.** MyGo remakes a `Dynamic` body, a `Show`
-  branch and a `For` row after the view run, when the `Enter`/`Exit` scope is
-  gone. `theme.T()` therefore falls back to the theme the frame settled on, not
-  to the neutral light set; a page that writes signals in its body used to lose
-  the scope and paint white cards inside a dark window.
-- **Invalidation is explicit.** `App.invalidate` bumps `uiRev` and calls
-  `win.Invalidate()`. The root view installs
-  `ui.Watch(func() uint64 { return a.uiRev.Get() }, func(_, _ uint64) { a.tick() })`,
-  so `tick` — the pre-frame work: queued UI updates, route preparation, shell
-  visibility, pending row actions — runs in a Watch apply, never in a view body.
-  Every route is split into a `prepare*` half (writes signals, runs from `tick`)
-  and a draw-only half (runs in the view). Appearance and language changes bump
-  `themeRev`, which remakes the shell's theme scope through the root
-  `ui.Dynamic`. `mygo vet` (run in CI) reports signal reads in a view body,
-  element creation in handlers, and writes outside handlers.
-- **UI tests assert the model at run time.** `uitest.New(t, view, w, h)` wraps
-  `ui.NewTester` and, when the test ends, fails on any untracked read, signal
-  write outside a handler, or Watch that returned before reading a signal
-  (`tt.Untracked()`, `tt.OwnedWrites()`, `tt.StaticEffects()`). Every UI test
-  file uses it — no test creates a raw `ui.NewTester`. The static checks miss
-  some of these; the workspace tree and the model-settings banners were only
-  found this way.
-
-This document is the map from the legacy surfaces to the new functions.
-
-```
-view()                                   internal/app/view.go
- ├─ titleBar (36 DIP chrome)
- └─ Row (chrome surface)
-     ├─ sidebar (280 DIP)                view.go / settings.go
-     ├─ main card (8 DIP gap, radius 16) view.go
-     │   └─ router
-     │       ├─ home                    view.go
-     │       ├─ conversation            view.go
-     │       ├─ settings                settings.go
-     │       ├─ review / terminal       tools_pages.go
-     │       ├─ usage                   tools_pages.go
-     │       ├─ automations             automations.go
-     │       └─ plugins                 plugins_view.go
-     └─ right dock (when open)          dock.go
-         ├─ tab strip / launcher
-         └─ pane: chat | files | file | review | terminal | browser
-```
+窗口是一棵 MyGo 1.0 保留式 Native UI 树：视图在区域挂载时运行一次，控件跟随绑定的信号更新。
+没有 React 树、DOM 或 CSS 级联；`internal/app` 与功能切片提供视图函数，`internal/ui/token`
+持有令牌，MyGo 用平台文本栈与 GPU 渲染器绘制。
 
 ---
 
-## 1. Shell geometry
+## 1. 保留式模型
 
-| Value | Source | Implementation |
+- **状态放在信号里**：控件绑定的字段是 `*ui.Signal[T]`，由构造函数创建一次
+  （`chatview.NewModel`、`automation.NewState`、`workspace.NewState`、`usage.NewState`、
+  `integrations.NewState`、`modelsettings.NewModel`、`settingsui`）。普通字段只在挂载时读取。
+- **结构由动态区域决定**：依赖状态的结构使用 `ui.Dynamic`、`ui.Show`、`ui.For`、
+  `ui.DynamicOn`。流式文本只重建时间线，编辑器在时间线之外，焦点不丢。
+- **外观是样式状态**：`s.Hover`、`s.Pressed`、`s.FocusVisible`、`s.Disabled`、`s.Checked`、
+  `s.Invalid`、`s.When` 由引擎重绘，不需要重跑视图。
+- **事件是处理器**：`OnClick`、`OnChange`、`OnSubmit`；控件接收信号
+  （`ui.TextInput(sig)`、`ui.Checkbox(sig, label)`）。
+- **失效是显式的**：`App.invalidate` 递增 `uiRev` 并调用 `win.Invalidate()`；根视图挂
+  `ui.Watch(func() uint64 { return a.uiRev.Get() }, func(_, _ uint64) { a.tick() })`，
+  `tick`（排空 UI 队列、路由准备、shell 可见性、待办动作）在 Watch 的 apply 中运行。
+  每个路由拆成写信号的 `prepare*` 半段与只绘制的半段；外观和语言变化递增 `themeRev`，
+  由根 `ui.Dynamic` 重建主题作用域。
+- **主题作用域比一帧长**：`Dynamic` 的 body、`Show` 分支与 `For` 行在视图运行后、`Enter`/`Exit`
+  出栈后重建，`theme.T()` 回落到本帧结算的主题。令牌作用域栈只在 UI 线程构建期有效。
+- **运行时断言**：`internal/ui/uitest.New(t, view, w, h)` 包装 `ui.NewTester`，测试结束时对
+  `tt.Untracked()`、`tt.OwnedWrites()`、`tt.StaticEffects()` 任一非空即失败。`go tool mygo vet`
+  在 CI 中检查视图体内的信号读取、处理器内的元素创建与处理器外的写入。
+
+---
+
+## 2. 窗口与外壳
+
+```
+shell.chrome()                     36 DIP
+ └─ body
+     ├─ sidebar                     280 DIP（220–360 可拖拽）
+     ├─ main card                   右侧/底部 8 DIP 间距，16 DIP 圆角
+     │   └─ route.page 插槽
+     │       ├─ /、/chat、/chat/*、/threads/*   对话
+     │       ├─ /settings/*                   设置
+     │       ├─ /plugins、/automations         扩展、自动化
+     │       ├─ /workspace、/review、/terminal  文件、审查、终端
+     │       └─ /gallery                       开发构建
+     └─ dock                        560 DIP（360–900 可拖拽），可在聊天路由打开
+```
+
+| 度量 | 值 | 位置 |
 | --- | --- | --- |
-| 36 DIP chrome | `WORKSPACE_LAYOUT.chrome.height` | `titleBar` |
-| 280 DIP sidebar | `ui-kernel/services/layout.ts` | `sidebar` / `settingsSidebar` |
-| 8 DIP card gap | `WORKSPACE_LAYOUT.card.gap` | `mainArea`, dock column |
-| 16 DIP card radius | `WORKSPACE_LAYOUT.card.cornerRadius` | main card, dock card |
-| 46×36 window buttons | custom chrome | `windowButton` |
-| 560 DIP dock, 320–800 | `DEFAULT_PANEL_WIDTH`, `LAYOUT_LIMITS` | `dockDefaultWidth`, `ui.Split` |
+| chrome 高度 | 36 | `workbench/shell/metrics.go` |
+| 侧栏宽度 | 280，范围 220–360 | 同上 |
+| 主卡间距（右 / 下）/ 圆角 | 8 / 16 | 同上 |
+| dock 宽度 | 560，范围 360–900 | 同上 |
+| dock tab 条 / tab | 40 / 24，宽 96–176 | 同上 |
+| 图标按钮 | 28，小型 24 | 同上 |
+| 窗口按钮 | 46×36 | 同上 |
+| 对话阅读列 | 1152 | `conversation/view` |
+| 首页草稿列 | 672，左右各 24 | 同上 |
+| 用户气泡最大宽 | 576 | 同上 |
+| 设置内容列 | 720 | `workbench/settingsui` |
 
-When the dock is closed the main card keeps its 8 DIP gap on the right and
-bottom. When it opens, `ui.Split` with `SplitGap(8)` supplies the gap between
-the two cards; the dock column keeps its own 8 DIP right/bottom gap. That is
-why `mainArea(..., docked)` drops its right padding only in the docked case.
+- 主卡与 dock 卡片使用 16 圆角；右侧与底部保留 8 DIP 间距，左侧由侧栏或 8 DIP 间距决定。
+- 全屏 dock 隐藏主卡，保留侧栏。
+- 窗口标题栏由视图绘制，原生标题栏隐藏。
+- 侧栏导航为 新建对话 / 插件 / 自动化，下方是项目分组的线程列表、搜索与显示选项。
+- 状态栏是 `shell.statusbar.item` 插槽区域（26 DIP），当前默认不显示。
 
-Fullscreen hides the main card but keeps the sidebar, as the original's
-`data-auxiliary-fullscreen` rule does; the dock then takes the remaining width.
+### 右侧 dock
 
----
+`internal/workbench/shell` 负责 tab 条、全屏与布局；面板由插槽贡献：
 
-## 2. Right auxiliary dock
-
-`internal/app/dock.go`.
-
-### State
-
-```go
-dockState {
-  Width, Fullscreen, MenuOpen
-  Sets map[threadID]*dockSet  // per-owner, like Veylo's dock bookkeeping
-  Files, Preview, Browser
-  Side map[threadID]*sideChat
-}
-dockSet { Open, Active, Tabs []dockTab }
-```
-
-A set belongs to one thread. Switching threads restores that thread's tabs and
-open state; the home and settings surfaces have no dock. The dock is hidden on
-`/`, `/settings/*`, `/review` and the other full pages.
-
-### Tab strip (40 DIP)
-
-- inset: 12 DIP left, 16 DIP right; 4 DIP gaps.
-- tab: 24 DIP high, 96 minimum / 176 maximum, 6 radius, 12 px label, 14 px icon.
-- active surface: fixed `#262626` in both themes; active ink is fixed light
-  (`#f2f2f2`) because the surface does not follow the theme.
-- close control appears on tab hover, replacing the icon slot's spare width.
-- plus button opens the pane menu; the fullscreen button toggles the dock.
-- the strip has no close control: the panel toggle pinned to the window's
-  top-right corner opens and closes the dock, and the dock's width glides with
-  the layout curve.
-- no tab open: the launcher is a centered 320 DIP column of 40 DIP rows, each
-  left-aligned icon and title (`--ui-launcher` / hover `#2a2a2a` in dark).
-
-### Pane offers
-
-| Pane | Source | Behavior |
+| 面板 | 贡献者 | 行为 |
 | --- | --- | --- |
-| 辅助对话 | `dockSideChat` | creates a hidden `side = 1` thread under the current thread; streaming, tools, approvals and model picker reuse the engine |
-| 文件 | `dockFiles` | lazy directory tree of the current workspace; `.git` hidden; filter over loaded entries |
-| 文件预览 | `dockFilePreview` | one tab per file, read-only monospace, 512 KB bound, binary detection |
-| 审查 | `dockReview` | git status list + diff; same data as the review page |
-| 终端 | `dockTerminal` | non-interactive command runner; output, command field, running state |
-| 浏览器 | `dockBrowser` | MyGo `WebView`; address bar normalizes URLs and falls back to search |
-| 子代理 | `subagentPane` | engine `SubagentSession` tabs appear while `agent_task` runs; transcript, status, stop; autosurfaced by the first running session |
-| 技能文档 | `skillDocumentPane` | settings-only pane on `/settings/skills`; no tab strip; breadcrumbs, Preview/Source, facts + Markdown |
+| 辅助对话 | `conversation.dock.side-chat` | 在当前线程下创建隐藏的 `side` 线程，复用同一 agent 运行时 |
+| 文件 | `workspace.dock.files` | 工作区目录树、过滤、文件预览（只读，256KB 上限，二进制检测） |
+| 审查 | `workspace.dock.review` | Git 状态列表与 diff |
+| 终端 | `workspace.dock.terminal` | 非交互命令运行器：命令输入、输出、运行状态 |
+| 浏览器 | `app.dock.browser` | MyGo `WebView`；地址栏补全协议，无法识别时转搜索 |
 
-Side threads never appear in the sidebar: `Store.ListThreads` adds `side = 0`
-unless the caller asks for side threads. They are deleted with their parent.
-
-### Interaction
-
-- Header panel button toggles the dock (label 打开辅助面板 / 收起辅助面板).
-- `Ctrl+Alt+B` toggles, `Ctrl+Alt+C` opens side chat, `Ctrl+Shift+E` files,
-  `Ctrl+Shift+G` review, `Ctrl+\`` terminal.
-- Dock tab selection is a plain state write; no route change, so the timeline
-  keeps streaming behind the dock.
-- Resizing uses `ui.Split` (`FirstMin 360`, `SecondMin 280`,
-  `SecondMax 800`); the divider is the split's invisible grip over the 8 DIP
-  gap.
+- tab 条：12 DIP 左内边距、16 右内边距、4 间距；tab 高 24，选中背景为
+  `state.selectedInactive`（浅色 `#e7e8e8`、深色 `#313131`），悬停显示关闭按钮。
+- 加号按钮打开面板菜单；全屏按钮切换 dock 全屏；没有 tab 时显示居中的启动列表。
+- dock 状态是 shell 级状态（宽度、打开的 tab、当前 tab、全屏），在任何聊天线程间共享。
+- `Ctrl+Alt+B` 切换 dock；全部快捷键在设置 → 快捷键（`app.settings.shortcuts`）。
 
 ---
 
-## 3. Home
+## 3. 首页与对话
 
-`view.go: home`.
+### 首页
 
-- Full-height column on the content card.
-- Centered column, maximum 720 DIP (672 px draft + 24 px gutters each side).
-- 128 DIP Emotion-Ball mascot, two white eyes, fixed blue in both themes.
-- Composer card: 16 radius, hairline frame, two lift shadows, 14 px
-  editor with 1.625 line height, min 2 / max 10 lines, 32 DIP circular send.
-- Toolbar: plus, approval posture, optional goal chip, spacer, model chip,
-  send.
-- Metadata strip below the composer: project folder + git branch; clicking the
-  project opens the folder picker.
-- If no workspace is selected, a warning row explains why send is disabled.
-- Goal mode adds a second input for the persistent goal.
+- 内容卡内垂直居中，最大宽度 `672 + 48`。
+- 组合器卡片：18 DIP 圆角、hairline 边框、Raised 阴影、14 px / 1.625 编辑器、2–10 行、
+  32 DIP 圆形发送。
+- 工具栏：＋ / 批准姿态 / 模型 / 发送。
+- 卡片下方的 shelf 显示项目名与分支，点击项目打开文件夹选择器。
+- 工作区未选择时显示警告行，发送禁用。
 
----
+### 对话
 
-## 4. Conversation
-
-`view.go: conversation`, `timeline`, `messageRow`, `composerDock`.
-
-- Header: 40 DIP, laptop glyph + title menu (pin, rename, fork, export, copy
-  id, archive, delete), right-side dock toggle, both on the card's own gutter.
-- Timeline: `ui.List` with stable row keys, `FollowEnd`, full-width scroll
-  container (a wheel over either gutter scrolls), 1152 DIP reading column,
-  56 DIP turn top, 20 DIP flow gap, and ZCode's 4 DIP gap between consecutive
-  tool/reasoning rows.
-- User message: right-aligned, 576 DIP max, 12×16 padding, 12 radius with a
-  4 DIP top-right corner, sunken surface with a hairline border, 14 px prose.
-- Assistant message: Markdown at 14 px / 1.75 (streamed while live, final view
-  after), folded reasoning rows (思考 + the last streaming line, 240 DIP
-  panel), compact tool rows, error parts.
-- Tool row: 16 px kind glyph, kind + target + status, chevron, and a 240 DIP
-  expandable drawer with the tool output.
-- Composer dock: a floating card over the transcript, 12 DIP above the last
-  message at the end and with a soft lift shadow; the transcript scrolls
-  behind it and the 16 DIP strip below the card is masked. The shell is
-  16 DIP with a toolbar for plus, posture, plan/goal, steer, model and
-  send/stop.
-- Scroll: a round “Jump to latest” control floats above the composer when the
-  list is not at the end.
-- Plan dock: the waiting `submit_plan` tool shows 计划待批准, plan path,
-  collapsible prose, and 否决 / 修改… / 批准. Approving leaves plan mode and
-  resumes the run.
-- Question panel: `ask_user` replaces the composer with a 1/N pager of
-  numbered options, an optional 其他 field, a note field, 跳过这题 and
-  下一题 / 提交, plus a dismiss control.
+- 头部 40 DIP：笔记本图标 + 标题菜单（置顶、重命名、导出、删除）；开发构建在标题旁提供
+  对话 / 轨迹视图切换；右侧是 fork 按钮与 dock 开关。
+- 时间线：`ui.List` 稳定行键、`FollowEnd`、全宽滚动容器、1152 阅读列；轮次间距 56，
+  flow 20，work 16，group 8，加载 12，正文 16。
+- 用户消息：右对齐、最大 576、12×16 内边距、12 圆角（右上 4）、下沉表面与 hairline 边框。
+- 助手消息：14 px / 1.75 Markdown，流式与完成后都走 `markdown.Stream`，由 `Done` 结束；
+  思考折叠行高 240；工具行按类型显示图标、目标与状态，抽屉高 240。
+- 消息操作：悬停显示复制与从该轮继续（fork），操作经 `conv.message.action` 插槽渲染。
+- 组合器：固定在底部，时间线保留“组合器高度 + 48 DIP”的底部空间，卡片下方 16 DIP 由背景
+  遮罩覆盖；工具栏含 ＋、姿态、模型与发送/停止。列表不在末尾时出现“跳到最新”。
+- 交互卡片：显示在组合器上方。审批卡列出工具与效果，按钮为 全部拒绝 / 拒绝并停止 /
+  始终允许 / 全部允许；提问卡显示问题与选项按钮；计划审查显示计划正文与 拒绝 / 批准；
+  MCP elicitation 按 schema 生成输入卡。已过期的交互仍可回答。
+- 轨迹视图：开发构建中按轮次与步骤展示事件账本、请求计时、预览与原始 payload。
 
 ---
 
-## 5. Settings
+## 4. 设置
 
-`settings.go`.
+侧栏切换为设置导航：返回行、分组行、16 DIP 组间距、底部帮助与设置按钮。内容列为 720 DIP，
+标题 19 px，组标签 11 px，行内标签 13 px，分隔线 inset 14 DIP（深色 `#353535`）。
+控件：开关、190 DIP 下拉、32 DIP 输入框。
 
-- Sidebar swaps to settings navigation: 返回 row, 12 px grouped rows, 14 DIP
-  between groups, footer help/settings.
-- Content: 720 DIP centered column, 28/32/56 padding, 19 px / 640 title,
-  11 px / 600 group labels.
-- Group surface: 10 radius, 1 px card frame, rows 11×14, 13 px / 500 labels,
-  11 px descriptions, hairline dividers inset 14 DIP (`#353535` in dark).
-- Controls: 40×22 switch, 190 DIP dropdown, 32 DIP inputs and number fields.
-
-Pages (sidebar order):
-
-| Group | Pages |
+| 分组 | 页面 |
 | --- | --- |
-| app | 通用, 外观 |
-| agent | 模型, 模型角色, 智能体, 记忆, 个性化, 插件, 技能, MCP, 电脑控制, 反向代理 |
-| system | 用量, 已归档, 授权管理, 存储, 关于 |
+| 应用 | 通用、外观、快捷键、Veylo（agent）、记忆、个性化、模型、模型角色 |
+| 扩展 | 插件、技能、MCP、子代理、电脑控制、反向代理 |
+| 系统 | 用量、已归档、存储、关于 |
 
-通用 uses the original row roles: modifier-send, completion notification,
-delete confirmation, default model, per-purpose model link, runtime summary,
-reset. 模型角色 binds profiles to fast/deep/subagent/vision/title roles (the
-subagent role is read by `agent_task`). 记忆 manages the memory switches,
-workspace `AGENTS.md` and long-term notes; 个性化 owns tone, language and links
-to the system prompt. 技能 lists runtime plugins and opens the 技能文档 pane; MCP
-shows the built-in automation server and the extension point; 电脑控制 holds the
-capability switches and risk copy; 反向代理 holds proxy configuration and the
-account entry. 已归档 lists archived threads with restore/delete; 授权管理 lists
-recent allow/ask decisions and the tool-contract rule; 存储 shows the database,
-data, plugin and artifact directories.
+- 通用：默认姿态、完成通知、删除确认、默认工作区等。
+- 外观：跟随系统 / 浅色 / 深色、对比度、跟随强调色、界面缩放、预览。
+- 模型：供应商配置、默认模型、能力与定价、凭据引用；模型角色绑定主、快速、压缩、子代理。
+- 记忆：开关、确认、工作区 `AGENTS.md` 与长期记忆。
+- 个性化：语气、语言与系统提示链接。
+- 技能：发现的 `SKILL.md`、按路径启用状态；插件、MCP、子代理各自独立页面。
+- 反向代理：WorkBuddy 账号与本地端点。
+- 用量：总量、按日、按模型与成本；已归档：归档线程的恢复与删除；存储：数据库、数据、
+  插件与 artifact 目录；关于：版本、运行环境、数据目录。
 
 ---
 
-## 6. Tokens
+## 5. 令牌与主题
 
-`design.go` mirrors `packages/design-system/src/tokens`:
+`assets/themes/veylo.json` 是内置主题：色彩、字体与派生种子按浅色/深色变体声明。
+`internal/ui/token` 定义 `Set`（颜色、文本样式、间距、圆角、尺寸、边框、阴影、动效、语法、
+diff、终端 ANSI），`internal/ui/theme` 负责解析：
 
-| Role | Light | Dark |
+- 三层令牌：原始刻度、语义令牌、组件令牌；组件只读语义层。
+- 主题是 JSON，内置与第三方同格式；解析输出不可变 `Resolved`，按输入哈希缓存。
+- OKLCH 种子派生、显式覆盖、对比度修复、无障碍变换（文本缩放、减少动效、减少透明）。
+- `theme.T()` 读取当前帧的作用域；`theme.PushScope`/`PopScope` 只在 UI 线程构建期使用。
+- 令牌由 `archcheck` 守护：非令牌包不得写 `ui.*` 颜色字面量。
+
+视觉基准是 Veylo 设计系统的令牌文件（`tokens/palette.css`、`light.css`、`dark.css`、
+`assistant.css`、`semantic.css`、`controls.css`、`rows.css`、`scales.css`、
+`settings.css`）；映射结果在内置主题与 `internal/ui` 组件中。关键角色：
+
+| 角色 | 浅色 | 深色 |
 | --- | --- | --- |
-| background / content card | `#ffffff` | `#181818` |
-| chrome / sidebar | `#f3f3f3` | `#202020` |
-| sidebar accent | `#e7e8e8` | `#313131` |
-| card | `#ffffff` | `#232323` |
-| sunken | `#f4f4f4` | `#242424` |
-| divider | `#e0e0e0` | `rgba(255,255,255,.16)` |
-| primary | `oklch(.55 .19 255)` | `#5e9fe8` |
-| full-access ink | `#e46620` | `#e46620` |
-| launcher | `#f2f3f3` | `#1f1f1f` |
-| dock tab active | `#262626` | `#262626` |
-| dock rule | `#ededed` | `rgba(255,255,255,.10)` |
-| close hover | `#c42b1c` | `#c42b1c` |
+| 画布 / 主卡 | `#ffffff` | `#181818` |
+| 表面 / 输入 | `#ffffff` / `#ffffff` | `#232323` / `#2a2a2a` |
+| chrome | `#f3f3f3` | `#202020` |
+| 下沉表面 | `#f4f4f4` | `#242424` |
+| 边框 / 分隔线 | `#e0e0e0` / `#ededed` | `rgba(255,255,255,.16)` / `#353535` |
+| 强调色 | `#006edc` | `#5e9fe8` |
+| 危险 / 关闭悬停 | `#c42b1c` | `#c42b1c` |
+| 完全访问标记 | `#e46620` | `#e46620` |
 
-Typography: Segoe UI on Windows; 19 settings titles, 16 chat prose, 14 controls
-and chips, 13 row labels, 12 sidebar rows and captions, 11 descriptions,
-10 micro. Chat prose line height 1.625; Markdown uses 16 px with Consolas code.
-
-Radii: 6 chips, 8 buttons/inputs, 10 settings rows, 12 bubbles, 14 popovers,
-16 cards, 18 composer, 999 pills.
+字体：界面 Segoe UI，代码 Consolas。文本样式由 `token.TextStyles` 提供，组件使用
+`PageTitle`、`Body`、`Label`、`Caption`、`Micro`、`Code` 等语义档位。
 
 ---
 
-## 7. State and redraw
+## 6. 状态与重绘
 
-- App state lives on `*App`; views read it directly and call methods on click.
-- Goroutines never mutate view state directly: `dispatch` routes through
-  `Window.Update` (or calls directly in tests).
-- The chat subscription writes the newest projection and live state into
-  `chatFrames` and posts one keyed apply per frame. A batch that carries no
-  session event (a token) does not take a projection snapshot; only events do,
-  so a token stream stays at the frame rate instead of the token rate.
-- The transcript list is mounted once. Its rows come from a memo the list
-  follows, so a token diffs rows and remakes only the live one; the live row's
-  Markdown source is a binding, which parses the appended text instead of the
-  whole reply. Committed rows keep their elements and measured heights.
-- `LiveState` is the step still streaming: the loop empties it when the step's
-  message is committed, and the view also cuts this turn's committed text and
-  reasoning from the front of the live string, so a finished step never shows
-  twice.
-- Lists keep stable keys so selection, scroll and text state follow items as
-  rows are added or removed.
+- 应用与功能状态放在信号中；视图读取信号，处理器写信号。
+- 后台 goroutine 不直接改视图状态，统一经 `workbench/dispatch` 投递到 UI 线程。
+- 订阅回调每帧合并一次：携带会话事件的批次拿投影快照，纯 token 批次只更新 `LiveState`。
+- 时间线行由 memo 驱动：token 到达时只重建正在流式的那一行，已完成行保留元素与测量高度。
+- `LiveState` 表示仍在流式的步骤；步骤提交后清空，视图同时从 live 文本前部切掉已提交内容。
+- 列表使用稳定 key，选择、滚动与文本状态随条目移动。
 
 ---
 
-## 8. Known differences
+## 7. 渲染差异
 
-- Text is rasterized by MyGo/DirectWrite rather than Chromium; line breaking
-  can differ by a fraction of a pixel.
-- The mascot is a static Native UI drawing rather than the original animated
-  Emotion Ball runtime.
-- The right dock's browser is a MyGo `WebView`, not an embedded Chromium
-  session with DevTools; the terminal runs one command at a time rather than a
-  PTY. Chinese terminal output is decoded from the OEM code page on Windows.
-- The reference screenshots show a resized 360 DIP sidebar; the source default
-  is 280 and this rewrite uses 280.
-- The file tree hides `.git` and does not yet parse `.gitignore`; filtering
-  searches the directories loaded so far.
+- 文本由 MyGo/DirectWrite 栅格化，换行位置可能与 Chromium 相差不足一像素。
+- 浏览器面板是 MyGo `WebView`，没有 DevTools；终端一次运行一条命令，没有 PTY。
+- 文件树隐藏 `.git`，不解析 `.gitignore`；过滤只搜索已加载的目录。

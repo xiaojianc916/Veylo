@@ -1,357 +1,157 @@
-# Veylo 1.0 architecture
+# 架构
 
-Veylo is a single-process Go application built on
-[MyGo](https://github.com/egoist/mygo). Its agent runtime, **Veylo**, lives in
-`internal/agent`. The application runs as one process: no Electron or renderer
-split, no micro-kernels, no build-time feature-package assembly.
+Veylo 是单进程 Go 桌面应用：一个窗口、一个 SQLite 数据库、一个二进制。界面由 MyGo Native UI
+直接绘制，业务按功能切片放在 `internal/features`，组合根在 `internal/app` 手写装配。
 
-The rewrite keeps the product idea — a local, agent-first desktop workbench —
-and rebuilds it on MyGo's Native UI: one Go binary, one process, interfaces
-drawn by MyGo itself, and a runtime plugin system instead of build-time code
-assembly.
+`go run ./scripts/archcheck -strict` 守护依赖方向。检查按层校验导入、`init`、包级变量、
+`ui.*` 令牌字面量和文案前缀；任何违规都会失败，没有基线豁免。
 
 ---
 
-## 1. What changed, and why
+## 1. 依赖层次
 
-| Concern | Legacy application | This rewrite |
+| 层 | 包 | 允许依赖 |
 | --- | --- | --- |
-| Runtime | Electron UI + Node host + Bun core, three processes | One Go process; MyGo owns the window, GPU rendering and desktop integration |
-| UI | React 19 + Tailwind + design-system tokens | `ui` package: Go view functions of app state, MyGo widgets and theme |
-| Transport | JSON-RPC over Electron IPC + stdio framing | In-process Go interfaces and channels; no serialization boundary |
-| Composition | Feature packages assembled at build time by generated manifests | Small explicit `app` composition root plus a **runtime plugin system** for extensions |
-| Agent engine | Bundled JavaScript agent behind a runtime-protocol port | A Go agent loop over provider-neutral HTTP adapters (OpenAI-compatible, Anthropic, offline demo) and a tool registry |
-| Persistence | SQLite, per-agent session files | SQLite for all app facts (threads, messages, runs, approvals, usage, plugin state) |
-| Extension model | Skills / plugins / MCP wired into build-time feature packages | Drop-in JavaScript plugins loaded at runtime (goja), permissioned, hot-reloadable, with tools, commands, events and declarative panels |
-| Architecture | Layered monorepo with depcruise/assembly gates | Layered Go packages with a one-way dependency graph and `go vet` / tests |
+| 入口 | `cmd/veylo` | `internal/app` |
+| 组合根 | `internal/app` | 全部内部包 |
+| 功能切片 | `internal/features/<name>` | 本切片、`contract`、`agent`、`plugin/{host,manifest,mcp,grant}`、`workbench`、`ui`、`base`、`locales`、`kit`、MyGo |
+| 插件界面 | `internal/plugin/view` | `plugin`、`workbench`、`ui`、`base`、`contract`、`locales`、`kit`、`sdk`、MyGo |
+| 插件宿主 | `internal/plugin` | `agent`、`base`、`contract`、`kit`、`sdk`；`wazero` 只允许 `plugin/wasm` |
+| 外壳 | `internal/workbench` | `ui`、`base`、`contract`、`locales`、`kit`、`workbench`、MyGo |
+| 设计系统 | `internal/ui` | `ui`、`kit`、`contract`、`locales`、MyGo 的 `ui`/`style`/`i18n` |
+| Agent | `internal/agent` | `agent`、`kit`、`contract` |
+| 基础服务 | `internal/base` | `kit`、`base`、`modernc.org/sqlite`；`base/proc` 可用 `x/sys`；`base/proc` 与 `base/secret` 可用 MyGo |
+| 契约 | `internal/contract` | `kit` |
+| 文案 | `internal/locales` | MyGo 的 `i18n` 与语言包 |
+| 工具 | `internal/kit` | `kit` 自身 |
 
-The redesign is intentional: a Native UI app gains nothing from IPC framing or
-renderer/main separation, and a compiled monorepo gains nothing from generated
-assembly manifests. The product behaviors worth keeping — threads, streaming
-timelines, approvals, queueing, review, usage — survive as plain behaviour, not as
-copied module boundaries.
+三条硬约束：
 
----
-
-## 2. Process and data flow
-
-```
-┌──────────────────────── Veylo (single Go process) ────────────────────────┐
-│                                                                              │
-│  ui (Native UI views)                                                        │
-│    shell · sidebar · timeline · composer · settings · right dock · plugins   │
-│        │ state reads / actions                                                │
-│        ▼                                                                      │
-│  app (application state + composition root)                                  │
-│    router · window redraw · queue · settings · plugin panels                 │
-│        │                                                                      │
-│        ├──────────────► agent (runs, providers, approvals, live snapshots)   │
-│        │                     │                                               │
-│        │                     ├──► tools (read/write/edit/search/shell)       │
-│        │                     └──► providers (OpenAI-compatible, Anthropic,   │
-│        │                                          demo)                       │
-│        │                                                                      │
-│        ├──────────────► plugins (goja runtime, manifests, permissions)       │
-│        │                     └── host API: threads, storage, tools, commands,│
-│        │                                   events, declarative panels         │
-│        │                                                                      │
-│        └──────────────► store (SQLite, migrations, repositories)             │
-│                                                                              │
-│  MyGo: window, menus, dialogs, clipboard, file watching, GPU renderer        │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
-A streaming reply never crosses a serialization boundary. The agent mutates a
-live run snapshot; the app asks the window to rebuild; the timeline reads the
-snapshot and streams Markdown through `markdown.Stream`. Completed messages are
-persisted by the store.
-
-### Data ownership
-
-- **SQLite** owns durable facts: threads, messages, runs, approvals, usage,
-  provider profiles, key/value settings, per-plugin state.
-- **Agent memory** owns only the in-flight run: partial text, pending tool
-  calls, the approval wait, cancellation.
-- **Plugin VMs** own only plugin-local globals; durable plugin data goes
-  through `host.storage`.
-- **Config** is a single `config.json` in the app data directory for bootstrap
-  settings; user-facing settings are in the database.
+- 功能切片之间不互相导入。跨切片共享的类型、事件与接口由 `internal/contract` 承载，
+  只有出现第二个消费方或要暴露给插件时才进入该层。
+- `internal/agent` 不导入 `app`、`mygo`、`database/sql` 或 `base`，可在无头测试中直接运行；
+  持久化、进程、网络与交互全部通过端口注入。
+- 插件宿主输出数据与快照，界面适配集中在 `plugin/view`，插件代码不会运行在 UI 线程上。
 
 ---
 
-## 3. Packages (one-way dependencies)
+## 2. 包职责
 
-```
-main.go
-  └─ internal/app
-       ├─ internal/app        (Native UI: shell, home, conversation, dock,
-       │                       settings, plugins, tools pages, design tokens)
-       ├─ internal/agent
-       │    ├─ internal/agent/providers
-       │    ├─ internal/tools
-       │    └─ internal/domain
-       ├─ internal/plugins
-       │    ├─ internal/agent (tool registration port)
-       │    └─ internal/domain
-       ├─ internal/store
-       │    └─ internal/domain
-       └─ internal/platform
-```
-
-- `internal/domain` — entities and invariants. No dependencies.
-- `internal/store` — SQLite repositories and migrations. Depends on `domain`.
-- `internal/tools` — built-in agent tools and path sandboxing. Depends on
-  `domain` and `platform`.
-- `internal/agent/providers` — HTTP/SSE provider adapters. Depends on
-  `domain`.
-- `internal/agent` — run lifecycle, approvals, queue, live snapshots, tool
-  dispatch. Depends on `store`, `tools`, `providers`, `domain`.
-- `internal/plugins` — manifest discovery, goja runtime, host API, declarative
-  panel schema. Depends on `domain`, `store` and narrow ports for agent/app
-  actions.
-- `internal/app` — composition root, navigation, settings, window lifecycle,
-  and the Native UI; it wires everything else. Nothing depends on it. View
-  code is split by surface (`view.go`, `dock.go`, `settings.go`,
-  `plugins_view.go`, `tools_pages.go`, `automations.go`) and shares one design
-  token table (`design.go`). There is no generic `internal/ui` layer yet: MyGo's
-  widgets are the component library, and the composition helpers in
-  `design.go` are the only reusable visual layer.
-
-There are no build-time generated assembly files. Wiring is visible in
-`internal/app/app.go`.
-
-### 3.1 Persistence and migrations
-
-One SQLite file (`<data>/veylo.db`, WAL, foreign keys on, one connection)
-owns every durable fact. `store.Open` applies numbered migrations in order and
-records the version in `PRAGMA user_version`:
-
-| Version | Schema |
+| 包 | 职责 |
 | --- | --- |
-| 1 | `threads`, `messages`, `profiles`, `runs`, `approvals`, `usage`, `settings`, `plugin_state`, `plugin_records` |
-| 2 | `automations` |
-| 3 | `threads.side` + `threads_side` index (dock-local side conversations) |
-
-| Table | Key columns | Invariants |
-| --- | --- | --- |
-| `threads` | `id`, `workspace`, `profile_id`, `approval_mode`, `mode`, `pinned`, `archived`, `side`, `parent_id`, `updated_at` | `side = 1` rows never enter a normal listing; side rows are deleted with their `parent_id`; fork copies messages and leaves the source untouched |
-| `messages` | `thread_id`, `seq`, `role`, `parts` (JSON), `status`, `model`, token counts | `seq` is unique per thread and monotonic; parts carry text, reasoning, tool calls, tool results and errors |
-| `runs` | `thread_id`, `status`, `steps`, tokens, `started_at`, `ended_at` | one row per user turn; the last completed run supplies the turn duration |
-| `approvals` | `thread_id`, `tool_call_id`, `tool_name`, `safety`, `status` | a pending row is the UI's live request; resolution writes `approved`/`denied`/`expired` |
-| `usage` | `thread_id`, `run_id`, `profile_id`, `model`, tokens | append-only; the usage page aggregates 30 days |
-| `profiles` | `kind`, `base_url`, `model`, `api_key`, `max_tokens`, `temperature` | exactly one active profile is the default for new threads |
-| `settings` | `key`, `value` | user-facing preferences and agent limits; bootstrap config stays in `config.json` |
-| `plugin_state` / `plugin_records` | `plugin_id`, `key` / `enabled` | plugin key/value survives reloads; records hold enablement |
-| `automations` | schedule, prompt, workspace, profile, next run | the scheduler claims due rows and creates a thread per run |
-
-Repositories take and return `domain` structs; no SQL leaks into `app` or
-`agent`. A write that spans tables (append message + update thread summary,
-fork, delete side threads) runs in one transaction.
+| `cmd/veylo` | 启动、单实例锁、数据目录、日志、版本注入、信号退出 |
+| `internal/app` | 组合根：窗口与外壳装配、路由、菜单、命令、快捷键、设置桥接、按功能持有视图状态 |
+| `internal/features/conversation` | 线程、事件日志、快照、草稿、权限规则、提交与中断恢复、交互应答、时间线视图 |
+| `internal/features/models` | 模型配置与角色、能力与定价、凭据引用、供应商工厂、模型选择器与设置页 |
+| `internal/features/usage` | 每轮用量记录、事件回填、用量页与今日徽标 |
+| `internal/features/preferences` | 设置声明与生成页、外观、关于、agent/记忆/个性化/能力/存储页面 |
+| `internal/features/workspace` | 工作区信任、文件树与预览、Git 状态与 diff、命令运行器、文件/审查/终端面板 |
+| `internal/features/automation` | 间隔与每日任务、调度器、任务编辑器、无头启动线程 |
+| `internal/features/integrations` | 插件管理、MCP 服务器、技能发现、子代理定义与对应设置页 |
+| `internal/contract` | 线程、工作区、模型、用量契约与插槽表 |
+| `internal/ui` | 三层令牌、主题解析与作用域、组件、模式、图标、画廊、运行时 UI 断言 |
+| `internal/workbench` | 外壳、路由、插槽注册表、命令注册表、帧合并调度器、dock、设置页生成器、模块契约 |
+| `internal/plugin` | 清单校验、授权存储、wazero 运行时、宿主函数、MCP 客户端、声明式面板渲染 |
+| `internal/bundled/workbuddy` | WorkBuddy 反向代理：账号、轮换、本地端点、模型注册、设置页 |
+| `internal/agent` | agent 运行时，见 [AGENT.md](AGENT.md) |
+| `internal/base` | 数据库、blob、总线、设置、凭据、进程、日志、数据目录 |
+| `internal/kit` | ID、错误分类、时钟、同步、文件、JSON 等最小工具 |
+| `internal/locales` | 生成的文案目录与覆盖检查 |
+| `sdk/` | 插件 ABI（`api`）、面板 schema（`uischema`）、Go PDK（`pdk`）、Rust PDK（`rust`） |
+| `examples/plugins` | 四个可运行示例：`example.greet`、`example.snippets`、`example.rust`、`example.notes` |
 
 ---
 
-## 4. Runtime plugin system
+## 3. 运行时数据流
 
-This is the main architectural answer to "plugins as a runtime concern".
-
-### Lifecycle
-
-1. At startup the app ensures `<data>/plugins/` exists and seeds it with the
-   bundled example plugins (embedded in the binary, copied once per version).
-2. `plugins.Manager` scans each subdirectory for `plugin.json` + its `entry`
-   script.
-3. Each enabled plugin gets its own `goja.Runtime` (no Node, no filesystem, no
-   network unless exposed by the host).
-4. Plugins register contributions through `host.*` during evaluation.
-5. The manager merges contributions into the app: agent tools, command-palette
-   commands, event hooks and declarative panels.
-6. Reloading creates a fresh VM and re-registers contributions. A file watcher
-   (polling) reloads changed plugins without restarting the app.
-
-### Contributions
-
-| Contribution | Host API | Where it appears |
-| --- | --- | --- |
-| Agent tool | `host.tools.register(spec, fn)` | Tool registry used by every run, subject to approval policy |
-| Command | `host.commands.register(id, title, fn)` | Command palette and the plugin's page |
-| Event hook | `host.events.on(name, fn)` | `thread.created`, `message.user`, `message.assistant`, `run.completed` |
-| Panel | `host.ui.panel(id, title, render)` | Sidebar "Plugins" section and `/plugins/panel/{id}` |
-| Storage | `host.storage.get/set` | Per-plugin key/value table in SQLite |
-| Thread access | `host.threads.*` | Read-only by default; creation/sending needs permissions |
-
-### Permissions
-
-`plugin.json` declares permissions; the manager refuses APIs not granted:
-
-```json
-{
-  "id": "thread-stats",
-  "name": "Thread Stats",
-  "version": "1.0.0",
-  "entry": "main.js",
-  "permissions": ["threads:read", "ui:panel", "storage"]
-}
+```
+视图处理器
+  │ 写信号 / 调用 feature service
+  ▼
+功能切片 ──► contract 端口 ──► agent.Runtime / base 服务
+  │                                  │
+  │                                  ├─ session_events（追加日志）
+  │                                  ├─ LiveState（流式快照）
+  │                                  └─ tasks / hooks / MCP
+  ▼
+订阅回调 ──► workbench/dispatch（按帧合并）──► 信号 ──► 视图重绘
 ```
 
-Scripts cannot `require`, spawn processes or inspect the host beyond the
-`host` object. Every invocation is time-limited through goja interrupts.
-
-### Declarative panels
-
-Native UI views are Go functions, so runtime plugins cannot ship Go. Instead a
-panel's `render` returns a small UI tree interpreted by the host
-(`column`, `row`, `text`, `heading`, `muted`, `button`, `primary_button`,
-`input`, `code`, `divider`, `spacer`, `badge`, `progress`). Inputs are kept by
-the host and passed to actions, so panels are interactive without compiling
-code. This keeps the plugin surface honest: plugins extend content and
-workflows, not arbitrary Go rendering.
+- 窗口、路由与插槽由 `internal/workbench/shell` 绘制；`app` 只声明并注册自己拥有的区域。
+- 流式回复写入 `LiveState` 与事件日志，订阅者拿到合并后的快照；界面按帧读取，
+  不在 token 粒度重建视图。
+- 后台 goroutine 不直接改视图状态，统一经 `workbench/dispatch` 投递到 UI 线程。
+- `internal/base/bus` 提供有界队列、按 key 合并与 drop-oldest 语义，发布方永不阻塞。
 
 ---
 
-## 5. Agent runtime (ZCode-inspired)
+## 4. 持久化
 
-See `docs/AGENT.md` for the runtime overview and `docs/AGENT-ARCHITECTURE.md`
-for the full design: event sourcing, turn state machine, tool scheduling,
-permission broker, context sections, compaction, subagents, hooks, MCP,
-skills, memory, background tasks, and the ZCode mapping.
+`<data>/veylo.db` 是唯一数据库。写连接一个，读连接池带 `query_only`；WAL 与
+`synchronous=FULL` 保证 `tool.started` 一类恢复依据不会因崩溃丢失。
 
-The agent core follows [ZCode](https://github.com/zai-org/ZCode)'s query loop
-and permission model, reimplemented in Go instead of TypeScript:
+迁移按模块内嵌，记录在 `schema_migrations`；迁移前备份到 `<data>/backups/`，保留最近若干份。
+打开比程序更新的数据库时按只读运行，写入返回 `ErrReadOnly`。
 
-- **Provider-neutral streaming.** Adapters emit typed events (text, reasoning,
-  tool-call deltas, usage, done, error). OpenAI-compatible covers OpenAI,
-  DeepSeek, OpenRouter and Ollama; the Anthropic adapter covers the Messages
-  API; the demo adapter makes a fresh install usable offline. Transient HTTP
-  429/5xx and network failures are retried before any content arrives.
-- **Tool contract, not tool names.** Every tool declares `readOnly`,
-  `destructive` (optionally computed from its arguments), `sideEffect`
-  (`none`/`session`/`workspace`/`system`), `permission`, `risk`, `alwaysAsk`,
-  `maxOutput` and `timeout`. The permission service reads these declarations;
-  it never hard-codes tool names.
-- **Five collaboration postures**, matching ZCode:
-  - `plan` — read-only, non-destructive tools only; mutations are denied;
-  - `build` — reads free, side effects ask;
-  - `edit` — workspace edits free, other side effects ask;
-  - `yolo` — ordinary tools free;
-  - `guarded` — ordinary tools free, destructive invocations ask.
-  The system prompt and approval UI use the same posture.
-- **Query loop without a tool-call stop.** The loop continues while the model
-  asks for tools or a steer message is pending. Safety limits are explicit:
-  user cancellation, denied approvals, tool timeouts, provider retry limits,
-  context compaction, and an optional round limit (default unlimited).
-- **Context budget and compaction.** Before each request the conversation is
-  estimated; oversized contexts first degrade old tool results to placeholders
-  (microcompact), then drop the oldest complete turns, always leaving a
-  tool-call chain intact. `AGENTS.md` in the workspace is included in the
-  system prompt, as ZCode does.
-- **Steer vs follow-up.** Sending while a run is active can either inject the
-  message into the current turn (`steer`, consumed at the next provider round)
-  or queue it for the next turn (`follow-up`). Both are stored immediately;
-  the UI shows the queue depth and an Interject toggle.
-- **Approvals.** A decision of `ask` creates an approval row and a live pending
-  request; the UI resolves it with Allow/Deny. Denials produce a model-visible
-  tool error and the run continues.
-- **Hooks.** PreToolUse/PostToolUse hooks are runtime plugin events. A
-  PreToolUse hook may deny with a reason or rewrite the arguments; the engine
-  applies it before permission checks, as ZCode does.
-- **Subagents.** `agent_task` runs a read-only nested query loop with the
-  read-only tool subset, returns a concise report, cannot recurse, and records
-  its own token usage.
-- **Artifacts.** Oversized tool results are written under
-  `<data>/artifacts/<call>.txt`; the model and UI see a bounded preview plus the
-  path.
-- **Live snapshot.** `Engine.Snapshot(threadID)` exposes the streaming
-  assistant message, pending approval, usage and status; the UI falls back to
-  SQLite after completion.
+| 模块 | 表 |
+| --- | --- |
+| 会话 | `threads`、`session_events`、`session_snapshots`、`session_drafts`、`permission_rules` |
+| 模型 | `model_profiles`、`model_roles` |
+| 用量 | `usage_records` |
+| 自动化 | `automation_jobs` |
+| 工作区 | `workspaces` |
+| 集成 | `integration_mcp_servers`、`integration_skill_state` |
+| 插件 | `plugin_state`、`plugin_kv`、`plugin_grants` |
+| WorkBuddy | `workbuddy_state` |
+| 设置与基础设施 | `settings`、`setting_workspace_confirm`、`blob_refs`、`schema_migrations`、`schema_meta` |
+
+blob 按内容寻址存放在 `<data>/blobs/<hash 前两位>/<其余>`，`blob_refs` 记录 owner；
+GC 只删除超过安全窗口且无引用的文件。
+
+数据目录：
+
+| 路径 | 内容 |
+| --- | --- |
+| `<data>/veylo.db` | 全部结构化事实 |
+| `<data>/plugins/` | 运行时插件包 |
+| `<data>/plugin-data/` | 插件文件区 |
+| `<data>/blobs/` | 内容寻址存储 |
+| `<data>/agent/artifacts/` | agent 超限工具输出（`local://` 引用） |
+| `<data>/backups/` | 迁移前备份 |
+| `<data>/shadow/` | 影子 Git 快照 |
+| `<data>/cache/wasm/` | 插件编译缓存 |
+| `<data>/secrets/` | 钥匙串不可用时的凭据文件 |
+| `<data>/logs/veylo.log` | 运行日志 |
+| `<data>/memory/` | 用户级记忆 |
+| `<data>/bin/` | 解包的工具（Windows 的 ripgrep） |
+
+工作区级记忆与技能位于 `<workspace>/.veylo/`；技能还会从 `.zcode`、`.claude`、`.agents`
+根目录发现。数据目录可用 `VEYLO_DATA_DIR` 隔离。
 
 ---
 
-## 6. Native UI composition (Veylo visual parity)
+## 5. 关键机制
 
-See `docs/UI.md` for the shell, right dock, home, conversation and settings
-composition, and `docs/UI-PARITY.md` for the source-to-rewrite token map.
-
-The rewrite keeps Veylo's appearance rather than adopting MyGo's default
-look:
-
-- **Shell geometry**: 36 DIP chrome, 280 DIP sidebar on `#f3f3f3` (`#202020`
-  dark), and the main content as a floating card with a 16 DIP corner and an
-  8 DIP gap on the right and bottom. Window controls are drawn by the view in
-  46×36 DIP buttons; the native title bar is hidden.
-- **Tokens**: `internal/app/design.go` resolves Veylo's
-  `packages/design-system/src/tokens` (light.css, dark.css, assistant.css) into
-  one palette: backgrounds, chrome, sidebar accent, dividers, text, primary,
-  destructive, selection, scrollbars, radii and shadows. `veyloTheme` maps
-  them onto MyGo's `ui.Theme`; components use the palette directly where MyGo
-  has no matching semantic slot.
-- **Typography**: Segoe UI/Inter at 14 px for controls, 14 px / 1.75 for chat
-  prose, 12 px sidebar rows, 11 px captions. Markdown uses the same 14 px body
-  and Veylo's link/code-block colors.
-- **Components**: 32 DIP controls, 28 DIP chips and icon buttons, 8/12/16 DIP
-  radii, 1 px hairline frames, Veylo's sidebar accent selection, 32 DIP
-  thread rows, 1152 px content column, 576 px user bubbles, and the blue
-  Emotion-Ball mascot on the entry page.
-- **Navigation and copy**: 新建对话 / 插件 / 自动化 in a 280 DIP sidebar;
-  the workspace and code review pages stay reachable from the terminal page's
-  tabs and the auxiliary dock, not from the sidebar;
-  the conversation header is a left-aligned title menu plus a right-hand
-  panel control; the composer toolbar is ＋ / 批准方式 / 模型 / 发送, with a
-  project + branch metadata strip below the entry composer. The visible
-  product copy is Simplified Chinese, matching the reference screenshots.
-- **Settings**: a settings-mode sidebar (返回 + grouped 12 px rows) and a
-  720 DIP centered column of 19 px titles, 11 px group labels and grouped
-  10-radius row surfaces with hairline dividers, per
-  `packages/design-system/src/settings.css`.
-- **Right auxiliary dock**: a 560 DIP card (320–800 resizable), a 40 DIP tab
-  strip with 24 DIP tabs and the active surface fixed at `#262626`, a
-  plus-menu of pane offers, a fullscreen toggle, and a centered launcher when
-  no tab is open. Dock state is kept per thread, as the original keeps it per
-  owner. Panes: 辅助对话, 文件, 文件预览, 审查, 终端, 浏览器, 子代理; Settings
-  adds the settings-only 技能文档 pane. The list is in `docs/UI.md`;
-  implementation is `internal/app/dock.go`.
-- **Routes**: `/`, `/threads/{id}`, `/settings/{section}`, `/automations`,
-  `/plugins`, `/plugins/panel/{plugin}/{panel}`, `/review`, `/usage`,
-  `/terminal`. Settings swaps the sidebar into settings navigation, as the
-  original does.
-- The timeline is a `ui.List` with stable keys, `FollowEnd` and
-  `FollowAnimation`; Markdown uses `markdown.Stream` while live and
-  `markdown.View` afterwards.
-- All app-state mutation from goroutines goes through `Window.Update` (or a
-  direct dispatch in view tests).
+- **模块生命周期**：每个功能实现 `workbench.Module`（`Name`/`Migrations`/`Contribute`/
+  `Start`/`Stop`）。`Contribute` 在注册表冻结前运行；窗口就绪后按固定顺序 `Start`，
+  每模块 2 秒预算；关闭时按逆序 `Stop`，总预算 5 秒。
+- **插槽**：界面扩展点由拥有者在 `contract/slot.go` 声明，模块与插件按
+  `(分组, Rank, 来源, ID)` 排序贡献；独占插槽可被 `advanced.slot_preferences` 覆盖。
+- **设置**：`base/setting` 提供 schema、作用域（用户/工作区）、受限键与工作区信任；
+  工作区设置文件按内容哈希确认。
+- **凭据**：数据库只存 `secret://<owner>/<name>` 引用；小值进系统钥匙串，大值用钥匙串内的
+  数据密钥 AES-GCM 加密后写文件；日志、事件和子进程环境统一脱敏。
+- **国际化**：`internal/locales` 是唯一生成的文案目录，`en` 为源语言，`zh-Hans` 为发布语言；
+  插件与 bundled 扩展各自携带运行时目录；面向模型的提示词用英文并随代码版本化。
+- **可观测性**：结构化日志带脱敏；`/settings/audit` 列出当前会话的工具决策、交互与变更记录；
+  开发构建的 dock 提供 provider 调用轨迹；命令面板可导出脱敏诊断包。
 
 ---
 
-## 7. Testing strategy
+## 6. 插件
 
-- `internal/store`: migrations, CRUD, ordering, search, fork, usage summaries.
-- `internal/agent`: scripted fake provider + fake tool; asserts streaming,
-  tool loop, approval wait/deny, cancellation, persistence, queueing.
-- `internal/plugins`: loads real JS from a temp directory; asserts manifest
-  validation, permissions, tool call, command call, panel tree conversion,
-  storage isolation, reload and timeout.
-- `internal/app`: `ui.NewTester` drives the real views with a temp store and a
-  fake provider: create a thread, send a message, watch it stream, approve a
-  tool, navigate settings/plugins, open the approval popover, and dispatch a
-  due automation.
-- `go vet ./...`, `go test ./...`, and a smoke build (`go build ./...`) are the
-  admission gates.
+插件是 `plugin.json` 加一个 wasip1 reactor 模块，由 wazero 在独立实例中执行；宿主按清单声明
+授权，逐调用校验权限，连续三次失败自动停用。插件可以贡献工具、命令、插槽、设置、技能、
+子代理、主题、hooks 和 MCP 服务器，界面输出为声明式树，由宿主在 UI 线程渲染。
 
----
-
-## 8. Scope of this rewrite
-
-Implemented end-to-end: Veylo-styled shell, threads, streaming chat,
-Markdown, reasoning display, tool calls and approvals, five ZCode postures,
-steer/follow-up queueing, stop, retry, fork, export, search, pin/archive/delete,
-provider profiles, usage, scheduled automations, workspace review (git),
-non-interactive command runner, runtime plugins
-(tools/commands/events/panels/hooks), settings, and the right auxiliary dock
-with files/preview/review/terminal/browser/side-chat/subagent panes, a
-settings-only skill document pane, and plan/question interaction panels.
-
-Not ported in this pass: Electron-specific surfaces (auto-update UI, PTY-backed
-interactive terminal, bundled Python runtime, remote MCP client, OS credential
-vault). Skills are the runtime plugin roster; the MCP settings page exists, but
-remote servers still enter through the tool registry. These are product
-features, not architectural requirements; the plugin host and the tool registry are
-where they attach later.
+清单、权限、ABI 与 PDK 的完整说明见 [PLUGINS.md](PLUGINS.md)。

@@ -64,7 +64,7 @@ func Benchmarks() []BenchmarkSpec {
 		{"PromptAssemble20", "组装 20 条历史", "prompt", "短会话每步的 prompt 开销", 3, 1e5},
 		{"PromptAssemble1000", "组装 1000 条历史", "prompt", "长会话每步的 prompt 开销", 3, 1e6},
 		{"Estimate1000Messages", "估算 1000 条消息 tokens", "prompt", "压缩阈值判断的每次开销", 2, 250e3},
-		{"Microcompact500", "microcompact 500 条结果", "compaction", "旧工具结果的压缩", 2, 1500e3},
+		{"Prune500", "prune 500 条结果", "compaction", "旧工具结果的就地抹除", 2, 5e6},
 		{"Repair1000", "修复 1000 条历史", "prompt", "每个 provider 请求前的协议修复", 2, 5e6},
 		{"ProjectionReplay1000", "重放 1000 个事件", "session", "打开会话的投影成本", 3, 15e6},
 		{"SessionOpen1000", "打开含 1000 轮的会话", "session", "恢复长线程的用户等待", 3, 25e6},

@@ -344,7 +344,7 @@ func writeMarkdown(path string, report agentbench.Report, envelope agentbench.Ca
 		overall, agentbench.Grade(overall))
 
 	b.WriteString("能力得分是按权重计算的通过率；性能得分按预算分档：预算内 100，两倍预算内 70，超过 0。")
-	b.WriteString("预算是回归护栏（基线的约 3 倍），不是行业基准。\n\n")
+	b.WriteString("预算是回归护栏（基线的约 3 倍），用于发现回归。\n\n")
 
 	writeCapabilitySection(&b, report)
 	writePerformanceSection(&b, report)
@@ -399,7 +399,6 @@ func writeCapabilitySection(b *strings.Builder, report agentbench.Report) {
 	if failures == 0 {
 		b.WriteString("无。\n")
 	}
-	b.WriteString("\n本套件发现的历史缺陷与修复记录见 [FINDINGS.md](FINDINGS.md)。\n\n")
 
 	b.WriteString("### 参考覆盖\n\n")
 	b.WriteString("| 参考来源 | 用例数 | 通过 |\n| --- | --- | --- |\n")

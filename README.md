@@ -38,14 +38,15 @@ go tool mygo vet       # Go vet 与 Native UI 生命周期检查
 agent 是一个不依赖界面的纯库 `internal/agent`，插件运行时在 `internal/plugin`。
 依赖方向由 `scripts/archcheck` 守护，任何越界都会让检查失败。
 
-分层说明见 [docs/architecture/README.md](docs/architecture/README.md)，决策记录见 [docs/adr/](docs/adr/)。
+分层说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，决策记录见 [docs/adr/](docs/adr/)。
 
 ## 文档
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：分层与包映射
-- [docs/AGENT.md](docs/AGENT.md) / [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md)：agent 运行时
-- [docs/PLUGINS.md](docs/PLUGINS.md)：插件清单、权限与宿主 API
-- [docs/UI.md](docs/UI.md)：令牌、主题与组件
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：分层、包职责、数据流与持久化
+- [docs/STATUS.md](docs/STATUS.md)：检查命令、已测量范围与未完成项
+- [docs/AGENT.md](docs/AGENT.md)：agent 运行时
+- [docs/UI.md](docs/UI.md)：保留式 UI、布局度量与主题令牌
+- [docs/PLUGINS.md](docs/PLUGINS.md)：插件清单、权限、ABI 与 PDK
 - [docs/WORKBUDDY.md](docs/WORKBUDDY.md)：内置 WorkBuddy 反向代理
 
 ## 测试
