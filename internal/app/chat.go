@@ -627,7 +627,13 @@ func (a *App) prepareChatHome() {
 	a.chat.View.Title.Set("")
 	a.chat.View.Thread = ""
 	a.chat.View.Busy.Set(false)
-	a.chat.View.Error.Set(a.chatError())
+	// A failed first send leaves its reason here; the page must show it instead
+	// of replacing it with the generic "cannot start" line.
+	text := a.chat.Err
+	if text == "" {
+		text = a.chatError()
+	}
+	a.chat.View.Error.Set(text)
 	a.chat.View.Mode.Set(a.homeMode)
 	a.chat.View.Models.Set(a.modelOptions())
 	a.chat.View.ActiveModelID.Set(a.modelState.ActiveID)

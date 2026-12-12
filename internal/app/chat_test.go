@@ -640,3 +640,16 @@ func TestChatFramesKeepsTheNewestState(t *testing.T) {
 		t.Fatalf("stale generation applied: %+v / %+v", snap, live)
 	}
 }
+
+// TestHomeKeepsAFailedSendVisible covers the silence a failed first send used to
+// produce: the composer cleared, the page said nothing.
+func TestHomeKeepsAFailedSendVisible(t *testing.T) {
+	a := newTestApp(t)
+	a.router.Push("/chat")
+	a.chat.Err = "database is read-only"
+	a.prepareChatHome()
+	tt := uitest.New(t, a.View(), 1200, 800)
+	if !tt.HasText("database is read-only") {
+		t.Fatalf("texts = %q", tt.Texts())
+	}
+}
