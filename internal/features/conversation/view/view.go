@@ -70,7 +70,16 @@ const (
 	// DockHeightFallback is the idle dock height used until the first layout
 	// measures the real one.
 	DockHeightFallback float32 = 133
+	// ReplyActionSize is the square reply-action button under a turn's answer.
+	ReplyActionSize float32 = 28
+	// ReplyActionGap is the room between two reply-action buttons.
+	ReplyActionGap float32 = 2
+	// ReplyActionTopGap is the room between the answer and its action row.
+	ReplyActionTopGap float32 = 4
 )
+
+// ReplyCopiedHold is how long the check mark stays in place of the copy icon.
+const ReplyCopiedHold = 1200 * time.Millisecond
 
 type ModelOption struct {
 	ID     string
@@ -221,6 +230,14 @@ type Model struct {
 	OnStop    func()
 	OnRespond func(id core.InteractionID, resp core.Response)
 	OnLink    func(url string)
+	// OnCopyText writes a turn's answer to the clipboard; the app owns the
+	// clipboard. Copied names the turn that was copied last, so its button
+	// shows the check mark until the frame loop clears it. OnForkReply forks
+	// from a turn, which the app does not offer yet; nil leaves the button
+	// disabled.
+	OnCopyText  func(text string)
+	Copied      *ui.Signal[string]
+	OnForkReply func(turn string)
 	// Drafts keeps typed elicitation answers across frames.
 	Drafts *InteractionDrafts
 	// Slot renders contributions of a slot owned by this view: header actions,
@@ -278,6 +295,7 @@ func NewModel() Model {
 		Interrupted:     ui.NewSignal(false),
 		ChatRev:         ui.NewSignal[uint64](0),
 		ComposerRev:     ui.NewSignal[uint64](0),
+		Copied:          ui.NewSignal(""),
 		Drafts:          NewInteractionDrafts(),
 	}
 }
@@ -1431,6 +1449,33 @@ func (m *Model) timeline() {
 		m.turnRail(list)
 	})
 	m.clock()
+	m.copyFeedback()
+}
+
+// copyFeedback restores the copy icon ReplyCopiedHold after a click, as
+// ZCode's copy action does, so the check mark reads as feedback for one action
+// rather than a state.
+func (m *Model) copyFeedback() {
+	if m.Copied == nil {
+		return
+	}
+	left := time.Duration(0)
+	loop := ui.OnFrame(func(f ui.Frame) bool {
+		left -= f.Delta
+		if left > 0 {
+			return true
+		}
+		m.Copied.Set("")
+		return false
+	})
+	loop.Stop()
+	ui.Watch(func() string { return m.Copied.Get() }, func(key, _ string) {
+		if key == "" {
+			return
+		}
+		left = ReplyCopiedHold
+		loop.Start()
+	})
 }
 
 // clock drives the running rows' elapsed time. ZCode counts "工作中 12 秒" from
@@ -1708,6 +1753,12 @@ type block struct {
 	reasoningAt time.Duration
 	// reasoningLive marks the thought still streaming.
 	reasoningLive bool
+	// reply marks the answer row that ends a finished turn; the row carries
+	// its action buttons and the text they copy. latest marks the newest
+	// turn, whose actions stay visible.
+	reply    bool
+	latest   bool
+	copyText string
 }
 
 // toolSummary is the summary ZCode shows for a tool call: the status word it
@@ -1911,6 +1962,9 @@ type turnView struct {
 	// one assistant text message, rendered as several Markdown rows; ZCode
 	// keeps the last whole part outside the fold, not its last paragraph.
 	textStarts []int
+	// reply holds the assistant text parts, which the copy button writes out
+	// whole as ZCode does.
+	reply []string
 }
 
 // duration is how long the turn ran, or zero when the transcript has no
@@ -1948,6 +2002,12 @@ func (t *turnView) lastText() int {
 		return t.textStarts[n-1]
 	}
 	return -1
+}
+
+// replyText is the turn's answer as one string: every text part joined as
+// paragraphs.
+func (t *turnView) replyText() string {
+	return trimSpace(strings.Join(t.reply, "\n\n"))
 }
 
 // turnKey names a turn by its opening message, falling back to its place for
@@ -2008,6 +2068,7 @@ func (m *Model) turnsFrom(msgs []core.Message) []turnView {
 					if trimSpace(part.Text) == "" {
 						continue
 					}
+					t.reply = append(t.reply, part.Text)
 					pieces := m.splitBlocks(key, part.Text)
 					if len(pieces) > 0 {
 						t.textStarts = append(t.textStarts, len(t.items))
@@ -2124,6 +2185,24 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 		push("user", false, b)
 	}
 	hasText := t.lastText() >= 0
+	// The reply-action row sits under the turn's last answer, as ZCode puts
+	// its copy and fork row. The row keeps its space and hides until the
+	// answer is hovered; the newest turn shows it at rest.
+	finish := func() {
+		if running || !hasText {
+			return
+		}
+		for i := len(*out) - 1; i >= 0; i-- {
+			b := &(*out)[i]
+			if b.turn != t.key || b.kind != "text" || b.role != core.RoleAssistant {
+				continue
+			}
+			b.reply = true
+			b.latest = last
+			b.copyText = t.replyText()
+			break
+		}
+	}
 	status := !running && (t.hasWork() || t.duration(time.Time{}) > 0)
 	if status {
 		foldKey := t.key + "/history"
@@ -2140,6 +2219,7 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 			m.emitItems(t, t.items[:cut], running, false, push)
 		}
 		m.emitItems(t, t.items[cut:], running, false, push)
+		finish()
 		return
 	}
 	m.emitItems(t, t.items, running, running, push)
@@ -2148,6 +2228,7 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 	if running && len(m.Projection.Peek().Pending) == 0 {
 		push("busy", false, block{kind: "busy", key: "busy"})
 	}
+	finish()
 }
 
 // emitItems writes the assistant rows of a turn. Work items that ZCode folds
@@ -2443,16 +2524,96 @@ func (m *Model) messageActions(msgID string, role core.Role) {
 	})
 }
 
+// replyActions is Poietica's reply-action row under a finished turn's answer.
+// Its buttons keep their space and hide until the answer is hovered or one of
+// them takes focus; the newest turn shows them at rest. Copy writes the whole
+// answer and shows a check mark for ReplyCopiedHold; fork is drawn, and the
+// app does not wire it yet.
+func (m *Model) replyActions(b block) {
+	row := ui.Row().Style(
+		style.Height(ReplyActionSize), style.Gap(ReplyActionGap),
+		style.Align(style.Center), style.Margin(ReplyActionTopGap, 0, 0, 0),
+		ui.Animate(&ui.Transition{
+			Animation: ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut},
+			Opacity:   true,
+		}),
+		style.Opacity(func() float32 {
+			if b.latest {
+				return 1
+			}
+			return 0
+		}),
+		style.GroupHover(style.Opacity(1)),
+		style.GroupFocusWithin(style.Opacity(1)),
+	)
+	row.Children(func() {
+		ui.DynamicOn(func() bool { return m.Copied.Get() == b.key }, func(copied bool) {
+			name, label := icon.Copy, locales.ConvReplyCopy()
+			if copied {
+				name, label = icon.Check, locales.ConvReplyCopied()
+			}
+			replyButton(name, label, false, func() {
+				if m.OnCopyText != nil {
+					m.OnCopyText(b.copyText)
+				}
+				m.Copied.Set(b.key)
+			})
+		})
+		var fork func()
+		if m.OnForkReply != nil {
+			fork = func() { m.OnForkReply(b.turn) }
+		}
+		replyButton(icon.Fork, locales.ConvReplyFork(), fork == nil, fork)
+	})
+}
+
+// replyButton is one square ghost button of the reply-action row, with the
+// 14 DIP glyph Poietica gives it. A disabled button keeps its quiet ink and
+// takes no input.
+func replyButton(name icon.Name, label string, disabled bool, action func()) ui.Element {
+	t := theme.T()
+	b := ui.ButtonBase().Group().Style(
+		style.Width(ReplyActionSize), style.Height(ReplyActionSize),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.Radius(t.Radius.Control),
+	).Label(label)
+	if disabled {
+		b = b.Disabled(true).DimDisabled(false)
+	} else {
+		b = b.Style(
+			style.Hover(style.Background(t.Color.State.Hover)),
+			style.Pressed(style.Background(t.Color.State.Pressed)),
+		)
+	}
+	if action != nil {
+		b = b.OnClick(action)
+	}
+	b.Children(func() {
+		glyph := comp.Icon(comp.IconProps{Name: name, Size: t.Size.IconSM, Color: rowFaint(t)})
+		if !disabled {
+			glyph = glyph.Style(ui.Animate(rowInkMotion()), style.GroupHover(style.TextColor(t.Color.Fg.Default)))
+		}
+		_ = glyph
+	})
+	return b
+}
+
 // blockRow lays a row across the whole scroll viewport and centers its
 // content on the reading column. The row's own top padding carries the turn
 // stack: ZCode gives each place in a turn its own gap, so the list holds none.
 func (m *Model) blockRow(b block) {
 	t := theme.T()
 	ui.Row().Style(style.Width(style.Fill)).Children(func() {
-		ui.Column().Style(
+		col := ui.Column().Style(
 			style.Width(style.Percent(100)), style.MaxWidth(ContentWidth), style.Margin(0, style.AutoMargin),
 			style.Padding(b.gap, t.Space.Px24, 0, t.Space.Px24),
-		).Children(func() {
+		)
+		if b.reply {
+			// The action row follows the answer's own row as its group, so
+			// hovering the answer reveals the buttons.
+			col = col.Group()
+		}
+		col.Children(func() {
 			m.blockBody(b)
 		})
 	})
@@ -2481,13 +2642,15 @@ func (m *Model) blockBody(b block) {
 				Code: codeBody(b.text), Language: b.codeLang,
 				CollapseAfter: 40, Expanded: m.fold(b.key),
 			})
-			m.messageActions(b.msgID, b.role)
-			return
+		} else {
+			pattern.MarkdownView(pattern.MarkdownProps{
+				Source: b.text, OnLink: m.OnLink,
+			})
 		}
-		pattern.MarkdownView(pattern.MarkdownProps{
-			Source: b.text, OnLink: m.OnLink,
-		})
 		m.messageActions(b.msgID, b.role)
+		if b.reply {
+			m.replyActions(b)
+		}
 	case "busy":
 		m.busyRow(b)
 	case "status":

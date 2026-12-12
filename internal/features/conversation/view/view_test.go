@@ -852,9 +852,10 @@ func TestTurnsStandZCodeApart(t *testing.T) {
 	if first.Y != 163 || firstAnswer.Y != 213 {
 		t.Fatalf("first turn at y %.1f/%.1f, want 163/213", first.Y, firstAnswer.Y)
 	}
-	// 213 + 21 (the answer) + 20 (pb-5) + 56 (pt-14) + 47 (bubble) + 20.
-	if second.Y != 377 {
-		t.Fatalf("second work status at y %.1f, want 377", second.Y)
+	// 213 + 21 (the answer) + 4 (its action row's gap) + 28 (the row) +
+	// 20 (pb-5) + 56 (pt-14) + 47 (bubble) + 20.
+	if second.Y != 409 {
+		t.Fatalf("second work status at y %.1f, want 409", second.Y)
 	}
 }
 

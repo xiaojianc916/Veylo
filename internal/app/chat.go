@@ -307,6 +307,9 @@ func (a *App) wireChatView(m *chatview.Model) {
 	m.OnLink = func(url string) {
 		_ = mygo.Shell.OpenExternal(url)
 	}
+	m.OnCopyText = func(text string) {
+		mygo.Clipboard.WriteText(text)
+	}
 	m.Slot = a.renderSlot
 	m.Toolbar = a.composerToolbar
 	m.Slash = a.slashCommands

@@ -7202,6 +7202,42 @@ func (msgs Messages) ConvStopped() string {
 	return Catalog.Format(msgs.locale, "convStopped", nil)
 }
 
+// ConvReplyCopy says "Copy reply"
+// in the language the app shows.
+func ConvReplyCopy() string {
+	return i18n.Say(func(l string) string { return In(l).ConvReplyCopy() })
+}
+
+// ConvReplyCopy says "Copy reply"
+// in the language of msgs.
+func (msgs Messages) ConvReplyCopy() string {
+	return Catalog.Format(msgs.locale, "convReplyCopy", nil)
+}
+
+// ConvReplyCopied says "Copied"
+// in the language the app shows.
+func ConvReplyCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ConvReplyCopied() })
+}
+
+// ConvReplyCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) ConvReplyCopied() string {
+	return Catalog.Format(msgs.locale, "convReplyCopied", nil)
+}
+
+// ConvReplyFork says "Fork from this turn"
+// in the language the app shows.
+func ConvReplyFork() string {
+	return i18n.Say(func(l string) string { return In(l).ConvReplyFork() })
+}
+
+// ConvReplyFork says "Fork from this turn"
+// in the language of msgs.
+func (msgs Messages) ConvReplyFork() string {
+	return Catalog.Format(msgs.locale, "convReplyFork", nil)
+}
+
 // ConvWorked says "Worked"
 // in the language the app shows.
 func ConvWorked() string {
