@@ -200,23 +200,17 @@ func indexCalls(messages []core.Message) map[core.CallID]callInfo {
 	return out
 }
 
-// argPath reads the file target out of a call's arguments. Read accepts both
-// `file_path` and `path`, so pruning must too or it would fail to spot a
-// superseded read.
 func argPath(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
 	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
+	var args struct {
+		FilePath string `json:"file_path"`
+	}
+	if json.Unmarshal(raw, &args) != nil {
 		return ""
 	}
-	for _, key := range []string{"file_path", "path"} {
-		if s, ok := m[key].(string); ok && s != "" {
-			return s
-		}
-	}
-	return ""
+	return args.FilePath
 }
 
 func isSkillPath(path string) bool {

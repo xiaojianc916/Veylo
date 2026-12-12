@@ -3,7 +3,6 @@ package session
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"veylo/internal/agent/core"
 )
@@ -12,7 +11,7 @@ import (
 // tool call with no tool.started never ran; tool.started without
 // tool.finished means it may have run. The repair always pairs every call
 // with a result and never retries a call that may have had effects.
-func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
+func (a *Actor) recover(ctx context.Context) error {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
 		return err
@@ -45,14 +44,14 @@ func (a *Actor) recover(ctx context.Context, _ []core.SessionEvent) error {
 	calls, started, finished := turnCalls(events, turn)
 	children := spawnedChildren(events)
 	for _, call := range calls {
-		if finished[call.id] {
+		if finished[call.callID] {
 			continue
 		}
 		executed := core.ExecutedNo
 		text := "Not executed: the session ended before this call ran."
-		if started[call.id] {
+		if started[call.callID] {
 			executed = core.ExecutedUnknown
-			text = fmt.Sprintf("Execution was interrupted; the result is unknown and may have had side effects (effects: %s). Check the current state before retrying.", call.effects)
+			text = "Execution was interrupted; the result is unknown and may have had side effects. Check the current state before retrying."
 		}
 		if child, ok := children[call.callID]; ok && call.name == "task" {
 			executed = core.ExecutedUnknown
@@ -171,10 +170,8 @@ func openTurn(events []core.SessionEvent) (core.TurnID, bool) {
 }
 
 type callInfo struct {
-	id      core.CallID
-	callID  core.CallID
-	name    string
-	effects string
+	callID core.CallID
+	name   string
 }
 
 func turnCalls(events []core.SessionEvent, turn core.TurnID) (calls []callInfo, started map[core.CallID]bool, finished map[core.CallID]bool) {
@@ -190,8 +187,7 @@ func turnCalls(events []core.SessionEvent, turn core.TurnID) (calls []callInfo, 
 			if json.Unmarshal(e.Payload, &data) == nil {
 				for _, p := range data.Message.Parts {
 					if p.Kind == core.PartToolCall && p.Call != nil {
-						calls = append(calls, callInfo{id: p.Call.ID, callID: p.Call.ID, name: p.Call.Name})
-						_ = p.Call
+						calls = append(calls, callInfo{callID: p.Call.ID, name: p.Call.Name})
 					}
 				}
 			}
@@ -204,15 +200,6 @@ func turnCalls(events []core.SessionEvent, turn core.TurnID) (calls []callInfo, 
 			var data core.ToolFinishedData
 			if json.Unmarshal(e.Payload, &data) == nil {
 				finished[data.Call] = true
-			}
-		case core.TypeToolDecided:
-			var data core.ToolDecidedData
-			if json.Unmarshal(e.Payload, &data) == nil {
-				for i := range calls {
-					if calls[i].callID == data.Call {
-						calls[i].effects = data.Reason
-					}
-				}
 			}
 		}
 	}

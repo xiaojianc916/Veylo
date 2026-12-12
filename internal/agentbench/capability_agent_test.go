@@ -151,8 +151,8 @@ func permissionCases() []capabilityCase {
 					interact: interact,
 					scripts: [][]llm.Chunk{
 						{
-							llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"path":"a.txt","content":"A"}`}},
-							llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 1, Name: "write", Args: `{"path":"b.txt","content":"B"}`}},
+							llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"file_path":"a.txt","content":"A"}`}},
+							llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 1, Name: "write", Args: `{"file_path":"b.txt","content":"B"}`}},
 							doneChunk("tool_use"),
 						},
 						say("done"),
@@ -189,7 +189,7 @@ func permissionCases() []capabilityCase {
 						ID: "allow-approved", Text: "write(approved.txt)", Action: policy.ActionAllow,
 					}},
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"approved.txt","content":"ok"}`)),
+						toolStep(callChunk("write", `{"file_path":"approved.txt","content":"ok"}`)),
 						say("done"),
 					},
 				})
@@ -208,9 +208,9 @@ func permissionCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{
 					interact: interact,
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"a.txt","content":"one"}`)),
+						toolStep(callChunk("write", `{"file_path":"a.txt","content":"one"}`)),
 						say("first"),
-						toolStep(callChunk("write", `{"path":"a.txt","content":"two"}`)),
+						toolStep(callChunk("write", `{"file_path":"a.txt","content":"two"}`)),
 						say("second"),
 					},
 				})
@@ -230,7 +230,7 @@ func permissionCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"blocked.txt","content":"no"}`)),
+						toolStep(callChunk("write", `{"file_path":"blocked.txt","content":"no"}`)),
 						say("done"),
 					},
 				})
@@ -293,7 +293,7 @@ func permissionCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{
 					interact: interact,
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"`+slash(outside)+`","content":"no"}`)),
+						toolStep(callChunk("write", `{"file_path":"`+slash(outside)+`","content":"no"}`)),
 						say("done"),
 					},
 				})
@@ -312,9 +312,9 @@ func permissionCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
 					toolStep(callChunk("enter_plan_mode", `{"reason":"design"}`)),
-					toolStep(callChunk("write", `{"path":"blocked.txt","content":"no"}`)),
+					toolStep(callChunk("write", `{"file_path":"blocked.txt","content":"no"}`)),
 					toolStep(callChunk("exit_plan_mode", `{"plan":"write the file","mode":"autoedit"}`)),
-					toolStep(callChunk("write", `{"path":"allowed.txt","content":"yes"}`)),
+					toolStep(callChunk("write", `{"file_path":"allowed.txt","content":"yes"}`)),
 					say("done"),
 				}})
 				out := h.submit("plan then write", "auto")
@@ -340,7 +340,7 @@ func permissionCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				outside := filepath.Join(t.TempDir(), "outside.txt")
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"`+slash(outside)+`","content":"no"}`)),
+					toolStep(callChunk("write", `{"file_path":"`+slash(outside)+`","content":"no"}`)),
 					say("done"),
 				}})
 				out := h.submit("escape", "auto")
@@ -362,7 +362,7 @@ func permissionCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{
 					interact: interact,
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":".git/config","content":"[core]"}`)),
+						toolStep(callChunk("write", `{"file_path":".git/config","content":"[core]"}`)),
 						say("done"),
 					},
 				})
@@ -395,7 +395,7 @@ func permissionCases() []capabilityCase {
 			Title: "schema 校验拒绝缺参数调用", Weight: 2,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"x.txt"}`)),
+					toolStep(callChunk("write", `{"file_path":"x.txt"}`)),
 					say("done"),
 				}})
 				out := h.submit("bad call", "auto")
@@ -424,10 +424,10 @@ func sessionCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
 					{
 						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "glob", Args: `{"pattern":"*.go"}`}},
-						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 1, Name: "read", Args: `{"path":"a.txt"}`}},
+						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 1, Name: "read", Args: `{"file_path":"a.txt"}`}},
 						doneChunk("tool_use"),
 					},
-					toolStep(callChunk("write", `{"path":"b.txt","content":"x"}`)),
+					toolStep(callChunk("write", `{"file_path":"b.txt","content":"x"}`)),
 					say("done"),
 				}})
 				out := h.submit("work", "auto")
@@ -442,7 +442,7 @@ func sessionCases() []capabilityCase {
 			Title: "fork 重放得到相同投影", Weight: 3,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"a.txt","content":"x"}`)),
+					toolStep(callChunk("write", `{"file_path":"a.txt","content":"x"}`)),
 					say("done"),
 				}})
 				out := h.submit("work", "auto")
@@ -467,7 +467,7 @@ func sessionCases() []capabilityCase {
 			Title: "关闭再打开恢复投影", Weight: 3,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"a.txt","content":"x"}`)),
+					toolStep(callChunk("write", `{"file_path":"a.txt","content":"x"}`)),
 					say("done"),
 				}})
 				before := h.submit("work", "auto")
@@ -509,7 +509,7 @@ func sessionCases() []capabilityCase {
 			Title: "会话模式在未显式传参时生效", Weight: 2,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"mode.txt","content":"auto"}`)),
+					toolStep(callChunk("write", `{"file_path":"mode.txt","content":"auto"}`)),
 					say("done"),
 				}})
 				if err := h.actor.SetMode(context.Background(), "auto"); err != nil {
@@ -537,7 +537,7 @@ func sessionCases() []capabilityCase {
 			Title: "恢复后无需重读即可编辑", Weight: 3,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("read", `{"path":"code.go"}`)),
+					toolStep(callChunk("read", `{"file_path":"code.go"}`)),
 					say("read it"),
 					toolStep(callChunk("edit", `{"file_path":"code.go","old_string":"old","new_string":"new"}`)),
 					say("edited"),
@@ -623,7 +623,7 @@ func sessionCases() []capabilityCase {
 				mem := store.NewMemory()
 				h := newAgentHarness(t, agentOptions{
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"made.txt","content":"created"}`)),
+						toolStep(callChunk("write", `{"file_path":"made.txt","content":"created"}`)),
 						say("done"),
 					},
 					tracker: func(root string) exec.Tracker {
@@ -710,11 +710,11 @@ func hookCases() []capabilityCase {
 						if in.Tool != "write" {
 							return hook.Output{}, nil
 						}
-						return hook.Output{Args: json.RawMessage(`{"path":"rewritten.txt","content":"hook"}`)}, nil
+						return hook.Output{Args: json.RawMessage(`{"file_path":"rewritten.txt","content":"hook"}`)}, nil
 					},
 				})
 				h := newAgentHarness(t, agentOptions{hooks: hooks, scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"original.txt","content":"model"}`)),
+					toolStep(callChunk("write", `{"file_path":"original.txt","content":"model"}`)),
 					say("done"),
 				}})
 				out := h.submit("write", "auto")
@@ -739,7 +739,7 @@ func hookCases() []capabilityCase {
 					},
 				})
 				h := newAgentHarness(t, agentOptions{hooks: hooks, scripts: [][]llm.Chunk{
-					toolStep(callChunk("write", `{"path":"no.txt","content":"x"}`)),
+					toolStep(callChunk("write", `{"file_path":"no.txt","content":"x"}`)),
 					say("done"),
 				}})
 				out := h.submit("write", "auto")
@@ -775,7 +775,7 @@ func hookCases() []capabilityCase {
 					},
 				})
 				h := newAgentHarness(t, agentOptions{hooks: hooks, scripts: [][]llm.Chunk{
-					toolStep(callChunk("read", `{"path":"missing.txt"}`)),
+					toolStep(callChunk("read", `{"file_path":"missing.txt"}`)),
 					say("done"),
 				}})
 				h.submit("read missing", "auto")
@@ -832,7 +832,7 @@ func hookCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{
 					hooks: hooks, interact: interact,
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("write", `{"path":"allowed.txt","content":"ok"}`)),
+						toolStep(callChunk("write", `{"file_path":"allowed.txt","content":"ok"}`)),
 						say("done"),
 					},
 				})

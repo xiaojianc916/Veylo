@@ -55,18 +55,15 @@ const (
 )
 
 // SessionEvent is one persistent entry. Sequence is assigned by the session
-// actor and is strictly increasing within the session; an event's type
-// carries its own payload version so older entries stay readable.
+// actor and is strictly increasing within the session.
 type SessionEvent struct {
 	Session SessionID        `json:"session"`
 	Seq     uint64           `json:"seq"`
 	Type    SessionEventType `json:"type"`
-	// V is the payload version of this event type.
-	V       uint16          `json:"v"`
-	Turn    TurnID          `json:"turn,omitempty"`
-	Step    int             `json:"step,omitempty"`
-	At      time.Time       `json:"at"`
-	Payload json.RawMessage `json:"payload,omitempty"`
+	Turn    TurnID           `json:"turn,omitempty"`
+	Step    int              `json:"step,omitempty"`
+	At      time.Time        `json:"at"`
+	Payload json.RawMessage  `json:"payload,omitempty"`
 }
 
 // DecodeEventPayload decodes a payload into T; an empty payload yields the
@@ -123,8 +120,7 @@ type TurnEndedData struct {
 }
 
 // MessageTrace records what one model request spent and when it happened.
-// It is optional: logs written before the trajectory inspector existed replay
-// with a nil Trace and the inspector falls back to event timestamps.
+// It is nil when the request recorded nothing worth keeping.
 type MessageTrace struct {
 	StartedAt    time.Time  `json:"started_at,omitempty"`
 	FirstTokenAt time.Time  `json:"first_token_at,omitempty"`
@@ -322,15 +318,4 @@ type SubagentReportData struct {
 
 type RecoveryAppliedData struct {
 	Repairs []string `json:"repairs"`
-}
-
-// SurfaceEvent is one transient broadcast item: a token delta, a progress
-// notice, a retry countdown. It is never written to the log.
-type SurfaceEvent struct {
-	Session SessionID
-	Step    int
-	Kind    string
-	Text    string
-	Call    CallID
-	At      time.Time
 }

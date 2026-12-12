@@ -110,7 +110,7 @@ func extensionCases() []capabilityCase {
 				h := newAgentHarness(t, agentOptions{
 					skills: skills, loader: skills,
 					scripts: [][]llm.Chunk{
-						toolStep(callChunk("skill", `{"name":"deploy","arguments":"production"}`)),
+						toolStep(callChunk("skill", `{"name":"deploy","args":"production"}`)),
 						say("done"),
 					},
 				})

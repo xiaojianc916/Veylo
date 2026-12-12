@@ -264,7 +264,7 @@ func runTurnWithLog(t *testing.T, dir string, log store.EventLog) int {
 	provider := &fakeProvider{scripts: [][]llm.Chunk{
 		{
 			{Kind: llm.StreamText, Text: "calling"},
-			{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"path":"out.txt","content":"hello"}`}},
+			{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"file_path":"out.txt","content":"hello"}`}},
 		},
 		{{Kind: llm.StreamText, Text: "done"}},
 	}}

@@ -62,7 +62,7 @@ func (t fetchTool) Plan(_ context.Context, _ tool.Env, args json.RawMessage) (to
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	raw := strings.TrimSpace(aliasString(m, "url"))
+	raw := strings.TrimSpace(stringArg(m, "url"))
 	u, err := parseFetchURL(raw)
 	if err != nil {
 		return tool.Plan{}, err
@@ -83,7 +83,7 @@ type fetchCacheEntry struct {
 
 func (t fetchTool) Run(ctx context.Context, _ tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	u, err := parseFetchURL(strings.TrimSpace(aliasString(m, "url")))
+	u, err := parseFetchURL(strings.TrimSpace(stringArg(m, "url")))
 	if err != nil {
 		return tool.ErrorResult(err.Error()), nil
 	}
@@ -341,7 +341,7 @@ func (t webSearchTool) Plan(_ context.Context, _ tool.Env, args json.RawMessage)
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	if strings.TrimSpace(aliasString(m, "query")) == "" {
+	if strings.TrimSpace(stringArg(m, "query")) == "" {
 		return tool.Plan{}, fmt.Errorf("query is required")
 	}
 	return tool.Plan{
@@ -359,7 +359,7 @@ type searchResult struct {
 
 func (t webSearchTool) Run(ctx context.Context, _ tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	query := strings.TrimSpace(aliasString(m, "query"))
+	query := strings.TrimSpace(stringArg(m, "query"))
 	if query == "" {
 		return tool.ErrorResult("query is required"), nil
 	}

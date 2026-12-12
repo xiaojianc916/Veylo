@@ -58,7 +58,6 @@ func ParseMode(s string) (Mode, error) {
 // Rank orders modes from strictest to loosest.
 func (m Mode) Rank() int { return int(m) }
 
-// Decision is the outcome for one call.
 type Decision uint8
 
 const (
@@ -75,13 +74,6 @@ func (d Decision) String() string {
 		return "ask"
 	}
 	return "deny"
-}
-
-func Stricter(a, b Decision) Decision {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 // Verdict is a decision with its provenance, which is recorded in

@@ -264,7 +264,6 @@ func splitLines(text string) []string {
 	return strings.Split(toLF(text), "\n")
 }
 
-// joinLines is the inverse of splitLines.
 func joinLines(lines []string) string {
 	return strings.Join(lines, "\n")
 }
@@ -276,7 +275,6 @@ func estimateTokens(text string) int {
 	return len([]rune(text))/4 + 1
 }
 
-// truncateRunes cuts s to n runes without splitting one.
 func truncateRunes(s string, n int) string {
 	if n <= 0 {
 		return ""
@@ -288,7 +286,6 @@ func truncateRunes(s string, n int) string {
 	return string(runes[:n])
 }
 
-// truncateBytes cuts s to at most n bytes on a rune boundary.
 func truncateBytes(s string, n int) string {
 	if n >= len(s) {
 		return s
@@ -350,7 +347,6 @@ func min3(a, b, c int) int {
 	return a
 }
 
-// isBinaryExtension lists formats no text tool should try to decode.
 func isBinaryExtension(ext string) bool {
 	switch ext {
 	case ".7z", ".a", ".bin", ".bz2", ".class", ".dll", ".dmg", ".dylib",

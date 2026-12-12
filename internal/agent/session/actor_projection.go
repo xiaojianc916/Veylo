@@ -10,9 +10,6 @@ import (
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
-//
-// v5 persists the compaction carry (user messages and touched files) and
-// derives per-message sequence numbers for token-budget compaction.
 const ProjectionVersion = 5
 
 // Projection is the observable state of a session, rebuilt from the log by a
@@ -86,9 +83,6 @@ func newProjState() *projState {
 
 func (p *projState) reduce(e core.SessionEvent) {
 	switch e.Type {
-	case core.TypeSessionCreated:
-		var data core.SessionCreatedData
-		_ = json.Unmarshal(e.Payload, &data)
 	case core.TypeSessionModel:
 		var data core.ModelSetData
 		if json.Unmarshal(e.Payload, &data) == nil {

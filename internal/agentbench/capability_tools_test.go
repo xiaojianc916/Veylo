@@ -25,7 +25,7 @@ func fileToolCases() []capabilityCase {
 					fmt.Fprintf(&b, "line%d\n", i)
 				}
 				writeWorkspaceFile(t, f.root, "many.txt", b.String())
-				res := f.call("builtin/fs/read", map[string]any{"path": "many.txt", "offset": 10, "limit": 5})
+				res := f.call("builtin/fs/read", map[string]any{"file_path": "many.txt", "offset": 10, "limit": 5})
 				require(t, !res.IsError, "read failed: %s", resultText(res))
 				text := resultText(res)
 				requireContains(t, text, "10\tline10")
@@ -53,12 +53,12 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "same.txt", "alpha\nbeta\n")
-				first := f.call("builtin/fs/read", map[string]any{"path": "same.txt"})
+				first := f.call("builtin/fs/read", map[string]any{"file_path": "same.txt"})
 				require(t, !first.IsError, "first read failed: %s", resultText(first))
-				second := f.call("builtin/fs/read", map[string]any{"path": "same.txt"})
+				second := f.call("builtin/fs/read", map[string]any{"file_path": "same.txt"})
 				require(t, !second.IsError, "second read failed: %s", resultText(second))
 				requireContains(t, resultText(second), "Wasted call")
-				third := f.call("builtin/fs/read", map[string]any{"path": "same.txt", "limit": 1})
+				third := f.call("builtin/fs/read", map[string]any{"file_path": "same.txt", "limit": 1})
 				requireContains(t, resultText(third), "1\talpha")
 				return "identical repeat collapses to a stub; a different window reads again"
 			},
@@ -76,15 +76,15 @@ func fileToolCases() []capabilityCase {
 				if err := os.WriteFile(filepath.Join(f.root, "blob.bin"), []byte{0x00, 0x01, 0x02}, 0o644); err != nil {
 					failCase("%v", err)
 				}
-				missing := f.call("builtin/fs/read", map[string]any{"path": "confg.yaml"})
+				missing := f.call("builtin/fs/read", map[string]any{"file_path": "confg.yaml"})
 				require(t, missing.IsError, "missing file read should fail")
 				requireContains(t, resultText(missing), "does not exist")
 				requireContains(t, resultText(missing), "Did you mean")
-				empty := f.call("builtin/fs/read", map[string]any{"path": "empty.txt"})
+				empty := f.call("builtin/fs/read", map[string]any{"file_path": "empty.txt"})
 				requireContains(t, resultText(empty), "contents are empty")
-				dir := f.call("builtin/fs/read", map[string]any{"path": "adir"})
+				dir := f.call("builtin/fs/read", map[string]any{"file_path": "adir"})
 				requireContains(t, resultText(dir), "is a directory")
-				binary := f.call("builtin/fs/read", map[string]any{"path": "blob.bin"})
+				binary := f.call("builtin/fs/read", map[string]any{"file_path": "blob.bin"})
 				requireContains(t, resultText(binary), "cannot read binary files")
 				return "four distinct, actionable read errors"
 			},
@@ -94,7 +94,7 @@ func fileToolCases() []capabilityCase {
 			Title: "Write 创建新文件", Weight: 1,
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
-				res := f.call("builtin/fs/write", map[string]any{"path": "new/dir/file.txt", "content": "hello"})
+				res := f.call("builtin/fs/write", map[string]any{"file_path": "new/dir/file.txt", "content": "hello"})
 				require(t, !res.IsError, "write failed: %s", resultText(res))
 				requireEq(t, mustReadWorkspaceFile(t, f.root, "new/dir/file.txt"), "hello")
 				requireContains(t, resultText(res), "created successfully")
@@ -107,12 +107,12 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "existing.txt", "old\n")
-				res := f.call("builtin/fs/write", map[string]any{"path": "existing.txt", "content": "new\n"})
+				res := f.call("builtin/fs/write", map[string]any{"file_path": "existing.txt", "content": "new\n"})
 				require(t, res.IsError, "overwriting an unread file must fail")
 				requireContains(t, resultText(res), "has not been read")
 				requireEq(t, mustReadWorkspaceFile(t, f.root, "existing.txt"), "old\n")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "existing.txt"})
-				again := f.call("builtin/fs/write", map[string]any{"path": "existing.txt", "content": "new\n"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "existing.txt"})
+				again := f.call("builtin/fs/write", map[string]any{"file_path": "existing.txt", "content": "new\n"})
 				require(t, !again.IsError, "write after read failed: %s", resultText(again))
 				requireEq(t, mustReadWorkspaceFile(t, f.root, "existing.txt"), "new\n")
 				return "unread overwrite rejected, read-then-write succeeds"
@@ -124,13 +124,13 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "live.txt", "one\n")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "live.txt"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "live.txt"})
 				writeWorkspaceFile(t, f.root, "live.txt", "changed externally\n")
-				res := f.call("builtin/fs/write", map[string]any{"path": "live.txt", "content": "mine\n"})
+				res := f.call("builtin/fs/write", map[string]any{"file_path": "live.txt", "content": "mine\n"})
 				require(t, res.IsError, "stale write should be rejected")
 				requireContains(t, resultText(res), "modified since read")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "live.txt"})
-				ok := f.call("builtin/fs/write", map[string]any{"path": "live.txt", "content": "mine\n"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "live.txt"})
+				ok := f.call("builtin/fs/write", map[string]any{"file_path": "live.txt", "content": "mine\n"})
 				require(t, !ok.IsError, "re-read then write failed: %s", resultText(ok))
 				return "stale detection blocks a lost update; a re-read clears it"
 			},
@@ -145,8 +145,8 @@ func fileToolCases() []capabilityCase {
 				if err := os.WriteFile(abs, original, 0o644); err != nil {
 					failCase("%v", err)
 				}
-				_ = f.call("builtin/fs/read", map[string]any{"path": "crlf.txt"})
-				res := f.call("builtin/fs/write", map[string]any{"path": "crlf.txt", "content": "three\nfour\n"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "crlf.txt"})
+				res := f.call("builtin/fs/write", map[string]any{"file_path": "crlf.txt", "content": "three\nfour\n"})
 				require(t, !res.IsError, "write failed: %s", resultText(res))
 				got, err := os.ReadFile(abs)
 				if err != nil {
@@ -163,9 +163,9 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "code.go", "package a\n\nfunc f() {\n\treturn\n}\n")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "code.go"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "code.go"})
 				res := f.call("builtin/fs/edit", map[string]any{
-					"path": "code.go", "old_string": "\treturn", "new_string": "\treturn // done",
+					"file_path": "code.go", "old_string": "\treturn", "new_string": "\treturn // done",
 				})
 				require(t, !res.IsError, "edit failed: %s", resultText(res))
 				requireContains(t, mustReadWorkspaceFile(t, f.root, "code.go"), "return // done")
@@ -189,9 +189,9 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "indented.go", "func f() {\n    x = 1\n}\n")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "indented.go"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "indented.go"})
 				res := f.call("builtin/fs/edit", map[string]any{
-					"path": "indented.go", "old_string": "x = 1", "new_string": "y = 2",
+					"file_path": "indented.go", "old_string": "x = 1", "new_string": "y = 2",
 				})
 				require(t, !res.IsError, "fuzzy edit failed: %s", resultText(res))
 				requireContains(t, mustReadWorkspaceFile(t, f.root, "indented.go"), "y = 2")
@@ -204,14 +204,14 @@ func fileToolCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				f := newFixture(t, fixtureOptions{})
 				writeWorkspaceFile(t, f.root, "dup.txt", "same\nsame\n")
-				_ = f.call("builtin/fs/read", map[string]any{"path": "dup.txt"})
+				_ = f.call("builtin/fs/read", map[string]any{"file_path": "dup.txt"})
 				res := f.call("builtin/fs/edit", map[string]any{
-					"path": "dup.txt", "old_string": "same", "new_string": "other",
+					"file_path": "dup.txt", "old_string": "same", "new_string": "other",
 				})
 				require(t, res.IsError, "ambiguous edit must fail")
 				requireContains(t, resultText(res), "not unique")
 				all := f.call("builtin/fs/edit", map[string]any{
-					"path": "dup.txt", "old_string": "same", "new_string": "other", "replace_all": true,
+					"file_path": "dup.txt", "old_string": "same", "new_string": "other", "replace_all": true,
 				})
 				require(t, !all.IsError, "replace_all failed: %s", resultText(all))
 				requireEq(t, mustReadWorkspaceFile(t, f.root, "dup.txt"), "other\nother\n")

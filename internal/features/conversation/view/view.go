@@ -3010,19 +3010,19 @@ func describeTool(call *core.ToolCall, state string) toolSummary {
 	summary := toolSummary{icon: icon.Component}
 	switch call.Name {
 	case "read":
-		summary = toolSummary{label: locales.ConvToolReadDone(), detail: baseName(str("path")), icon: icon.Search,
+		summary = toolSummary{label: locales.ConvToolReadDone(), detail: baseName(str("file_path")), icon: icon.Search,
 			file: true, category: "explore"}
 		if running {
 			summary.label = locales.ConvToolReadRunning()
 		}
 	case "write":
-		summary = toolSummary{label: locales.ConvToolWriteDone(), detail: baseName(str("path")), icon: icon.Pencil,
+		summary = toolSummary{label: locales.ConvToolWriteDone(), detail: baseName(str("file_path")), icon: icon.Pencil,
 			file: true, toggle: true, category: "change"}
 		if running {
 			summary.label = locales.ConvToolWriteRunning()
 		}
 	case "edit":
-		summary = toolSummary{label: locales.ConvToolEditDone(), detail: baseName(str("path")), icon: icon.Pencil,
+		summary = toolSummary{label: locales.ConvToolEditDone(), detail: baseName(str("file_path")), icon: icon.Pencil,
 			file: true, toggle: true, category: "change"}
 		if running {
 			summary.label = locales.ConvToolEditRunning()
@@ -3109,7 +3109,7 @@ func toolPath(call *core.ToolCall) string {
 	}
 	args := map[string]any{}
 	_ = json.Unmarshal(call.Args, &args)
-	path, _ := args["path"].(string)
+	path, _ := args["file_path"].(string)
 	return trimSpace(path)
 }
 

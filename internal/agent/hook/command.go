@@ -63,7 +63,7 @@ type commandInput struct {
 }
 
 // commandOutput is the JSON a hook executable writes. Unknown fields are
-// ignored, so a hook written for a newer minor version still works.
+// ignored.
 type commandOutput struct {
 	Decision string          `json:"decision,omitempty"`
 	Reason   string          `json:"reason,omitempty"`

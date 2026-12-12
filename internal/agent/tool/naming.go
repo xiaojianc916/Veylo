@@ -79,9 +79,6 @@ func slug(pluginID string) string {
 	return pluginID
 }
 
-// reservedPluginSlug reports whether a plugin may use slug as its short name.
-// "mcp" would collide with the MCP prefix and a builtin name would shadow a
-// builtin tool.
 func matchGlob(pattern, value string) bool {
 	if pattern == "" || pattern == "*" {
 		return true

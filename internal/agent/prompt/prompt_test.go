@@ -101,32 +101,6 @@ func TestRepairDropsOrphanResult(t *testing.T) {
 	}
 }
 
-func TestDecideThresholds(t *testing.T) {
-	if got := prompt.Decide(50, 100); got != prompt.ActionNone {
-		t.Fatalf("50%% = %v", got)
-	}
-	if got := prompt.Decide(75, 100); got != prompt.ActionMicro {
-		t.Fatalf("75%% = %v", got)
-	}
-	if got := prompt.Decide(90, 100); got != prompt.ActionSummary {
-		t.Fatalf("90%% = %v", got)
-	}
-}
-
-// TestDecideAtUsesConfiguredThresholds checks the settings override: the same
-// usage picks a different action, and an invalid fraction falls back.
-func TestDecideAtUsesConfiguredThresholds(t *testing.T) {
-	if got := prompt.DecideAt(60, 100, 0.5, 0.65); got != prompt.ActionMicro {
-		t.Fatalf("60%% with 50/65 = %v", got)
-	}
-	if got := prompt.DecideAt(70, 100, 0.5, 0.65); got != prompt.ActionSummary {
-		t.Fatalf("70%% with 50/65 = %v", got)
-	}
-	if got := prompt.DecideAt(75, 100, 0, 0); got != prompt.ActionMicro {
-		t.Fatalf("invalid thresholds 75%% = %v", got)
-	}
-}
-
 func TestPruneBlanksOldEvidence(t *testing.T) {
 	big := strings.Repeat("evidence line\n", 400)
 	c1 := call("read")
@@ -447,7 +421,7 @@ func TestEstimateAnchoredUsesReportedUsage(t *testing.T) {
 		t.Fatal("anchored without a reported usage")
 	}
 	// A summary replaces the history the count described: the anchor is stale.
-	summary := core.Message{Role: core.RoleSystem, Parts: []core.Part{{Kind: core.PartText, Text: "Summary of the earlier conversation:\nold"}}}
+	summary := core.Message{Role: core.RoleSystem, Parts: []core.Part{{Kind: core.PartText, Text: "<conversation-summary>\nold\n</conversation-summary>"}}}
 	if _, ok := prompt.EstimateAnchored([]core.Message{first, reply, summary, appended}); ok {
 		t.Fatal("anchored across a compaction summary")
 	}

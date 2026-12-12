@@ -46,8 +46,6 @@ func RegisterWith(reg *tool.Registry, o Options) error {
 	return nil
 }
 
-func Builtins() []tool.Tool { return BuiltinsWith(Options{}) }
-
 // BuiltinsWith returns the builtins configured with the given ports.
 func BuiltinsWith(o Options) []tool.Tool { return builtins(o) }
 
@@ -89,18 +87,6 @@ func decodeArgs(raw json.RawMessage) (map[string]any, error) {
 func stringArg(m map[string]any, key string) string {
 	v, _ := m[key].(string)
 	return v
-}
-
-// aliasString returns the first non-empty string among aliases. The ZCode
-// model-facing names come first; legacy names stay accepted so a conversation
-// recorded before the rename still replays.
-func aliasString(m map[string]any, keys ...string) string {
-	for _, key := range keys {
-		if v, ok := m[key].(string); ok && v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func intArg(m map[string]any, key string, def int) int {
@@ -182,10 +168,9 @@ const readUnchangedStub = "Wasted call — file unchanged since your last Read. 
 func readSchema() json.RawMessage {
 	return json.RawMessage(`{
 		"type":"object",
-		"anyOf":[{"required":["file_path"]},{"required":["path"]}],
+		"required":["file_path"],
 		"properties":{
 			"file_path":{"type":"string","description":"The absolute path to the file to read, or a local://N reference to output the harness stored for this session"},
-			"path":{"type":"string","description":"Alias for file_path"},
 			"offset":{"type":"integer","minimum":0,"description":"The line number to start reading from. Only provide if the file is too large to read at once."},
 			"limit":{"type":"integer","minimum":1,"description":"The number of lines to read. Only provide if the file is too large to read at once."}
 		}
@@ -217,7 +202,7 @@ func (readTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	path := aliasString(m, "file_path", "path")
+	path := stringArg(m, "file_path")
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
 	}
@@ -241,7 +226,7 @@ func (readTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 
 func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	path := aliasString(m, "file_path", "path")
+	path := stringArg(m, "file_path")
 	abs, artifact, err := resolveInput(env, path)
 	if err != nil {
 		return tool.ErrorResult(err.Error()), nil
@@ -350,7 +335,7 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	}
 	if state != nil && !artifact {
 		state.Remember(abs, tool.ReadEntry{
-			Content: splitJoin(window), Hash: rawHash,
+			Content: strings.Join(window, "\n"), Hash: rawHash,
 			Offset: offset, Limit: limit, Size: info.Size(), ModTime: info.ModTime(),
 			Source: "read", Mode: file.Mode, Partial: partial,
 		})
@@ -375,8 +360,6 @@ func displayKind(artifact bool) string {
 	}
 	return "read"
 }
-
-func splitJoin(lines []string) string { return strings.Join(lines, "\n") }
 
 // imageMIME maps the image extensions a provider can accept.
 func imageMIME(path string) string {
@@ -467,10 +450,9 @@ func readImage(ctx context.Context, env tool.Env, path, abs, mime string) (tool.
 func writeSchema() json.RawMessage {
 	return json.RawMessage(`{
 		"type":"object",
-		"anyOf":[{"required":["file_path","content"]},{"required":["path","content"]}],
+		"required":["file_path","content"],
 		"properties":{
 			"file_path":{"type":"string","description":"The absolute path to the file to write"},
-			"path":{"type":"string","description":"Alias for file_path"},
 			"content":{"type":"string","description":"The complete content to write"}
 		}
 	}`)
@@ -495,7 +477,7 @@ func (writeTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (to
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	path := aliasString(m, "file_path", "path")
+	path := stringArg(m, "file_path")
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
 	}
@@ -516,7 +498,7 @@ func (writeTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (to
 
 func (writeTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	path := aliasString(m, "file_path", "path")
+	path := stringArg(m, "file_path")
 	content := stringArg(m, "content")
 	abs := resolve(env, path)
 	state := readStateOf(env)
@@ -609,17 +591,11 @@ func readStateIssue(state *tool.ReadState, abs string, info os.FileInfo) string 
 func editSchema() json.RawMessage {
 	return json.RawMessage(`{
 		"type":"object",
-		"anyOf":[
-			{"required":["file_path","old_string","new_string"]},
-			{"required":["path","oldText","newText"]}
-		],
+		"required":["file_path","old_string","new_string"],
 		"properties":{
 			"file_path":{"type":"string","description":"The absolute path to the file to edit"},
-			"path":{"type":"string","description":"Alias for file_path"},
 			"old_string":{"type":"string","description":"The exact text to replace"},
 			"new_string":{"type":"string","description":"The replacement text"},
-			"oldText":{"type":"string","description":"Alias for old_string"},
-			"newText":{"type":"string","description":"Alias for new_string"},
 			"replace_all":{"type":"boolean","description":"Replace every occurrence instead of requiring a unique match"}
 		}
 	}`)
@@ -646,15 +622,15 @@ func (editTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	path := aliasString(m, "file_path", "path")
+	path := stringArg(m, "file_path")
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
 	}
 	if err := refuseArtifact(path); err != nil {
 		return tool.Plan{}, err
 	}
-	oldText := aliasString(m, "old_string", "oldText")
-	newText := aliasString(m, "new_string", "newText")
+	oldText := stringArg(m, "old_string")
+	newText := stringArg(m, "new_string")
 	preview, _ := json.Marshal(map[string]string{"old": oldText, "new": newText})
 	return tool.Plan{
 		Effects:  tool.EffectWrite,
@@ -667,9 +643,9 @@ func (editTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 
 func (editTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	path := aliasString(m, "file_path", "path")
-	oldText := aliasString(m, "old_string", "oldText")
-	newText := aliasString(m, "new_string", "newText")
+	path := stringArg(m, "file_path")
+	oldText := stringArg(m, "old_string")
+	newText := stringArg(m, "new_string")
 	replaceAll := boolArg(m, "replace_all", false)
 	abs := resolve(env, path)
 	state := readStateOf(env)

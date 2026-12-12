@@ -35,12 +35,4 @@ func TestFilterToolsTiersTheSurface(t *testing.T) {
 			t.Fatalf("%s was not deferred: %+v", id, deferred)
 		}
 	}
-
-	// "full" keeps every schema active for a small registry.
-	full := NewRuntime(Config{Model: llm.ModelInfo{ID: "m"}, ToolSurface: "full"}, Deps{})
-	for _, entry := range full.filterTools(tool.Resolve(reg, nil, nil)).Entries {
-		if entry.Deferred {
-			t.Fatalf("%s was deferred under the full surface", entry.Canonical)
-		}
-	}
 }

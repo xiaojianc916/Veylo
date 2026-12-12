@@ -229,7 +229,7 @@ func seedReadHistory(t *testing.T, root string, log *store.Memory, id core.Sessi
 		events = append(events,
 			core.SessionEvent{Type: core.TypeMessageAssistant, Turn: turn, Payload: rawJSON(core.MessageData{Message: core.Message{
 				Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartToolCall, Call: &core.ToolCall{
-					ID: callID, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"path":"notes.txt"}`),
+					ID: callID, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"file_path":"notes.txt"}`),
 				}}},
 			}})},
 			core.SessionEvent{Type: core.TypeToolFinished, Turn: turn, Payload: rawJSON(result)},

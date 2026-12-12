@@ -501,22 +501,16 @@ func toolPath(call *core.ToolCall) (string, string) {
 	default:
 		return "", ""
 	}
-	var args struct {
-		FilePath string `json:"file_path"`
-		Path     string `json:"path"`
-		Patch    string `json:"patch"`
-	}
-	_ = json.Unmarshal(call.Args, &args)
-	path := args.FilePath
-	if path == "" {
-		path = args.Path
-	}
 	kind := "read"
 	if call.Name != "read" {
 		kind = "write"
 	}
 	if call.Name == "apply_patch" {
-		for _, line := range strings.Split(args.Patch, "\n") {
+		var args struct {
+			PatchText string `json:"patch_text"`
+		}
+		_ = json.Unmarshal(call.Args, &args)
+		for _, line := range strings.Split(args.PatchText, "\n") {
 			for _, prefix := range []string{"*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "} {
 				if strings.HasPrefix(line, prefix) {
 					return strings.TrimSpace(strings.TrimPrefix(line, prefix)), kind
@@ -525,7 +519,11 @@ func toolPath(call *core.ToolCall) (string, string) {
 		}
 		return "", ""
 	}
-	return path, kind
+	var args struct {
+		FilePath string `json:"file_path"`
+	}
+	_ = json.Unmarshal(call.Args, &args)
+	return args.FilePath, kind
 }
 
 func carryPath(path, root string) string {

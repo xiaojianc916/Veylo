@@ -26,7 +26,7 @@ func TestMalformedArgsChild(t *testing.T) {
 	}
 	h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
 		{
-			llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"path":`}},
+			llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"file_path":`}},
 			doneChunk("tool_use"),
 		},
 		say("done"),
@@ -114,7 +114,7 @@ func streamCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
 					{
-						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"path":"a.txt",`}},
+						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"file_path":"a.txt",`}},
 						llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Args: `"content":"hi"}`}},
 						doneChunk("tool_use"),
 					},
@@ -163,8 +163,8 @@ func streamCases() []capabilityCase {
 			Title: "工具→模型→工具→回答的多步回合", Weight: 3,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{scripts: [][]llm.Chunk{
-					toolStep(callChunk("read", `{"path":"in.txt"}`)),
-					toolStep(callChunk("write", `{"path":"out.txt","content":"copied"}`)),
+					toolStep(callChunk("read", `{"file_path":"in.txt"}`)),
+					toolStep(callChunk("write", `{"file_path":"out.txt","content":"copied"}`)),
 					say("finished"),
 				}})
 				writeWorkspaceFile(t, h.root, "in.txt", "source text")
@@ -392,16 +392,23 @@ func promptCases() []capabilityCase {
 			Run: func(t *testing.T) string {
 				model := benchModel()
 				model.Caps.SchemaDialect = llm.DialectConservative
-				h := newAgentHarness(t, agentOptions{model: model, scripts: [][]llm.Chunk{say("ok")}})
+				probe := tool.Func{S: tool.Spec{
+					ID: "test/probe/anyof", Title: "anyOf probe",
+					Schema: json.RawMessage(`{"type":"object","anyOf":[{"required":["a"]},{"required":["b"]}]}`),
+				}}
+				h := newAgentHarness(t, agentOptions{
+					model: model, extra: []tool.Tool{probe},
+					scripts: [][]llm.Chunk{say("ok")},
+				})
 				h.submit("hello", "auto")
 				present := map[string]bool{}
 				for _, schema := range h.provider.lastRequest().Tools {
 					present[schema.Name] = true
 				}
-				require(t, !present["read"], "read uses anyOf and must be dropped in the conservative dialect")
-				require(t, !present["write"], "write uses anyOf and must be dropped in the conservative dialect")
+				require(t, !present["anyof"], "the anyOf tool must be dropped in the conservative dialect")
+				require(t, present["read"], "read is expressible and must remain")
 				require(t, present["glob"], "glob is expressible and must remain")
-				return "anyOf tools removed, expressible tools kept"
+				return "unsupported schema removed, expressible tools kept"
 			},
 		},
 		{

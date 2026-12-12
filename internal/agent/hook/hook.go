@@ -224,7 +224,6 @@ func (s *Set) Remove(id string) {
 	delete(s.disabled, id)
 }
 
-// Disabled reports whether a hook was disabled after repeated failures.
 func (s *Set) Disabled(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

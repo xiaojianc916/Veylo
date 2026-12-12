@@ -28,7 +28,7 @@ func TestGoldenTurn(t *testing.T) {
 	provider := &fakeProvider{scripts: [][]llm.Chunk{
 		{
 			{Kind: llm.StreamText, Text: "calling the tool"},
-			{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"path":"out.txt","content":"hello"}`}},
+			{Kind: llm.StreamCall, Call: &llm.CallDelta{Index: 0, Name: "write", Args: `{"file_path":"out.txt","content":"hello"}`}},
 		},
 		{{Kind: llm.StreamText, Text: "done"}},
 	}}

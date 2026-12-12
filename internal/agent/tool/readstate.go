@@ -68,7 +68,6 @@ func (r *ReadState) Remember(path string, entry ReadEntry) {
 	r.mu.Unlock()
 }
 
-// Entry returns the last recorded view for a path.
 func (r *ReadState) Entry(path string) (ReadEntry, bool) {
 	if r == nil {
 		return ReadEntry{}, false
@@ -110,7 +109,6 @@ func (r *ReadState) WasModified(path string) bool {
 	return hex.EncodeToString(sum[:]) != want.Hash
 }
 
-// HashBytes is the digest used for read-state entries.
 func HashBytes(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])

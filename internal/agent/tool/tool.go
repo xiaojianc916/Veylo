@@ -291,7 +291,6 @@ type Env struct {
 	SetMode     func(mode string) error
 }
 
-// ShellResult is one child process's outcome.
 type ShellResult struct {
 	Stdout    string
 	Stderr    string
@@ -299,7 +298,6 @@ type ShellResult struct {
 	Truncated bool
 }
 
-// ShellRunner starts a program and waits for it.
 type ShellRunner interface {
 	Run(ctx context.Context, path string, args []string, dir string, env map[string]string, timeout time.Duration) (ShellResult, error)
 }

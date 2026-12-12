@@ -21,7 +21,7 @@ type Config struct {
 	// BaseURL is the API root, without a trailing slash.
 	BaseURL string
 	APIKey  string
-	// Models is the static catalog reported to the registry.
+	// Models is the provider's static catalog.
 	Models []llm.ModelInfo
 	HTTP   *http.Client
 	// Headers adds provider-specific headers, such as OpenRouter's.

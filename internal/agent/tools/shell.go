@@ -74,7 +74,7 @@ func (t shellTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage)
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	command := aliasString(m, "command")
+	command := stringArg(m, "command")
 	if strings.TrimSpace(command) == "" {
 		return tool.Plan{}, errors.New("command is required")
 	}
@@ -101,7 +101,7 @@ func (t shellTool) Plan(ctx context.Context, env tool.Env, args json.RawMessage)
 
 func (t shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	command := aliasString(m, "command")
+	command := stringArg(m, "command")
 	dialect, _ := shellparse.ParseDialect(plan.Dialect)
 	path, args := shellCommand(dialect, command)
 	timeout := timeoutFromArgs(m)

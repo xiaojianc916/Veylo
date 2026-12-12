@@ -69,7 +69,7 @@ func (m *Module) Fork(ctx context.Context, id contract.ThreadID, atSeq uint64, t
 		out = append(out, event)
 	}
 	out = append(out, core.SessionEvent{
-		Session: core.SessionID(newID), Type: core.TypeSessionForked, V: 1,
+		Session: core.SessionID(newID), Type: core.TypeSessionForked,
 		Seq: uint64(len(out) + 1), At: m.deps.Time(),
 		Payload: encode(core.SessionForkedData{From: core.SessionID(id), AtSeq: atSeq}),
 	})

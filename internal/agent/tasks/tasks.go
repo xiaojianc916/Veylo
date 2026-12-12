@@ -18,7 +18,6 @@ import (
 	"veylo/internal/kit/id"
 )
 
-// Kind names what produced the task.
 type Kind string
 
 const (
@@ -37,12 +36,10 @@ const (
 	StatusCancelled Status = "cancelled"
 )
 
-// Terminal reports whether status ends the task.
 func (s Status) Terminal() bool {
 	return s == StatusCompleted || s == StatusFailed || s == StatusCancelled
 }
 
-// Task is one background unit.
 type Task struct {
 	ID        string         `json:"id"`
 	Kind      Kind           `json:"kind"`
@@ -59,7 +56,6 @@ type Task struct {
 	stop      func() bool
 }
 
-// Done reports a terminal task.
 func (t Task) Done() bool { return t.Status.Terminal() }
 
 // Registry holds tasks in memory and their output on disk. It is safe for
@@ -80,10 +76,8 @@ func New(dir string) *Registry {
 	return &Registry{dir: dir, tasks: map[string]*Task{}}
 }
 
-// Dir is where output files are written.
 func (r *Registry) Dir() string { return r.dir }
 
-// Create allocates a task and its output path.
 func (r *Registry) Create(kind Kind, title string, session core.SessionID, call core.CallID) Task {
 	now := time.Now()
 	task := &Task{

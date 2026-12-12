@@ -37,7 +37,7 @@ func TestEventLogRoundTrip(t *testing.T) {
 	sid := core.NewSessionID()
 	at := time.Now().UTC().Truncate(time.Second)
 	events := []core.SessionEvent{
-		{Session: sid, Seq: 1, Type: core.TypeSessionCreated, V: 1, At: at, Payload: json.RawMessage(`{"thread":"t"}`)},
+		{Session: sid, Seq: 1, Type: core.TypeSessionCreated, At: at, Payload: json.RawMessage(`{"thread":"t"}`)},
 		{Session: sid, Seq: 2, Type: core.TypeMessageUser, Turn: "turn", Step: 0, At: at, Payload: json.RawMessage(`{"message":{}}`)},
 	}
 	if err := log.Append(ctx, sid, events); err != nil {

@@ -24,7 +24,7 @@ func skillSchema() json.RawMessage {
 		"required":["name"],
 		"properties":{
 			"name":{"type":"string","description":"Skill name exactly as listed in the catalog"},
-			"arguments":{"type":"string","description":"Optional arguments substituted into the skill instructions"}
+			"args":{"type":"string","description":"Optional arguments substituted into the skill instructions"}
 		}
 	}`)
 }
@@ -79,7 +79,7 @@ func (skillTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pla
 		return tool.ErrorResult(fmt.Sprintf("Skill %q has no instructions.", name)), nil
 	}
 	body := strings.TrimSpace(content)
-	if args := aliasString(m, "arguments", "args"); strings.TrimSpace(args) != "" {
+	if args := stringArg(m, "args"); strings.TrimSpace(args) != "" {
 		body += "\n\nArguments: " + strings.TrimSpace(args)
 	}
 	return tool.TextResult(fmt.Sprintf("<skill name=%q>\n%s\n</skill>", name, body)), nil

@@ -57,9 +57,6 @@ type ActorDeps struct {
 	// PromptSubmit runs UserPromptSubmit hooks before the user message is
 	// written. It returns context to append and a reason to reject the prompt.
 	PromptSubmit func(ctx context.Context, session core.SessionID, turn core.TurnID, text string) (added, deny string)
-	// Logf receives diagnostics the actor cannot return, such as an event from
-	// a newer build. Nil discards them.
-	Logf func(format string, args ...any)
 	// IdleTimeout closes the actor after this long without a subscriber or a
 	// running turn. Zero means ten minutes.
 	IdleTimeout time.Duration
@@ -190,22 +187,17 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 		subs:    map[*Subscription]struct{}{},
 		pending: map[core.InteractionID]chan core.Response{},
 	}
-	if deps.Runner != nil {
-		// A runner is required only for turns; recovery and reading work without
-		// one.
-	}
-	replayed, err := a.load(ctx)
-	if err != nil {
+	if err := a.load(ctx); err != nil {
 		return nil, err
 	}
-	if err := a.recover(ctx, replayed); err != nil {
+	if err := a.recover(ctx); err != nil {
 		return nil, err
 	}
 	a.armIdle()
 	return a, nil
 }
 
-func (a *Actor) load(ctx context.Context) ([]core.SessionEvent, error) {
+func (a *Actor) load(ctx context.Context) error {
 	var from uint64
 	if a.deps.Snapshots != nil {
 		snap, err := a.deps.Snapshots.Load(ctx, a.id, ProjectionVersion)
@@ -219,28 +211,17 @@ func (a *Actor) load(ctx context.Context) ([]core.SessionEvent, error) {
 	}
 	events, err := a.deps.Log.Read(ctx, a.id, from, 0)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range events {
 		a.apply(e)
 	}
-	return events, nil
+	return nil
 }
 
 // apply adds an event to the in-memory state; during load the caller holds no
-// lock. An event this build does not understand is skipped with a warning, so a
-// newer log never crashes an older build in read-only recovery.
+// lock.
 func (a *Actor) apply(e core.SessionEvent) {
-	if !core.Known(e.Type) {
-		a.logf("session %s: unknown event %q skipped", a.id, e.Type)
-		return
-	}
-	payload, ok := core.Upcast(e.Type, e.V, e.Payload)
-	if !ok {
-		a.logf("session %s: event %q version %d is newer than this build; skipped", a.id, e.Type, e.V)
-		return
-	}
-	e.Payload = payload
 	if e.Seq > a.seq {
 		a.seq = e.Seq
 	}
@@ -249,12 +230,6 @@ func (a *Actor) apply(e core.SessionEvent) {
 	}
 	a.ring = append(a.ring, e)
 	a.proj.reduce(e)
-}
-
-func (a *Actor) logf(format string, args ...any) {
-	if a.deps.Logf != nil {
-		a.deps.Logf(format, args...)
-	}
 }
 
 func (a *Actor) ID() core.SessionID { return a.id }
@@ -734,8 +709,6 @@ func (a *Actor) cancelIdle() {
 	a.mu.Unlock()
 }
 
-// idleClose closes an actor nobody is using. It rechecks under the lock so a
-// subscriber that arrived first wins.
 // hasExternalSubsLocked reports a subscriber that means someone is watching.
 // Internal watchers (usage, recovery) do not count.
 func (a *Actor) hasExternalSubsLocked() bool {
@@ -747,6 +720,8 @@ func (a *Actor) hasExternalSubsLocked() bool {
 	return false
 }
 
+// idleClose closes an actor nobody is using. It rechecks under the lock so a
+// subscriber that arrived first wins.
 func (a *Actor) idleClose() {
 	a.mu.Lock()
 	if a.running || a.hasExternalSubsLocked() || a.closed {
@@ -769,29 +744,12 @@ func must(v any) json.RawMessage {
 	return raw
 }
 
+// responseText is the text of an answer that arrived after its interaction
+// expired. Only a free-text question answer has one.
 func responseText(data json.RawMessage) string {
-	if len(data) == 0 {
+	var answer core.QuestionResponse
+	if json.Unmarshal(data, &answer) != nil {
 		return ""
 	}
-	var text string
-	if json.Unmarshal(data, &text) == nil {
-		return text
-	}
-	var obj struct {
-		Text   string          `json:"text"`
-		Answer string          `json:"answer"`
-		Value  json.RawMessage `json:"value"`
-	}
-	if json.Unmarshal(data, &obj) == nil {
-		if obj.Text != "" {
-			return obj.Text
-		}
-		if obj.Answer != "" {
-			return obj.Answer
-		}
-		if len(obj.Value) > 0 {
-			return string(obj.Value)
-		}
-	}
-	return string(data)
+	return answer.Answer
 }

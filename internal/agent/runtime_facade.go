@@ -48,9 +48,6 @@ type Config struct {
 	// OutputDir is where oversized tool output is spilled so the model can page
 	// through it. Empty disables spilling.
 	OutputDir string
-	// ToolSurface selects the turn-1 tool list. Empty or "tiered" keeps rarely
-	// used and external tools behind tool_search; "full" sends every schema.
-	ToolSurface string
 	// Reasoning returns the effort for each model call, so a session picks up
 	// a level changed from the composer without reopening. nil sends none.
 	Reasoning func() string
@@ -91,7 +88,7 @@ type Deps struct {
 	// Diagnostic receives model/tool compatibility notices, such as a tool
 	// whose schema the model's dialect cannot express.
 	Diagnostic func(message string)
-	// Logf receives session diagnostics (unknown events, skipped payloads).
+	// Logf receives diagnostics such as a failed compaction.
 	Logf func(format string, args ...any)
 	// Summarize compacts history when the context budget runs out. It receives
 	// the request shape the loop built, so a cached compaction can reuse the
@@ -191,7 +188,6 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		ToolMap:      toolMapFor(registry, r),
 		PromptSubmit: r.promptSubmit(),
 		OnClose:      r.sessionEnd(),
-		Logf:         r.deps.Logf,
 	}, id)
 	if err != nil {
 		return nil, err
@@ -284,7 +280,6 @@ func hydrateReadStates(state *tool.ReadState, messages []core.Message, workspace
 	}
 }
 
-// sessionEnd returns the OnClose hook for this runtime.
 func (r *Runtime) sessionEnd() func(context.Context) {
 	if r.deps.Hooks == nil {
 		return nil
@@ -331,20 +326,10 @@ func (r *Runtime) filterTools(set *tool.ToolSet) *tool.ToolSet {
 	}
 	// The turn-1 surface is tiered: rarely used built-ins and every external
 	// tool stay behind tool_search, so the prompt carries fewer schemas and the
-	// model chooses from a shorter list. "full" keeps the old behavior.
-	if r.cfg.ToolSurface == "full" {
-		if len(kept) > 40 {
-			for i := range kept {
-				if !coreTool(kept[i].Canonical) {
-					kept[i].Deferred = true
-				}
-			}
-		}
-	} else {
-		for i := range kept {
-			if deferByDefault(kept[i].Canonical) {
-				kept[i].Deferred = true
-			}
+	// model chooses from a shorter list.
+	for i := range kept {
+		if deferByDefault(kept[i].Canonical) {
+			kept[i].Deferred = true
 		}
 	}
 	return tool.NewToolSet(kept)
@@ -360,20 +345,6 @@ func deferByDefault(id tool.ID) bool {
 	}
 	name := string(id)
 	return strings.HasPrefix(name, "mcp/") || strings.HasPrefix(name, "plugin/")
-}
-
-// coreTool is the always-listed set used when the surface is "full" and the
-// registry is large: the tools a turn almost always needs.
-func coreTool(id tool.ID) bool {
-	switch string(id) {
-	case "builtin/fs/read", "builtin/fs/write", "builtin/fs/edit",
-		"builtin/fs/apply_patch", "builtin/fs/glob", "builtin/fs/grep",
-		"builtin/tools/shell", "builtin/agent/task", "builtin/agent/task_output",
-		"builtin/agent/task_stop", "builtin/agent/enter_plan_mode",
-		"builtin/agent/exit_plan_mode", "builtin/agent/tool_search":
-		return true
-	}
-	return false
 }
 
 // actorHolder lets the event callback reach the actor that is created after

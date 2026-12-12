@@ -39,18 +39,18 @@ func (taskOutputTool) Plan(_ context.Context, _ tool.Env, args json.RawMessage) 
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	if strings.TrimSpace(aliasString(m, "task_id")) == "" {
+	if strings.TrimSpace(stringArg(m, "task_id")) == "" {
 		return tool.Plan{}, fmt.Errorf("task_id is required")
 	}
 	return tool.Plan{
 		Effects: tool.EffectRead,
-		Targets: []tool.Target{{Kind: tool.TargetResource, Value: "task:" + aliasString(m, "task_id")}},
+		Targets: []tool.Target{{Kind: tool.TargetResource, Value: "task:" + stringArg(m, "task_id")}},
 	}, nil
 }
 
 func (taskOutputTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	taskID := strings.TrimSpace(aliasString(m, "task_id"))
+	taskID := strings.TrimSpace(stringArg(m, "task_id"))
 	if env.Tasks == nil {
 		return tool.ErrorResult("Background tasks are not available in this session."), nil
 	}
@@ -117,19 +117,19 @@ func (taskStopTool) Plan(_ context.Context, _ tool.Env, args json.RawMessage) (t
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	if strings.TrimSpace(aliasString(m, "task_id")) == "" {
+	if strings.TrimSpace(stringArg(m, "task_id")) == "" {
 		return tool.Plan{}, fmt.Errorf("task_id is required")
 	}
 	return tool.Plan{
 		Effects: tool.EffectExec,
-		Targets: []tool.Target{{Kind: tool.TargetResource, Value: "task:" + aliasString(m, "task_id")}},
-		Access:  []tool.Access{{Key: "task:" + aliasString(m, "task_id"), Exclusive: true}},
+		Targets: []tool.Target{{Kind: tool.TargetResource, Value: "task:" + stringArg(m, "task_id")}},
+		Access:  []tool.Access{{Key: "task:" + stringArg(m, "task_id"), Exclusive: true}},
 	}, nil
 }
 
 func (taskStopTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	taskID := strings.TrimSpace(aliasString(m, "task_id"))
+	taskID := strings.TrimSpace(stringArg(m, "task_id"))
 	if env.Tasks == nil {
 		return tool.ErrorResult("Background tasks are not available in this session."), nil
 	}

@@ -63,9 +63,9 @@ func TestPreviewTimeline(t *testing.T) {
 		"Count Name\n---- ----\n 812 .go\n 214 .ts", false)
 	c3, r3 := shell("$excl = '\\\\(node_modules|\\.git)\\\\'", "cannot parse", true)
 	c4, r4 := shell("git ls-files | Measure-Object -Line", "1204", false)
-	readCall := call("read", `{"path":"D:/Veylo/internal/agent/core/parts.go"}`)
+	readCall := call("read", `{"file_path":"D:/Veylo/internal/agent/core/parts.go"}`)
 	readResult := &core.ToolResult{CallID: readCall.ID, Content: []core.Part{{Kind: core.PartText, Text: "package core"}}}
-	writeCall := call("write", `{"path":"D:/Veylo/docs/notes.md"}`)
+	writeCall := call("write", `{"file_path":"D:/Veylo/docs/notes.md"}`)
 	writeResult := &core.ToolResult{CallID: writeCall.ID, Content: []core.Part{{Kind: core.PartText, Text: "ok"}}}
 
 	m := view.NewModel()

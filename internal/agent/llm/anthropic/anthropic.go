@@ -247,7 +247,6 @@ func toolResultContent(r *core.ToolResult, req llm.Request) any {
 	return blocks
 }
 
-// imageBlock builds an Anthropic base64 image block from the blob store.
 func imageBlock(part core.Part, req llm.Request) map[string]any {
 	if req.Media == nil || part.BlobHash == "" {
 		return nil
@@ -269,7 +268,6 @@ func imageBlock(part core.Part, req llm.Request) map[string]any {
 	}
 }
 
-// documentBlock builds a base64 PDF document block.
 func documentBlock(part core.Part, req llm.Request) map[string]any {
 	if req.Media == nil || part.BlobHash == "" {
 		return nil

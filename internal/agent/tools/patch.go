@@ -77,7 +77,7 @@ func (applyPatchTool) Plan(_ context.Context, env tool.Env, args json.RawMessage
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	body := aliasString(m, "patch_text", "patch", "input")
+	body := stringArg(m, "patch_text")
 	if strings.TrimSpace(body) == "" {
 		return tool.Plan{}, errors.New("patch_text is required")
 	}
@@ -105,7 +105,7 @@ func (applyPatchTool) Plan(_ context.Context, env tool.Env, args json.RawMessage
 
 func (applyPatchTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	body := aliasString(m, "patch_text", "patch", "input")
+	body := stringArg(m, "patch_text")
 	sections, err := parseStructuredPatch(body)
 	if err != nil {
 		return tool.ErrorResult("Invalid patch: " + err.Error()), nil

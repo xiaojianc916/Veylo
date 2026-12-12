@@ -335,8 +335,8 @@ func TestSkillSuggestsAndPassesArguments(t *testing.T) {
 	if !res.IsError || !strings.Contains(res.Content[0].Text, "Did you mean deploy") {
 		t.Fatalf("suggestion = %q", res.Content[0].Text)
 	}
-	res, _ = run(t, byName["skill"], env, map[string]any{"name": "deploy", "arguments": "staging"})
+	res, _ = run(t, byName["skill"], env, map[string]any{"name": "deploy", "args": "staging"})
 	if res.IsError || !strings.Contains(res.Content[0].Text, "Arguments: staging") {
-		t.Fatalf("arguments = %+v", res)
+		t.Fatalf("args = %+v", res)
 	}
 }

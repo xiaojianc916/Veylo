@@ -1006,7 +1006,7 @@ func seedConversation(t *testing.T, log *store.Memory, id core.SessionID, toolCa
 		assistant := core.Message{Role: core.RoleAssistant, Parts: []core.Part{
 			{Kind: core.PartText, Text: "step"},
 			{Kind: core.PartToolCall, Call: &core.ToolCall{
-				ID: callID, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"path":"seed.txt"}`),
+				ID: callID, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"file_path":"seed.txt"}`),
 			}},
 		}}
 		events = append(events,
@@ -1036,8 +1036,8 @@ func seedOpenTurn(t *testing.T, log *store.Memory, id core.SessionID) (startedCa
 	startedCall, untouchedCall = core.NewCallID(), core.NewCallID()
 	assistant := core.Message{Role: core.RoleAssistant, Parts: []core.Part{
 		{Kind: core.PartText, Text: "working"},
-		{Kind: core.PartToolCall, Call: &core.ToolCall{ID: startedCall, Name: "write", Canonical: "builtin/fs/write", Args: json.RawMessage(`{"path":"a.txt","content":"x"}`)}},
-		{Kind: core.PartToolCall, Call: &core.ToolCall{ID: untouchedCall, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"path":"a.txt"}`)}},
+		{Kind: core.PartToolCall, Call: &core.ToolCall{ID: startedCall, Name: "write", Canonical: "builtin/fs/write", Args: json.RawMessage(`{"file_path":"a.txt","content":"x"}`)}},
+		{Kind: core.PartToolCall, Call: &core.ToolCall{ID: untouchedCall, Name: "read", Canonical: "builtin/fs/read", Args: json.RawMessage(`{"file_path":"a.txt"}`)}},
 	}}
 	events := []core.SessionEvent{
 		{Type: core.TypeMessageUser, Payload: rawJSON(core.MessageData{Message: core.Message{

@@ -67,8 +67,8 @@ func exportProjection(p *projState) json.RawMessage {
 	return data
 }
 
-// importProjection restores a reducer state, or reports false for data from an
-// older shape.
+// importProjection restores a reducer state, or reports false for a snapshot
+// that does not decode.
 func importProjection(data json.RawMessage) (*projState, bool) {
 	if len(data) == 0 {
 		return nil, false

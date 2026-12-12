@@ -29,7 +29,7 @@ func BenchmarkSessionOpen(b *testing.B) {
 		payload, _ := json.Marshal(core.MessageData{Message: msg})
 		events = append(events, core.SessionEvent{
 			Session: sid, Seq: uint64(i + 1), Type: core.TypeMessageUser,
-			V: 1, At: at, Payload: payload,
+			At: at, Payload: payload,
 		})
 	}
 	if err := log.Append(context.Background(), sid, events); err != nil {

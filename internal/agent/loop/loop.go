@@ -194,7 +194,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 		mode = modes.Get()
 		setPhase(s, machine, core.PhaseAwaitingModel, step)
-		// Steering takes effect at a step boundary.
 		for _, text := range s.DrainSteer() {
 			msg := core.Message{ID: string(core.NewCallID()), Role: core.RoleUser,
 				Parts: []core.Part{{Kind: core.PartText, Text: "User interjection: " + text}}}
@@ -230,8 +229,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				dynamic = append(dynamic, fmt.Sprintf("Context is about %d%% full. Prefer targeted reads and cite file paths instead of pasting large blocks; older turns may be summarized soon.", used*100/window))
 			}
 		}
-		// One wrap-up warning, early enough to plan: about a fifth of the step
-		// budget, capped at ten steps.
+		// One wrap-up warning, early enough to plan.
 		if !warnedSteps && !wrapUp && e.deps.MaxSteps > 1 {
 			if remaining := e.deps.MaxSteps - step; remaining <= stepWarnThreshold(e.deps.MaxSteps) {
 				warnedSteps = true
@@ -330,7 +328,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				}
 				return session.TurnResult{Status: "completed", Reason: "max_tokens", Usage: usage, Model: modelName}, nil
 			}
-			// The report step is the last one: its text is the result.
 			if wrapUp {
 				setPhase(s, machine, core.PhaseCompleting, step)
 				return session.TurnResult{Status: "completed", Reason: wrapReason, Usage: usage, Model: modelName}, nil
@@ -371,8 +368,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			return session.TurnResult{Status: "completed", Usage: usage, Model: modelName}, nil
 		}
 
-		// After the step budget ran out, the report is the final step: no call
-		// from it is executed.
 		if wrapUp {
 			_ = e.notExecuted(ctx, s, in.Turn, step, calls, "not executed: the step budget is used up. Report now without tools.")
 			setPhase(s, machine, core.PhaseCompleting, step)
@@ -944,7 +939,6 @@ func (e *Engine) remind(ctx context.Context, s *session.Actor, turn core.TurnID,
 	})
 }
 
-// hasText reports whether a message carries any visible answer.
 func hasText(m core.Message) bool {
 	for _, part := range m.Parts {
 		if part.Kind == core.PartText && strings.TrimSpace(part.Text) != "" {

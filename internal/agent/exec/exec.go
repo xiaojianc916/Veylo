@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,8 +47,6 @@ type Deps struct {
 	// Emit appends persistent events. The session actor supplies it and
 	// assigns sequence numbers.
 	Emit func(ctx context.Context, events []core.SessionEvent) error
-	// Post emits transient progress.
-	Post func(event core.SurfaceEvent)
 	// MaxParallel bounds one wave. Zero means 8.
 	MaxParallel int
 	// MaxOutputBytes truncates or spills results larger than this. Zero means
@@ -161,12 +158,13 @@ func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) 
 
 		// PreToolUse hooks may rewrite arguments; a rewrite restarts schema
 		// validation and planning, and then policy decides again.
+		var hooks hook.Result
 		if e.deps.Hooks != nil {
-			res := e.deps.Hooks.Run(ctx, hook.PreToolUse, hook.Input{
+			hooks = e.deps.Hooks.Run(ctx, hook.PreToolUse, hook.Input{
 				Session: req.Session, Turn: req.Turn, Tool: call.Name, Args: call.Args,
 			})
-			if res.Args != nil && string(res.Args) != string(call.Args) {
-				call.Args = res.Args
+			if hooks.Args != nil && string(hooks.Args) != string(call.Args) {
+				call.Args = hooks.Args
 				p.call = call
 				if normalized, changed := tool.NormalizeArgs(entry.Spec.Schema, call.Args); changed {
 					call.Args = normalized
@@ -183,22 +181,11 @@ func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) 
 				}
 				p.plan = plan
 			}
-			verdict := policy.Decide(policy.Input{
-				Mode: req.Mode, ToolName: call.Name, Plan: plan, Rules: req.Rules,
-				Bounds: req.Bounds, HookAllow: res.AllowByUser, HookAsk: res.Decision == hook.DecisionAsk,
-				HookDeny: res.Decision == hook.DecisionDeny,
-			})
-			p.verdict = verdict
-			e.emitDecided(ctx, req, p, verdict)
-			if verdict.Decision == policy.Deny {
-				p.finish(tool.ErrorResult(denyMessage(call.Name, verdict)))
-				p.status = "denied"
-				p.denied = true
-			}
-			continue
 		}
 		verdict := policy.Decide(policy.Input{
-			Mode: req.Mode, ToolName: call.Name, Plan: plan, Rules: req.Rules, Bounds: req.Bounds,
+			Mode: req.Mode, ToolName: call.Name, Plan: p.plan, Rules: req.Rules,
+			Bounds: req.Bounds, HookAllow: hooks.AllowByUser, HookAsk: hooks.Decision == hook.DecisionAsk,
+			HookDeny: hooks.Decision == hook.DecisionDeny,
 		})
 		p.verdict = verdict
 		e.emitDecided(ctx, req, p, verdict)
@@ -638,16 +625,12 @@ func conflicts(wave []*prepared, p *prepared) bool {
 }
 
 // accessesConflict implements the Access rule: the same key with a write, or
-// either side exclusive.
+// either side exclusive. An exclusive call owns the machine while it runs, so
+// two exclusive calls conflict even on different keys.
 func accessesConflict(a, b []tool.Access) bool {
 	for _, x := range a {
 		for _, y := range b {
 			if x.Exclusive || y.Exclusive {
-				if x.Key == y.Key || x.Exclusive && y.Exclusive && x.Key == y.Key {
-					return true
-				}
-				// Two exclusive calls conflict even on different keys: an
-				// exclusive call owns the machine while it runs.
 				return true
 			}
 			if x.Key != "" && x.Key == y.Key && (x.Mode == tool.AccessWrite || y.Mode == tool.AccessWrite) {
@@ -700,16 +683,6 @@ func (e *Executor) now() time.Time {
 		return e.deps.Clock.Now()
 	}
 	return time.Now()
-}
-
-// SortOutcomes reorders outcomes by the original call order; Run already
-// returns them in order and this exists for callers that collect in parallel.
-func SortOutcomes(out []Outcome, calls []tool.Call) {
-	index := map[core.CallID]int{}
-	for i, c := range calls {
-		index[c.ID] = i
-	}
-	sort.SliceStable(out, func(i, j int) bool { return index[out[i].Call.ID] < index[out[j].Call.ID] })
 }
 
 // truncateUTF8 cuts s to at most n bytes without splitting a rune.

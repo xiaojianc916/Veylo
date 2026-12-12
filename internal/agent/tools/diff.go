@@ -16,7 +16,6 @@ type DiffHunk struct {
 	Lines    []string `json:"lines"`
 }
 
-// DiffDocument is the display document for a file change.
 type DiffDocument struct {
 	Kind  string     `json:"kind"`
 	Path  string     `json:"path"`
@@ -82,7 +81,6 @@ type diffOp struct {
 	line string
 }
 
-// diffOps returns the edit script in order.
 func diffOps(a, b []string) []diffOp {
 	n, m := len(a), len(b)
 	if n == 0 {
@@ -269,7 +267,6 @@ func hunksFromOps(ops []diffOp, context int) []DiffHunk {
 	return hunks
 }
 
-// diffDisplay builds the JSON display document for a change.
 func diffDisplay(path, oldText, newText string) json.RawMessage {
 	hunks := createDiff(path, oldText, newText)
 	additions, deletions := 0, 0

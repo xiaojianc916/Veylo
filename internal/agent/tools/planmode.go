@@ -82,7 +82,7 @@ func (exitPlanTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.
 		return tool.ErrorResult("You are not in plan mode. This tool is only for exiting plan mode after writing a plan. If your plan was already approved, continue with implementation."), nil
 	}
 	m, _ := decodeArgs(call.Args)
-	mode := aliasString(m, "mode")
+	mode := stringArg(m, "mode")
 	switch mode {
 	case "", "ask":
 		mode = "ask"
@@ -93,7 +93,7 @@ func (exitPlanTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.
 	if err := env.SetMode(mode); err != nil {
 		return tool.ErrorResult(fmt.Sprintf("Cannot exit plan mode: %v", err)), nil
 	}
-	plan := strings.TrimSpace(aliasString(m, "plan"))
+	plan := strings.TrimSpace(stringArg(m, "plan"))
 	message := "Exited plan mode with mode " + mode + ". Implement the approved plan now."
 	if plan != "" {
 		message = "Exited plan mode with mode " + mode + ". The approved plan is:\n\n" + plan + "\n\nImplement it now."

@@ -60,11 +60,11 @@ func (globTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	pattern := aliasString(m, "pattern")
+	pattern := stringArg(m, "pattern")
 	if pattern == "" {
 		return tool.Plan{}, errs.Newf(errs.ErrInvalid, "pattern is required")
 	}
-	root := aliasString(m, "path")
+	root := stringArg(m, "path")
 	abs, artifact, err := resolveInput(env, root)
 	if err != nil {
 		return tool.Plan{}, err
@@ -95,11 +95,11 @@ func uselessText(text string) tool.Result {
 
 func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
-	pattern := aliasString(m, "pattern")
+	pattern := stringArg(m, "pattern")
 	if pattern == "" {
 		return tool.ErrorResult("pattern is required"), nil
 	}
-	base := resolve(env, aliasString(m, "path"))
+	base := resolve(env, stringArg(m, "path"))
 	var matches []globMatch
 	err := walkWorkspace(base, func(path string, info os.FileInfo) error {
 		relSlash := displayRel(path, env.WorkspaceRoot, base)
@@ -191,11 +191,11 @@ func (grepTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	if err != nil {
 		return tool.Plan{}, err
 	}
-	pattern := aliasString(m, "pattern")
+	pattern := stringArg(m, "pattern")
 	if pattern == "" {
 		return tool.Plan{}, errs.Newf(errs.ErrInvalid, "pattern is required")
 	}
-	root := aliasString(m, "path")
+	root := stringArg(m, "path")
 	abs, artifact, err := resolveInput(env, root)
 	if err != nil {
 		return tool.Plan{}, err
@@ -239,18 +239,18 @@ func decodeGrepQuery(env tool.Env, args json.RawMessage) (*grepQuery, string) {
 	if err != nil {
 		return nil, err.Error()
 	}
-	pattern := aliasString(m, "pattern")
+	pattern := stringArg(m, "pattern")
 	if pattern == "" {
 		return nil, "pattern is required"
 	}
-	mode := aliasString(m, "output_mode")
+	mode := stringArg(m, "output_mode")
 	if mode == "" {
 		mode = "files_with_matches"
 	}
 	if mode != "content" && mode != "files_with_matches" && mode != "count" {
 		return nil, "output_mode must be content, files_with_matches or count"
 	}
-	base, _, err := resolveInput(env, aliasString(m, "path"))
+	base, _, err := resolveInput(env, stringArg(m, "path"))
 	if err != nil {
 		return nil, err.Error()
 	}
@@ -271,8 +271,8 @@ func decodeGrepQuery(env tool.Env, args json.RawMessage) (*grepQuery, string) {
 		mode:         mode,
 		base:         base,
 		baseIsDir:    info.IsDir(),
-		glob:         aliasString(m, "glob"),
-		typ:          aliasString(m, "type"),
+		glob:         stringArg(m, "glob"),
+		typ:          stringArg(m, "type"),
 		ignoreCase:   boolArg(m, "-i", false),
 		multiline:    boolArg(m, "multiline", false),
 		onlyMatching: boolArg(m, "-o", false),
@@ -542,7 +542,6 @@ func parseRgContent(r io.Reader, env tool.Env, q *grepQuery, root string) ([]*rg
 	return order, false, sc.Err()
 }
 
-// scanRgPaths reads the --files-with-matches output.
 func scanRgPaths(r io.Reader, env tool.Env, q *grepQuery, root string) ([]string, bool, error) {
 	sc := newRgScanner(r)
 	var out []string
@@ -596,8 +595,8 @@ func scanRgCounts(r io.Reader, env tool.Env, q *grepQuery, root string) ([]strin
 	return out, false, sc.Err()
 }
 
-// isCount reports whether s is a positive integer, the shape of rg's per-file
-// count in -c output.
+// isCount reports whether s is an integer, the shape of rg's per-file count in
+// -c output.
 func isCount(s string) bool {
 	n, err := strconv.Atoi(s)
 	return err == nil && n >= 0

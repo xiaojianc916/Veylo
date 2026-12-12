@@ -154,5 +154,5 @@ func TestProjectionReducer(t *testing.T) {
 }
 
 func ev(seq uint64, typ core.SessionEventType, payload []byte) core.SessionEvent {
-	return core.SessionEvent{Seq: seq, Type: typ, V: 1, Payload: payload}
+	return core.SessionEvent{Seq: seq, Type: typ, Payload: payload}
 }

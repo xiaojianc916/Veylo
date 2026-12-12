@@ -209,16 +209,13 @@ func EstimateAnchored(history []core.Message) (int, bool) {
 }
 
 // isSummaryMessage reports the compaction block the projection places at the
-// front of History. Both the current wording and the structured block that
-// carries user messages and file lists are recognized.
+// front of History.
 func isSummaryMessage(m core.Message) bool {
 	for _, p := range m.Parts {
 		if p.Kind != core.PartText {
 			continue
 		}
-		text := strings.TrimSpace(p.Text)
-		if strings.HasPrefix(text, "Summary of the earlier conversation:") ||
-			strings.HasPrefix(text, "<conversation-summary>") {
+		if strings.HasPrefix(strings.TrimSpace(p.Text), "<conversation-summary>") {
 			return true
 		}
 	}
@@ -275,32 +272,6 @@ const (
 	ActionMicro
 	ActionSummary
 )
-
-func Decide(used, budget int) Action {
-	return DecideAt(used, budget, MicroThreshold, SummaryThreshold)
-}
-
-// DecideAt is Decide with caller-supplied fractions, so the app can expose the
-// thresholds as settings. Values outside (0,1] fall back to the defaults.
-func DecideAt(used, budget int, micro, summary float64) Action {
-	if budget <= 0 {
-		return ActionNone
-	}
-	if micro <= 0 || micro >= 1 {
-		micro = MicroThreshold
-	}
-	if summary <= 0 || summary > 1 {
-		summary = SummaryThreshold
-	}
-	ratio := float64(used) / float64(budget)
-	switch {
-	case ratio >= summary:
-		return ActionSummary
-	case ratio >= micro:
-		return ActionMicro
-	}
-	return ActionNone
-}
 
 // annotateResults appends a tool result's harness note where the model reads
 // it: after the result content, without touching the stored transcript. A note

@@ -24,7 +24,6 @@ const (
 	PhaseError              TurnPhase = "error"
 )
 
-// String implements fmt.Stringer.
 func (p TurnPhase) String() string { return string(p) }
 
 // TurnState is the machine's snapshot.
@@ -63,7 +62,6 @@ func transitions(from TurnPhase) []TurnPhase {
 	return nil
 }
 
-// ErrInvalidPhaseTransition reports an illegal transition.
 var ErrInvalidPhaseTransition = errors.New("invalid turn phase transition")
 
 // TurnMachine guards one turn's phase transitions. It is not shared between
@@ -84,10 +82,8 @@ func NewTurnMachine(turn TurnID) *TurnMachine {
 // State returns a copy.
 func (m *TurnMachine) State() TurnState { return m.state }
 
-// Phase returns the current phase.
 func (m *TurnMachine) Phase() TurnPhase { return m.state.Phase }
 
-// CanTransition reports whether to is reachable from the current phase.
 func (m *TurnMachine) CanTransition(to TurnPhase) bool {
 	for _, allowed := range transitions(m.state.Phase) {
 		if allowed == to {

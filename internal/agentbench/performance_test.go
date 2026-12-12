@@ -44,7 +44,7 @@ func BenchmarkTurnEmpty(b *testing.B) {
 func BenchmarkTurnOneTool(b *testing.B) {
 	h := newAgentHarness(b, agentOptions{
 		scripts: [][]llm.Chunk{
-			toolStep(callChunk("read", `{"path":"input.txt"}`)),
+			toolStep(callChunk("read", `{"file_path":"input.txt"}`)),
 			say("done"),
 		},
 	})
@@ -63,10 +63,10 @@ func BenchmarkTurnOneTool(b *testing.B) {
 func BenchmarkTurnFourSteps(b *testing.B) {
 	h := newAgentHarness(b, agentOptions{
 		scripts: [][]llm.Chunk{
-			toolStep(callChunk("read", `{"path":"a.txt"}`)),
+			toolStep(callChunk("read", `{"file_path":"a.txt"}`)),
 			toolStep(callChunk("glob", `{"pattern":"**/*.txt"}`)),
 			toolStep(callChunk("grep", `{"pattern":"needle","output_mode":"content"}`)),
-			toolStep(callChunk("read", `{"path":"b.txt"}`)),
+			toolStep(callChunk("read", `{"file_path":"b.txt"}`)),
 			say("done"),
 		},
 	})
@@ -87,7 +87,7 @@ func BenchmarkTurnParallelTools8(b *testing.B) {
 	chunks := make([]llm.Chunk, 0, 9)
 	for i := 0; i < 8; i++ {
 		chunks = append(chunks, llm.Chunk{Kind: llm.StreamCall, Call: &llm.CallDelta{
-			Index: i, Name: "read", Args: fmt.Sprintf(`{"path":"f%d.txt"}`, i),
+			Index: i, Name: "read", Args: fmt.Sprintf(`{"file_path":"f%d.txt"}`, i),
 		}})
 	}
 	chunks = append(chunks, doneChunk("tool_use"))
@@ -119,7 +119,7 @@ func BenchmarkRead1MB(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		f.state = tool.NewReadState()
-		f.call("builtin/fs/read", map[string]any{"path": "big.txt", "limit": 200_000})
+		f.call("builtin/fs/read", map[string]any{"file_path": "big.txt", "limit": 200_000})
 	}
 }
 
@@ -134,7 +134,7 @@ func BenchmarkRead2000Lines(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		f.state = tool.NewReadState()
-		f.call("builtin/fs/read", map[string]any{"path": "lines.txt"})
+		f.call("builtin/fs/read", map[string]any{"file_path": "lines.txt"})
 	}
 }
 
@@ -187,10 +187,10 @@ func BenchmarkEditExact(b *testing.B) {
 		b.StopTimer()
 		writeWorkspaceFile(b, f.root, "edit.go", content)
 		f.state = tool.NewReadState()
-		f.call("builtin/fs/read", map[string]any{"path": "edit.go"})
+		f.call("builtin/fs/read", map[string]any{"file_path": "edit.go"})
 		b.StartTimer()
 		f.call("builtin/fs/edit", map[string]any{
-			"path": "edit.go", "old_string": "target = 100", "new_string": "target = 200",
+			"file_path": "edit.go", "old_string": "target = 100", "new_string": "target = 200",
 		})
 	}
 }
@@ -204,10 +204,10 @@ func BenchmarkEditFuzzy(b *testing.B) {
 		b.StopTimer()
 		writeWorkspaceFile(b, f.root, "fuzzy.go", content)
 		f.state = tool.NewReadState()
-		f.call("builtin/fs/read", map[string]any{"path": "fuzzy.go"})
+		f.call("builtin/fs/read", map[string]any{"file_path": "fuzzy.go"})
 		b.StartTimer()
 		f.call("builtin/fs/edit", map[string]any{
-			"path": "fuzzy.go", "old_string": "  target = 100", "new_string": "  target = 200",
+			"file_path": "fuzzy.go", "old_string": "  target = 100", "new_string": "  target = 200",
 		})
 	}
 }
@@ -235,9 +235,9 @@ func BenchmarkWriteAtomic(b *testing.B) {
 		b.StopTimer()
 		writeWorkspaceFile(b, f.root, "write.txt", "old\n")
 		f.state = tool.NewReadState()
-		f.call("builtin/fs/read", map[string]any{"path": "write.txt"})
+		f.call("builtin/fs/read", map[string]any{"file_path": "write.txt"})
 		b.StartTimer()
-		f.call("builtin/fs/write", map[string]any{"path": "write.txt", "content": content})
+		f.call("builtin/fs/write", map[string]any{"file_path": "write.txt", "content": content})
 	}
 }
 
@@ -377,7 +377,7 @@ func benchEvents(n int) []core.SessionEvent {
 			core.SessionEvent{Type: core.TypeMessageAssistant, Turn: turn, Payload: rawJSON(core.MessageData{Message: core.Message{
 				Role: core.RoleAssistant, Parts: []core.Part{
 					{Kind: core.PartText, Text: strings.Repeat("text ", 20)},
-					{Kind: core.PartToolCall, Call: &core.ToolCall{ID: call, Name: "read", Args: json.RawMessage(`{"path":"x"}`)}},
+					{Kind: core.PartToolCall, Call: &core.ToolCall{ID: call, Name: "read", Args: json.RawMessage(`{"file_path":"x"}`)}},
 				},
 			}})},
 			core.SessionEvent{Type: core.TypeToolFinished, Turn: turn, Payload: rawJSON(core.ToolFinishedData{
@@ -630,7 +630,7 @@ func BenchmarkJSONEncodeEvent(b *testing.B) {
 			Parts: []core.Part{
 				{Kind: core.PartText, Text: strings.Repeat("answer ", 50)},
 				{Kind: core.PartToolCall, Call: &core.ToolCall{
-					ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"path":"main.go"}`),
+					ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"file_path":"main.go"}`),
 				}},
 			},
 		}}),

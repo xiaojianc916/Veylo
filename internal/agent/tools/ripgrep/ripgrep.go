@@ -11,7 +11,6 @@ import "errors"
 // ErrUnavailable means this build has no embedded ripgrep for the platform.
 var ErrUnavailable = errors.New("ripgrep: no embedded binary for this platform")
 
-// Available reports whether this build embeds a ripgrep binary.
 func Available() bool { return available }
 
 // Path installs the embedded binary under dir, once per version, and returns

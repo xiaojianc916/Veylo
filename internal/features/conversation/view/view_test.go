@@ -50,7 +50,7 @@ func TestHomeRendersComposer(t *testing.T) {
 }
 
 func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
-	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"path":"a"}`)}
+	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"file_path":"a"}`)}
 	result := core.ToolResult{CallID: call.ID, Content: []core.Part{{Kind: core.PartText, Text: "file body"}}}
 	m := view.NewModel()
 	m.Title.Set("Test thread")
@@ -580,7 +580,7 @@ func TestLiveRowFollowsStreamingTokens(t *testing.T) {
 // answer finished: the status text binds to the busy state, so it must follow
 // it even when the row itself stays mounted.
 func TestToolStatusClearsWhenTurnEnds(t *testing.T) {
-	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"path":"a"}`)}
+	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"file_path":"a"}`)}
 	m := view.NewModel()
 	m.Title.Set("T")
 	m.Mode.Set("auto")

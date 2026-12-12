@@ -41,11 +41,11 @@ func run(t *testing.T, tl tool.Tool, env tool.Env, args any) (tool.Result, error
 
 func TestWriteReadEdit(t *testing.T) {
 	env, byName := setup(t)
-	res, err := run(t, byName["write"], env, map[string]any{"path": "dir/a.txt", "content": "hello\nworld\n"})
+	res, err := run(t, byName["write"], env, map[string]any{"file_path": "dir/a.txt", "content": "hello\nworld\n"})
 	if err != nil || res.IsError {
 		t.Fatalf("write = %+v, %v", res, err)
 	}
-	res, err = run(t, byName["read"], env, map[string]any{"path": "dir/a.txt"})
+	res, err = run(t, byName["read"], env, map[string]any{"file_path": "dir/a.txt"})
 	if err != nil || res.IsError {
 		t.Fatalf("read = %+v, %v", res, err)
 	}
@@ -54,7 +54,7 @@ func TestWriteReadEdit(t *testing.T) {
 		t.Fatalf("read text = %q", text)
 	}
 
-	res, err = run(t, byName["edit"], env, map[string]any{"path": "dir/a.txt", "oldText": "world", "newText": "there"})
+	res, err = run(t, byName["edit"], env, map[string]any{"file_path": "dir/a.txt", "old_string": "world", "new_string": "there"})
 	if err != nil || res.IsError {
 		t.Fatalf("edit = %+v, %v", res, err)
 	}
@@ -66,12 +66,12 @@ func TestWriteReadEdit(t *testing.T) {
 
 func TestEditRequiresUniqueMatch(t *testing.T) {
 	env, byName := setup(t)
-	_, _ = run(t, byName["write"], env, map[string]any{"path": "a.txt", "content": "x x"})
-	res, _ := run(t, byName["edit"], env, map[string]any{"path": "a.txt", "oldText": "x", "newText": "y"})
+	_, _ = run(t, byName["write"], env, map[string]any{"file_path": "a.txt", "content": "x x"})
+	res, _ := run(t, byName["edit"], env, map[string]any{"file_path": "a.txt", "old_string": "x", "new_string": "y"})
 	if !res.IsError || !strings.Contains(res.Content[0].Text, "2 occurrences") {
 		t.Fatalf("ambiguous edit = %+v", res)
 	}
-	res, _ = run(t, byName["edit"], env, map[string]any{"path": "a.txt", "oldText": "zzz", "newText": "y"})
+	res, _ = run(t, byName["edit"], env, map[string]any{"file_path": "a.txt", "old_string": "zzz", "new_string": "y"})
 	if !res.IsError {
 		t.Fatalf("missing edit = %+v", res)
 	}
@@ -79,7 +79,7 @@ func TestEditRequiresUniqueMatch(t *testing.T) {
 
 func TestWritePlanDeclaresTrackingAndAccess(t *testing.T) {
 	env, byName := setup(t)
-	raw := json.RawMessage(`{"path":"a.txt","content":"x"}`)
+	raw := json.RawMessage(`{"file_path":"a.txt","content":"x"}`)
 	plan, err := byName["write"].Plan(context.Background(), env, raw)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
@@ -140,8 +140,8 @@ func TestShellPlanUsesStructuredTargets(t *testing.T) {
 
 func TestGlobAndGrep(t *testing.T) {
 	env, byName := setup(t)
-	_, _ = run(t, byName["write"], env, map[string]any{"path": "src/a.go", "content": "package a\nfunc needle() {}\n"})
-	_, _ = run(t, byName["write"], env, map[string]any{"path": "src/b.txt", "content": "needle in text\n"})
+	_, _ = run(t, byName["write"], env, map[string]any{"file_path": "src/a.go", "content": "package a\nfunc needle() {}\n"})
+	_, _ = run(t, byName["write"], env, map[string]any{"file_path": "src/b.txt", "content": "needle in text\n"})
 
 	res, err := run(t, byName["glob"], env, map[string]any{"pattern": "src/**/*.go"})
 	if err != nil || res.IsError {
@@ -151,7 +151,7 @@ func TestGlobAndGrep(t *testing.T) {
 		t.Fatalf("glob text = %q", res.Content[0].Text)
 	}
 
-	res, err = run(t, byName["grep"], env, map[string]any{"pattern": "needle", "path": "src", "glob": "*.go", "output_mode": "content"})
+	res, err = run(t, byName["grep"], env, map[string]any{"pattern": "needle", "file_path": "src", "glob": "*.go", "output_mode": "content"})
 	if err != nil || res.IsError {
 		t.Fatalf("grep = %+v, %v", res, err)
 	}

@@ -16,14 +16,11 @@ CREATE TABLE IF NOT EXISTS threads (
 CREATE INDEX IF NOT EXISTS threads_updated ON threads(updated_at DESC);
 CREATE INDEX IF NOT EXISTS threads_workspace ON threads(workspace, updated_at DESC);
 
--- The single source of truth for session content. Payload versions let old
--- entries be read by newer code without rewriting the log. The agent_ prefix
--- avoids the legacy session_events table until the old engine is deleted.
+-- The single source of truth for session content.
 CREATE TABLE IF NOT EXISTS session_events (
 	session TEXT NOT NULL,
 	seq     INTEGER NOT NULL,
 	type    TEXT NOT NULL,
-	v       INTEGER NOT NULL DEFAULT 1,
 	turn    TEXT NOT NULL DEFAULT '',
 	step    INTEGER NOT NULL DEFAULT 0,
 	at      TEXT NOT NULL,
