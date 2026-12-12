@@ -27,9 +27,6 @@ func appendMessage(t *testing.T, a *Actor, role core.Role, text string) uint64 {
 	return a.Seq()
 }
 
-// appendTurn writes a whole turn the way the actor and the loop do: turn.started,
-// the user message and the answer, all carrying the turn id. It returns the user
-// message id and the turn id.
 func appendTurn(t *testing.T, a *Actor, question, answer string) (string, core.TurnID) {
 	t.Helper()
 	turn := core.NewTurnID()
@@ -64,9 +61,6 @@ func messageTexts(p Projection) []string {
 	return out
 }
 
-// TestNavigateSplitsTheTranscript covers the core tree rule: moving the leaf
-// changes what the model and the transcript see, without deleting the branch
-// that was left behind.
 func TestNavigateSplitsTheTranscript(t *testing.T) {
 	actor, mem := newTestActor(t, ActorDeps{})
 	ctx := context.Background()
@@ -86,7 +80,6 @@ func TestNavigateSplitsTheTranscript(t *testing.T) {
 	if proj.Leaf != actor.Seq() {
 		t.Fatalf("leaf = %d, want the newest entry", proj.Leaf)
 	}
-	// The abandoned answer is still in the log, with its own parent.
 	events, _ := mem.Read(ctx, actor.ID(), 0, 0)
 	found := false
 	for _, e := range events {
@@ -104,9 +97,6 @@ func TestNavigateSplitsTheTranscript(t *testing.T) {
 	}
 }
 
-// TestReopenKeepsTheBranch covers both replay paths: with a fresh snapshot the
-// session continues from its leaf, and a snapshot taken before the move is
-// discarded in favour of a full replay.
 func TestReopenKeepsTheBranch(t *testing.T) {
 	ctx := context.Background()
 	mem := agentstore.NewMemory()
@@ -132,8 +122,6 @@ func TestReopenKeepsTheBranch(t *testing.T) {
 	if got := messageTexts(second.Snapshot()); len(got) != 2 || got[1] != "kept" {
 		t.Fatalf("reopen messages = %v", got)
 	}
-	// Appending after a reopen has to continue from the leaf, not from the head
-	// of the log.
 	appendMessage(t, second, core.RoleUser, "after reopen")
 	if got := messageTexts(second.Snapshot()); len(got) != 3 || got[2] != "after reopen" {
 		t.Fatalf("after reopen = %v", got)
@@ -150,8 +138,6 @@ func TestReopenKeepsTheBranch(t *testing.T) {
 	}
 }
 
-// TestForkCopiesTheActiveBranch makes sure a fork takes the path that ends at
-// the requested entry, not whatever was appended to the file last.
 func TestForkCopiesTheActiveBranch(t *testing.T) {
 	actor, _ := newTestActor(t, ActorDeps{})
 	ctx := context.Background()
@@ -173,9 +159,6 @@ func TestForkCopiesTheActiveBranch(t *testing.T) {
 	}
 }
 
-// TestChainedLogReadsAsOneChain covers a fixture (or a fork) that writes its
-// whole journal at once: core.Chain numbers it and links it, and the session
-// opens as one conversation.
 func TestChainedLogReadsAsOneChain(t *testing.T) {
 	ctx := context.Background()
 	mem := agentstore.NewMemory()
@@ -203,13 +186,11 @@ func TestChainedLogReadsAsOneChain(t *testing.T) {
 	}
 }
 
-// TestPathToFollowsParents exercises the walk directly, including a parent that
-// points at an earlier entry and a move that is not on the path.
 func TestPathToFollowsParents(t *testing.T) {
 	events := []core.SessionEvent{
 		{Seq: 1},
 		{Seq: 2, Parent: 1},
-		{Seq: 3, Parent: 1}, // another branch
+		{Seq: 3, Parent: 1},
 		{Seq: 4, Type: core.TypeBranchMoved, Parent: 2, Payload: must(core.BranchMovedData{From: 2, To: 3})},
 		{Seq: 5, Parent: 3},
 	}
@@ -224,7 +205,6 @@ func TestPathToFollowsParents(t *testing.T) {
 	if got := leafOf(events, 0); got != 5 {
 		t.Fatalf("leaf = %d, want 5", got)
 	}
-	// A chain built for a fixture or a fork reads as one path.
 	linear := core.Chain([]core.SessionEvent{{}, {}, {}, {}})
 	if got := pathTo(linear, 4); len(got) != 4 {
 		t.Fatalf("linear path = %d entries", len(got))
@@ -245,9 +225,6 @@ func textOf(m core.Message) string {
 	return b.String()
 }
 
-// TestConcurrentAppendsKeepTheChain covers parallel tool calls: each one appends
-// its own event, so sequence numbers are reserved before the durable write and
-// the leaf never ends up behind an entry that already landed.
 func TestConcurrentAppendsKeepTheChain(t *testing.T) {
 	ctx := context.Background()
 	mem := agentstore.NewMemory()
@@ -286,12 +263,9 @@ func TestConcurrentAppendsKeepTheChain(t *testing.T) {
 		}
 		seen[e.Seq] = true
 	}
-	// Every entry is still one chain: the path from the leaf reaches all of them.
 	if got := pathTo(events, actor.Snapshot().Leaf); len(got) != len(events) {
 		t.Fatalf("path has %d of %d entries", len(got), len(events))
 	}
-	// The close-time snapshot must not sit ahead of what the projection applied:
-	// reopening from it would skip the entries in between.
 	head := actor.Seq()
 	actor.Close()
 	reopened, err := NewActor(ctx, deps, id)
@@ -304,9 +278,6 @@ func TestConcurrentAppendsKeepTheChain(t *testing.T) {
 	}
 }
 
-// TestNavigateSummarizesTheAbandonedBranch covers summary-on-move: the branch
-// that continues gets an account of what the other one tried, and a summarizer
-// failure cancels the move instead of abandoning a branch silently.
 func TestNavigateSummarizesTheAbandonedBranch(t *testing.T) {
 	ctx := context.Background()
 	var got []core.Message
@@ -334,7 +305,6 @@ func TestNavigateSummarizesTheAbandonedBranch(t *testing.T) {
 	if !strings.Contains(summary, "locked file") {
 		t.Fatalf("summary missing from the new branch: %q", summary)
 	}
-	// The next turn continues after the summary, not before it.
 	appendMessage(t, actor, core.RoleAssistant, "answer two")
 	msgs := messageTexts(actor.Snapshot())
 	if len(msgs) != 3 || msgs[2] != "answer two" {
@@ -342,9 +312,6 @@ func TestNavigateSummarizesTheAbandonedBranch(t *testing.T) {
 	}
 }
 
-// TestNavigateSummaryFailureStillMoves: the summary is bookkeeping for the new
-// branch, so a summarizer that fails must not make the move fail. The failed
-// call lands in the usage ledger instead.
 func TestNavigateSummaryFailureStillMoves(t *testing.T) {
 	ctx := context.Background()
 	actor, mem := newTestActor(t, ActorDeps{
@@ -377,9 +344,6 @@ func TestNavigateSummaryFailureStillMoves(t *testing.T) {
 	}
 }
 
-// TestForkTurnCopiesThroughTheTurn covers the timeline's fork action: the new
-// session keeps the chosen turn's question and answer, and the source keeps its
-// own history.
 func TestForkTurnCopiesThroughTheTurn(t *testing.T) {
 	ctx := context.Background()
 	actor, _ := newTestActor(t, ActorDeps{})
@@ -403,8 +367,6 @@ func TestForkTurnCopiesThroughTheTurn(t *testing.T) {
 	}
 }
 
-// TestNavigateWakesSubscribers: a reader already caught up must see a leaf move
-// as a batch, or the timeline keeps showing the abandoned branch.
 func TestNavigateWakesSubscribers(t *testing.T) {
 	actor, _ := newTestActor(t, ActorDeps{})
 	first := appendMessage(t, actor, core.RoleUser, "one")

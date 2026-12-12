@@ -6,19 +6,6 @@ import (
 	"unicode"
 )
 
-// Compile parses a When expression. The grammar is deliberately tiny:
-//
-//	expr    := or
-//	or      := and ("||" and)*
-//	and     := unary ("&&" unary)*
-//	unary   := "!" unary | primary
-//	primary := "(" expr ")" | compare
-//	compare := operand (("=="|"!=") operand)?
-//	operand := ident | string | "true" | "false"
-//
-// Identifiers read Context.Values; a missing or empty value is false, and
-// "true"/"1"/"yes" are true. Anything else is a compile error and the
-// contribution is rejected, so a typo cannot silently hide a button forever.
 func Compile(src string) (func(Context) bool, error) {
 	p := &parser{src: src}
 	expr, err := p.parseOr()
@@ -152,8 +139,6 @@ func (p *parser) parseCompare() (expr, error) {
 
 type operand func(Context) string
 
-// truthy interprets a bare operand: "true", "1" and "yes" are true and an
-// empty value is false.
 func truthy(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "true", "1", "yes":
@@ -198,14 +183,6 @@ func (p *parser) parseOperand() (operand, error) {
 		return func(Context) string { return ident }, nil
 	}
 	return func(ctx Context) string {
-		// An unset value is the empty string: `x != ''` must be false, and a
-		// bare x is false as truthy("") is. Mapping it to "false" made every
-		// `x != ''` condition true, which is how a tool renderer registered
-		// for a display payload drew an empty card for every tool call.
-		// An unset value is the empty string: `x != ''` must be false, and a
-		// bare x is false as truthy("") is. Mapping it to "false" made every
-		// `x != ''` condition true, which is how a tool renderer registered
-		// for a display payload drew an empty card for every tool call.
 		return ctx.Get(ident)
 	}, nil
 }

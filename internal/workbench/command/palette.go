@@ -9,9 +9,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// PaletteItems converts the enabled commands into the palette's item shape.
-// Disabled commands are omitted: one that cannot run in this context should not
-// appear greyed out in a palette.
 func (r *Registry) PaletteItems(ctx slot.Context) []icommand.Item {
 	cmds := r.Available(ctx)
 	out := make([]icommand.Item, 0, len(cmds))
@@ -34,12 +31,6 @@ func (r *Registry) PaletteItems(ctx slot.Context) []icommand.Item {
 	return out
 }
 
-// Palette shows the command palette; choose runs the chosen command after the
-// palette closes, so a command that opens a dialog sees a closed palette.
-//
-// The items are given as a function: the palette reads them as it opens and as
-// the query changes, so commands registered or disabled since the shell was
-// mounted are shown.
 func Palette(r *Registry, ctx slot.Context, st *icommand.State, choose func(Command)) {
 	icommand.Palette(st, func() []icommand.Item { return r.PaletteItems(ctx) }, func(id string) {
 		if cmd, ok := r.Lookup(id); ok {

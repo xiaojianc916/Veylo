@@ -1,9 +1,5 @@
 package app
 
-// Composition of the official bundled extensions. This is the only file that
-// names them; the rest of the app sees a generic page/dialog interface and the
-// module contract.
-
 import (
 	"context"
 	"slices"
@@ -16,35 +12,25 @@ import (
 	"veylo/internal/kit/id"
 )
 
-// bundledPage is the UI surface a bundled extension contributes. The shell
-// renders pages by section id and dialogs from the root view.
 type bundledPage interface {
 	Page(section string) bool
 	Dialogs()
 }
 
-// profileTracker is the model-profile bookkeeping a bundled model provider
-// exposes. The app only sees this interface, never the extension's type.
 type profileTracker interface {
 	ProfileIDs() []string
 	SetProfileIDs(ids []string)
 }
 
-// moduleLifecycle is the module contract's lifecycle half, as the composition
-// root consumes it.
 type moduleLifecycle interface {
 	Start(ctx context.Context) error
 	Stop(ctx context.Context) error
 }
 
-// bundledMigrations returns the tables bundled extensions own. It runs before
-// the modules exist, because the database must be opened first.
 func bundledMigrations() []db.Migration {
 	return workbuddy.Migrations()
 }
 
-// initBundled constructs the official extensions. A failure leaves the shell
-// working without them.
 func (a *App) initBundled() {
 	if a.convDB == nil {
 		return
@@ -72,7 +58,6 @@ func (a *App) initBundled() {
 	a.bundled = append(a.bundled, module.UI)
 }
 
-// trackedProfiles are the profiles the last proxy start registered.
 func (a *App) trackedProfiles() []string {
 	if a.bundledModels == nil {
 		return nil
@@ -86,9 +71,6 @@ func (a *App) setTrackedProfiles(ids []string) {
 	}
 }
 
-// registerBundledModels makes one profile per proxy model. The profiles point
-// at the proxy's current port and key, which change on every start, so the
-// tracked IDs are what let the next start update them instead of duplicating.
 func (a *App) registerBundledModels(baseURL string, models []workbuddy.Model) error {
 	if a.models == nil {
 		return nil
@@ -137,8 +119,6 @@ func (a *App) registerBundledModels(baseURL string, models []workbuddy.Model) er
 		}
 		existing.Caps.ReasoningLevels = append([]string(nil), model.Efforts...)
 		existing.ReasoningLevels = append([]string(nil), model.Efforts...)
-		// A level the user picked from the composer survives a refresh; only a
-		// level the catalogue no longer offers falls back to its default.
 		if existing.DefaultReasoning == "" || !slices.Contains(model.Efforts, existing.DefaultReasoning) {
 			existing.DefaultReasoning = model.DefaultEffort
 		}

@@ -8,9 +8,6 @@ import (
 	"veylo/internal/base/db"
 )
 
-// repo keeps everything in the service's own table. Accounts are one JSON
-// array: a few rows, written on every mutation, and never touched by another
-// feature.
 type repo struct {
 	db *db.DB
 	mu sync.Mutex

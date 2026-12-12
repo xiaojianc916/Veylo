@@ -93,7 +93,6 @@ func TestMCPCRUDAndNotifications(t *testing.T) {
 	if status := m.MCPStatuses()["gh"]; !status.Connected || status.Tools != 2 {
 		t.Fatalf("status = %+v", status)
 	}
-	// Duplicate names are rejected by the unique index.
 	if _, err := m.SaveMCPServer(ctx, integrations.MCPServer{Name: "gh", Command: "other", Enabled: true}); err == nil {
 		t.Fatal("duplicate name accepted")
 	}
@@ -136,7 +135,6 @@ func TestMCPValidation(t *testing.T) {
 func TestSkillsDiscoveryAndToggle(t *testing.T) {
 	m, userDir := setup(t)
 	workspace := t.TempDir()
-	// A user-level folder skill.
 	userSkill := filepath.Join(userDir, "skills", "review")
 	if err := os.MkdirAll(userSkill, 0o755); err != nil {
 		t.Fatal(err)
@@ -150,7 +148,6 @@ Read the diff carefully.
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// A workspace skill with the same name overrides the user one.
 	wsDir := filepath.Join(workspace, ".veylo", "skills")
 	if err := os.MkdirAll(wsDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -221,7 +218,6 @@ You test things.
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The workspace definition overrides the user definition by name.
 	wsAgents := filepath.Join(workspace, ".veylo", "agents")
 	if err := os.MkdirAll(wsAgents, 0o755); err != nil {
 		t.Fatal(err)
@@ -246,7 +242,6 @@ Workspace prompt.
 	if !ok || tester.Description != "Workspace tests" || tester.SystemPrompt != "Workspace prompt." {
 		t.Fatalf("tester = %+v", tester)
 	}
-	// Without a workspace override the user file is used.
 	userAgents := m.ListAgents("")
 	for _, agent := range userAgents {
 		if agent.Name == "tester" {

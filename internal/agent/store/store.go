@@ -1,7 +1,3 @@
-// Package store declares the ports the agent needs from persistence: the
-// append-only event log, projection snapshots, streaming drafts and blobs.
-// The agent imports only these interfaces; features/conversation implements
-// them over SQLite and the CAS, and tests use Memory.
 package store
 
 import (
@@ -15,22 +11,13 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// EventLog is the single source of truth for session content.
 type EventLog interface {
-	// Append stores events for session, assigning Seq when it is zero. The
-	// session actor is the only writer, which is why this needs no locking
-	// contract beyond "call it from one goroutine at a time".
 	Append(ctx context.Context, session core.SessionID, events []core.SessionEvent) error
-	// Read returns events with Seq > afterSeq, in order, up to limit. A
-	// zero limit means "whatever the ring buffer would hold".
 	Read(ctx context.Context, session core.SessionID, afterSeq uint64, limit int) ([]core.SessionEvent, error)
-	// Head returns the last assigned sequence, or 0 for an empty log.
 	Head(ctx context.Context, session core.SessionID) (uint64, error)
-	// Delete removes a session's log, for thread deletion.
 	Delete(ctx context.Context, session core.SessionID) error
 }
 
-// Snapshot is a projection cache at a sequence.
 type Snapshot struct {
 	Session     core.SessionID
 	Seq         uint64
@@ -38,39 +25,29 @@ type Snapshot struct {
 	Data        json.RawMessage
 }
 
-// SnapshotStore caches projections so opening a long session is quick.
 type SnapshotStore interface {
-	// Load returns the newest snapshot whose projection version matches, or
-	// ErrNotFound.
 	Load(ctx context.Context, session core.SessionID, projVersion int) (Snapshot, error)
 	Save(ctx context.Context, snapshot Snapshot) error
 }
 
-// Draft is the streaming text of one step, written about once a second so a
-// crash can keep the partial answer.
 type Draft struct {
 	Session core.SessionID
 	Step    int
 	Text    string
 }
 
-// DraftStore keeps the latest draft per session.
 type DraftStore interface {
 	Put(ctx context.Context, draft Draft) error
-	// Get returns the draft and whether one exists.
 	Get(ctx context.Context, session core.SessionID) (Draft, bool, error)
 	Clear(ctx context.Context, session core.SessionID) error
 }
 
-// BlobStore is the content-addressed store for artifacts and pre-images.
 type BlobStore interface {
 	Put(ctx context.Context, r io.Reader) (core.ArtifactRef, error)
 	Open(ctx context.Context, hash string) (io.ReadCloser, error)
 	Has(ctx context.Context, hash string) bool
 }
 
-// Memory is an in-memory implementation of every port, for tests and for
-// headless runs that do not need persistence.
 type Memory struct {
 	mu    sync.Mutex
 	logs  map[core.SessionID][]core.SessionEvent
@@ -105,9 +82,6 @@ func (m *Memory) Append(ctx context.Context, session core.SessionID, events []co
 		if ev.Payload != nil {
 			ev.Payload = append(json.RawMessage(nil), ev.Payload...)
 		}
-		// Keep the log ordered by sequence, the way the durable log reads it:
-		// parallel writers reserve their numbers, so an event can arrive after a
-		// later one.
 		pos := sort.Search(len(log), func(i int) bool { return log[i].Seq >= ev.Seq })
 		if pos < len(log) && log[pos].Seq == ev.Seq {
 			return errs.Newf(errs.ErrConflict, "event sequence %d already exists", ev.Seq)

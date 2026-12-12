@@ -1,7 +1,5 @@
 //go:build wasip1
 
-// Package main is the wasm test fixture: one of every ABI function the host
-// calls, including a tool that never returns so the deadline can be tested.
 package main
 
 import (
@@ -27,7 +25,6 @@ var _ = pdk.OnTool("echo", func(ctx pdk.Context, args json.RawMessage) (*api.Too
 	return &api.ToolCallResult{Text: in.Text}, nil
 })
 
-// kv exercises the host-call result buffer in both directions.
 var _ = pdk.OnTool("kv", func(ctx pdk.Context, args json.RawMessage) (*api.ToolCallResult, error) {
 	if err := pdk.KVSet("last", "value"); err != nil {
 		return nil, err
@@ -47,12 +44,10 @@ var _ = pdk.OnTool("kv", func(ctx pdk.Context, args json.RawMessage) (*api.ToolC
 	return &api.ToolCallResult{Text: string(out)}, nil
 })
 
-// panic traps the module, to prove a plugin crash is contained.
 var _ = pdk.OnTool("panic", func(ctx pdk.Context, args json.RawMessage) (*api.ToolCallResult, error) {
 	panic("fixture panic")
 })
 
-// spin never returns; the host's deadline must abort it.
 var _ = pdk.OnTool("spin", func(ctx pdk.Context, args json.RawMessage) (*api.ToolCallResult, error) {
 	for i := 0; ; i++ {
 		_ = i

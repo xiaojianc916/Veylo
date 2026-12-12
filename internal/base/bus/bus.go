@@ -1,6 +1,4 @@
-// Package bus is the in-process notification bus for facts modules announce
-// ("a thread was renamed", "usage changed"). It carries no state that matters:
-// a lagging subscriber gets a Lagged notice and must re-read the source of
+// A lagging subscriber gets a Lagged notice and must re-read the source of
 // truth. Publishing never blocks, so one slow subscriber cannot slow another.
 package bus
 
@@ -9,39 +7,24 @@ import (
 	"sync"
 )
 
-// Overflow says what a full subscriber queue does with a new event.
 type Overflow uint8
 
 const (
-	// DropOldest discards the oldest queued event and counts it. The
-	// subscriber later receives one Lagged notice telling it how many it
-	// missed, so it can reload.
 	DropOldest Overflow = iota
-	// Coalesce replaces a queued event with the same Key. Use it for
-	// "latest value" topics such as progress or per-thread usage.
 	Coalesce
 )
 
-// Policy configures one subscription.
 type Policy[T any] struct {
-	// Buffer is the queue length. Zero means 64.
-	Buffer int
-	// Overflow selects the behaviour when the queue is full.
+	Buffer   int
 	Overflow Overflow
-	// Key identifies events that supersede each other under Coalesce.
-	// Nil makes Coalesce behave like DropOldest. Keys must be comparable.
-	Key func(T) any
+	Key      func(T) any
 }
 
-// Lagged tells a subscriber that it missed events on Topic. It should re-query
-// the source of truth rather than try to infer the missed state.
 type Lagged struct {
 	Topic   string
 	Dropped int
 }
 
-// Bus routes typed events to subscribers. The zero value is not usable; call
-// New.
 type Bus struct {
 	mu     sync.Mutex
 	topics map[reflect.Type]*topic
@@ -56,15 +39,11 @@ type topic struct {
 	subs []subscriber
 }
 
-// subscriber narrows `any` itself, which keeps the bus maps free of per-type
-// generics.
 type subscriber interface {
 	enqueue(any)
 	shutdown()
 }
 
-// Publish sends ev to every subscriber of its type. It never blocks: a slow
-// subscriber only fills its own queue, and its policy handles overflow.
 func Publish[T any](b *Bus, ev T) {
 	t := b.topicFor(reflect.TypeOf((*T)(nil)).Elem(), false)
 	if t == nil {
@@ -73,15 +52,11 @@ func Publish[T any](b *Bus, ev T) {
 	t.publish(ev)
 }
 
-// Subscribe adds a subscriber for T. The caller owns the returned Sub and must
-// Close it.
 func Subscribe[T any](b *Bus, p Policy[T]) *Sub[T] {
 	typ := reflect.TypeOf((*T)(nil)).Elem()
 	t := b.topicFor(typ, true)
 	s := newSubImpl(t, typ.String(), p)
 	if t == nil {
-		// The bus is closed: hand back an already-shut subscription so callers
-		// need no special case.
 		s.shutdown()
 		return &Sub[T]{impl: s}
 	}
@@ -205,8 +180,6 @@ func (s *subImpl[T]) enqueue(v any) {
 		}
 		s.dropOldestLocked()
 		s.dropped++
-		// Tell the subscriber now rather than when the queue drains: it may be
-		// blocked reading, and it needs to know to reload.
 		select {
 		case s.lagged <- Lagged{Topic: s.name, Dropped: s.dropped}:
 			s.dropped = 0
@@ -234,7 +207,6 @@ func (s *subImpl[T]) dropOldestLocked() {
 	s.queue = s.queue[1:]
 }
 
-// safeKey makes a nil key usable in a map without colliding with real keys.
 func safeKey(k any) any {
 	if k == nil {
 		return nilKey{}
@@ -260,8 +232,6 @@ func (s *subImpl[T]) closedLocked() bool {
 	}
 }
 
-// deliver moves queued events to events; blocking here delays only this
-// subscription, because the publisher has already moved on.
 func (s *subImpl[T]) deliver() {
 	defer s.loopG.Done()
 	defer s.closeEvents()
@@ -302,23 +272,14 @@ func (s *subImpl[T]) closeEvents() {
 	s.eventsOnce.Do(func() { close(s.events) })
 }
 
-// Sub is one subscription. Events arrive in publish order, minus what the
-// overflow policy dropped; Lagged reports drops.
 type Sub[T any] struct{ impl *subImpl[T] }
 
-// Events is the delivery channel; it closes when Close is called.
 func (s *Sub[T]) Events() <-chan T { return s.impl.events }
 
-// Lagged reports dropped events. It is never closed; a subscriber that does not
-// read it only misses the notices, which is harmless because they only advise a
-// reload.
 func (s *Sub[T]) Lagged() <-chan Lagged { return s.impl.lagged }
 
-// Close unsubscribes and stops delivery. It is safe to call more than once.
 func (s *Sub[T]) Close() { s.impl.shutdown() }
 
-// Close shuts the bus down and closes every subscription. Publishing after
-// Close is a no-op.
 func (b *Bus) Close() {
 	b.mu.Lock()
 	if b.closed {
@@ -337,7 +298,6 @@ func (b *Bus) Close() {
 	}
 }
 
-// TopicName returns a diagnostic name for T, for logs and tests.
 func TopicName[T any]() string {
 	return reflect.TypeOf((*T)(nil)).Elem().String()
 }

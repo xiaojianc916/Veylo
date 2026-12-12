@@ -1,8 +1,5 @@
 package app
 
-// The shell's small controls, built only from design tokens: no color or size
-// literals live here, and every value comes from the resolved token set.
-
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -60,8 +57,6 @@ func shellButton(label, iconName string, variant comp.Variant, onClick func()) u
 	return b
 }
 
-// size is a shell metric, not a design token, because the title bar and
-// sidebar pick their own density.
 func shellIconButton(key, iconName, label string, size float32, active bool, onClick func()) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase()
@@ -100,8 +95,6 @@ func shellNavRow(label, iconName string, active bool, onClick func()) ui.Element
 	})
 }
 
-// windowDockToggle draws the dock's open/close control. The shell pins it to
-// the window's top-right corner, as the reference's conversation control is.
 func (a *App) windowDockToggle() {
 	t := theme.T()
 	toggle := comp.IconButton(comp.IconButtonProps{
@@ -116,9 +109,6 @@ func (a *App) windowDockToggle() {
 	}
 }
 
-// windowDockToggleShown is the reference's rule: a conversation with an open
-// thread has the toggle. An open dock keeps it too, so a dock opened from the
-// home page is never left without its control.
 func (a *App) windowDockToggleShown() bool {
 	if a.chat.View.OnToggleDock == nil {
 		return false

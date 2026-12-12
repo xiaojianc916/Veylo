@@ -26,8 +26,6 @@ const (
 	searchMaxResults = 10
 )
 
-// ---------------------------------------------------------------- Fetch
-
 func fetchSpec() tool.Spec {
 	return tool.Spec{
 		ID: "builtin/web/fetch", Title: "Fetch URL", Untrusted: true,
@@ -47,9 +45,6 @@ func fetchSpec() tool.Spec {
 	}
 }
 
-// fetchTool retrieves one URL. It is the only builtin that reaches the
-// network, so its plan declares the host as both target and access key and
-// never asks for write tracking.
 type fetchTool struct {
 	allowPrivate bool
 	cache        *sync.Map
@@ -163,8 +158,6 @@ func fetchResult(status int, contentType, text, requestURL string) tool.Result {
 	return tool.TextResult(text)
 }
 
-// parseFetchURL accepts only absolute http(s) URLs, which keeps the tool from
-// reading local files through file:// or other schemes.
 func parseFetchURL(raw string) (*url.URL, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("url is required")
@@ -215,8 +208,6 @@ func blockedIP(ip net.IP) bool {
 		ip.IsInterfaceLocalMulticast()
 }
 
-// isTextContentType reports whether a response can be shown to the model. An
-// empty type is treated as text: some servers omit it.
 func isTextContentType(ct string) bool {
 	if ct == "" || strings.HasPrefix(ct, "text/") {
 		return true
@@ -234,9 +225,6 @@ func isHTML(ct string) bool {
 	return ct == "text/html" || ct == "application/xhtml+xml"
 }
 
-// compileHTMLPatterns returns the small regex set htmlToText needs. Compiling
-// per call keeps the package free of mutable globals; a fetch is IO-bound
-// enough that the compile is invisible.
 func compileHTMLPatterns() (script, style, comment *regexp.Regexp, noise []*regexp.Regexp, br, li, heading, link, tag, space, blank *regexp.Regexp) {
 	return regexp.MustCompile(`(?is)<script[^>]*>.*?</script>`),
 		regexp.MustCompile(`(?is)<style[^>]*>.*?</style>`),
@@ -260,9 +248,6 @@ func compileHTMLPatterns() (script, style, comment *regexp.Regexp, noise []*rege
 {3,}`)
 }
 
-// htmlToText converts a page to readable text with headings, list markers and
-// link targets. It is deliberately conservative: script and style bodies never
-// reach the model, and links keep their URL when the label differs.
 func htmlToText(page string) string {
 	script, style, comment, noise, br, li, heading, link, tag, space, blank := compileHTMLPatterns()
 	page = comment.ReplaceAllString(page, "")
@@ -308,8 +293,6 @@ func htmlToText(page string) string {
 	page = blank.ReplaceAllString(page, "\n\n")
 	return strings.TrimSpace(page)
 }
-
-// ---------------------------------------------------------------- Web search
 
 func webSearchSpec() tool.Spec {
 	return tool.Spec{
@@ -397,9 +380,6 @@ func (t webSearchTool) Run(ctx context.Context, _ tool.Env, call tool.Call, _ to
 	return tool.TextResult(b.String()), nil
 }
 
-// duckDuckGoSearch queries the HTML endpoint. It is a dependency-free default
-// so the tool works without a search API key; a provider-native search can be
-// wired later through the same result shape.
 func duckDuckGoSearch(ctx context.Context, query string, allowPrivate bool) ([]searchResult, error) {
 	form := url.Values{"q": {query}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://html.duckduckgo.com/html/", strings.NewReader(form.Encode()))

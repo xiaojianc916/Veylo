@@ -13,34 +13,24 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// Default backoff for a server that keeps failing.
 const (
 	defaultRetryBase = time.Second
 	defaultRetryMax  = 30 * time.Second
 )
 
-// Config describes one server. The sources are the user store, a trusted
-// workspace's .veylo/mcp.json and plugin manifests.
 type Config struct {
 	Name    string
 	Command string
 	Args    []string
 	Env     map[string]string
 	URL     string
-	// Dir is the working directory a stdio server starts in.
 	Dir     string
 	Enabled bool
-	// Trusted adopts the server's annotations; an untrusted server's
-	// read-only hints are ignored.
 	Trusted bool
-	// OAuth, when set, obtains a bearer token for a remote server. The
-	// transport refreshes it and retries once on 401.
-	OAuth  *OAuthConfig
-	Source string
+	OAuth   *OAuthConfig
+	Source  string
 }
 
-// OAuthConfig is one remote server's OAuth client. The token endpoint must be
-// the server's own authorization server; discovery is left to the caller.
 type OAuthConfig struct {
 	TokenURL     string
 	ClientID     string
@@ -60,20 +50,13 @@ type Status struct {
 }
 
 type Options struct {
-	// Tools is the registry MCP tools are added to.
-	Tools *tool.Registry
-	// Logger receives server diagnostics.
-	Logger *slog.Logger
-	// Workspace returns the active workspace root.
+	Tools     *tool.Registry
+	Logger    *slog.Logger
 	Workspace func() string
-	// OnChanged runs after the tool set changes.
 	OnChanged func()
-	// RetryBase and RetryMax bound the restart backoff.
 	RetryBase time.Duration
 	RetryMax  time.Duration
-	// Lazy defers connecting enabled servers until Wake is called. The app
-	// uses it so no MCP process starts before the user actually needs one.
-	Lazy bool
+	Lazy      bool
 }
 
 type Manager struct {
@@ -99,15 +82,10 @@ type server struct {
 	status   Status
 	failures int
 	toolIDs  []tool.ID
-	// looping says a connect loop is running; two loops for one server would
-	// race each other on the same process.
-	looping bool
-	// gen changes whenever the server is stopped or reconfigured, so an
-	// in-flight connect loop knows its work is stale.
-	gen uint64
+	looping  bool
+	gen      uint64
 }
 
-// New returns a manager; call Start to connect enabled servers.
 func New(o Options) *Manager {
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
@@ -122,9 +100,6 @@ func New(o Options) *Manager {
 	return &Manager{opts: o, servers: map[string]*server{}, ctx: ctx, cancel: cancel}
 }
 
-// Start connects every enabled server in the background and keeps retrying the
-// ones that fail. It never blocks the caller. A lazy manager does nothing here:
-// Wake is the start trigger.
 func (m *Manager) Start() {
 	if m.opts.Lazy {
 		return
@@ -132,9 +107,6 @@ func (m *Manager) Start() {
 	m.Wake()
 }
 
-// Wake starts every enabled server that is not connected yet. The app calls it
-// on first use (a chat turn or the MCP management page), so a lazy manager pays
-// for no MCP process until one is needed. It is safe to call repeatedly.
 func (m *Manager) Wake() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -156,8 +128,6 @@ func (m *Manager) Close() {
 	m.order = nil
 }
 
-// SetServers reconciles the configuration. A removed or changed server is
-// stopped; a new enabled one starts in the background.
 func (m *Manager) SetServers(list []Config) {
 	m.mu.Lock()
 	seen := map[string]bool{}
@@ -326,8 +296,6 @@ func (m *Manager) connect(ctx context.Context, s *server) error {
 	return nil
 }
 
-// requestHandler answers server-initiated requests that are not tied to a tool
-// call. Elicitation is handled by the client, which knows the waiting call.
 func (m *Manager) requestHandler(name string) func(context.Context, string, json.RawMessage) (json.RawMessage, error) {
 	return func(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error) {
 		switch method {
@@ -346,8 +314,6 @@ func (m *Manager) connectLoop(s *server, gen uint64) {
 		}
 		err := m.connect(m.ctx, s)
 		if err == nil {
-			// The server may have been removed or reconfigured while the
-			// connect was in flight; do not leave its tools behind.
 			if !m.alive(s, gen) {
 				m.mu.Lock()
 				m.discardLocked(s)
@@ -367,7 +333,6 @@ func (m *Manager) connectLoop(s *server, gen uint64) {
 	}
 }
 
-// alive reports whether a connect loop may still act for this server.
 func (m *Manager) alive(s *server, gen uint64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -387,8 +352,6 @@ func (m *Manager) ensureAsync(name string) {
 	m.mu.Unlock()
 }
 
-// launchLocked starts one connect loop for a server unless it is already
-// connected or a loop is running. The manager lock must be held.
 func (m *Manager) launchLocked(s *server) {
 	s.mu.Lock()
 	if s.looping || s.client != nil {
@@ -408,7 +371,6 @@ func (m *Manager) launchLocked(s *server) {
 	}()
 }
 
-// ensureConnected returns a live client, connecting or restarting as needed.
 func (m *Manager) ensureConnected(ctx context.Context, name string) (*Client, error) {
 	m.mu.Lock()
 	s, ok := m.servers[name]
@@ -458,14 +420,10 @@ func (m *Manager) refresh(name string) error {
 	s.status.UpdatedAt = time.Now()
 	s.mu.Unlock()
 	m.changed()
-	// Supervise the live connection: a server that dies later is dropped and
-	// restarted with backoff, so the next tool call reconnects instead of
-	// hanging on a dead pipe.
 	go m.watch(s, c)
 	return nil
 }
 
-// watch waits for the connection to end and restarts the server.
 func (m *Manager) watch(s *server, c *Client) {
 	select {
 	case <-m.ctx.Done():
@@ -508,8 +466,6 @@ func (m *Manager) recordFailure(s *server, err error) {
 	m.opts.Logger.Warn("mcp server failed", "server", s.cfg.Name, "err", err)
 }
 
-// stopLocked closes a server and removes its tools; the manager lock must be
-// held.
 func (m *Manager) stopLocked(s *server) {
 	s.mu.Lock()
 	s.gen++
@@ -517,8 +473,6 @@ func (m *Manager) stopLocked(s *server) {
 	m.discardLocked(s)
 }
 
-// discardLocked closes a server and removes its tools without changing the
-// generation, so a stale loop's cleanup cannot invalidate its replacement.
 func (m *Manager) discardLocked(s *server) {
 	s.mu.Lock()
 	c := s.client
@@ -577,8 +531,6 @@ func (m *Manager) registerTools(s *server, defs []ToolDef) {
 	s.mu.Unlock()
 }
 
-// Prompts returns the prompts of connected servers, for the composer's slash
-// commands.
 func (m *Manager) Prompts() []Prompt {
 	m.mu.Lock()
 	names := append([]string(nil), m.order...)
@@ -642,8 +594,6 @@ func (m *Manager) ExpandPrompt(ctx context.Context, serverName, prompt string, a
 	return b.String(), nil
 }
 
-// Resources returns the resources of connected servers, for the composer's
-// @ mentions.
 func (m *Manager) Resources() []Resource {
 	m.mu.Lock()
 	names := append([]string(nil), m.order...)

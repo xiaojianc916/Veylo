@@ -10,9 +10,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// TestPlanModeHidesWriteTools checks plan 5.8: plan mode does not offer tools
-// that can only write, while read tools and shell (whose plan may be read-only)
-// stay visible.
 func TestPlanModeHidesWriteTools(t *testing.T) {
 	reg := tool.NewRegistry()
 	add := func(id string, effects tool.Effects) {
@@ -46,7 +43,6 @@ func TestPlanModeHidesWriteTools(t *testing.T) {
 	}
 }
 
-// TestErrorCode checks plan 5.6's failed-turn classification.
 func TestErrorCode(t *testing.T) {
 	cases := []struct {
 		err  error

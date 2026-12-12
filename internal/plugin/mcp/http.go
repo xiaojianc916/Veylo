@@ -14,11 +14,6 @@ import (
 	"time"
 )
 
-// httpTransport speaks Streamable HTTP: one POST per message, a JSON or SSE
-// response, and an optional session ID the server assigns on initialize.
-//
-// Server-to-client messages over a separate GET stream are not consumed: a
-// server that only pushes events is not useful without tools anyway.
 type httpTransport struct {
 	url    string
 	client *http.Client
@@ -29,8 +24,7 @@ type httpTransport struct {
 	token   oauthToken
 	closed  chan struct{}
 	once    sync.Once
-	// inbox holds response bodies until the client's reader loop takes them.
-	inbox chan []byte
+	inbox   chan []byte
 }
 
 func newHTTP(rawURL string, oauth *OAuthConfig) *httpTransport {
@@ -44,14 +38,11 @@ func newHTTP(rawURL string, oauth *OAuthConfig) *httpTransport {
 	}
 }
 
-// token is the cached bearer token for an OAuth server.
 type oauthToken struct {
 	value  string
 	expiry time.Time
 }
 
-// Send posts one message. The client's reader loop is separate, so response
-// bodies are queued in the inbox instead of returned.
 func (t *httpTransport) Send(ctx context.Context, msg []byte) error {
 	select {
 	case <-t.closed:
@@ -132,8 +123,6 @@ func (t *httpTransport) Send(ctx context.Context, msg []byte) error {
 	return nil
 }
 
-// bearer returns a cached token or asks the token endpoint for one. force
-// ignores the cache, which is what a 401 needs.
 func (t *httpTransport) bearer(ctx context.Context, force bool) (string, error) {
 	t.mu.Lock()
 	tok := t.token
@@ -191,8 +180,6 @@ func (t *httpTransport) bearer(ctx context.Context, force bool) (string, error) 
 	return out.AccessToken, nil
 }
 
-// Recv returns the next queued message; HTTP has no push stream, so it blocks
-// until Close, which the reader loop turns into a connection-closed error.
 func (t *httpTransport) Recv() ([]byte, error) {
 	msg, ok := <-t.inbox
 	if !ok {

@@ -1,9 +1,5 @@
-// Package dispatch is the single door from background work to the UI thread.
-//
-// mygo rebuilds the whole view on every update, so a model delta, a database
-// notification or a plugin panel update must not call the window directly. The
-// dispatcher queues functions, runs them on the main thread, and invalidates
-// once per frame however many updates arrived.
+// mygo rebuilds the whole view on every update, so background work must not call
+// the window directly: updates queue here and invalidate once per frame.
 package dispatch
 
 import (
@@ -14,24 +10,15 @@ import (
 	"veylo/internal/kit/syncx"
 )
 
-// Options configures a Dispatcher.
 type Options struct {
-	// Main schedules fn on the UI thread.
-	Main func(fn func())
-	// Invalidate asks the window to redraw. It runs on the UI thread.
+	Main       func(fn func())
 	Invalidate func()
-	// Clock is the time source, for the frame limit. Nil uses real time.
-	Clock clock.Clock
-	// Frame is the minimum interval between rebuilds. Zero is 16ms, matching a
-	// 60Hz display; the shell may set the measured refresh rate.
-	Frame time.Duration
-	// Dev enables per-function timing warnings.
-	Dev bool
-	// Warn receives slow-function reports in dev builds.
-	Warn func(fn time.Duration)
+	Clock      clock.Clock
+	Frame      time.Duration
+	Dev        bool
+	Warn       func(fn time.Duration)
 }
 
-// Dispatcher coalesces background updates into at most one rebuild per frame.
 type Dispatcher struct {
 	main       func(func())
 	invalidate func()
@@ -71,13 +58,10 @@ func New(o Options) *Dispatcher {
 		main: o.Main, invalidate: o.Invalidate, clock: o.Clock, frame: o.Frame,
 		dev: o.Dev, warn: o.Warn, keyed: map[any]func(){}, stop: make(chan struct{}),
 	}
-	// The first frame may draw immediately.
 	d.lastDrain = d.clock.Now().Add(-d.frame)
 	return d
 }
 
-// Post runs fn on the UI thread before the next frame. Repeated posts in one
-// frame run in order and rebuild once.
 func (d *Dispatcher) Post(fn func()) {
 	if fn == nil {
 		return
@@ -92,9 +76,6 @@ func (d *Dispatcher) Post(fn func()) {
 	d.schedule()
 }
 
-// PostKeyed is Post where only the latest function for key matters: progress
-// bars, streaming text snapshots, panel trees. A second post with the same key
-// replaces the first.
 func (d *Dispatcher) PostKeyed(key any, fn func()) {
 	if fn == nil {
 		return
@@ -112,7 +93,6 @@ func (d *Dispatcher) PostKeyed(key any, fn func()) {
 	d.schedule()
 }
 
-// schedule arranges one main-thread drain if none is pending.
 func (d *Dispatcher) schedule() {
 	d.mu.Lock()
 	if d.scheduled || d.stopped {
@@ -124,8 +104,6 @@ func (d *Dispatcher) schedule() {
 	d.main(d.drain)
 }
 
-// drain runs the queue, then invalidates once. If the previous frame is too
-// recent, it defers to the next frame instead of rebuilding twice.
 func (d *Dispatcher) drain() {
 	d.mu.Lock()
 	if d.stopped {
@@ -162,10 +140,6 @@ func (d *Dispatcher) drain() {
 	d.mu.Lock()
 	d.lastDrain = d.clock.Now()
 	d.scheduled = false
-	// A post that came while the functions above ran saw scheduled true and
-	// did not arrange a drain. Without this check it would sit here until the
-	// next post, which is how a stream's final frame (the one that clears the
-	// running state) can go missing.
 	pending := len(d.queue) > 0 || len(d.keyed) > 0
 	d.mu.Unlock()
 	if pending {
@@ -173,8 +147,6 @@ func (d *Dispatcher) drain() {
 	}
 }
 
-// after calls fn on the main thread once d elapses, or stops with the
-// dispatcher.
 func (d *Dispatcher) after(wait time.Duration, fn func()) {
 	go func() {
 		t := d.clock.NewTimer(wait)
@@ -187,7 +159,6 @@ func (d *Dispatcher) after(wait time.Duration, fn func()) {
 	}()
 }
 
-// Stop cancels pending work. It is safe to call more than once.
 func (d *Dispatcher) Stop() {
 	d.stopOnce.Do(func() {
 		d.mu.Lock()

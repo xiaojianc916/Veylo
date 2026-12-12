@@ -1,7 +1,3 @@
-// Package proc starts child processes: as a tree that can be killed as a unit,
-// with closed stdin and a non-interactive environment, without this app's
-// credentials, and with output decoded correctly on Windows. Shell tools, MCP
-// servers and command hooks all go through here so the rules exist once.
 package proc
 
 import (
@@ -20,26 +16,15 @@ import (
 )
 
 type Spec struct {
-	// Path is the executable, as the shell would resolve it.
-	Path string
-	Args []string
-	// Dir is the working directory. Empty inherits.
-	Dir string
-	// Env is applied over the inherited environment.
-	Env map[string]string
-	// Stdin is written and then closed. Nil leaves an empty, closed stdin.
-	Stdin []byte
-	// KeepStdin leaves stdin open for an interactive child, such as an MCP
-	// server speaking JSON-RPC. The caller writes through Stdin and closes it
-	// with CloseStdin.
+	Path      string
+	Args      []string
+	Dir       string
+	Env       map[string]string
+	Stdin     []byte
 	KeepStdin bool
-	// Timeout kills the tree after this long. Zero means no limit.
-	Timeout time.Duration
-	// MaxOutput caps each captured stream in bytes. Zero means 1 MiB.
+	Timeout   time.Duration
 	MaxOutput int64
-	// StripEnv removes inherited variables by exact name. VEYLO_* is always
-	// removed.
-	StripEnv []string
+	StripEnv  []string
 }
 
 type Result struct {
@@ -62,8 +47,6 @@ type Process struct {
 	startedAt time.Time
 }
 
-// Start launches spec. The context kills the process tree when it ends; the
-// caller must still call Wait (or use Run).
 func Start(ctx context.Context, spec Spec) (*Process, error) {
 	if spec.Path == "" {
 		return nil, errs.Newf(errs.ErrInvalid, "proc: empty command")
@@ -99,9 +82,6 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 		if c != nil {
 			cleanup = c
 		}
-		// A job assignment failure is not fatal: the process still runs, it
-		// just falls back to killing the root only. The platform hook still
-		// returns a cleanup for whatever it created.
 		_ = aerr
 	}
 	p.kill = func() error { return killTree(cmd.Process.Pid) }
@@ -114,7 +94,6 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 			_ = stdin.Close()
 		}()
 	case spec.KeepStdin:
-		// The caller owns the pipe.
 	default:
 		_ = stdin.Close()
 	}
@@ -130,7 +109,6 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 
 func (p *Process) Stdin() io.Writer { return p.stdin }
 
-// CloseStdin closes the child's input, which an interactive child sees as EOF.
 func (p *Process) CloseStdin() error { return p.stdin.Close() }
 
 func (p *Process) Stdout() io.Reader { return p.stdout }
@@ -144,9 +122,6 @@ func (p *Process) PID() int {
 	return p.cmd.Process.Pid
 }
 
-// Wait reaps the child. It is safe to call once; later calls return the same
-// error. The tree's remaining children die with the root, whose group or job
-// they share.
 func (p *Process) Wait() error {
 	p.waitOnce.Do(func() {
 		p.waitErr = p.cmd.Wait()
@@ -158,7 +133,6 @@ func (p *Process) Wait() error {
 	return p.waitErr
 }
 
-// Kill terminates the whole process tree.
 func (p *Process) Kill() error {
 	if p.cmd.Process == nil {
 		return nil
@@ -213,7 +187,6 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 	if waitErr != nil {
 		var exitErr *exec.ExitError
 		if errors.As(waitErr, &exitErr) {
-			// A non-zero exit is a normal result for a command tool.
 			return res, nil
 		}
 		return res, fmt.Errorf("proc: wait %s: %w", spec.Path, waitErr)
@@ -221,8 +194,6 @@ func Run(ctx context.Context, spec Spec) (Result, error) {
 	return res, nil
 }
 
-// childEnv builds the environment: inherited, minus secrets and the requested
-// names, plus non-interactive defaults and spec.Env.
 func childEnv(spec Spec) []string {
 	drop := map[string]bool{"GIT_ASKPASS": true, "SSH_ASKPASS": true}
 	for _, name := range spec.StripEnv {
@@ -257,8 +228,6 @@ func childEnv(spec Spec) []string {
 	return out
 }
 
-// capped keeps at most max bytes but still consumes the stream, so the child
-// never blocks on a full pipe.
 type capped struct {
 	mu        sync.Mutex
 	buf       []byte

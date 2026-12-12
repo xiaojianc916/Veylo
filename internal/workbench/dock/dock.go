@@ -1,10 +1,3 @@
-// Package dock is the conversation card's right-hand auxiliary panel: the
-// floating card beside the conversation, its tab strip, its launcher and the
-// panels it shows.
-//
-// It is a pure view. The app owns the state (which panels exist, which tab is
-// active, whether the panel is full screen) and passes the panels in, so the
-// dock never learns what a file tree or a terminal is.
 package dock
 
 import (
@@ -18,30 +11,19 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// The dock's product geometry, not visual tokens: the tab strip and the
-// launcher pick their own density, so the numbers live here.
 const (
-	// Gap separates the dock card from the conversation card and the window.
-	Gap float32 = 8
-	// Radius rounds the dock card, as it rounds the conversation card.
-	Radius float32 = 16
-	// Control is the corner control (the toggle, the tab strip's end buttons).
-	Control float32 = 24
-	// TabStripHeight is the strip above the panel body.
+	Gap            float32 = 8
+	Radius         float32 = 16
+	Control        float32 = 24
 	TabStripHeight float32 = 40
-	// TabMinWidth and TabMaxWidth bound one tab.
-	TabMinWidth float32 = 96
-	TabMaxWidth float32 = 176
-	// TabHeight is one tab's height; its inner glyph is IconSize.
-	TabHeight float32 = 24
-	IconSize  float32 = 14
-	// LauncherWidth caps the launcher column.
-	LauncherWidth float32 = 320
-	// LauncherRow is one launcher entry.
-	LauncherRow float32 = 52
+	TabMinWidth    float32 = 96
+	TabMaxWidth    float32 = 176
+	TabHeight      float32 = 24
+	IconSize       float32 = 14
+	LauncherWidth  float32 = 320
+	LauncherRow    float32 = 52
 )
 
-// Kind names a built-in panel. The app maps each kind onto its own view.
 type Kind string
 
 const (
@@ -52,55 +34,34 @@ const (
 	KindBrowser  Kind = "aux.browser"
 )
 
-// Panel is one panel the dock can show.
 type Panel struct {
-	Kind Kind
-	// Title is the tab label; Icon is its leading glyph.
+	Kind  Kind
 	Title string
 	Icon  icon.Name
-	// Build fills the panel body.
 	Build func()
-	// Offer hides the panel from the launcher and the new-tab menu when
-	// false: a panel that only code opens.
 	Offer bool
 }
 
-// State is the dock's view state. The app owns it and makes it with NewState.
-//
-// The fields the view reads as they change are signals: the view runs once per
-// mount, so a tab switched or a menu opened updates only what follows the
-// signal.
 type State struct {
-	// Open is whether the dock card shows at all.
-	Open bool
-	// Fullscreen widens the card over the conversation card.
+	Open       bool
 	Fullscreen *ui.Signal[bool]
-	// Active is the panel drawn in the body; "" shows the launcher.
-	Active *ui.Signal[Kind]
-	// Tabs are the panels opened so far, in strip order.
-	Tabs     *ui.Signal[[]Kind]
-	MenuOpen *ui.Signal[bool]
+	Active     *ui.Signal[Kind]
+	Tabs       *ui.Signal[[]Kind]
+	MenuOpen   *ui.Signal[bool]
 
-	// OnOpen opens a panel as a tab (from the launcher or the menu).
-	OnOpen func(kind Kind)
-	// OnSelect focuses a tab, OnClose closes one.
-	OnSelect func(kind Kind)
-	OnClose  func(kind Kind)
-	// OnToggleFullscreen and OnClosePanel drive the strip's end buttons; a
-	// nil OnClosePanel drops the close control.
+	OnOpen             func(kind Kind)
+	OnSelect           func(kind Kind)
+	OnClose            func(kind Kind)
 	OnToggleFullscreen func()
 	OnClosePanel       func()
 }
 
-// NewState returns the dock state with its signals made.
 func NewState() *State {
 	s := &State{}
 	s.ensure()
 	return s
 }
 
-// ensure makes the signals of a state built as a literal, so a zero State
-// still draws.
 func (s *State) ensure() {
 	if s.Fullscreen == nil {
 		s.Fullscreen = ui.NewSignal(false)
@@ -120,17 +81,13 @@ type Model struct {
 	State  *State
 	Panels []Panel
 
-	// theme is the resolved theme the view was built under, re-entered for
-	// the branches mygo makes after the first build.
 	theme *theme.Resolved
 }
 
-// NewModel returns a dock drawing panels, with the state signals made.
 func NewModel(panels []Panel) *Model {
 	return &Model{State: NewState(), Panels: panels}
 }
 
-// Offered returns the panels the launcher and the menu may show.
 func (m *Model) Offered() []Panel {
 	out := make([]Panel, 0, len(m.Panels))
 	for _, p := range m.Panels {
@@ -150,9 +107,6 @@ func (m *Model) panel(kind Kind) (Panel, bool) {
 	return Panel{}, false
 }
 
-// themed runs fn under the theme the view was built with. mygo makes the
-// branches of Show, the rows of For and popup panes after the view's first
-// run, when the caller's token scope is no longer on the stack.
 func (m *Model) themed(fn func()) {
 	if m.theme != nil {
 		theme.PushScope(m.theme)
@@ -161,8 +115,6 @@ func (m *Model) themed(fn func()) {
 	fn()
 }
 
-// View draws the dock card: the strip and the active body, or the launcher
-// when nothing is open yet.
 func (m *Model) View() {
 	if m.State == nil {
 		return
@@ -196,17 +148,12 @@ func (m *Model) View() {
 	})
 }
 
-// strip draws the tab row: the open tabs, then the add and full-screen
-// controls. Full screen drops the close control because the card is the only
-// thing on the window then.
 func (m *Model) strip() {
 	s := m.State
 	t := theme.T()
 	left := Radius - 4
 	row := ui.Row().Style(
 		style.Height(TabStripHeight), style.Width(style.Fill),
-		// The strip keeps room for the close control unless the card fills the
-		// window.
 		style.Padding(func() style.Edges {
 			right := float32(Radius)
 			if !s.Fullscreen.Get() {
@@ -259,7 +206,6 @@ func (m *Model) strip() {
 	})
 }
 
-// newTabMenu floats the offered panels below the strip's add control.
 func (m *Model) newTabMenu(anchor ui.Element) {
 	s := m.State
 	t := theme.T()
@@ -289,7 +235,6 @@ func (m *Model) newTabMenu(anchor ui.Element) {
 	})
 }
 
-// tab draws one tab: its glyph over a close cross, then the title.
 func (m *Model) tab(panel Panel) {
 	s := m.State
 	t := theme.T()
@@ -298,10 +243,6 @@ func (m *Model) tab(panel Panel) {
 		style.Height(TabHeight), style.MaxWidth(TabMaxWidth), style.Radius(t.Space.Px4),
 		style.Padding(0, t.Space.Px6), style.Gap(t.Space.Px2), style.Align(style.Center),
 		style.Hover(style.Background(t.Color.State.Hover)),
-		// The chosen tab takes the selected-inactive face, not the raised
-		// surface: in the light set those two are the same color as the card,
-		// and a tab that cannot be told from the strip behind it is not a tab.
-		// It keeps that face under the pointer too.
 		style.When(active,
 			style.Background(t.Color.State.SelectedInactive),
 			style.Hover(style.Background(t.Color.State.SelectedInactive)),
@@ -315,8 +256,6 @@ func (m *Model) tab(panel Panel) {
 		}
 	})
 	button.Children(func() {
-		// The cross replaces the glyph under the pointer: an idle strip is
-		// icons and titles only.
 		ui.Show(func() bool { return s.OnClose != nil && hovered.Get() }, func() {
 			close := ui.ButtonBase().Style(
 				style.Width(IconSize+2), style.Height(IconSize+2), style.Radius(t.Space.Px2),
@@ -342,8 +281,6 @@ func (m *Model) tab(panel Panel) {
 	})
 }
 
-// iconControl draws a square control of the strip. active, when non-nil, marks
-// it as the open one, as the add control is while its menu shows.
 func (m *Model) iconControl(name icon.Name, label string, active *ui.Signal[bool], onClick func()) ui.Element {
 	t := theme.T()
 	attrs := []style.Attr{
@@ -370,9 +307,6 @@ func (m *Model) iconControl(name icon.Name, label string, active *ui.Signal[bool
 	return b
 }
 
-// launcher lists the offered panels, one row per panel. Every row keeps the
-// soft face so the column reads as a list of choices rather than loose text;
-// the row under the pointer takes the stronger one.
 func (m *Model) launcher() {
 	s := m.State
 	t := theme.T()

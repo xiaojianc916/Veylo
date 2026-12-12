@@ -11,8 +11,6 @@ import (
 	"veylo/internal/agent/llm"
 )
 
-// TestTracedProviderRecordsRequests proves the dev inspector sees every
-// provider call: model, message and tool counts, chunks, and completion.
 func TestTracedProviderRecordsRequests(t *testing.T) {
 	trace := &modelTrace{}
 	p := tracedProvider{inner: &chatProvider{replies: []string{"hello"}}, trace: trace}
@@ -42,8 +40,6 @@ func TestTracedProviderRecordsRequests(t *testing.T) {
 	}
 }
 
-// TestTracedProviderRecordsFailure checks a refused call is visible with its
-// error instead of silently missing from the inspector.
 func TestTracedProviderRecordsFailure(t *testing.T) {
 	trace := &modelTrace{}
 	p := tracedProvider{inner: &failingProvider{err: errors.New("quota exceeded")}, trace: trace}
@@ -56,8 +52,6 @@ func TestTracedProviderRecordsFailure(t *testing.T) {
 	}
 }
 
-// TestTracedStreamCloseIsRecorded checks a cancelled stream is logged once, so
-// it does not look like a request that never finished.
 func TestTracedStreamCloseIsRecorded(t *testing.T) {
 	trace := &modelTrace{}
 	p := tracedProvider{inner: &chatProvider{}, trace: trace}

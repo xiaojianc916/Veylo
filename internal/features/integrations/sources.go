@@ -7,16 +7,11 @@ import (
 	"strings"
 )
 
-// Prompt-size caps: instructions are the bulk of the static block, the memory
-// index is only a pointer.
 const (
 	maxInstructionBytes = 32 << 10
 	maxMemoryIndexBytes = 8 << 10
 )
 
-// Static implements prompt.StaticSource: the stable blocks the agent adds to
-// its system prompt for a workspace. Project instructions are plain text and
-// load even in an untrusted folder, because they are prompt data, not code.
 func (m *Module) Static(workspace string) []string {
 	var out []string
 	for _, path := range instructionPaths(workspace) {
@@ -31,8 +26,6 @@ func (m *Module) Static(workspace string) []string {
 	return out
 }
 
-// agentCatalog lists the subagents the task tool can start. Names and
-// descriptions only: the definition's prompt belongs to the child session.
 func (m *Module) agentCatalog(workspace string) string {
 	agents := m.ListAgents(workspace)
 	if len(agents) == 0 {
@@ -50,8 +43,6 @@ func (m *Module) agentCatalog(workspace string) string {
 	return b.String()
 }
 
-// instructionPaths returns the project instruction files that exist, in
-// precedence order: the workspace root first, then .veylo.
 func instructionPaths(workspace string) []string {
 	if strings.TrimSpace(workspace) == "" {
 		return nil
@@ -68,9 +59,6 @@ func instructionPaths(workspace string) []string {
 	return out
 }
 
-// memoryIndexes reads the user and project MEMORY.md indexes. The index is
-// what makes memory discoverable; the notes themselves are loaded with the
-// memory tool.
 func (m *Module) memoryIndexes(workspace string) []string {
 	var out []string
 	if user := m.userRoot("memory"); user != "" {
@@ -87,8 +75,6 @@ func (m *Module) memoryIndexes(workspace string) []string {
 	return out
 }
 
-// LoadSkill implements tool.SkillLoader. Only enabled skills load; a disabled
-// skill is reported as missing, exactly as if it were not installed.
 func (m *Module) LoadSkill(workspace, name string) (string, bool) {
 	skills, err := m.ListSkills(context.Background(), workspace)
 	if err != nil {
@@ -105,8 +91,6 @@ func (m *Module) LoadSkill(workspace, name string) (string, bool) {
 	return "", false
 }
 
-// SkillNames returns the enabled skill names, for the skill tool's "did you
-// mean" hint. It is an optional extension of tool.SkillLoader.
 func (m *Module) SkillNames(workspace string) []string {
 	skills, err := m.ListSkills(context.Background(), workspace)
 	if err != nil {
@@ -121,7 +105,6 @@ func (m *Module) SkillNames(workspace string) []string {
 	return out
 }
 
-// clampText cuts a block at n bytes on a rune boundary and marks the cut.
 func clampText(s string, n int) string {
 	if len(s) <= n {
 		return s

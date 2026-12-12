@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
-	
+
 	"veylo/internal/ui/uitest"
 
 	"veylo/assets"
@@ -20,7 +20,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// inTheme enters a resolved theme for the duration of the test frame.
 func inTheme(t *testing.T) {
 	t.Helper()
 	reg, err := theme.NewRegistry(assets.Themes())
@@ -93,8 +92,6 @@ func TestEmptyDockShowsTheEmptyState(t *testing.T) {
 	}
 }
 
-// TestOpeningATabReplacesTheLauncher checks the retained view: a tab opened
-// after the first frame remounts the strip and body without running View again.
 func TestOpeningATabReplacesTheLauncher(t *testing.T) {
 	inTheme(t)
 	m := dock.NewModel(panels())

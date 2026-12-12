@@ -14,8 +14,6 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// refreshContributions reconciles the tool registry with the enabled plugins,
-// then tells the shell; the next turn freezes the new set.
 func (h *Host) refreshContributions() {
 	h.mu.RLock()
 	live := map[string]*manifest.Plugin{}
@@ -75,7 +73,6 @@ func (h *Host) refreshContributions() {
 	}
 }
 
-// ToolID is a plugin tool's canonical ID: plugin/<plugin>/<name>.
 func ToolID(pluginID, name string) tool.ID {
 	return tool.ID("plugin/" + pluginID + "/" + name)
 }
@@ -100,8 +97,6 @@ func (h *Host) Commands() []Command {
 	return out
 }
 
-// Panels returns the panel contributions of enabled plugins; the view maps the
-// slot string onto the contract's slot ID.
 func (h *Host) Panels() []Panel {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -124,9 +119,6 @@ func (h *Host) Panels() []Panel {
 	return out
 }
 
-// Hooks returns the plugin hooks of enabled plugins. A plugin hook may only
-// tighten a decision, so an "allow" answer is dropped and the hook's context
-// survives.
 func (h *Host) Hooks() []hook.Hook {
 	h.mu.RLock()
 	type source struct {
@@ -177,7 +169,6 @@ func (h *Host) Hooks() []hook.Hook {
 	return out
 }
 
-// HookRequest converts the agent's hook input into the ABI shape.
 func HookRequest(in hook.Input) sdk.HookRequest {
 	return sdk.HookRequest{
 		Event: string(in.Event), Session: string(in.Session), Turn: string(in.Turn),
@@ -185,9 +176,6 @@ func HookRequest(in hook.Input) sdk.HookRequest {
 	}
 }
 
-// Settings returns every installed plugin's declared settings, keyed by
-// setting key. Declarations are static, so they are registered even before the
-// plugin is approved; only activation waits for consent.
 func (h *Host) Settings() map[string]manifest.Setting {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -226,8 +214,6 @@ func (h *Host) ThemeFiles() []string {
 	return out
 }
 
-// resourceRoots expands a contribution glob to the directories containing the
-// matches, which is what the integrations discovery scans.
 func (h *Host) resourceRoots(pick func(*manifest.Plugin) []string) []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -241,8 +227,6 @@ func (h *Host) resourceRoots(pick func(*manifest.Plugin) []string) []string {
 		for _, pattern := range pick(e.man) {
 			matches := e.man.ResourcePaths(pattern)
 			if len(matches) == 0 {
-				// A pattern that matches nothing yet still names a directory;
-				// remembering its parent lets a plugin ship skills later.
 				if dir := filepath.Dir(filepath.Join(e.man.Dir, filepath.FromSlash(pattern))); !seen[dir] {
 					seen[dir] = true
 					out = append(out, dir)
@@ -338,9 +322,6 @@ func (h *Host) convertArtifacts(artifacts []sdk.Artifact) []core.ArtifactRef {
 	return out
 }
 
-// MCPServer is an MCP server a plugin declares. The app merges it with the
-// configured servers; the plugin is its source, so uninstalling the plugin
-// removes it.
 type MCPServer struct {
 	PluginID string
 	Name     string

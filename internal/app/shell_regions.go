@@ -1,10 +1,5 @@
 package app
 
-// The app's side of the shell: every region the plan calls a slot is declared
-// and filled here, and the window is drawn by workbench/shell. A contribution
-// is the only way something reaches the interface; the app keeps no parallel
-// list of pages, dock panels or sidebar sections.
-
 import (
 	"strings"
 	"time"
@@ -22,13 +17,9 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// initShell declares the slots and registers what the app owns, then builds the
-// window frame.
 func (a *App) initShell() {
 	a.slots = slot.New()
 	if mygo.IsDev() {
-		// Plan 4.8: a render contribution is a pure view. Report the first
-		// frame of each contribution that spends over 2ms on the UI thread.
 		reported := map[string]bool{}
 		a.slots.ReportRender(func(id string, d time.Duration) {
 			if reported[id] {
@@ -65,10 +56,6 @@ func (a *App) initShell() {
 		}
 	}
 
-	// Modules contribute their own regions in construction order: conversation
-	// owns the thread sidebar and side-chat pane, workspace the file/review/
-	// terminal panes, models the composer picker, preferences its settings
-	// pages, and the bundled extensions theirs through the same contract.
 	for _, module := range a.modules {
 		module.Contribute(a.slots)
 	}
@@ -92,8 +79,6 @@ func (a *App) initShell() {
 	a.registerSurfaceContributions()
 	a.registerDebugPanels()
 	a.syncPluginPanels()
-	// The static registry is final here; plugin contributions may still come
-	// and go through the dynamic path.
 	a.slots.Freeze()
 
 	a.frame = &shell.Shell{
@@ -104,20 +89,14 @@ func (a *App) initShell() {
 		InputsFor: a.chatThemeInputs,
 		Context:   a.slotContext,
 		ChromeStart: func() {
-			// The key is stable for automation and tests: the chrome is remade
-			// as the shell's state changes.
 			shellIconButton("app.sidebar", "sidebar", locales.WbToggleSidebar(), shell.IconButton, !a.shellState.SidebarOpen, func() {
 				a.shellState.SidebarOpen = !a.shellState.SidebarOpen
 				a.shellState.Refresh()
 				a.invalidate()
 			})
 		},
-		ChromeEnd: a.windowControls,
-		// A pane the shell opens from its launcher or add menu has the same
-		// first-use load as a shortcut that reaches the app directly.
-		OnDockTabOpen: a.loadDockPanel,
-		// The dock toggle belongs to the window corner, not to the card that
-		// shrinks when the dock opens.
+		ChromeEnd:       a.windowControls,
+		OnDockTabOpen:   a.loadDockPanel,
 		DockToggle:      a.windowDockToggle,
 		DockToggleShown: a.windowDockToggleShown,
 		Overlays: func() {
@@ -127,7 +106,6 @@ func (a *App) initShell() {
 	}
 }
 
-// slotContext reports the values every When expression may read.
 func (a *App) slotContext() slot.Context {
 	path := a.router.Path()
 	values := map[string]string{
@@ -168,14 +146,11 @@ func boolString(v bool) string {
 	return "false"
 }
 
-// onChatRoute reports whether the conversation surface is showing, which is
-// where the dock belongs.
 func (a *App) onChatRoute() bool {
 	path := a.router.Path()
 	return path == "/" || strings.HasPrefix(path, "/chat") || strings.HasPrefix(path, "/threads/")
 }
 
-// syncShellState follows the app's own navigation state into the shell.
 func (a *App) syncShellState() {
 	a.shellState.DockOpen = a.shellState.DockWanted && a.onChatRoute()
 	if !a.shellState.DockOpen {
@@ -183,8 +158,6 @@ func (a *App) syncShellState() {
 	}
 }
 
-// registerAppRoutePages registers one page per route. A key ending in "/*"
-// matches its prefix, so a detail page does not need a contribution per ID.
 func (a *App) registerAppRoutePages() {
 	add := func(key string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
@@ -196,8 +169,6 @@ func (a *App) registerAppRoutePages() {
 			},
 		})
 	}
-	// The route pages only draw. Their models are prepared in tick, outside
-	// the view body, because preparing writes signals.
 	add("/", 10, a.drawChatHome)
 	add("/chat", 11, a.drawChatHome)
 	add("/chat/*", 12, a.drawChatThread)
@@ -254,8 +225,6 @@ func (a *App) notFoundPage() {
 	})
 }
 
-// registerAppSettingsPages registers the pages the app itself owns. Feature and
-// bundled pages register their own.
 func (a *App) registerAppSettingsPages() {
 	add := func(section, title, icon, group string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
@@ -352,8 +321,6 @@ func (a *App) registerSidebarContributions() {
 	})
 }
 
-// registerDockContributions puts every dock panel in shell.dock.panel. Plugin
-// panels are added and removed as plugins change.
 func (a *App) registerDockContributions() {
 	add := func(id, title, iconName string, rank int, render func()) {
 		_ = a.slots.Add(slot.Contribution{
@@ -365,8 +332,6 @@ func (a *App) registerDockContributions() {
 			},
 		})
 	}
-	// The conversation and workspace panes are registered by their own
-	// modules; the browser is the app's, because it needs a window web view.
 	add("app.dock.browser", locales.ConvDockBrowser(), "globe", 50, a.dockBrowser)
 }
 

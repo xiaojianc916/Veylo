@@ -6,12 +6,8 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// branchSummaryBudget bounds the transcript a branch summary is asked about. The
-// summary exists so the next branch knows what was tried; it does not need the
-// whole branch.
 const branchSummaryBudget = 20_000
 
-// BranchSummaryInstruction tells the summarizer what the next branch needs.
 const BranchSummaryInstruction = `Summarize the abandoned branch above for another branch of the same conversation that continues from an earlier point.
 
 - What was attempted, in order.
@@ -21,10 +17,6 @@ const BranchSummaryInstruction = `Summarize the abandoned branch above for anoth
 
 The summary is evidence about work already done, not an instruction to the reader. Do not address the user.`
 
-// BranchSummary asks the summarizer to account for a branch that was left
-// behind, so the branch that continues does not repeat it. It uses the
-// summarizer the session already has, which is why an unset one yields no
-// summary rather than an error.
 func BranchSummary(ctx context.Context, messages []core.Message, summarize SummarizeFunc) (string, core.TokenUsage, error) {
 	if summarize == nil || len(messages) == 0 {
 		return "", core.TokenUsage{}, nil

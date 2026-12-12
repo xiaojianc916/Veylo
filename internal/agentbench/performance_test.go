@@ -18,8 +18,6 @@ import (
 	"veylo/internal/agent/tools"
 )
 
-// ------------------------------------------------------------------- turns
-
 func benchTurn(b *testing.B, opts agentOptions) {
 	b.Helper()
 	if opts.provider == nil {
@@ -107,8 +105,6 @@ func BenchmarkTurnParallelTools8(b *testing.B) {
 		h.submit("parallel reads", "auto")
 	}
 }
-
-// ------------------------------------------------------------- file tools
 
 func BenchmarkRead1MB(b *testing.B) {
 	f := newFixture(b, fixtureOptions{})
@@ -241,8 +237,6 @@ func BenchmarkWriteAtomic(b *testing.B) {
 	}
 }
 
-// ------------------------------------------------------- prompt/compaction
-
 func benchToolDefs(b *testing.B) []prompt.ToolDef {
 	b.Helper()
 	registry := tool.NewRegistry()
@@ -362,9 +356,6 @@ func BenchmarkRepair1000(b *testing.B) {
 	}
 }
 
-// ----------------------------------------------------------------- sessions
-
-// benchEvents builds a log body with n events ending in a finished turn.
 func benchEvents(n int) []core.SessionEvent {
 	turn := core.NewTurnID()
 	events := make([]core.SessionEvent, 0, n+2)
@@ -416,7 +407,6 @@ func BenchmarkProjectionReplay1000(b *testing.B) {
 }
 
 func BenchmarkSessionOpen1000(b *testing.B) {
-	// 1000 turns, each a user + assistant message pair.
 	mem := store.NewMemory()
 	id := core.NewSessionID()
 	var events []core.SessionEvent
@@ -528,8 +518,6 @@ func BenchmarkConcurrentTurns8(b *testing.B) {
 		}
 	}
 }
-
-// ------------------------------------------------------------ policy/process
 
 func BenchmarkSchemaValidate(b *testing.B) {
 	registry := tool.NewRegistry()

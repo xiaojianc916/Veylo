@@ -1,6 +1,3 @@
-// Package automation owns scheduled jobs. A job starts a new thread through
-// contract.ThreadStarter with the automation origin and headless approvals, so
-// the conversation feature keeps ownership of threads and the agent.
 package automation
 
 import (
@@ -35,7 +32,6 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Schedule is how a job repeats.
 type Schedule string
 
 const (
@@ -60,16 +56,11 @@ type Job struct {
 }
 
 type Deps struct {
-	DB *db.DB
-	// Threads starts the thread a job runs in; features/conversation implements it.
-	Threads contract.ThreadStarter
-	// AutoRun starts the 30-second scheduler. Tests leave it false and call
-	// Tick.
-	AutoRun bool
-	// OnChanged runs after a job is created, updated or run.
+	DB        *db.DB
+	Threads   contract.ThreadStarter
+	AutoRun   bool
 	OnChanged func()
-	// Now is the clock; nil uses time.Now.
-	Now func() time.Time
+	Now       func() time.Time
 }
 
 type Module struct {
@@ -90,9 +81,6 @@ func (m *Module) Name() string { return "automation" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Start schedules due jobs when AutoRun is set.
-// Contribute adds no interface: automations are a route the app registers,
-// and the scheduler is headless. It exists to satisfy the module contract.
 func (m *Module) Contribute(*workbench.Registry) {}
 
 func (m *Module) Start(ctx context.Context) error {
@@ -133,8 +121,6 @@ func (m *Module) Stop(context.Context) error {
 	return nil
 }
 
-// normalizeNextRuns gives enabled jobs a next time so they do not all fire at
-// startup after an upgrade.
 func (m *Module) normalizeNextRuns(ctx context.Context) error {
 	list, err := m.List(ctx)
 	if err != nil {
@@ -153,7 +139,6 @@ func (m *Module) normalizeNextRuns(ctx context.Context) error {
 	return nil
 }
 
-// List returns jobs, soonest next run first.
 func (m *Module) List(ctx context.Context) ([]Job, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT id, title, prompt, workspace, mode, schedule, interval_minutes, daily_time,
@@ -186,7 +171,6 @@ func (m *Module) Get(ctx context.Context, id string) (Job, error) {
 	return job, nil
 }
 
-// Create validates and stores a job, computing its first run.
 func (m *Module) Create(ctx context.Context, job Job) (Job, error) {
 	if err := validate(job); err != nil {
 		return Job{}, err
@@ -203,7 +187,6 @@ func (m *Module) Create(ctx context.Context, job Job) (Job, error) {
 	return job, nil
 }
 
-// Update rewrites a job, keeping its run counters.
 func (m *Module) Update(ctx context.Context, job Job) error {
 	existing, err := m.Get(ctx, job.ID)
 	if err != nil {
@@ -231,7 +214,6 @@ func (m *Module) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// SetEnabled toggles a job and recomputes its next run.
 func (m *Module) SetEnabled(ctx context.Context, id string, enabled bool) error {
 	job, err := m.Get(ctx, id)
 	if err != nil {

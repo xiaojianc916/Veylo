@@ -9,9 +9,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// TestReadAndGrepStoredArtifact covers the shipped contract: an oversized result
-// is stored and handed out as local://N, and read/grep page through it by that
-// reference instead of a filesystem path.
 func TestReadAndGrepStoredArtifact(t *testing.T) {
 	env, byName := setup(t)
 	spiller := spill.New(t.TempDir())
@@ -46,9 +43,6 @@ func TestReadAndGrepStoredArtifact(t *testing.T) {
 	}
 }
 
-// TestArtifactRefsAreSessionScoped makes sure a reference from another session,
-// and an edit aimed at stored output, both fail instead of touching the data
-// directory.
 func TestArtifactRefsAreSessionScoped(t *testing.T) {
 	env, byName := setup(t)
 	spiller := spill.New(t.TempDir())

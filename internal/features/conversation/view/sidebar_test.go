@@ -10,9 +10,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestThreadRowSelectionIsQuiet guards the shell's selected fill: the list
-// must not paint the engine's accent (a saturated teal) over a chosen row
-// while it has the focus. It uses the same gray as the navigation rows.
 func TestThreadRowSelectionIsQuiet(t *testing.T) {
 	reg, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -31,7 +28,6 @@ func TestThreadRowSelectionIsQuiet(t *testing.T) {
 	if !ok {
 		t.Fatalf("row missing in %q", tt.Texts())
 	}
-	// Well inside the row and clear of its label and time.
 	got := tt.Image().RGBAAt(int(r.X+r.W*3/4), int(r.Y+r.H/2))
 	if d := int(got.B) - int(got.R); d > 12 || d < -12 {
 		t.Fatalf("selected row fill = %v, want the quiet gray, not the accent", got)

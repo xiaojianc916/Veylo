@@ -1,10 +1,6 @@
-// Package policy decides whether a planned tool call may run, may ask the
-// user, or is denied.
-//
-// The decision is a pure function of the permission mode, the plan's
-// structured targets, stored rules and any hook verdict. Rules match Targets
-// (a command's argv, a normalized path, a host), never raw argument text, so a
-// rule for "git status" cannot approve "rm -rf ~ ; git status".
+// Rules match Targets (a command's argv, a normalized path, a host), never raw
+// argument text, so a rule for "git status" cannot approve
+// "rm -rf ~ ; git status".
 package policy
 
 import (
@@ -17,7 +13,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Mode is the permission posture.
 type Mode uint8
 
 const (
@@ -55,7 +50,6 @@ func ParseMode(s string) (Mode, error) {
 	return ModeAsk, errs.Newf(errs.ErrInvalid, "permission mode %q", s)
 }
 
-// Rank orders modes from strictest to loosest.
 func (m Mode) Rank() int { return int(m) }
 
 type Decision uint8
@@ -76,15 +70,11 @@ func (d Decision) String() string {
 	return "deny"
 }
 
-// Verdict is a decision with its provenance, which is recorded in
-// tool.decided for audit.
 type Verdict struct {
 	Decision Decision
-	// Source is "mode", "rule", "boundary" or "hook".
-	Source string
-	// Rule is the rule ID when Source is "rule".
-	Rule   string
-	Reason string
+	Source   string
+	Rule     string
+	Reason   string
 }
 
 type Action uint8
@@ -104,50 +94,34 @@ const (
 )
 
 type Rule struct {
-	ID     string
-	Text   string // the rule's syntax, such as shell(git status)
-	Action Action
-	Scope  Scope
-	// Dialect keeps shell rules from crossing shell dialects; empty rules
-	// apply to every tool.
+	ID      string
+	Text    string
+	Action  Action
+	Scope   Scope
 	Dialect string
 }
 
-// RuleStore reads and writes rules. The agent depends on this port;
-// features/conversation implements it over SQLite.
 type RuleStore interface {
 	Rules(session, workspace string) ([]Rule, error)
 	Add(session, workspace string, rule Rule) error
 }
 
-// Boundaries are the hard limits no rule or hook can widen.
 type Boundaries struct {
-	// WorkspaceRoot is the root all relative targets resolve against.
 	WorkspaceRoot string
-	// Authorized are extra roots the user has allowed.
-	Authorized []string
-	// Protected are paths that always need approval to write, such as .git
-	// internals, the workspace settings file and the user's shell profiles.
-	Protected []string
-	// Sensitive are credential stores no tool may read or write, even in auto
-	// mode. No rule or hook can widen this.
-	Sensitive []string
+	Authorized    []string
+	Protected     []string
+	Sensitive     []string
 }
 
 type Input struct {
-	Mode Mode
-	// ToolName is the model-facing name used by rules.
-	ToolName string
-	Plan     tool.Plan
-	Rules    []Rule
-	Bounds   Boundaries
-	// HookAllow reports that a user-level hook explicitly allowed the call.
-	// It can turn Ask into Allow but never touches Deny or a boundary.
+	Mode      Mode
+	ToolName  string
+	Plan      tool.Plan
+	Rules     []Rule
+	Bounds    Boundaries
 	HookAllow bool
-	// HookAsk reports that a hook wants the user asked.
-	HookAsk bool
-	// HookDeny reports that a hook denied the call.
-	HookDeny bool
+	HookAsk   bool
+	HookDeny  bool
 }
 
 func Decide(in Input) Verdict {
@@ -164,8 +138,6 @@ func Decide(in Input) Verdict {
 		}
 		abs = resolvePath(abs)
 		if matchesAny(abs, in.Bounds.Sensitive) {
-			// Credential stores are a hard limit: not even auto mode or an
-			// "always allow" rule may reach them.
 			final = stricter(final, Verdict{Decision: Deny, Source: "boundary", Reason: "path is a credential store"})
 			continue
 		}
@@ -178,15 +150,12 @@ func Decide(in Input) Verdict {
 		}
 	}
 
-	// Rules override the mode per target; the strictest result wins.
 	final = stricter(final, decideTargets(in))
 
-	// A rule alone cannot allow a dynamic target.
 	if final.Decision == Allow && final.Source == "rule" && hasDynamic(in.Plan.Targets) {
 		final = Verdict{Decision: Ask, Source: "boundary", Reason: "the target cannot be determined statically"}
 	}
 
-	// Hooks may only tighten, except that a user-level hook can relax Ask.
 	if in.HookDeny {
 		return Verdict{Decision: Deny, Source: "hook", Reason: "a hook denied the call"}
 	}
@@ -217,8 +186,6 @@ func hasDynamic(targets []tool.Target) bool {
 	return false
 }
 
-// decideTargets applies rules per target, falling back to the mode default for
-// targets no rule matched, and returns the strictest verdict.
 func decideTargets(in Input) Verdict {
 	if len(in.Plan.Targets) == 0 {
 		if v, matched := matchToolWide(in); matched {
@@ -239,8 +206,6 @@ func decideTargets(in Input) Verdict {
 	return out
 }
 
-// matchToolWide handles rules without a target pattern on a plan without
-// targets.
 func matchToolWide(in Input) (Verdict, bool) {
 	out := Verdict{Decision: Allow, Source: "mode"}
 	matched := false
@@ -288,7 +253,6 @@ func actionDecision(a Action) Decision {
 	return Deny
 }
 
-// modeDefault implements the mode × effects table.
 func modeDefault(in Input) Verdict {
 	e := in.Plan.Effects
 	d := func(dec Decision, reason string) Verdict {
@@ -325,7 +289,7 @@ func modeDefault(in Input) Verdict {
 			return d(Allow, "autoedit: reads and workspace writes")
 		}
 		return d(Ask, "autoedit: exec, network and outside changes ask")
-	default: // ModeAuto
+	default:
 		if hasAny(e, tool.EffectOutside|tool.EffectExternal|tool.EffectDestructive) {
 			return d(Ask, "auto: outside, external and destructive changes ask")
 		}
@@ -381,8 +345,6 @@ func outsideRoots(abs, root string, authorized []string) bool {
 
 func inside(abs, root string) bool {
 	if runtime.GOOS == "windows" {
-		// Windows paths compare case-insensitively and accept either
-		// separator, so D:\Repo and d:/repo are the same root.
 		abs = strings.ToLower(filepath.Clean(strings.ReplaceAll(abs, "/", "\\")))
 		root = strings.ToLower(filepath.Clean(strings.ReplaceAll(root, "/", "\\")))
 	}
@@ -405,8 +367,6 @@ func matchesAny(abs string, protected []string) bool {
 	return false
 }
 
-// ValidateRule rejects workspace rules that would widen permissions. A
-// workspace file may only add deny and ask rules.
 func ValidateRule(r Rule) error {
 	if r.ID == "" || r.Text == "" {
 		return errs.Newf(errs.ErrInvalid, "rule needs an ID and text")
@@ -420,7 +380,6 @@ func ValidateRule(r Rule) error {
 	return nil
 }
 
-// Describe renders a verdict for the approval card.
 func (v Verdict) Describe() string {
 	switch v.Source {
 	case "rule":

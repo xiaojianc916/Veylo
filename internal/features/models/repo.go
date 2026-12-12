@@ -76,8 +76,6 @@ func (m *Module) Save(ctx context.Context, p Profile) error {
 	if p.Temperature == 0 {
 		p.Temperature = 0.7
 	}
-	// A profile without any explicit capability is a normal chat endpoint:
-	// tools and parallel tool calls are its defaults.
 	if !p.Caps.Tools && !p.Caps.Vision && !p.Caps.PromptCache && len(p.Caps.ReasoningLevels) == 0 && p.Caps.SchemaDialect == "" {
 		p.Caps.Tools = true
 		p.Caps.ParallelTools = true
@@ -104,8 +102,6 @@ func (m *Module) Save(ctx context.Context, p Profile) error {
 	return db.Classify(err)
 }
 
-// SetEffort stores the reasoning level a profile's next turns use. The value
-// must be one of the profile's levels; "" leaves the provider's default.
 func (m *Module) SetEffort(ctx context.Context, id, effort string) error {
 	p, err := m.Profile(ctx, id)
 	if err != nil {
@@ -139,7 +135,6 @@ func (m *Module) SetEffort(ctx context.Context, id, effort string) error {
 	return nil
 }
 
-// Delete removes a profile and its role mappings.
 func (m *Module) Delete(ctx context.Context, id string) error {
 	return m.deps.DB.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM model_profiles WHERE id = ?`, id); err != nil {
@@ -173,7 +168,6 @@ func (m *Module) Resolve(ctx context.Context, role Role) (Profile, error) {
 	return m.Profile(ctx, id)
 }
 
-// ActiveID returns the main role's profile ID, or "" when unset.
 func (m *Module) ActiveID(ctx context.Context) (string, error) {
 	var id string
 	err := m.deps.DB.Read().QueryRowContext(ctx,
@@ -187,8 +181,6 @@ func (m *Module) ActiveID(ctx context.Context) (string, error) {
 	return id, nil
 }
 
-// Provider builds the adapter for a profile, reading its key from the
-// credential store.
 func (m *Module) Provider(ctx context.Context, id string) (llm.Provider, llm.ModelInfo, error) {
 	p, err := m.Profile(ctx, id)
 	if err != nil {

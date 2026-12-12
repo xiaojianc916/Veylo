@@ -17,8 +17,6 @@ func DockTitleFiles() string    { return locales.WsDockFiles() }
 func DockTitleReview() string   { return locales.WsDockReview() }
 func DockTitleTerminal() string { return locales.WsDockTerminal() }
 
-// DockFiles draws the workspace tree, its selected preview and the branch in
-// the auxiliary dock; the shell owns the tab around it.
 func (m *Model) DockFiles() ui.Element {
 	m.ensure()
 	t := theme.T()
@@ -74,8 +72,6 @@ func (m *Model) DockFiles() ui.Element {
 	return root
 }
 
-// dockTreeRows draws one directory's rows; it reads the entries signal, so the
-// caller keeps it in a Dynamic.
 func (m *Model) dockTreeRows(dir string, depth int) {
 	key := dir
 	if key == "" {

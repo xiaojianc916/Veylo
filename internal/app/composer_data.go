@@ -14,12 +14,6 @@ import (
 	"veylo/internal/locales"
 )
 
-// composerData is the app's cache for the composer's data slots. Slash
-// commands are cheap (cached catalogs) and answered immediately; file mentions
-// touch the disk, so a miss returns nothing once and a background scan fills
-// the cache for the next frame. That is the owner's side of the contract in
-// plan 4.8: debounce, at most one request in flight, results back through the
-// dispatcher.
 type composerData struct {
 	mu       sync.Mutex
 	mentions map[string]mentionEntry
@@ -36,8 +30,6 @@ const (
 	mentionTTL      = 10 * time.Second
 )
 
-// slashCommands merges the built-in commands, plugin commands, MCP prompts and
-// skills for the prefix.
 func (a *App) slashCommands(prefix string) []contract.SlashCommand {
 	prefix = strings.ToLower(strings.TrimSpace(prefix))
 	var out []contract.SlashCommand
@@ -102,7 +94,6 @@ func (a *App) slashCommands(prefix string) []contract.SlashCommand {
 	return out
 }
 
-// paletteSkills lists the enabled skills the composer's + palette offers.
 func (a *App) paletteSkills() []chatview.PaletteSkill {
 	if a.integrations == nil {
 		return nil
@@ -121,8 +112,6 @@ func (a *App) paletteSkills() []chatview.PaletteSkill {
 	return out
 }
 
-// expandPrompt resolves an MCP prompt and puts its text in the composer. It
-// runs off the UI thread because expanding may need a round trip to the server.
 func (a *App) expandPrompt(server, name string) {
 	if a.mcp == nil {
 		return
@@ -141,9 +130,6 @@ func (a *App) expandPrompt(server, name string) {
 	}()
 }
 
-// mentionCandidates returns file paths under the workspace that match the
-// query. A cache miss starts a debounced scan and returns what is already
-// known.
 func (a *App) mentionCandidates(query string) []contract.Mention {
 	key := strings.ToLower(query)
 	a.composer.mu.Lock()
@@ -172,8 +158,6 @@ func (a *App) mentionCandidates(query string) []contract.Mention {
 	return nil
 }
 
-// scanMentions walks the workspace breadth-first, skipping the folders that
-// would make every query noisy, and stops at a bounded number of matches.
 func (a *App) scanMentions(query string) []contract.Mention {
 	root := a.defaultWorkspace()
 	if root == "" || a.wsMod == nil {
@@ -226,7 +210,6 @@ func (a *App) scanMentions(query string) []contract.Mention {
 	return out
 }
 
-// chooseAttachment opens the file picker and returns the chosen path.
 func (a *App) chooseAttachment() (contract.Attachment, bool) {
 	if a.win == nil {
 		return contract.Attachment{}, false

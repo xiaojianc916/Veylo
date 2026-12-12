@@ -1,7 +1,5 @@
 //go:build wasip1
 
-// Package main is the smallest useful plugin: a tool the model can call and a
-// command the palette can run.
 package main
 
 import (

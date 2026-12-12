@@ -121,8 +121,6 @@ func spawnedChildren(events []core.SessionEvent) map[core.CallID]core.SessionID 
 	return out
 }
 
-// childReport returns the newest assistant text in a child session so a parent
-// repair can attach what the subagent managed to say.
 func childReport(ctx context.Context, log interface {
 	Read(context.Context, core.SessionID, uint64, int) ([]core.SessionEvent, error)
 }, child core.SessionID) string {

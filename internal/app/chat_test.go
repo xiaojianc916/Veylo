@@ -26,7 +26,6 @@ import (
 	"veylo/internal/kit/id"
 )
 
-// scriptedStream is a fake model response.
 type scriptedStream struct {
 	chunks []llm.Chunk
 	pos    int
@@ -61,8 +60,6 @@ func (p *chatProvider) Stream(context.Context, llm.Request) (llm.Stream, error) 
 	return &scriptedStream{chunks: []llm.Chunk{{Kind: llm.StreamText, Text: text}}}, nil
 }
 
-// failingProvider refuses the first model call, which is how a rate limit or
-// a missing credential reaches the turn.
 type failingProvider struct{ err error }
 
 func (p *failingProvider) Family() llm.Family { return core.FamilyOpenAIChat }
@@ -99,7 +96,6 @@ func TestFailedTurnIsShownInTheConversation(t *testing.T) {
 		t.Fatalf("turn outcome = %q / %q", a.chat.View.Projection.Peek().TurnStatus, a.chat.View.Projection.Peek().TurnReason)
 	}
 
-	// The failure must reach the conversation, not just the event log.
 	tt := uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("无法继续") || !tt.HasText("every account is cooling down") {
 		t.Fatalf("conversation texts = %q", tt.Texts())
@@ -116,15 +112,12 @@ func TestChatHomeUsesTheNewRuntime(t *testing.T) {
 	if !tt.HasText("请求批准") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	// The default test profile has no API key, so the page explains what is
-	// missing instead of failing later.
 	if !tt.HasText("API Key") {
 		t.Fatalf("missing credential hint: %q", tt.Texts())
 	}
 	if a.models == nil || a.modelState.ActiveID == "" {
 		t.Fatalf("models module not populated: %+v", a.modelState.Profiles)
 	}
-	// The composer's picker offers the imported profile.
 	if !tt.HasText(a.modelState.Profiles[0].Name) {
 		t.Fatalf("picker label missing: %q", tt.Texts())
 	}
@@ -166,7 +159,6 @@ func TestSendingOnTheNewSurfaceCreatesAThread(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
-	// The sidebar lists the thread under its workspace.
 	a.router.Push("/")
 	tt = uitest.New(t, a.View(), 1200, 800)
 	if !tt.HasText("hello new engine") {
@@ -186,7 +178,6 @@ func messageText(m core.Message) string {
 
 func TestModelPickingUpdatesTheActiveProfile(t *testing.T) {
 	a := newTestApp(t)
-	// Add a second profile with a key so the models module can build it.
 	profile := models.Profile{
 		ID: string(id.New()), Name: "Second", Family: "openai-chat", BaseURL: "https://example.com/v1",
 		Model: "second-model", ContextWindow: 128000, MaxOutput: 4096, Temperature: 0.7,
@@ -257,8 +248,6 @@ func TestMigratedSettingsPages(t *testing.T) {
 	}
 	a.router.Push("/settings/appearance")
 	tt.Frame()
-	// The appearance page is its setting rows: the theme, contrast and accent
-	// controls. It has no preview card.
 	for _, want := range []string{"外观", "主题", "对比度", "跟随系统强调色"} {
 		if !tt.HasText(want) {
 			t.Errorf("appearance missing %q in %q", want, tt.Texts())
@@ -269,7 +258,6 @@ func TestMigratedSettingsPages(t *testing.T) {
 	if !tt.HasText("关于") || !tt.HasText("MyGo Native UI") {
 		t.Fatalf("about texts = %q", tt.Texts())
 	}
-	// Providers now comes from the models module.
 	a.router.Push("/settings/providers")
 	tt.Frame()
 	if !tt.HasText("已配置的模型") || !tt.HasText("供应商") || !tt.HasText("添加供应商") {
@@ -295,7 +283,6 @@ func TestModelsPageSwitchesAndProviders(t *testing.T) {
 		t.Fatalf("collapsed provider already shows its actions: %q", tt.Texts())
 	}
 
-	// The row's switch writes the picker's hidden list.
 	if len(a.modelState.Profiles) == 0 {
 		t.Fatal("no seeded profile")
 	}
@@ -315,7 +302,6 @@ func TestModelsPageSwitchesAndProviders(t *testing.T) {
 		t.Fatalf("stored hidden = %v", v)
 	}
 
-	// The provider row opens the panel that carries the row actions.
 	if err := tt.Click("127.0.0.1:1"); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +310,6 @@ func TestModelsPageSwitchesAndProviders(t *testing.T) {
 		t.Fatalf("provider panel missing actions: %q", tt.Texts())
 	}
 
-	// A query with no match says so instead of leaving a blank card.
 	if err := tt.Focus("搜索已配置模型"); err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +387,6 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
-	// Select the file and check the preview.
 	a.selectWorkspaceFile("hello.txt")
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
@@ -415,7 +399,6 @@ func TestWorkspacePagesAndTrust(t *testing.T) {
 	if a.ws.View.Preview.Peek().Path != "hello.txt" || !strings.Contains(a.ws.View.PreviewText.Peek(), "workspace preview") {
 		t.Fatalf("preview = %+v, text %q", a.ws.View.Preview, a.ws.View.PreviewText.Peek())
 	}
-	// Trust the workspace, then run a command.
 	a.setWorkspaceTrusted(true)
 	for i := 0; i < 100; i++ {
 		a.drainPendingChat()
@@ -480,7 +463,6 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	if !tt.HasText("编辑自动化") {
 		t.Fatalf("form not open: %q", tt.Texts())
 	}
-	// Saving the edited form updates the job through the module.
 	form := a.auto.View.Form.Values()
 	form.Title = "Nightly renamed"
 	a.saveAutomation(form)
@@ -508,8 +490,6 @@ func TestAutomationsPageUsesNewModule(t *testing.T) {
 	}
 }
 
-// gatedProvider streams its reply in chunks and waits for the test between
-// them, so a frame can be looked at while the answer is still arriving.
 type gatedProvider struct {
 	chunks []string
 	gate   chan struct{}
@@ -549,14 +529,9 @@ func (s *gatedStream) Recv() (llm.Chunk, error) {
 
 func (s *gatedStream) Close() error { return nil }
 
-// TestStreamedReplyRendersOnceAndEnds is the three streaming symptoms seen
-// together: the live tail must not repeat text, and once the model finishes
-// the turn must leave no running indicator behind without a page switch.
 func TestStreamedReplyRendersOnceAndEnds(t *testing.T) {
 	a := newTestApp(t)
 	gate := make(chan struct{})
-	// The turn's goroutine blocks in the provider until the gate opens, and
-	// Close waits for it: release it before any failure unwinds the test.
 	var openOnce sync.Once
 	open := func() { openOnce.Do(func() { close(gate) }) }
 	t.Cleanup(open)
@@ -612,9 +587,6 @@ func TestStreamedReplyRendersOnceAndEnds(t *testing.T) {
 	}
 }
 
-// TestChatFramesKeepsTheNewestState covers the coalescer the subscription
-// writes into: the frame function reads whatever is newest, so a snapshot that
-// ends the turn is never lost behind a later live-only update.
 func TestChatFramesKeepsTheNewestState(t *testing.T) {
 	var f chatFrames
 	gen := f.reset()
@@ -631,8 +603,6 @@ func TestChatFramesKeepsTheNewestState(t *testing.T) {
 	if snap == nil || snap.Running || live != nil {
 		t.Fatalf("take after the end = %+v / %+v", snap, live)
 	}
-	// A session that closed while its reader was in flight must not land on
-	// the next one: its generation no longer matches.
 	stale := session.Projection{Running: true}
 	f.reset()
 	f.put(gen, &stale, &session.LiveState{Text: "stale"})
@@ -641,8 +611,6 @@ func TestChatFramesKeepsTheNewestState(t *testing.T) {
 	}
 }
 
-// TestHomeKeepsAFailedSendVisible covers the silence a failed first send used to
-// produce: the composer cleared, the page said nothing.
 func TestHomeKeepsAFailedSendVisible(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/chat")
@@ -654,8 +622,6 @@ func TestHomeKeepsAFailedSendVisible(t *testing.T) {
 	}
 }
 
-// TestForkingFromATurnOpensANewThread drives the timeline's fork action: the
-// chosen turn moves into a new thread, and the source keeps its own history.
 func TestForkingFromATurnOpensANewThread(t *testing.T) {
 	a := newTestApp(t)
 	provider := &chatProvider{replies: []string{"first answer", "second answer"}}
@@ -709,8 +675,6 @@ func TestForkingFromATurnOpensANewThread(t *testing.T) {
 	}
 }
 
-// waitIdle drains posted work until the transcript holds want messages and the
-// turn has settled.
 func waitIdle(t *testing.T, a *App, want int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

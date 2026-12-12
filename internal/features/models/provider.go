@@ -17,8 +17,6 @@ func secretRef(id string) secret.Ref {
 	return secret.Ref{Owner: "model", Name: id}
 }
 
-// ConfigError says a profile cannot be used yet. The code is stable; the view
-// supplies the sentence.
 type ConfigError struct {
 	Code    ConfigCode
 	Profile string
@@ -51,8 +49,6 @@ func (m *Module) apiKey(p Profile) (string, error) {
 	return string(value), nil
 }
 
-// ProviderFactory builds one adapter for a profile. A bundled extension
-// registers its own family here instead of the app hardcoding every provider.
 type ProviderFactory func(p Profile, apiKey string, info llm.ModelInfo) (llm.Provider, error)
 
 func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.ModelInfo, error) {
@@ -73,8 +69,6 @@ func (m *Module) buildProvider(p Profile, apiKey string) (llm.Provider, llm.Mode
 	return nil, llm.ModelInfo{}, &ConfigError{Code: ConfigCode("unknown_provider"), Profile: p.Family}
 }
 
-// RegisterProvider adds an adapter family at composition time. Registering a
-// family twice is a configuration error, not a silent override.
 func (m *Module) RegisterProvider(family string, factory ProviderFactory) error {
 	if strings.TrimSpace(family) == "" || factory == nil {
 		return fmt.Errorf("models: provider family and factory are required")
@@ -139,9 +133,6 @@ func anthropicFactory(p Profile, apiKey string, info llm.ModelInfo) (llm.Provide
 	}), nil
 }
 
-// limited wraps a provider with the profile's shared budget: request rate,
-// concurrent streams and the 429 cooldown. The budget lives on the module, so
-// every session using the same profile shares it.
 func (m *Module) limited(p Profile, provider llm.Provider) llm.Provider {
 	m.limMu.Lock()
 	defer m.limMu.Unlock()
@@ -157,7 +148,6 @@ func (m *Module) limited(p Profile, provider llm.Provider) llm.Provider {
 	return &llm.Limited{P: provider, L: limiter}
 }
 
-// SetAPIKey stores a key for a profile and points the profile at it.
 func (m *Module) SetAPIKey(ctx context.Context, id, key string) error {
 	if m.deps.Secrets == nil {
 		return fmt.Errorf("credential store is not configured")

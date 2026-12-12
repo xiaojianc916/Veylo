@@ -50,7 +50,6 @@ func setup(t *testing.T, deps usage.Deps) (*usage.Module, *bus.Bus) {
 	return m, b
 }
 
-// totals sums the ledger's days, the readings the usage page derives.
 func totals(ledger usage.Ledger) (calls, input, output int, cost float64) {
 	for _, day := range ledger.Daily {
 		calls += day.Calls
@@ -78,7 +77,6 @@ func TestBackfillsTurns(t *testing.T) {
 	if calls != 1 || input != 100 || output != 50 {
 		t.Fatalf("ledger = %+v", ledger)
 	}
-	// One priced turn: 100 input * 1/M + 50 output * 2/M.
 	if cost != 0.0002 {
 		t.Fatalf("cost = %v", cost)
 	}
@@ -100,7 +98,7 @@ func TestLiveTurnIsRecordedOnce(t *testing.T) {
 		Usage: contract.TokenUsage{InputTokens: 1000, OutputTokens: 200}, Model: "m", At: time.Now(),
 	}
 	bus.Publish(b, ev)
-	bus.Publish(b, ev) // a replay must not double-count
+	bus.Publish(b, ev)
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		ledger, err := m.Ledger(ctx, 30)
@@ -140,9 +138,6 @@ func TestLedgerEmpty(t *testing.T) {
 	}
 }
 
-// TestLedgerReadsDaysModelsAndThreads checks the raw book the usage page
-// aggregates: per-day totals, per-day per-model tokens, and the days each
-// thread was active (a thread active on two days is two rows, not one).
 func TestLedgerReadsDaysModelsAndThreads(t *testing.T) {
 	now := time.Now()
 	m, _ := setup(t, usage.Deps{

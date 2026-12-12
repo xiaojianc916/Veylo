@@ -1,6 +1,3 @@
-// Package jsonx wraps encoding/json with the conventions the app relies on:
-// numbers keep their exact text, unknown fields are reported loudly in
-// development, and callers can decode into a value in one call.
 package jsonx
 
 import (
@@ -9,8 +6,6 @@ import (
 	"fmt"
 )
 
-// Marshal encodes v without HTML escaping so that URLs and diff text stay
-// readable in the database and in exported files.
 func Marshal(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -21,8 +16,6 @@ func Marshal(v any) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-// Raw encodes v, returning it as a raw JSON message. It panics when v cannot
-// be encoded, which only happens for types the caller controls.
 func Raw(v any) json.RawMessage {
 	b, err := Marshal(v)
 	if err != nil {
@@ -31,7 +24,6 @@ func Raw(v any) json.RawMessage {
 	return b
 }
 
-// Decode decodes raw into T; empty input yields the zero value.
 func Decode[T any](raw []byte) (T, error) {
 	var v T
 	if len(raw) == 0 {
@@ -52,8 +44,6 @@ func UnmarshalStrict(data []byte, v any) error {
 	return nil
 }
 
-// DecodeStrict decodes raw into T and fails on unknown fields. Use it for
-// data written by other programs, such as plugin manifests.
 func DecodeStrict[T any](raw []byte) (T, error) {
 	var v T
 	dec := json.NewDecoder(bytes.NewReader(raw))

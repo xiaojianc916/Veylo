@@ -1,9 +1,5 @@
 package app
 
-// A visual preview of the 轨迹 panel, for comparing it against
-// deepseek-harness's screenshots. It runs only when VEYLO_PREVIEW names a
-// directory, so the suite stays headless-only.
-
 import (
 	"encoding/json"
 	"image/png"

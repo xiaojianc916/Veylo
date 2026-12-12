@@ -22,7 +22,6 @@ func TestLimiterBurstAndTokenWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	release()
-	// The bucket is empty; a 20ms deadline is shorter than the 100ms refill.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	if _, err := l.Acquire(ctx); err == nil {

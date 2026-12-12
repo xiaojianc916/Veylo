@@ -13,7 +13,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Mode is the user's appearance override.
 type Mode uint8
 
 const (
@@ -22,7 +21,6 @@ const (
 	ModeDark
 )
 
-// HCMode is the user's high-contrast override.
 type HCMode uint8
 
 const (
@@ -31,26 +29,18 @@ const (
 	HCOff
 )
 
-// Inputs is everything that decides which tokens a frame uses. It is a value:
-// the resolver is a pure function of it, which is what makes the pipeline
-// testable step by step.
 type Inputs struct {
-	SystemDark         bool           // mygo.Theme.IsDark()
-	Prefs              ui.Preferences // Context.Preferences()
+	SystemDark         bool
+	Prefs              ui.Preferences
 	Mode               Mode
 	LightID            string
 	DarkID             string
 	HighContrast       HCMode
 	FollowSystemAccent bool
 	RegistryRev        uint64
-	// Scale is how many device pixels one DIP is (the display's scale times
-	// the interface zoom). Zero means one, as a 1x display test renders. The
-	// hairline border width follows it: one device pixel, whatever the scale.
-	Scale float32
+	Scale              float32
 }
 
-// Resolved is one immutable resolution result. Key identifies it; never use
-// the *ui.Theme pointer as an identity.
 type Resolved struct {
 	Key      string
 	ThemeID  string
@@ -67,19 +57,14 @@ type Resolver struct {
 	order []string
 }
 
-// CacheSize is the number of resolutions kept. Local variants (dock surfaces,
-// theme previews) count too.
 const CacheSize = 8
 
 func NewResolver(reg *Registry) *Resolver {
 	return &Resolver{reg: reg, cache: map[string]*Resolved{}}
 }
 
-// Registry returns the theme registry, for the settings UI.
 func (r *Resolver) Registry() *Registry { return r.reg }
 
-// Resolve returns the tokens and native theme for in. It is called once per
-// frame; a cache hit costs one hash comparison.
 func (r *Resolver) Resolve(in Inputs) *Resolved {
 	if in.RegistryRev == 0 {
 		in.RegistryRev = r.reg.Revision()
@@ -107,9 +92,6 @@ func (r *Resolver) Resolve(in Inputs) *Resolved {
 	return res
 }
 
-// ResolvePreview resolves one theme variant explicitly, for the theme gallery
-// and the appearance page's live preview. It ignores the mode settings and
-// uses the current system/accessibility state.
 func (r *Resolver) ResolvePreview(id string, app token.Appearance, prefs ui.Preferences) *Resolved {
 	in := Inputs{
 		Prefs:              prefs,
@@ -123,14 +105,11 @@ func (r *Resolver) ResolvePreview(id string, app token.Appearance, prefs ui.Pref
 	} else {
 		in.Mode = ModeLight
 	}
-	// Distinguish previews of the same ID from the normal resolution.
 	res := r.resolveUncached(in)
 	res.Key = res.Key + "/preview"
 	return res
 }
 
-// resolveUncached runs the pipeline: appearance, theme, derivation, reference
-// contrast, accessibility preferences, native mapping.
 func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 	app := appearanceFor(in)
 	themeID := in.LightID
@@ -142,8 +121,6 @@ func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 	}
 	file := r.reg.fallbackFor(themeID, app)
 	if file == nil {
-		// The registry always has a built-in with both appearances, so this
-		// only happens if a caller passed an empty registry.
 		return &Resolved{Key: "empty", Tokens: &token.Set{}, Native: ui.LightTheme()}
 	}
 
@@ -153,12 +130,8 @@ func (r *Resolver) resolveUncached(in Inputs) *Resolved {
 	}
 	set, err := buildSet(file, app, contrast)
 	if err != nil {
-		// A registry theme passed Parse, so this is a bug; fall back rather
-		// than break the frame.
 		set = &token.Set{Appearance: app, ID: file.ID}
 	}
-	// The desktop accent is applied before enforcement, so an accent the user
-	// borrowed from the system is checked and repaired like every other color.
 	followAccent(set, in)
 	if in.Scale > 0 {
 		set.Border.Hairline = 1 / in.Scale
@@ -200,8 +173,6 @@ func highContrast(in Inputs) bool {
 	return in.Prefs.HighContrast
 }
 
-// followAccent rebuilds the accent role from the desktop accent color when the
-// user asked to follow it and the desktop reports one.
 func followAccent(s *token.Set, in Inputs) {
 	if !in.FollowSystemAccent || in.Prefs.Accent.A == 0 {
 		return
@@ -209,15 +180,10 @@ func followAccent(s *token.Set, in Inputs) {
 	seed := srgbToOklch(in.Prefs.Accent)
 	scale := makeScale(seed, s.Appearance == token.Dark, 0.16)
 	s.Color.Accent = roleFromScale(scale, s.Appearance)
-	// Links and selected rows follow the accent so the interface does not mix
-	// two accent hues. Text selection does not: it is product ink shared with
-	// Poietica, a fixed slate that reads the same under every desktop accent.
 	s.Color.Fg.Link = s.Color.Accent.Fg
 	s.Color.State.Selected = s.Color.Accent.Subtle
 }
 
-// applyTextScale scales every text style. Sizes round to half a DIP so the
-// resulting layout lands on device pixels on both 1x and 2x displays.
 func applyTextScale(s *token.Set, scale float32) {
 	if scale <= 0 || scale == 1 {
 		return
@@ -237,8 +203,6 @@ func roundHalf(v float32) float32 {
 	return float32(math.Round(float64(v)*2) / 2)
 }
 
-// applyReduceMotion zeroes animation durations. Looping indicators are
-// separate: they show that work is happening and stay animated.
 func applyReduceMotion(s *token.Set, reduce bool) {
 	if !reduce {
 		return
@@ -266,7 +230,6 @@ func applyReduceTransparency(s *token.Set, reduce bool) {
 	}
 }
 
-// cacheKey is a stable hash of everything that affects the result.
 func (in Inputs) cacheKey() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "mode=%d;sys=%t;hc=%d;light=%s;dark=%s;rev=%d;acc=%d,%d,%d,%d;rm=%t;rt=%t;p_hc=%t;ts=%.3f;fsa=%t;sc=%.3f",

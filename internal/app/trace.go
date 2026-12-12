@@ -1,11 +1,5 @@
 package app
 
-// The trajectory panel ("会话事件") ports deepseek-harness's 轨迹 view:
-// ui-trajectory's 32 DIP toolbar, 50 DIP three-lane timeline and 30 DIP
-// ledger. Geometry, typography and the kind hues follow that view
-// (ui-theme/src/styles/design-platform.css); the panel itself stays on
-// Veylo's own background, because the dock card keeps its surface.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -24,7 +18,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Trajectory geometry, in DIPs, from ui-trajectory's CSS.
 const (
 	traceToolbarHeight = 32
 	tracePlotHeight    = 50
@@ -40,14 +33,10 @@ const (
 	traceSearchDim     = 0.14
 )
 
-// The harness's toolbar clock: 12 DIP, 1.25 stroke, from a 16 square.
 const traceClockSVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" ` +
 	`stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">` +
 	`<circle cx="8" cy="8" r="5.25"/><path d="M8 4.75V8l2.25 1.5"/></svg>`
 
-// traceColors is the harness's ink, border and kind hues, plus the surface
-// it mixes the two kind fills over, resolved once per mount. Backgrounds and
-// controls take Veylo's tokens at the call site.
 type traceColors struct {
 	line1, line2              s.Color
 	primary, secondary        s.Color
@@ -114,8 +103,6 @@ func traceColorsFor(app token.Appearance) traceColors {
 	return c
 }
 
-// spanPaint is the timeline bar color before its opacity, and whether the
-// span keeps full opacity.
 func (c traceColors) spanPaint(kind traceKind, isError bool) s.Color {
 	if isError {
 		return c.error
@@ -153,7 +140,6 @@ func (c traceColors) tag(kind traceKind) (fg, bg s.Color, label string) {
 	return c.systemFg, c.systemBg, locales.WbTraceKindSystem()
 }
 
-// traceKind is one ledger record, matching the harness's cell kinds.
 type traceKind uint8
 
 const (
@@ -175,10 +161,6 @@ func traceLane(kind traceKind) int {
 	return 0
 }
 
-// traceRow is one ledger record. Text is what the row shows; a tool row also
-// keeps its name, arguments and result apart so the row can lay them out as
-// the harness does: name, arguments, then an arrow and the result. The detail
-// fields feed the inspector beside the ledger.
 type traceRow struct {
 	kind      traceKind
 	text      string
@@ -198,14 +180,11 @@ type traceRow struct {
 	call      core.CallID
 	child     core.SessionID
 	source    int
-	// raw is the payload the row was built from, shown by 原始内容.
 	raw       json.RawMessage
 	eventType core.SessionEventType
 	detail    *traceDetail
 }
 
-// traceDetail is what the inspector shows for one row: the request's usage
-// and timing, the message parts, and the calls that belong to it.
 type traceDetail struct {
 	status        string
 	usage         core.TokenUsage
@@ -219,7 +198,6 @@ type traceDetail struct {
 	callRows      []int
 }
 
-// traceSpan is one record in the three-lane timeline.
 type traceSpan struct {
 	kind    traceKind
 	isError bool
@@ -234,18 +212,12 @@ type traceLedger struct {
 	spans []traceSpan
 }
 
-// traceEntry is one drawn row: a record, or a collapsed group's summary.
 type traceEntry struct {
 	row     traceRow
 	index   int
 	summary string
 }
 
-// buildTrace projects the session log into trajectory rows. Tool rows come
-// from the assistant message's calls, then take their result and timing from
-// tool.started and tool.finished, so the ledger keeps the model's order even
-// though the log records the execution later. Each assistant message is one
-// request: its trace metadata feeds the inspector's token and timing rows.
 func buildTrace(events []core.SessionEvent) traceLedger {
 	var led traceLedger
 	turn := 0
@@ -497,8 +469,6 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 		}
 		prev = e.At
 	}
-	// A message's preview lists the calls of its own request. Linking after
-	// the loop catches results that arrived after the message was recorded.
 	for i := range led.rows {
 		row := &led.rows[i]
 		if row.kind != traceMessage || row.detail == nil || row.group == 0 {
@@ -519,9 +489,6 @@ func buildTrace(events []core.SessionEvent) traceLedger {
 	return led
 }
 
-// traceDisplay filters the ledger for the live search and folds the groups
-// the toolbar collapsed: a turn becomes one summary line, an assistant's
-// calls become one summary line after it, and collapsed subcalls drop out.
 func traceDisplay(rows []traceRow, query string, collapseTurns, collapseCalls, collapseSubs bool) []traceEntry {
 	kept := make([]traceRow, 0, len(rows))
 	needle := strings.ToLower(strings.TrimSpace(query))
@@ -585,10 +552,6 @@ func traceMatches(row traceRow, needle string) bool {
 	return strings.Contains(strings.ToLower(hay), needle)
 }
 
-// traceBars places spans along the track. The sequence projection gives each
-// record the same slot, with the harness's 8 percent / 1 DIP gap; the
-// recorded projection scales each duration and closes the idle gaps between
-// operations, as switching 时长 on does.
 func traceBars(spans []traceSpan, trackW float32, actual bool) []traceBar {
 	bars := make([]traceBar, len(spans))
 	if trackW <= 0 || len(spans) == 0 {
@@ -654,16 +617,10 @@ func traceBars(spans []traceSpan, trackW float32, actual bool) []traceBar {
 
 type traceBar struct{ x, w float32 }
 
-// tracePanel is the conversation card's trajectory view: the toolbar, the
-// timeline over all records, and the ledger the toolbar's folds and search act
-// on. bottomPad keeps the last rows clear of the floating composer.
 func (a *App) tracePanel(bottomPad float32) ui.Element {
 	return a.traceSurface(buildTrace(a.recentEvents(0)), bottomPad)
 }
 
-// traceSurface draws a built ledger: the toolbar and timeline stay fixed and
-// the ledger scrolls, as ui-trajectory's view does. A selected record opens the
-// inspector on the right of the ledger.
 func (a *App) traceSurface(led traceLedger, bottomPad float32) ui.Element {
 	t := theme.T()
 	c := traceColorsFor(t.Appearance)
@@ -709,8 +666,6 @@ func (a *App) traceSurface(led traceLedger, bottomPad float32) ui.Element {
 	return root
 }
 
-// traceEventColumnWidth is the harness's first column: 84 DIP for Chinese
-// labels, 122 for the longer English kind names.
 func traceEventColumnWidth() float32 {
 	if strings.HasPrefix(i18n.Locale(), "zh") {
 		return 84
@@ -838,7 +793,6 @@ func (a *App) traceTimeline(c traceColors, t *token.Set, led traceLedger, query 
 		}
 	})
 	plot.Draw(func(p *ui.Painter, r ui.Rect) {
-		// The label column's divider, then the bars on their three lanes.
 		p.Fill(ui.Rect{X: r.X + traceLabelWidth, Y: r.Y, W: 0.5, H: r.H}, c.line1, 0)
 		bars := traceBars(led.spans, r.W-traceLabelWidth, actual)
 		for i, bar := range bars {
@@ -952,7 +906,6 @@ func (a *App) traceRow(c traceColors, t *token.Set, entry traceEntry, selected i
 	})
 }
 
-// traceRowLabel names a row for assistive technology.
 func traceRowLabel(row traceRow) string {
 	_, _, kind := traceColors{}.tag(row.kind)
 	switch {
@@ -993,8 +946,6 @@ func (a *App) traceToolContent(c traceColors, row traceRow) {
 	})
 }
 
-// traceText is one styled run: the ledger's 12 px reading size, or a coded
-// run in the theme's code family.
 func traceText(text string, size float32, weight s.Weight, lineHeight float32, color s.Color, code bool, maxLines int) ui.Element {
 	e := ui.Text(text).Style(
 		s.FontSize(size), s.FontWeight(weight), s.LineHeight(lineHeight), s.TextColor(color),
@@ -1008,8 +959,6 @@ func traceText(text string, size float32, weight s.Weight, lineHeight float32, c
 	return e
 }
 
-// iconSearch is the toolbar's magnifier, the harness's one-pixel outline
-// search at 11 DIP.
 func iconSearch(color s.Color) string {
 	return `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" ` +
 		`stroke="` + traceHex(color) + `" stroke-width="1.2" stroke-linecap="round">` +
@@ -1023,9 +972,6 @@ func traceHex(c s.Color) string {
 	})
 }
 
-// traceMessageParts keeps the model's thinking and answer apart for the
-// inspector. Whitespace and paragraph breaks survive; the ledger's one-line
-// summary is traceMessageText.
 func traceMessageParts(parts []core.Part) (thinking, text string) {
 	var think, answer []string
 	for _, part := range parts {
@@ -1043,7 +989,6 @@ func traceMessageParts(parts []core.Part) (thinking, text string) {
 	return strings.Join(think, "\n\n"), strings.Join(answer, "\n\n")
 }
 
-// traceToolStatus maps a tool event's status onto the inspector's three states.
 func traceToolStatus(status string) string {
 	switch status {
 	case "", "ok", "completed":
@@ -1085,8 +1030,6 @@ func traceCompactJSON(raw json.RawMessage) string {
 	if err := json.Compact(&compact, raw); err != nil {
 		return traceOneLine(text)
 	}
-	// The harness shows a collapsed pretty-printed payload, so the separators
-	// keep one space; strings keep theirs.
 	var out strings.Builder
 	inString, escape := false, false
 	for _, b := range compact.Bytes() {

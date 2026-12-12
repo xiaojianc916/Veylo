@@ -309,7 +309,6 @@ func TestScopeStack(t *testing.T) {
 	}
 }
 
-// hex renders a color as #rrggbb, or #rrggbbaa when it is not opaque.
 func hex(c s.Color) string {
 	const digits = "0123456789abcdef"
 	b := []byte{'#',
@@ -322,7 +321,6 @@ func hex(c s.Color) string {
 	return string(b)
 }
 
-// mustParse parses the single theme in fsys.
 func mustParse(t *testing.T, fsys fstest.MapFS) *theme.File {
 	t.Helper()
 	f, err := theme.Parse(fsys["a.json"].Data)
@@ -332,7 +330,6 @@ func mustParse(t *testing.T, fsys fstest.MapFS) *theme.File {
 	return f
 }
 
-// contrast duplicates the WCAG ratio for test assertions.
 func contrast(a, b s.Color) float64 {
 	lin := func(c s.Color) float64 {
 		v := func(x uint8) float64 {
@@ -351,9 +348,6 @@ func contrast(a, b s.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-// TestHairlineIsOneDevicePixel checks that a border or rule is one device
-// pixel wide at every display scale: the resolver divides one DIP by it, and
-// the rasterizer rounds the product back to one.
 func TestHairlineIsOneDevicePixel(t *testing.T) {
 	r := theme.NewResolver(builtinRegistry(t))
 	for _, scale := range []float32{1, 1.25, 1.5, 2} {

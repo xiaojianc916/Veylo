@@ -1,8 +1,3 @@
-// Package mcp is the Model Context Protocol client: it starts servers, speaks
-// JSON-RPC over stdio or Streamable HTTP, and exposes their tools, prompts and
-// resources. Tools become agent tools through the same contract plugins use.
-// A server is supervised: it starts on demand, restarts with a backoff after a
-// crash, and reports its health.
 package mcp
 
 import (
@@ -14,10 +9,8 @@ import (
 	"time"
 )
 
-// ProtocolVersion is the MCP revision this client implements.
 const ProtocolVersion = "2025-06-18"
 
-// CallTimeout bounds one JSON-RPC request.
 const CallTimeout = 60 * time.Second
 
 type rpcMessage struct {
@@ -51,13 +44,9 @@ type Client struct {
 	nextID  int64
 	pending map[int64]chan rpcMessage
 
-	// onNotify is called for server notifications, on the reader goroutine.
-	onNotify func(method string, params json.RawMessage)
-	// onRequest answers a server-initiated request such as ping.
+	onNotify  func(method string, params json.RawMessage)
 	onRequest func(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error)
 
-	// elicit answers an elicitation while a tool call is in flight. It is set
-	// by the tool adapter, because only that call knows which session waits.
 	elicitMu sync.Mutex
 	elicit   func(ctx context.Context, server string, params json.RawMessage) (json.RawMessage, error)
 
@@ -93,7 +82,6 @@ func (c *Client) readLoop() {
 			continue
 		}
 		if msg.Method != "" {
-			// A server-initiated request: handle it and answer with the same ID.
 			go c.handleRequest(*msg.ID, msg.Method, msg.Params)
 			continue
 		}
@@ -112,10 +100,6 @@ func (c *Client) readLoop() {
 	}
 }
 
-// handleRequest handles one server request and sends its response. An
-// elicitation goes to the tool call that set an elicitor; everything else goes
-// to the manager's handler. A request without a handler is answered with
-// "method not found", as JSON-RPC requires.
 func (c *Client) handleRequest(id int64, method string, params json.RawMessage) {
 	msg := rpcMessage{JSONRPC: "2.0", ID: &id}
 	var result json.RawMessage
@@ -160,7 +144,6 @@ func (c *Client) fail(err error) {
 	})
 }
 
-// SetElicitor installs the handler an elicitation during a tool call uses.
 func (c *Client) SetElicitor(fn func(ctx context.Context, server string, params json.RawMessage) (json.RawMessage, error)) {
 	c.elicitMu.Lock()
 	c.elicit = fn

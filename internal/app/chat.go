@@ -44,8 +44,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// chatBroker bridges agent interactions to the UI. exec blocks in Request
-// until the timeline's approval card answers; the app never blocks its frame.
 type chatBroker struct {
 	mu      sync.Mutex
 	waiters map[core.InteractionID]chan core.Response
@@ -75,7 +73,6 @@ func (b *chatBroker) Request(ctx context.Context, in core.Interaction) (core.Res
 	}
 }
 
-// Respond answers a waiting interaction. It reports whether one was waiting.
 func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 	b.mu.Lock()
 	ch, ok := b.waiters[id]
@@ -92,11 +89,6 @@ func (b *chatBroker) Respond(id core.InteractionID, resp core.Response) bool {
 	return ok
 }
 
-// chatFrames is what the next chat rebuild reads. It holds the newest
-// projection and live state rather than one closure per batch: the frame
-// dispatcher keeps only the latest posted function, so capturing the batch in
-// that closure would drop an event snapshot (the frame that ends the turn)
-// when a token batch arrived after it in the same frame.
 type chatFrames struct {
 	mu   sync.Mutex
 	gen  uint64
@@ -104,10 +96,6 @@ type chatFrames struct {
 	live *session.LiveState
 }
 
-// put records the newest state for one subscription generation. A nil live
-// leaves the live state as it is; a snapshot supersedes every earlier one
-// because it is the whole projection. State from a session that was closed
-// while its reader was in flight is dropped by its generation.
 func (f *chatFrames) put(gen uint64, snap *session.Projection, live *session.LiveState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -122,7 +110,6 @@ func (f *chatFrames) put(gen uint64, snap *session.Projection, live *session.Liv
 	}
 }
 
-// take reads and clears what is waiting.
 func (f *chatFrames) take() (*session.Projection, *session.LiveState) {
 	f.mu.Lock()
 	snap, live := f.snap, f.live
@@ -131,7 +118,6 @@ func (f *chatFrames) take() (*session.Projection, *session.LiveState) {
 	return snap, live
 }
 
-// reset starts a new generation and drops state that belonged to the old one.
 func (f *chatFrames) reset() uint64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -140,19 +126,14 @@ func (f *chatFrames) reset() uint64 {
 	return f.gen
 }
 
-// generation is the current subscription's generation.
 func (f *chatFrames) generation() uint64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.gen
 }
 
-// initChat prepares the conversation module and the agent runtime. A failure
-// here disables the chat surface without breaking the rest of the app.
 func (a *App) initChat() {
 	toolsReg := tool.NewRegistry()
-	// One resident PowerShell parser for the whole app; it starts on the first
-	// PowerShell plan and every later call reuses it (plan 5.11).
 	a.shellPS = shellparse.NewPowerShellHelper()
 	if err := tools.RegisterWith(toolsReg, tools.Options{PowerShell: a.shellPS, RgBinDir: a.paths.Bin}); err != nil {
 		a.logger.Warn("register chat tools", "err", err)
@@ -160,8 +141,6 @@ func (a *App) initChat() {
 	}
 	a.chatTools = toolsReg
 	a.agentTasks = tasks.New(filepath.Join(a.paths.Dir, "tasks"))
-	// Four subagents at once is enough to parallelize research without letting
-	// one prompt fan out into an unbounded tree of model calls.
 	a.agentSlots = make(chan struct{}, 4)
 
 	registry, err := theme.NewRegistry(assets.Themes())
@@ -199,8 +178,6 @@ func (a *App) initChat() {
 	a.convBroker = newChatBroker()
 	a.settingsReg = setting.NewRegistry()
 	a.settingsStore = setting.NewStore(a.settingsReg, convDB.DB)
-	// The plugin host discovers packages and declares their settings before the
-	// registry freezes; its tools go into the same registry as the builtins.
 	a.initPlugins(convDB)
 	a.prefs = preferences.New(preferences.Deps{
 		Registry: a.settingsReg, Store: a.settingsStore,
@@ -269,9 +246,6 @@ func (a *App) initChatView() {
 	a.chat.View = a.newChatView()
 }
 
-// newChatView builds the conversation view state with its callbacks. The
-// thread-specific callbacks (pin, rename, export, delete) are filled by
-// chatThread, which knows which thread is open.
 func (a *App) newChatView() chatview.Model {
 	m := chatview.NewModel()
 	m.Draft.Set(a.chat.Draft)
@@ -320,8 +294,6 @@ func (a *App) wireChatView(m *chatview.Model) {
 	}
 }
 
-// renderSlot draws a slot with extra per-row context values (message id, tool
-// name) merged over the frame's own context keys.
 func (a *App) renderSlot(id contract.SlotID, extra map[string]string) []ui.Element {
 	ctx := a.slotContext()
 	if len(extra) > 0 {
@@ -351,21 +323,16 @@ func (a *App) renderSlot(id contract.SlotID, extra map[string]string) []ui.Eleme
 	return out
 }
 
-// composerToolbar renders the trailing group of the composer toolbar.
 func (a *App) composerToolbar() []ui.Element {
 	return a.renderSlot(contract.SlotComposerToolbar, nil)
 }
 
-// toggleDock opens or closes the auxiliary panel beside the conversation. The
-// wanted flag survives a detour through a route without a dock.
 func (a *App) toggleDock() {
 	a.shellState.DockWanted = !a.shellState.DockWanted
 	a.syncShellState()
 	a.invalidate()
 }
 
-// openChatSession opens one session with the active profile's provider and the
-// built-in tools.
 func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversation.Session, error) {
 	provider, modelInfo, err := a.chatProvider()
 	if err != nil {
@@ -374,16 +341,9 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	interactor := conversation.NewInteractor(a.convBroker)
 	thread, threadErr := a.conv.Thread(ctx, contract.ThreadID(id))
 	if threadErr == nil && thread.Headless {
-		// Automation and tests have nobody to answer approvals: the headless
-		// policy denies instead of blocking a turn.
 		interactor = conversation.NewInteractor(nil)
 	}
-	// The session runs in the thread's bound workspace, not whatever happens
-	// to be the default now. Its trust state decides whether the workspace's
-	// own settings, hooks and MCP servers apply.
 	scope := a.workspaceScope(ctx, thread)
-	// The effort is read per model call, so the composer's rail applies to the
-	// next step without reopening the session.
 	var reasoning func() string
 	if a.models != nil {
 		if active, aerr := a.models.Active(ctx); aerr == nil {
@@ -399,10 +359,7 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 			WorkspaceRoot: scope.Root,
 			Protected:     protectedPaths(scope.Root),
 			Sensitive:     sensitivePaths(),
-			// User memory is app data the agent owns; treat it as an
-			// authorized root so writing a note is not an outside-workspace
-			// boundary prompt.
-			Authorized: []string{filepath.Join(a.paths.Dir, "memory")},
+			Authorized:    []string{filepath.Join(a.paths.Dir, "memory")},
 		},
 		MaxSteps:         a.agentMaxSteps(scope),
 		MicroThreshold:   a.agentMicroThreshold(scope),
@@ -427,10 +384,8 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 		Diagnostic: a.agentDiagnostic,
 		Logf:       a.logger.Warn,
 		Spawner:    childSpawner{a: a, interact: interactor},
-		// The integrations module owns skill bodies, project instructions and
-		// the memory index; user memory lives under the data directory.
-		MemoryDir: filepath.Join(a.paths.Dir, "memory"),
-		Hooks:     a.hooksFor(scope, threadErr == nil && thread.Headless),
+		MemoryDir:  filepath.Join(a.paths.Dir, "memory"),
+		Hooks:      a.hooksFor(scope, threadErr == nil && thread.Headless),
 	}
 	if a.integrations != nil {
 		cfg.Skills = a.integrations
@@ -442,8 +397,6 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	if err != nil {
 		return nil, err
 	}
-	// A reopened thread restores its stored posture before the first turn, so
-	// a mode chosen before the restart is not silently replaced by ask.
 	if threadErr == nil {
 		if stored := contract.Mode(thread.Mode); stored.Valid() && actor.Snapshot().Mode != string(stored) {
 			if err := actor.SetMode(ctx, string(stored)); err != nil {
@@ -454,12 +407,6 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 	return actor, nil
 }
 
-// summarizeHistory implements prompt compaction's summarizer through the
-// compact role model, falling back to the main role when no compact profile is
-// configured. The request arrives fully built: cached mode carries the
-// session's own system prompt and tools so the provider's cached prefix is
-// reused; condensed mode carries a transcript that already fits the window.
-// It runs on the turn's goroutine, never on the UI thread.
 func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (string, core.TokenUsage, error) {
 	var usage core.TokenUsage
 	if a.models == nil {
@@ -505,7 +452,6 @@ func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (
 		case llm.StreamText:
 			summary.WriteString(chunk.Text)
 		case llm.StreamUsage:
-			// A compaction is billed like any other call; the ledger records it.
 			if chunk.Usage != nil {
 				usage = *chunk.Usage
 			}
@@ -514,8 +460,6 @@ func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (
 	return prompt.CleanSummary(summary.String()), usage, nil
 }
 
-// compactToolSchemas converts the session's tool definitions for the summary
-// request, so a cached compaction sees the same tools prefix as the session.
 func compactToolSchemas(defs []prompt.ToolDef) []llm.ToolSchema {
 	out := make([]llm.ToolSchema, 0, len(defs))
 	for _, d := range defs {
@@ -524,8 +468,6 @@ func compactToolSchemas(defs []prompt.ToolDef) []llm.ToolSchema {
 	return out
 }
 
-// agentDiagnostic reports a non-fatal model/tool compatibility issue in the
-// chat banner and the log.
 func (a *App) agentDiagnostic(message string) {
 	a.logger.Warn("agent compatibility", "detail", message)
 	a.dispatch(func() {
@@ -534,8 +476,6 @@ func (a *App) agentDiagnostic(message string) {
 	})
 }
 
-// chatProvider builds the provider for the active model profile from the
-// models module. The override exists for tests that must not need credentials.
 func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 	if a.chatProviderOverride != nil {
 		provider, info, err := a.chatProviderOverride()
@@ -559,12 +499,8 @@ func (a *App) chatProvider() (llm.Provider, llm.ModelInfo, error) {
 }
 
 func (a *App) chatThemeInputs() theme.Inputs {
-	// appearancePrefs loads the cache on first use, so the theme IDs are
-	// never read from SQLite in a frame.
 	c := ui.Current()
 	mode, contrast, follow := a.appearancePrefs()
-	// The window's values are read once, as the inputs are made: the theme
-	// resolver takes them as values, not as bindings.
 	type windowValues struct {
 		dark  bool
 		prefs ui.Preferences
@@ -612,8 +548,6 @@ func (a *App) chatThemeInputs() theme.Inputs {
 	return in
 }
 
-// appearancePrefs returns the cached appearance settings. The shell calls this
-// every frame, so it must not touch the database.
 func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
 	if !a.prefState.Loaded {
 		a.reloadAppearance()
@@ -621,8 +555,6 @@ func (a *App) appearancePrefs() (mode, contrast string, follow bool) {
 	return a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow
 }
 
-// drawChatHome is the new-chat page's view. It only draws: the model is
-// prepared by prepareRoute in tick, which runs outside the view body.
 func (a *App) drawChatHome() {
 	a.renderChat(a.chat.View.Home)
 }
@@ -631,8 +563,6 @@ func (a *App) prepareChatHome() {
 	a.chat.View.Title.Set("")
 	a.chat.View.Thread = ""
 	a.chat.View.Busy.Set(false)
-	// A failed first send leaves its reason here; the page must show it instead
-	// of replacing it with the generic "cannot start" line.
 	text := a.chat.Err
 	if text == "" {
 		text = a.chatError()
@@ -659,8 +589,6 @@ func (a *App) setChatThread(id string) {
 	a.setTitle()
 }
 
-// drawChatThread is the open thread's view. It only draws: the model is
-// prepared by prepareRoute in tick, which runs outside the view body.
 func (a *App) drawChatThread() {
 	a.renderChat(a.chat.View.Conversation)
 }
@@ -687,8 +615,6 @@ func (a *App) prepareChatThread(id string) {
 	a.syncModelEffortIdx()
 	model.Workspace.Set(a.chat.Workspace)
 	model.Branch.Set(a.chatBranch)
-	// Every frame restates the header's controls: a nil callback silently drops
-	// one from the built view.
 	model.DockOpen.Set(a.shellState.DockOpen)
 	model.OnToggleDock = a.toggleDock
 	model.TitleMenuOpen = a.titleMenuOpen
@@ -701,13 +627,10 @@ func (a *App) prepareChatThread(id string) {
 	}
 }
 
-// renderChat builds the conversation surface. The root view already opened
-// the design-system scope for the frame.
 func (a *App) renderChat(build func()) {
 	build()
 }
 
-// ensureChatThread opens a thread asynchronously on first navigation.
 func (a *App) ensureChatThread(id string) {
 	if a.conv == nil || id == "" {
 		return
@@ -748,8 +671,6 @@ func (a *App) ensureChatThread(id string) {
 	}()
 }
 
-// attachChatSubscription drains batches on a goroutine and coalesces UI
-// updates through the frame dispatcher.
 func (a *App) attachChatSubscription(sess conversation.Session) {
 	a.closeChatSubscription()
 	gen := a.chatFrames.generation()
@@ -767,9 +688,6 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 			var snap *session.Projection
 			if len(events) > 0 {
 				a.dispatchPluginEvents(events)
-				// Only an event moves the projection. A live-only batch would
-				// otherwise copy the whole transcript on every token, which is
-				// what made a long stream stutter.
 				next := sess.Snapshot()
 				snap = &next
 			}
@@ -788,14 +706,11 @@ func (a *App) attachChatSubscription(sess conversation.Session) {
 				if snap != nil && !snap.Running {
 					a.chat.View.Live.Set(nil)
 					a.chatLive = nil
-					// A model switch asked for mid-turn takes effect now,
-					// at the turn boundary.
 					if a.chatModelPend {
 						a.chatModelPend = false
 						go a.reloadChatSession()
 					}
 				}
-				// The thread title may have been generated later.
 				a.chat.View.Title.Set(a.chatTitle(string(a.chat.View.Thread)))
 				a.invalidate()
 			})
@@ -816,9 +731,6 @@ func (a *App) closeChatSubscription() {
 	a.chatLive = nil
 }
 
-// forkFromTurn copies the thread through the turn the user picked into a new
-// thread and opens it. The source thread keeps the branch that the fork leaves
-// behind.
 func (a *App) forkFromTurn(userMsg string) {
 	id := a.chat.View.Thread
 	if a.conv == nil || id == "" {
@@ -840,7 +752,6 @@ func (a *App) forkFromTurn(userMsg string) {
 	}()
 }
 
-// sendChat starts a thread on first send from the home page, then submits.
 func (a *App) sendChat(text string) {
 	if a.shuttingDown {
 		return
@@ -852,8 +763,6 @@ func (a *App) sendChat(text string) {
 	}
 	a.chat.View.Busy.Set(true)
 	a.chat.Err = ""
-	// The first turn is the first use of MCP: connect servers now, in the
-	// background, so their tools join the next turn's frozen tool set.
 	a.wakeMCP()
 	if a.chat.View.Thread == "" {
 		go a.startAndSend(text)
@@ -953,8 +862,6 @@ func (a *App) respondChat(id core.InteractionID, resp core.Response) {
 		a.invalidate()
 		return
 	}
-	// No waiter: this is a card that expired with the previous process. The
-	// answer becomes a new turn so the model can act on it.
 	if a.chatSession != nil && a.chat.View.Thread != "" {
 		go func() {
 			if err := a.chatSession.Respond(context.Background(), id, resp); err != nil {
@@ -977,8 +884,6 @@ func (a *App) chatTitle(id string) string {
 	return locales.WbConversation()
 }
 
-// chatMode is the open thread's permission posture, or the home default when
-// the thread has not reported one.
 func (a *App) chatMode() contract.Mode {
 	if mode := contract.Mode(a.chat.View.Projection.Peek().Mode); mode.Valid() {
 		return mode
@@ -986,8 +891,6 @@ func (a *App) chatMode() contract.Mode {
 	return a.homeMode
 }
 
-// setChatMode switches the posture: the home default for a new chat, the
-// thread's mode for an open one.
 func (a *App) setChatMode(mode contract.Mode) {
 	if a.chat.Thread != "" && a.conv != nil {
 		if err := a.conv.SetThreadMode(context.Background(), contract.ThreadID(a.chat.Thread), mode); err != nil {
@@ -995,8 +898,6 @@ func (a *App) setChatMode(mode contract.Mode) {
 			a.invalidate()
 			return
 		}
-		// The actor owns the mode the next turn reads; the thread row keeps it
-		// for a reopened session. Both must change or the menu lies.
 		if a.chatSession != nil {
 			if setter, ok := a.chatSession.(interface {
 				SetMode(ctx context.Context, mode string) error
@@ -1016,8 +917,6 @@ func (a *App) setChatMode(mode contract.Mode) {
 		return
 	}
 	a.homeMode = mode
-	// The picker reads this signal, not homeMode; without the Set the chip
-	// and the check mark stay on the old posture until the page is rebuilt.
 	a.chat.View.Mode.Set(mode)
 	if a.settingsStore != nil {
 		if err := a.settingsStore.SetUser(context.Background(), preferences.KeyDefaultMode, string(mode)); err != nil {
@@ -1052,9 +951,6 @@ func (a *App) syncModelEffortIdx() {
 	a.modelEffortIdx.Set(0)
 }
 
-// setModelEffort stores the effort the rail chose. The cached profile changes
-// first so this frame's label and the next model call see the new level; the
-// write and the reload follow.
 func (a *App) setModelEffort(effort string) {
 	id := a.modelState.ActiveID
 	if id == "" {
@@ -1085,7 +981,6 @@ func (a *App) setModelEffort(effort string) {
 	}()
 }
 
-// effortLabel is the display form of a reasoning level ("xhigh" reads "X-High").
 func effortLabel(effort string) string {
 	switch effort {
 	case "":
@@ -1097,8 +992,6 @@ func effortLabel(effort string) string {
 	return strings.ToUpper(string(runes[0])) + string(runes[1:])
 }
 
-// refreshBranch reads the workspace's git branch in the background, once per
-// workspace change. threadID is empty for the home composer.
 func (a *App) refreshBranch(threadID, workspace string) {
 	key := threadID + "|" + workspace
 	if workspace == "" || key == a.branchKey {
@@ -1131,10 +1024,6 @@ func (a *App) chatError() string {
 	return ""
 }
 
-// turnFailure is the reason a finished turn deserves the error banner. A
-// cancelled turn is the user's own action, so it stays quiet; a failed or
-// interrupted turn must say why, or an unanswered message looks like a lost
-// request.
 func turnFailure(p session.Projection) string {
 	if p.Running {
 		return ""
@@ -1156,8 +1045,6 @@ func turnFailure(p session.Projection) string {
 	}
 }
 
-// turnErrorLabel maps the stable turn.ended.code to a localized explanation, so
-// a banner does not depend on the provider's English prose (plan 3.11).
 func turnErrorLabel(code string) string {
 	switch code {
 	case "auth":
@@ -1178,7 +1065,6 @@ func turnErrorLabel(code string) string {
 	return ""
 }
 
-// uiPost runs fn on the UI thread, coalesced to one rebuild per frame.
 func (a *App) uiPost(fn func()) {
 	a.uiPostKeyed("chat", fn)
 }
@@ -1191,8 +1077,6 @@ func (a *App) uiPostKeyed(key any, fn func()) {
 		a.uiDispatch.PostKeyed(key, fn)
 		return
 	}
-	// No window yet (view tests): queue and run at the next frame, so the
-	// frame never races a background goroutine.
 	a.pendingChatMu.Lock()
 	a.pendingChat = append(a.pendingChat, fn)
 	a.pendingChatMu.Unlock()
@@ -1211,9 +1095,6 @@ func (a *App) drainPendingChat() {
 	}
 }
 
-// chatSystemPrompt is the product prefix plus the agent's own identity. App
-// and agent are both named Veylo on purpose, so the model never has to guess
-// which one it is speaking as.
 const chatSystemPrompt = `You are Veylo, the built-in agent of the Veylo desktop app.
 
 Veylo is a local, agent-first workbench for software work: one window, one workspace, one conversation per task. You are not a chat widget bolted onto an editor — you are the part of Veylo that reads the code, runs the commands and edits the files, and the UI shows your tool calls and approvals as you go.
@@ -1225,7 +1106,6 @@ How you work:
 - When you cite code, cite file_path:line_number so the user can jump there.
 - Never claim a command ran or a file changed unless the tool result says so.`
 
-// modelError maps a profile configuration code onto the user's language.
 func (a *App) modelError(err error) error {
 	var c *models.ConfigError
 	if !errors.As(err, &c) {
@@ -1240,10 +1120,6 @@ func (a *App) modelError(err error) error {
 	return err
 }
 
-// workspaceScope resolves the settings scope a session runs in: the thread's
-// bound workspace when it has one, otherwise the current default. The workspace
-// module supplies the canonical root and trust state, so an untrusted folder
-// contributes only tightening values.
 func (a *App) workspaceScope(ctx context.Context, thread conversation.Thread) setting.Workspace {
 	root := string(thread.Workspace)
 	if root == "" {
@@ -1291,9 +1167,6 @@ func (a *App) agentSystemPrompt(scope setting.Workspace) string {
 	return text
 }
 
-// agentEnvironment supplies the prompt's environment and git snapshot. The
-// function runs once per turn; git status is bounded so a large repository
-// cannot delay the model request.
 func (a *App) agentEnvironment(scope setting.Workspace) func() prompt.EnvInfo {
 	return func() prompt.EnvInfo {
 		info := prompt.DetectEnvironment(scope.Root, "")
@@ -1328,9 +1201,6 @@ func (a *App) agentMaxSteps(scope setting.Workspace) int {
 	return 100
 }
 
-// agentCompactThreshold reads one compaction fraction. A missing or
-// out-of-range value falls back to the prompt default, so a bad setting cannot
-// disable compaction.
 func (a *App) agentCompactThreshold(scope setting.Workspace, key string, fallback float64) float64 {
 	if a.settingsStore != nil {
 		if value, err := setting.GetFloat(context.Background(), a.settingsStore, scope, key); err == nil && value > 0 && value <= 1 {
@@ -1346,8 +1216,6 @@ func (a *App) agentMicroThreshold(scope setting.Workspace) float64 {
 
 func (a *App) agentSummaryThreshold(scope setting.Workspace) float64 {
 	summary := a.agentCompactThreshold(scope, preferences.KeyCompactSummary, prompt.SummaryThreshold)
-	// A summary threshold at or below the micro one would skip the cheaper
-	// step entirely; keep at least two points between them.
 	if micro := a.agentMicroThreshold(scope); summary <= micro {
 		summary = micro + 0.02
 	}
@@ -1366,14 +1234,11 @@ func (a *App) reloadModels() {
 	if roles, err := a.models.Roles(context.Background()); err == nil {
 		a.modelState.Roles = roles
 	}
-	// New calls this before initChatView builds the view, so the label signal
-	// does not exist yet; newChatView fills it from the cached state instead.
 	if a.chat.View.ModelName != nil {
 		a.chat.View.ModelName.Set(a.activeModelLabel())
 	}
 }
 
-// activeModelLabel is the label the side chat gives the assistant's lines.
 func (a *App) activeModelLabel() string {
 	for _, profile := range a.modelState.Profiles {
 		if profile.ID == a.modelState.ActiveID {
@@ -1390,8 +1255,6 @@ func (a *App) modelOptions() []chatview.ModelOption {
 	}
 	out := make([]chatview.ModelOption, 0, len(a.modelState.Profiles))
 	for _, profile := range a.modelState.Profiles {
-		// The active model always stays in the list: its chip has to name
-		// something the card can also show.
 		if hidden[profile.ID] && profile.ID != a.modelState.ActiveID {
 			continue
 		}
@@ -1404,8 +1267,6 @@ func (a *App) modelOptions() []chatview.ModelOption {
 	return out
 }
 
-// modelLabel is the name the composer and picker show: the profile name
-// without the provider prefix ("Provider · Model" reads "Model").
 func modelLabel(name string) string {
 	name = strings.TrimSpace(name)
 	if i := strings.LastIndex(name, " · "); i >= 0 {
@@ -1432,10 +1293,6 @@ func (a *App) selectModel(id string) {
 	}()
 }
 
-// switchChatModel applies a model-profile change to the open thread at the
-// next turn boundary. Rebuilding the session is what gives the next turn the
-// new provider (base URL, credential, family) and context window, not just a
-// different model name on the old provider.
 func (a *App) switchChatModel() {
 	if a.chatSession == nil || a.chat.View.Thread == "" || a.conv == nil {
 		return
@@ -1447,9 +1304,6 @@ func (a *App) switchChatModel() {
 	a.reloadChatSession()
 }
 
-// reloadChatSession drops the cached actor and reopens the thread from its
-// snapshot with the now-active profile. The scroll position and draft stay:
-// only the session handle changes.
 func (a *App) reloadChatSession() {
 	id := a.chat.View.Thread
 	if id == "" || a.conv == nil || a.chatSession == nil {
@@ -1458,7 +1312,6 @@ func (a *App) reloadChatSession() {
 	a.closeChatSubscription()
 	a.chatSession = nil
 	go func() {
-		// Closing flushes the actor's snapshot, so it stays off the UI thread.
 		a.conv.CloseSession(id)
 		sess, err := a.conv.Session(context.Background(), id)
 		a.uiPost(func() {
@@ -1496,8 +1349,6 @@ func firstLine(s string) string {
 	return s
 }
 
-// fillThreadActions wires the title menu of one thread: pin, rename, export
-// and delete, each the same operation the sidebar row's menu runs.
 func (a *App) fillThreadActions(model *chatview.Model, id string) {
 	pinned := false
 	for _, t := range a.chat.Threads {

@@ -11,15 +11,10 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// CompactMode says how a summary is requested.
 type CompactMode uint8
 
 const (
-	// CompactCached resends the session's own system prompt, tools and history
-	// with the instruction appended, so the provider's cached prefix is reused.
 	CompactCached CompactMode = iota
-	// CompactCondensed sends a clipped plain-text transcript instead, for a
-	// history too large to resend.
 	CompactCondensed
 )
 
@@ -30,89 +25,53 @@ func (m CompactMode) String() string {
 	return "cached"
 }
 
-// CompactRequest is what a summarizer receives. The message list is already
-// built: cached mode carries the session's real context, condensed mode a
-// transcript that fits the window.
 type CompactRequest struct {
-	Mode     CompactMode
-	System   string
-	Tools    []ToolDef
-	Messages []core.Message
-	// Transcript is the condensed body, for diagnostics and tests.
+	Mode        CompactMode
+	System      string
+	Tools       []ToolDef
+	Messages    []core.Message
 	Transcript  string
 	PrevSummary string
 	Focus       string
 	Budget      int
 }
 
-// SummarizeFunc turns a CompactRequest into a summary. It also reports the
-// request's usage: a compaction is a real model call, and the ledger records it
-// separately from the turn it belongs to. The loop supplies it; a nil function
-// disables summary compaction.
 type SummarizeFunc func(ctx context.Context, req CompactRequest) (text string, usage core.TokenUsage, err error)
 
-// CompactOptions are the inputs a compaction needs beyond the messages.
 type CompactOptions struct {
-	// KeepTokens is how much recent context stays verbatim; 0 uses the default.
-	KeepTokens int
-	// Seqs is parallel to the messages: the event sequence each came from. The
-	// boundary is placed at the last dropped message, so the kept messages stay
-	// in the model's context.
-	Seqs        []uint64
-	Prev        core.CompactCarry
-	PrevSummary string
-	System      string
-	Tools       []ToolDef
-	Focus       string
-	// ForceCondensed starts with a condensed transcript (after an overflow).
+	KeepTokens     int
+	Seqs           []uint64
+	Prev           core.CompactCarry
+	PrevSummary    string
+	System         string
+	Tools          []ToolDef
+	Focus          string
 	ForceCondensed bool
-	// Window and Reserve size the summary request; 0 means "unknown".
-	Window  int
-	Reserve int
-	// Cap bounds a condensed transcript in tokens (after a rejected request).
-	Cap int
-	// Root makes carried file paths workspace-relative when they are inside it.
-	Root string
+	Window         int
+	Reserve        int
+	Cap            int
+	Root           string
 }
 
-// Summary is the outcome of a successful compaction.
 type Summary struct {
-	Text string
-	// Messages is the compacted history: the summary block and the kept
-	// messages. The loop re-reads the projection instead, but tests and other
-	// callers use it.
-	Messages []core.Message
-	// UptoSeq is the sequence of the last summarized message.
-	UptoSeq uint64
-	Carry   core.CompactCarry
-	Mode    CompactMode
-	// ReplacedTokens is the estimated input the summary replaced.
+	Text           string
+	Messages       []core.Message
+	UptoSeq        uint64
+	Carry          core.CompactCarry
+	Mode           CompactMode
 	ReplacedTokens int
-	// Usage is what the summarizer request cost. A failed compaction reports the
-	// usage of the attempt that got furthest.
-	Usage core.TokenUsage
+	Usage          core.TokenUsage
 }
 
 const (
-	// DefaultKeepTokens is the recent context a compaction keeps verbatim.
-	DefaultKeepTokens = 20_000
-	// MaxUserMessages and UserMessageBytes bound the verbatim user carry.
-	MaxUserMessages  = 8
-	UserMessageBytes = 4000
-	// MaxFiles bounds the carried read and modified file lists.
-	MaxFiles = 60
-	// condensedTranscriptShare is the fraction of the compaction limit a
-	// condensed transcript may use; the instruction and the summary need the
-	// rest.
+	DefaultKeepTokens        = 20_000
+	MaxUserMessages          = 8
+	UserMessageBytes         = 4000
+	MaxFiles                 = 60
 	condensedTranscriptShare = 6
 	condensedTranscriptMax   = 120_000
 )
 
-// Compact summarizes the oldest messages so the next request fits. It chooses
-// a token budget rather than a message count, always keeps the newest model
-// turn, carries the user's messages and the touched files forward, and falls
-// back to a condensed transcript when the history itself no longer fits a
-// request.
 func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, summarize SummarizeFunc) (Summary, error) {
 	if summarize == nil {
 		return Summary{}, errors.New("no summarizer is configured")
@@ -129,23 +88,15 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 	}
 	total := Estimate(messages)
 	if total <= keep {
-		// Everything fits: there is nothing to summarize.
 		return Summary{}, nil
 	}
 	cut := chooseCut(messages, keep)
-	// A budget smaller than the newest message would drop everything; keep at
-	// least that message so the model still sees where the work stands.
 	if cut >= len(messages) {
 		cut = len(messages) - 1
 	}
-	// The newest model turn is always kept: it is the step the work continues
-	// from, and summarizing it would loop the model back onto itself.
 	if last := lastAssistant(messages); last >= 0 && cut > last {
 		cut = last
 	}
-	// A cut inside a tool exchange would leave a call on one side and its result
-	// on the other; Repair then deletes the orphan, so evidence neither the
-	// summary nor the kept suffix saw disappears.
 	cut = normalizeCut(messages, cut)
 	if cut <= 0 || cut >= len(messages) {
 		return Summary{}, nil
@@ -157,8 +108,6 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 	if opts.ForceCondensed {
 		modes = []CompactMode{CompactCondensed}
 	} else if opts.Window > 0 && total+2000 > opts.Window {
-		// The cached request would resend a history that does not fit; there is
-		// no point in trying it.
 		modes = []CompactMode{CompactCondensed}
 	}
 	var lastErr error
@@ -185,12 +134,9 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 	if lastErr == nil {
 		lastErr = errors.New("compaction failed")
 	}
-	// A failed attempt still cost tokens; the ledger records it.
 	return Summary{Usage: lastUsage}, lastErr
 }
 
-// chooseCut returns the index of the first message kept verbatim: walking back
-// from the newest message, it stops once the kept suffix fills the budget.
 func chooseCut(messages []core.Message, keep int) int {
 	acc := 0
 	one := make([]core.Message, 1)
@@ -213,12 +159,11 @@ func lastAssistant(messages []core.Message) int {
 	return -1
 }
 
-// normalizeCut moves a cut point off a tool exchange. Splitting a call from its
-// result is never acceptable: the summarized request would carry a call with no
-// answer, and the kept suffix would start with a result whose call it cannot
-// see, which Repair deletes. Moving back keeps the whole exchange in the kept
-// suffix; if there is nothing before it to summarize, moving forward keeps the
-// whole exchange in the summarized prefix instead.
+// A cut never separates a call from its result: the summarized request would
+// carry a call with no answer, and the kept suffix would start with a result
+// whose call Repair deletes. Moving back keeps the whole exchange in the kept
+// suffix; with nothing before it to summarize, moving forward keeps it in the
+// summarized prefix instead.
 func normalizeCut(messages []core.Message, cut int) int {
 	if cut <= 0 || cut >= len(messages) {
 		return cut
@@ -235,10 +180,6 @@ func normalizeCut(messages []core.Message, cut int) int {
 	return cut
 }
 
-// isToolResultMessage reports a message that carries tool output without the
-// call that produced it: a dedicated result message, or a result part standing
-// alone. A message that carries its own call and result is a complete unit, so
-// a cut before it is safe.
 func isToolResultMessage(m core.Message) bool {
 	if m.Role == core.RoleTool {
 		return true
@@ -304,8 +245,6 @@ func condensedBudget(opts CompactOptions) int {
 	return budget
 }
 
-// CompactInstruction is the instruction appended to a cached request. It tells
-// the model not to call tools and what the summary must contain.
 func CompactInstruction(focus string) string {
 	var b strings.Builder
 	b.WriteString("Do not call any tools for this request. Summarize this conversation so far: your summary replaces it, and the work continues from the summary alone plus the most recent messages, which are kept verbatim after it. If the conversation begins with an earlier summary, carry forward everything in it that still matters; it is discarded.\n\n")
@@ -325,10 +264,6 @@ func CompactInstruction(focus string) string {
 	return b.String()
 }
 
-// Transcript renders a bounded plain-text transcript for a history too large to
-// resend. Long messages and tool output are cut, reasoning is left out, and
-// the oldest entries are dropped when the whole would exceed budget; the
-// previous summary is always kept.
 func Transcript(prevSummary string, messages []core.Message, budget int) string {
 	prev := clipText(strings.TrimSpace(prevSummary), 40_000)
 	room := budget - Estimate([]core.Message{{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: prev}}}}) - 64
@@ -361,9 +296,6 @@ func Transcript(prevSummary string, messages []core.Message, budget int) string 
 	return strings.TrimSpace(b.String())
 }
 
-// transcriptEntry renders one message for a condensed transcript. Tool results
-// are attached to the assistant message that called them, so they are rendered
-// right after their call in the same entry.
 func transcriptEntry(m core.Message) string {
 	if m.Role == core.RoleSystem && isSummaryMessage(m) {
 		return ""
@@ -420,9 +352,6 @@ func transcriptEntry(m core.Message) string {
 	return strings.TrimSpace(b.String())
 }
 
-// CollectCarry merges the previous carry with what messages[:cut] touched.
-// Paths are made workspace-relative when they are inside root; the two file
-// lists are deduplicated and bounded.
 func CollectCarry(prev core.CompactCarry, messages []core.Message, root string) core.CompactCarry {
 	var users, read, modified []string
 	touch := func(list *[]string, value string) {
@@ -476,7 +405,6 @@ func CollectCarry(prev core.CompactCarry, messages []core.Message, root string) 
 			}
 		}
 	}
-	// A file that was changed is listed as changed only.
 	filteredRead := read[:0]
 	for _, path := range read {
 		changed := false
@@ -494,7 +422,6 @@ func CollectCarry(prev core.CompactCarry, messages []core.Message, root string) 
 	return prev.MergeOrdered(next, MaxUserMessages, MaxFiles)
 }
 
-// toolPath extracts the file a read/write/edit/apply_patch call touched.
 func toolPath(call *core.ToolCall) (string, string) {
 	switch call.Name {
 	case "read", "write", "edit", "apply_patch":
@@ -531,9 +458,6 @@ func carryPath(path, root string) string {
 	if path == "" || root == "" {
 		return path
 	}
-	// filepath.Rel understands both native absolute paths and the POSIX-style
-	// paths a model may emit on Windows; a result that climbs out of the root
-	// means the path is not inside it, so it stays as written.
 	if rel, err := filepath.Rel(root, path); err == nil && rel != "." && !filepath.IsAbs(rel) &&
 		rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return rel

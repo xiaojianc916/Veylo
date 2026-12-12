@@ -10,10 +10,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// The heatmap is one cell per day, one column per week, five levels from the
-// empty cell to the busiest day. It walks whole weeks back from this week, so
-// a column is always a week, whatever day the page opens.
-
 func (p *Page) heatmap(activity overview) {
 	group(locales.UsageHeatmapTitle(), nil, func() {
 		ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
@@ -43,16 +39,12 @@ func (p *Page) heatGrid(days []activityDay) {
 				s.Background(colors[levelOf(day.count, busiest)]),
 			)
 			if day.count > 0 {
-				// A day with no tokens says nothing in a bubble: "0 token" turns
-				// an empty book into a verdict.
 				heatTip(cell, day)
 			}
 		}
 	})
 }
 
-// heatTip gives one cell the reference's tooltip: the long date and the day's
-// token total, in the page's own bubble (inverted in light, recessed in dark).
 func heatTip(cell ui.Element, day activityDay) {
 	hint := heatHint(day)
 	ui.TooltipBase(cell, hint, func(tip ui.Element) {
@@ -90,9 +82,6 @@ func heatLegend() {
 	})
 }
 
-// heatColors is the reference's five-level ramp: the empty cell is the card's
-// divider in dark mode (a step darker than the card) and a light gray in light
-// mode; the full level is the information blue, and three mixes span them.
 func heatColors(t *token.Set) [5]s.Color {
 	base := ruleColor(t)
 	if t.Appearance != token.Dark {
@@ -108,9 +97,6 @@ func heatColors(t *token.Set) [5]s.Color {
 	}
 }
 
-// infoBlue is the reference's informational blue: the palette's blue 400 in
-// dark mode and blue 500 in light mode. It is chart ink, not the window
-// accent, so a desktop accent cannot recolor the heatmap.
 func infoBlue(t *token.Set) s.Color {
 	if t.Appearance == token.Dark {
 		return s.Hex("#5e9fe8")

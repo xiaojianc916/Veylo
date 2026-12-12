@@ -7,9 +7,6 @@ import (
 	"strings"
 )
 
-// AgentDefinition is one subagent type: the built-ins plus Markdown files from
-// the user and workspace roots. The definition is prompt data; the runtime
-// derives the child session and its tool policy from it.
 type AgentDefinition struct {
 	Name         string
 	Description  string
@@ -25,8 +22,6 @@ type AgentDefinition struct {
 	Background   bool
 }
 
-// ListAgents returns built-ins first, then user and workspace definitions.
-// A later definition with the same name replaces the earlier one.
 func (m *Module) ListAgents(workspace string) []AgentDefinition {
 	seen := map[string]AgentDefinition{}
 	for _, def := range builtinAgents() {

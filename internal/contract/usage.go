@@ -1,5 +1,3 @@
-// owner: features/usage
-
 package contract
 
 import (
@@ -7,8 +5,6 @@ import (
 	"time"
 )
 
-// UsageRecorded is one finished request's usage, published after the event log
-// has recorded it.
 type UsageRecorded struct {
 	Thread ThreadID
 	Model  ModelRef
@@ -23,10 +19,8 @@ type UsageSummary struct {
 	Updated time.Time
 }
 
-// UsageReader serves the usage page and the status bar.
 type UsageReader interface {
 	Summary(ctx context.Context) ([]UsageSummary, error)
 	ForThread(ctx context.Context, t ThreadID) (UsageSummary, error)
-	// Today returns the totals since local midnight.
 	Today(ctx context.Context) (TokenUsage, error)
 }

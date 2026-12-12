@@ -263,7 +263,6 @@ func TestProxyHealthAndModels(t *testing.T) {
 	if !bytes.Contains(body, []byte(`"id":"glm-5.3"`)) {
 		t.Fatalf("models = %s", body)
 	}
-	// An unauthenticated path is a 404 JSON, never a bare HTML page.
 	res, err = http.Get(strings.Replace(p.BaseURL, "/p/s3cret/v1", "/p/wrong/v1", 1) + "/chat/completions")
 	if err != nil {
 		t.Fatal(err)

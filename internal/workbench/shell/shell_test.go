@@ -92,8 +92,6 @@ func TestShellRendersSlots(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
-	// The footer actions sit at the sidebar's trailing edge, not under the
-	// thread list's text.
 	if r, ok := tt.Find("Settings"); !ok || r.X < shell.SidebarDefaultWidth/2 {
 		t.Errorf("footer action at x = %v (found %v), want the trailing edge", r.X, ok)
 	}
@@ -115,8 +113,6 @@ func TestSidebarDragsItsEdge(t *testing.T) {
 	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
 	tt := uitest.New(t, s.View, 1200, 800)
 
-	// The grab area straddles the sidebar's edge: dragging it right widens the
-	// sidebar, and the bounds stop it at either end.
 	tt.Drag(ui.Point{X: shell.SidebarDefaultWidth, Y: 400}, ui.Point{X: 320, Y: 400})
 	if got := state.SidebarWidth.Peek(); got != 320 {
 		t.Fatalf("sidebar width = %v, want 320", got)
@@ -144,8 +140,6 @@ func TestSidebarSplitterGripAppearsOnHover(t *testing.T) {
 	s := &shell.Shell{Title: "T", State: state, Router: route.New("/"), Slots: slots, Resolver: theme.NewResolver(reg)}
 	tt := uitest.New(t, s.View, 1200, 800)
 
-	// The grip is painted below the middle of the band too: the fade runs the
-	// whole height, not only its first half.
 	x, y := int(shell.SidebarDefaultWidth), 600
 	before := tt.Image().RGBAAt(x, y)
 	tt.MoveTo(ui.Point{X: shell.SidebarDefaultWidth, Y: float32(y)})
@@ -175,8 +169,6 @@ func TestDockDragsItsEdge(t *testing.T) {
 	tt := uitest.New(t, s.View, 1200, 800)
 	tt.Frame()
 
-	// The dock's edge sits where the main card ends. Dragging it left widens
-	// the dock by the same distance.
 	seam := 1200 - shell.DockWidth - 2*shell.OuterGap
 	tt.Drag(ui.Point{X: seam, Y: 400}, ui.Point{X: seam - 40, Y: 400})
 	if got := state.DockWidth.Peek(); got != shell.DockWidth+40 {
@@ -207,8 +199,6 @@ func TestSidebarClosingGlides(t *testing.T) {
 	}
 	state.SidebarOpen = false
 	state.Refresh()
-	// The main card takes its trailing gap at once, so read the glide after
-	// that first frame, part-way along the curve.
 	tt.Advance(120 * time.Millisecond)
 	tt.Frame()
 	mid, ok := tt.Find("Home")
@@ -221,16 +211,11 @@ func TestSidebarClosingGlides(t *testing.T) {
 	if !ok {
 		t.Fatalf("home page missing in %q", tt.Texts())
 	}
-	// The card follows the sidebar's width: it moves left over the curve
-	// rather than arriving in one frame.
 	if !(after.X < mid.X && mid.X < before.X) {
 		t.Fatalf("home x = %v -> %v -> %v, want a glide to the left", before.X, mid.X, after.X)
 	}
 }
 
-// TestSidebarSwapsWithTheContext guards the settings sidebar: the sections
-// follow the shell's context on every Rev, so opening /settings replaces the
-// thread list with the settings navigation.
 func TestSidebarSwapsWithTheContext(t *testing.T) {
 	reg, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -293,9 +278,6 @@ func TestShellShowsEmptyPageForUnknownRoute(t *testing.T) {
 	}
 }
 
-// TestShellFollowsStateChanges checks the retained regions: the sidebar, dock
-// and status bar are made again when the app writes a field and bumps Rev, and
-// the dock card stays up in full screen.
 func TestShellFollowsStateChanges(t *testing.T) {
 	reg, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -376,8 +358,6 @@ func TestShellFollowsStateChanges(t *testing.T) {
 	}
 }
 
-// TestShellPageFollowsTheRoute checks that the page area follows the router
-// without the view running again.
 func TestShellPageFollowsTheRoute(t *testing.T) {
 	reg, _ := theme.NewRegistry(assets.Themes())
 	slots := slot.New()

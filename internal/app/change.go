@@ -16,9 +16,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// agentBlobs adapts the content-addressed store to the agent's port. The two
-// differ only in whether context is passed and in the artifact type, which is
-// the agent core's own.
 type agentBlobs struct{ s *blob.Store }
 
 func (b agentBlobs) Put(ctx context.Context, r io.Reader) (core.ArtifactRef, error) {
@@ -40,10 +37,6 @@ func (b agentBlobs) UnrefOwner(ctx context.Context, owner string) error {
 	return b.s.UnrefOwner(ctx, owner)
 }
 
-// changeTracker builds the rollback tracker of one session. Exact tracking
-// stores file pre-images in the CAS before a write; snapshot tracking keeps a
-// shadow Git repo under <data>/shadow/<workspace-hash>, never touching the
-// user's own .git.
 func (a *App) changeTracker(root string) (*change.Tracker, session.Rewinder) {
 	if root == "" || a.blobs == nil {
 		return nil, nil
@@ -73,7 +66,6 @@ func (a *App) changeTracker(root string) (*change.Tracker, session.Rewinder) {
 	return t, changeRewinder{t: t}
 }
 
-// changeTrackerDeps packages the two ports the runtime needs.
 func (a *App) changeTrackerDeps(root string) (exec.Tracker, session.Rewinder) {
 	t, r := a.changeTracker(root)
 	if t == nil {
@@ -82,8 +74,6 @@ func (a *App) changeTrackerDeps(root string) (exec.Tracker, session.Rewinder) {
 	return t, r
 }
 
-// changeRewinder adapts the change package to the session's rewind types, so
-// the actor never imports change.
 type changeRewinder struct{ t *change.Tracker }
 
 func (c changeRewinder) PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error) {

@@ -22,9 +22,6 @@ func compactionCases() []capabilityCase {
 			Title: "旧工具结果被 microcompact 压缩", Weight: 2,
 			Run: func(t *testing.T) string {
 				model := benchModel()
-				// 20 × 3000-byte results estimate near 15k tokens. With a 30k
-				// window the effective summary point is ~18.5k and micro starts
-				// at 70% of it (~13k), so the usage lands in the micro band.
 				model.ContextWindow = 30000
 				h := newAgentHarness(t, agentOptions{
 					model: model,
@@ -160,8 +157,6 @@ func compactionCases() []capabilityCase {
 			Title: "压缩后回补最近的完整 Read", Weight: 3,
 			Run: func(t *testing.T) string {
 				model := benchModel()
-				// 20 × 2000-byte results estimate near 10k tokens; an 8000-token
-				// window reaches the summary threshold.
 				model.ContextWindow = 8000
 				const marker = "RESTORED-FILE-MARKER-8f2a"
 				h := newAgentHarness(t, agentOptions{
@@ -196,9 +191,6 @@ func compactionCases() []capabilityCase {
 	}
 }
 
-// seedReadHistory writes a long conversation whose oldest result is a full
-// file read with a display document, so post-compact restore has something to
-// find.
 func seedReadHistory(t *testing.T, root string, log *store.Memory, id core.SessionID, marker string, filler int) {
 	t.Helper()
 	content := marker + "\nsecond line\n"

@@ -14,8 +14,6 @@ import (
 	"veylo/internal/features/conversation/view"
 )
 
-// longReply builds the plan's V3 worst case: about 50k tokens of prose around
-// 200 fenced code blocks, in one assistant message.
 func longReply() string {
 	var b strings.Builder
 	prose := strings.Repeat("The change keeps the previous behaviour while moving it behind the new boundary. ", 7)
@@ -26,8 +24,6 @@ func longReply() string {
 	return b.String()
 }
 
-// BenchmarkLongReplyFrame measures a whole conversation frame with a 50k-token
-// reply: the timeline virtualizes the blocks, so only the visible rows build.
 func BenchmarkLongReplyFrame(b *testing.B) {
 	text := longReply()
 	m := view.NewModel()
@@ -39,17 +35,13 @@ func BenchmarkLongReplyFrame(b *testing.B) {
 		Parts: []core.Part{{Kind: core.PartText, Text: text}},
 	}}})
 	tt := uitest.New(b, m.Conversation, 1200, 900)
-	tt.Frame() // settle layout and the list's visible range
+	tt.Frame()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		tt.Frame()
 	}
 }
 
-// TestLongReplyFrameP95 measures the plan 7.5 frame budget on the same 50k
-// reply: the 95th percentile of 100 frames must stay under 8ms. It asserts a
-// generous 16ms ceiling so a loaded machine does not fail the suite, and logs
-// the measured p95.
 func TestLongReplyFrameP95(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("Long reply")
@@ -76,10 +68,6 @@ func TestLongReplyFrameP95(t *testing.T) {
 	}
 }
 
-// BenchmarkStreamingTokenFrame measures one frame of a live stream: the reply
-// grows by a token while a committed prologue sits above it. This is the frame
-// that used to rebuild the whole transcript, which is what made a long answer
-// stutter once it had grown.
 func BenchmarkStreamingTokenFrame(b *testing.B) {
 	m := view.NewModel()
 	m.Title.Set("Stream")

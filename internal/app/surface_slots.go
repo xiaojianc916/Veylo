@@ -18,10 +18,6 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// registerSurfaceContributions fills the conversation's extension points: the
-// thread header, per-message actions and per-tool renderers. The conversation
-// view owns the regions and draws whatever the registry returns; the app is
-// just one contributor.
 func (a *App) registerSurfaceContributions() {
 	if a.slots == nil {
 		return
@@ -79,8 +75,6 @@ func (a *App) registerSurfaceContributions() {
 	})
 }
 
-// messageText returns the assistant or user text of a message in the open
-// thread, for the copy action.
 func (a *App) messageText(id string) string {
 	if id == "" {
 		return ""

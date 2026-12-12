@@ -14,17 +14,9 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// settingsSidebar is the settings-mode navigation: 32 DIP rows, 8 DIP inset,
-// grouped sections.
 func (a *App) settingsSidebar() {
 	t := theme.T()
 	section := strings.Split(strings.TrimPrefix(a.router.Path(), "/settings/"), "/")[0]
-	// The nav is part of the window ground, like the conversation sidebar: it
-	// inherits the shell's sunken background instead of painting its own
-	// chrome tone, which left a visible seam under the title bar in dark mode.
-	// It also fills the shell's sidebar column instead of restating its width:
-	// a fixed 280 overflowed the column's horizontal padding and pushed the
-	// rows 8 DIP closer to the main card than the conversation nav's rows.
 	ui.Column().Style(s.Width(s.Percent(100)), s.Height(s.Fill)).Children(func() {
 		ui.Row().Style(s.Padding(t.Space.Px8)).Children(func() {
 			comp.NavRow(comp.NavRowProps{
@@ -50,8 +42,6 @@ func (a *App) settingsSidebar() {
 	})
 }
 
-// settingsPage is the 720 DIP centered settings column, drawn by
-// pattern.SettingsPage so shell and feature pages match.
 func (a *App) settingsPage(title string, body func()) {
 	pattern.SettingsPage(pattern.SettingsPageProps{Title: title, Body: body})
 }

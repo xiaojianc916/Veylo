@@ -5,8 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/assets"
@@ -15,7 +13,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// inTheme enters a resolved theme for the duration of the test frame.
 func inTheme(t *testing.T) (*theme.Resolver, *theme.Resolved) {
 	t.Helper()
 	reg, err := theme.NewRegistry(assets.Themes())

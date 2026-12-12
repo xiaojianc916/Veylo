@@ -39,9 +39,6 @@ func memorySchema() json.RawMessage {
 	}`)
 }
 
-// memoryTool is the write half of the memory system: the prompt carries the
-// index, and notes are read or written here. Writes rebuild the index so the
-// next turn can find the note.
 type memoryTool struct{}
 
 func (memoryTool) Spec() tool.Spec { return memorySpec() }
@@ -156,8 +153,6 @@ func (memoryTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	return tool.ErrorResult("action must be read, write, append, delete, list or search"), nil
 }
 
-// searchMemories scores notes by how many query terms they contain and returns
-// the best matches with a short excerpt around the first hit.
 func searchMemories(root, query string, limit int) ([]string, error) {
 	names, err := memoryNames(root)
 	if err != nil {
@@ -258,8 +253,6 @@ func memoryLocation(env tool.Env, m map[string]any) (string, string, error) {
 	return scope, name, nil
 }
 
-// memoryName rejects anything that could escape the memory directory; names are
-// flat, with no separators or parent references.
 func memoryName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
@@ -297,7 +290,6 @@ func memoryPath(env tool.Env, scope, name string) string {
 	return filepath.Join(memoryRoot(env, scope), name)
 }
 
-// memoryNames lists note files, excluding the index itself.
 func memoryNames(root string) ([]string, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -320,8 +312,6 @@ func memoryNames(root string) ([]string, error) {
 	return out, nil
 }
 
-// rebuildMemoryIndex writes MEMORY.md as one line per note, using the note's
-// first non-empty line as its description.
 func rebuildMemoryIndex(root string) error {
 	names, err := memoryNames(root)
 	if err != nil {

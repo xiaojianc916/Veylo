@@ -72,7 +72,6 @@ func TestCommandHookFailureAndBlock(t *testing.T) {
 		t.Fatalf("decision = %v, want deny for a blocking hook failure", res.Decision)
 	}
 
-	// A workspace hook may not block, whatever its spec says.
 	ws, err := hook.NewCommandHook("workspace.strict", hook.SourceWorkspace, hook.CommandSpec{
 		Events: []string{"PreToolUse"}, Command: []string{"check"}, FailureBlock: true,
 	}, fail)

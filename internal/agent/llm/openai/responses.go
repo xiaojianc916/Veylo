@@ -15,10 +15,6 @@ import (
 	"veylo/internal/agent/llm"
 )
 
-// ResponsesAdapter speaks the OpenAI Responses API (POST /responses). It is a
-// separate family from chat completions because the wire format, the tool
-// shape and the reasoning items differ; a conversation may switch between them
-// only across a turn boundary.
 type ResponsesAdapter struct {
 	cfg Config
 }
@@ -94,10 +90,6 @@ func (a *ResponsesAdapter) Stream(ctx context.Context, req llm.Request) (llm.Str
 	}, nil
 }
 
-// encodeResponsesInput flattens the normalized history into Responses items.
-// Assistant text is an output_text message, each call is a function_call item,
-// each result is a function_call_output, and a compatible reasoning item is
-// replayed byte for byte.
 func encodeResponsesInput(req llm.Request) []map[string]any {
 	var out []map[string]any
 	for _, m := range req.Messages {
@@ -155,8 +147,6 @@ func encodeResponsesInput(req llm.Request) []map[string]any {
 	return out
 }
 
-// responsesContent renders a user/system message as input_text blocks plus
-// input_image blocks when media is present.
 func responsesContent(m core.Message, req llm.Request) []map[string]any {
 	var blocks []map[string]any
 	for _, part := range m.Parts {
@@ -301,7 +291,7 @@ func (s *responsesStream) Recv() (llm.Chunk, error) {
 			} `json:"error"`
 		}
 		if err := json.Unmarshal(data, &event); err != nil {
-			continue // a keep-alive or a non-JSON notice
+			continue
 		}
 		switch event.Type {
 		case "response.output_text.delta":

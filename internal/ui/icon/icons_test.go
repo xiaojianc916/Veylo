@@ -2,8 +2,6 @@ package icon
 
 import "testing"
 
-// TestIconsParse guards the vendored set: every name resolves to a file, the
-// file parses to a 24 DIP document, and MyGo draws all of it.
 func TestIconsParse(t *testing.T) {
 	if len(order) != len(assets) {
 		t.Fatalf("order has %d names, assets has %d", len(order), len(assets))
@@ -22,8 +20,6 @@ func TestIconsParse(t *testing.T) {
 	}
 }
 
-// TestUnknownNameFallsBack keeps lookup total, as plugin slots may name an
-// icon the set does not carry.
 func TestUnknownNameFallsBack(t *testing.T) {
 	if got, want := SVG("no-such-icon"), SVG(Sparkles); got != want {
 		t.Fatal("an unknown name must draw the sparkles fallback")

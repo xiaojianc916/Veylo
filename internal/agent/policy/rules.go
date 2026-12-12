@@ -9,13 +9,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// RulePattern is a parsed rule:
-//
-//	shell(git status)            exact argv
-//	shell(git log *)             argv prefix
-//	edit(src/**)                 path glob
-//	fetch(domain:*.github.com)   host pattern
-//	mcp__github__*               tool name only
 type RulePattern struct {
 	Text          string
 	ToolPattern   string
@@ -60,8 +53,6 @@ func validToolPattern(s string) bool {
 	return true
 }
 
-// MatchesTarget reports whether the target pattern matches t; root relativizes
-// absolute paths.
 func (p RulePattern) MatchesTarget(t tool.Target, root string) bool {
 	if p.TargetPattern == "" {
 		return true
@@ -110,8 +101,6 @@ func commandMatches(pattern string, argv []string) bool {
 	return len(pat) == len(argv)
 }
 
-// pathMatch matches a path glob. ** matches any number of directories and *
-// matches within one segment.
 func pathMatch(pattern, path string) bool {
 	pattern = strings.ReplaceAll(pattern, "\\", "/")
 	path = strings.ReplaceAll(path, "\\", "/")

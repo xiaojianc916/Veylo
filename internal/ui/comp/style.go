@@ -1,11 +1,3 @@
-// Package comp is the design system's component layer.
-//
-// Components expose a Props struct with a sensible zero value and return
-// ui.Element, so callers keep layout modifiers and event handlers. Styling is
-// a pure function of tokens, variant and state; hover, press, focus and
-// disabled looks are style states, so the engine repaints them without the
-// view running again. Interaction and accessibility come from mygo's Base
-// elements.
 package comp
 
 import (
@@ -15,13 +7,8 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// InputWidth is the smallest a text field or dropdown takes when its container
-// hugs its contents. In a column it still fills the column; in a row it keeps
-// the reference's 190 DIP control width instead of shrinking to its text.
 const InputWidth float32 = 190
 
-// blend asks what a translucent overlay looks like over base, for native
-// widgets that need an opaque fill.
 func blend(over, base s.Color) s.Color {
 	if !over.IsSet() || over.A == 255 {
 		return over
@@ -35,7 +22,6 @@ func blend(over, base s.Color) s.Color {
 	)
 }
 
-// elevation adds a token shadow to e.
 func elevation(e ui.Element, sh token.Shadow) ui.Element {
 	if sh == (token.Shadow{}) {
 		return e
@@ -43,8 +29,6 @@ func elevation(e ui.Element, sh token.Shadow) ui.Element {
 	return e.Style(s.Shadow(s.BoxShadow{X: sh.X, Y: sh.Y, Blur: sh.Blur, Spread: sh.Spread, Color: sh.Color}))
 }
 
-// buttonAttrs is the whole visual matrix of a button: every variant in every
-// state. It is a pure function so the matrix can be table-tested.
 func buttonAttrs(t *token.Set, v Variant) []s.Attr {
 	radius := s.Radius(t.Radius.Control)
 	switch v {
@@ -89,7 +73,6 @@ func buttonAttrs(t *token.Set, v Variant) []s.Attr {
 	}
 }
 
-// buttonFg is the ink a button's label and glyph take when no state applies.
 func buttonFg(t *token.Set, v Variant) s.Color {
 	switch v {
 	case Primary:
@@ -100,8 +83,6 @@ func buttonFg(t *token.Set, v Variant) s.Color {
 	return t.Color.Fg.Default
 }
 
-// heightForSize returns the control height for a size, raised to fit scaled
-// text: a large system text scale must not clip labels.
 func heightForSize(t *token.Set, base float32, text token.TextStyle) float32 {
 	need := text.Size*text.LineHeight + t.Space.Px8
 	if need > base {

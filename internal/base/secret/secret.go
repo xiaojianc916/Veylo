@@ -1,8 +1,7 @@
-// Package secret keeps credentials out of the database and out of logs: rows hold
-// only secret://<owner>/<name> refs. Small values live in the OS keychain; larger
-// ones are AES-256-GCM encrypted under a random data key that itself lives in
-// the keychain. Without a keychain the store degrades explicitly to memory or,
-// after consent, a 0600 file, and never encrypts a value with a co-located key.
+// Credentials stay out of the database and out of logs: rows hold only
+// secret://<owner>/<name> refs, and a value is never encrypted with a key
+// co-located with it. Without a keychain the store degrades explicitly to memory
+// or, after consent, a 0600 file.
 package secret
 
 import (
@@ -76,8 +75,6 @@ func Parse(s string) (Ref, error) {
 	return r, nil
 }
 
-// EnvName is the read-only environment override for a ref: secret://openai/api_key
-// reads VEYLO_OPENAI_API_KEY.
 func (r Ref) EnvName() string {
 	owner := envPart(r.Owner)
 	name := envPart(r.Name)
@@ -100,8 +97,6 @@ func envPart(s string) string {
 	return b.String()
 }
 
-// Backend is a credential store. Get reports errs.ErrNotFound for a missing
-// value and errs.ErrUnsupported when the platform has no such store.
 type Backend interface {
 	Name() string
 	Get(key string) ([]byte, error)
@@ -109,8 +104,6 @@ type Backend interface {
 	Delete(key string) error
 }
 
-// MemoryBackend is a Backend for tests and headless runs that never touches the
-// OS keychain, so unit tests neither prompt for nor write real credentials.
 type MemoryBackend struct {
 	mu          sync.Mutex
 	values      map[string][]byte
@@ -156,10 +149,7 @@ func (m *MemoryBackend) Delete(key string) error {
 type Fallback uint8
 
 const (
-	// FallbackMemory keeps secrets for this run only. It is the default.
 	FallbackMemory Fallback = iota
-	// FallbackFile writes secrets to a 0600 file. It requires explicit
-	// consent and is never silent.
 	FallbackFile
 )
 
@@ -172,16 +162,10 @@ const (
 )
 
 type Options struct {
-	// Service is the keychain service. Empty uses the app's identifier.
-	Service string
-	// Dir is the directory for encrypted large values and the plaintext
-	// fallback.
-	Dir string
-	// Fallback applies only when the keychain is unavailable.
+	Service  string
+	Dir      string
 	Fallback Fallback
-	// Keychain may be injected by tests. Nil uses mygo.Secrets.
 	Keychain Backend
-	// Redactor registers every value it serves, so logs can strip it.
 	Redactor *logx.Redactor
 }
 
@@ -199,8 +183,6 @@ type Store struct {
 	warning string
 }
 
-// Open returns a store. It probes the keychain once, so a Linux box without a
-// Secret Service falls back immediately instead of failing on first use.
 func Open(o Options) (*Store, error) {
 	if o.Dir == "" {
 		return nil, errs.Newf(errs.ErrInvalid, "secret store has no directory")
@@ -217,8 +199,6 @@ func Open(o Options) (*Store, error) {
 	return s, nil
 }
 
-// probe finds out whether the keychain works by reading the data key slot. It
-// never writes.
 func (s *Store) probe() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -236,9 +216,6 @@ func (s *Store) probe() error {
 		s.setWarningLocked()
 		return nil
 	default:
-		// An unknown failure (locked keyring, permission prompt declined) is
-		// treated like an unavailable keychain; the store still works with the
-		// fallback.
 		s.usable = false
 		s.warning = "credential store unavailable: " + err.Error()
 		return nil
@@ -267,7 +244,6 @@ func (s *Store) Mode() Mode {
 	return ModeMemory
 }
 
-// Warning explains a degraded mode, or returns "".
 func (s *Store) Warning() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -276,8 +252,6 @@ func (s *Store) Warning() string {
 
 const dataKeyAccount = "veylo/data-key"
 
-// Get returns the value of ref, checking in order: the environment override, an
-// encrypted file, memory, the keychain, then the consented plaintext file.
 func (s *Store) Get(ref Ref) ([]byte, error) {
 	if err := ref.Validate(); err != nil {
 		return nil, err
@@ -329,7 +303,6 @@ func (s *Store) Get(ref Ref) ([]byte, error) {
 	return nil, errs.Newf(errs.ErrNotFound, "secret %s", ref)
 }
 
-// Set stores value for ref, choosing the backend by its size.
 func (s *Store) Set(ref Ref, value []byte) error {
 	if err := ref.Validate(); err != nil {
 		return err
@@ -361,7 +334,6 @@ func (s *Store) Set(ref Ref, value []byte) error {
 		if err := fsx.WriteAtomic(s.encPath(ref), enc, 0o600); err != nil {
 			return err
 		}
-		// Remove any older small value so Get cannot return stale bytes.
 		_ = s.backend.Delete(ref.Account())
 		return nil
 	}
@@ -382,7 +354,6 @@ func (s *Store) Set(ref Ref, value []byte) error {
 	return nil
 }
 
-// Delete removes every copy of ref: memory, keychain, and both files.
 func (s *Store) Delete(ref Ref) error {
 	if err := ref.Validate(); err != nil {
 		return err
@@ -451,7 +422,6 @@ func (s *Store) redact(v string) {
 	}
 }
 
-// encrypt returns nonce||ciphertext, keyed by the data key in the keychain.
 func (s *Store) encrypt(plain []byte) ([]byte, error) {
 	key, err := s.loadDataKey()
 	if err != nil {
@@ -488,7 +458,6 @@ func (s *Store) decrypt(blob []byte) ([]byte, error) {
 	return plain, nil
 }
 
-// loadDataKey reads the AES key from the keychain, creating it on first use.
 func (s *Store) loadDataKey() ([]byte, error) {
 	s.mu.Lock()
 	if len(s.dataKey) > 0 {
@@ -519,8 +488,6 @@ func (s *Store) loadDataKey() ([]byte, error) {
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
 		return nil, fmt.Errorf("secret: generate data key: %w", err)
 	}
-	// Check-then-set is racy in theory; a desktop app has one store and the
-	// first use happens at startup, before any other writer exists.
 	if err := s.backend.Set(dataKeyAccount, []byte(base64.StdEncoding.EncodeToString(key))); err != nil {
 		return nil, fmt.Errorf("secret: store data key: %w", err)
 	}

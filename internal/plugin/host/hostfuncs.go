@@ -16,7 +16,6 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// Limits on what a host function may move in or out.
 const (
 	maxReadFile  = 2 << 20
 	maxWriteFile = 4 << 20
@@ -25,9 +24,6 @@ const (
 	httpTimeout  = 20 * time.Second
 )
 
-// Handle implements wasm.Host. Every call is checked against the manifest's
-// permissions here, at the point of use: the manifest's list is the consent
-// surface, and nothing else may widen it.
 func (h *Host) Handle(ctx context.Context, id, fn string, req []byte) ([]byte, error) {
 	e, ok := h.lookup(id)
 	if !ok {
@@ -261,7 +257,6 @@ func denied(fn, perm string) error {
 	return fmt.Errorf("%s: permission %s is not granted", fn, perm)
 }
 
-// readPath resolves a path for reading and checks the plugin may see it.
 func (h *Host) readPath(man *manifest.Plugin, name string) (string, error) {
 	path := h.absPath(man, name)
 	if inside(man.Dir, path) && man.Allows(sdk.PermFSReadPlugin) {
@@ -273,8 +268,6 @@ func (h *Host) readPath(man *manifest.Plugin, name string) (string, error) {
 	return "", fmt.Errorf("fs_read: %q is outside the paths this plugin may read", name)
 }
 
-// writePath resolves a path for writing; only the workspace is writable, and
-// only with fs:write:workspace.
 func (h *Host) writePath(man *manifest.Plugin, name string) (string, error) {
 	path := h.absPath(man, name)
 	ws := h.workspace()
@@ -284,8 +277,6 @@ func (h *Host) writePath(man *manifest.Plugin, name string) (string, error) {
 	return path, nil
 }
 
-// absPath resolves a relative path against the workspace, or the plugin
-// directory when no workspace is open.
 func (h *Host) absPath(man *manifest.Plugin, name string) string {
 	if filepath.IsAbs(name) {
 		return filepath.Clean(name)
@@ -308,7 +299,6 @@ func inside(root, path string) bool {
 	if real, err := filepath.EvalSymlinks(target); err == nil {
 		target = real
 	} else if parent, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
-		// A file that does not exist yet: judge its directory.
 		target = filepath.Join(parent, filepath.Base(target))
 	}
 	rel, err := filepath.Rel(rootReal, target)

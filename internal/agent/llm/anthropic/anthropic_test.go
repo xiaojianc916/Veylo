@@ -157,7 +157,6 @@ func TestThinkingBlockIsReplayedVerbatim(t *testing.T) {
 	if last["type"] != "tool_use" || last["name"] != "read" {
 		t.Fatalf("tool block = %+v", last)
 	}
-	// The tool result must be in a following user message with a matching id.
 	user, _ := msgs[2].(map[string]any)
 	results, _ := user["content"].([]any)
 	if len(results) != 1 {

@@ -1,9 +1,3 @@
-// Command automation builds the app with the MyGo automation plugin linked and
-// runs it with a socket, so mygo-automation and other clients can drive the
-// window.
-//
-//	go run ./scripts/automation
-//	go run ./scripts/automation -socket /tmp/veylo.sock -data /tmp/veylo-data
 package main
 
 import (
@@ -56,8 +50,6 @@ func run(socket, data string) int {
 		return 1
 	}
 
-	// A socket left by an interrupted run would make the new app report a
-	// listening peer that no longer exists.
 	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
 		fmt.Fprintln(os.Stderr, "automation:", err)
 		return 1

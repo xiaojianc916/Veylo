@@ -13,11 +13,6 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// pluginTool adapts one manifest-declared tool to the agent's Tool contract.
-//
-// The spec comes from the manifest, so the model sees the tool without the
-// plugin being loaded. Plan asks the plugin but rejects a plan that exceeds the
-// manifest's ceiling; Run activates the plugin on first use.
 type pluginTool struct {
 	host     *Host
 	manifest *manifest.Plugin
@@ -71,8 +66,6 @@ func (t *pluginTool) Plan(ctx context.Context, env tool.Env, args json.RawMessag
 		Workspace: env.WorkspaceRoot,
 	}, &res)
 	if err != nil {
-		// A plan hook that fails must not widen anything: fall back to the
-		// manifest, which is the same effect set the model was told about.
 		t.host.opts.Logger.Debug("plugin tool plan failed", "plugin", t.manifest.ID, "tool", t.decl.Name, "err", err)
 		t.applyDefaults(&plan)
 		return plan, nil
@@ -104,10 +97,6 @@ func (t *pluginTool) Plan(ctx context.Context, env tool.Env, args json.RawMessag
 	return plan, nil
 }
 
-// applyDefaults fills what the manifest already knows: declared Access entries
-// become the scheduler's keys, an undeclared side-effecting tool runs alone, and
-// a workspace write gets a shadow snapshot so it can be rolled back. A plugin
-// that answers tool_plan can narrow these, but not widen them.
 func (t *pluginTool) applyDefaults(plan *tool.Plan) {
 	if len(plan.Access) == 0 {
 		for _, a := range t.decl.Access {
@@ -127,8 +116,6 @@ func (t *pluginTool) applyDefaults(plan *tool.Plan) {
 	}
 }
 
-// Run calls the plugin. A plugin-reported error becomes a model-visible error
-// result, not a failed call; only a crash surfaces as an error.
 func (t *pluginTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan tool.Plan) (tool.Result, error) {
 	var res sdk.ToolCallResult
 	err := t.host.invoke(ctx, t.manifest.ID, PriorityTool, sdk.FnToolCall, sdk.ToolCallRequest{

@@ -18,7 +18,6 @@ func TestRenderKeepsWholeLines(t *testing.T) {
 		b.WriteString(strings.Repeat("x", 4))
 		b.WriteString("\n")
 	}
-	// 10 bytes per line: 10_000 bytes.
 	p := Render(b.String(), 105, 205)
 	if !strings.HasPrefix(p.Text, "line xxxx\n") {
 		t.Fatalf("head = %q", p.Text[:20])
@@ -79,7 +78,6 @@ func TestLocateResolvesOnlySessionArtifacts(t *testing.T) {
 	if err != nil || string(body) != "first" {
 		t.Fatalf("body = %q, %v", body, err)
 	}
-	// Another session must not reach it, and neither must a path-shaped ref.
 	if _, ok := s.Locate("s_2", ref); ok {
 		t.Fatal("another session resolved the ref")
 	}
@@ -96,7 +94,6 @@ func TestIDsMoveForwardAcrossRestarts(t *testing.T) {
 	if !ok {
 		t.Fatal("put failed")
 	}
-	// A fresh spiller over the same directory must not reuse the number.
 	second, ok := New(dir).Put("s_1", "b")
 	if !ok {
 		t.Fatal("put failed")

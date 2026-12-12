@@ -1,5 +1,3 @@
-// Package view renders scheduled automations and their editor. It reads the
-// signals the feature Model owns and calls back into the feature for changes.
 package view
 
 import (
@@ -23,7 +21,7 @@ type Job struct {
 	Title           string
 	Prompt          string
 	Workspace       string
-	Schedule        string // interval | daily
+	Schedule        string
 	IntervalMinutes int
 	DailyTime       string
 	Mode            string
@@ -33,23 +31,17 @@ type Job struct {
 	RunCount        int
 }
 
-// Form is the editor's state. The signals live as long as the Model, so the
-// fields keep what the user typed while the page mounts and unmounts.
 type Form struct {
 	ID        *ui.Signal[string]
 	Title     *ui.Signal[string]
 	Prompt    *ui.Signal[string]
 	Workspace *ui.Signal[string]
-	// Schedule is 0 for interval, 1 for daily.
 	Schedule  *ui.Signal[int]
 	Interval  *ui.Signal[string]
 	DailyTime *ui.Signal[string]
-	// Mode is an index into ModeOptions.
-	Mode *ui.Signal[int]
+	Mode      *ui.Signal[int]
 }
 
-// FormValues is a plain snapshot of the editor, for reading and writing it
-// without touching the signals.
 type FormValues struct {
 	ID        string
 	Title     string
@@ -61,7 +53,6 @@ type FormValues struct {
 	Mode      int
 }
 
-// NewForm returns a Form with its signals made.
 func NewForm() *Form {
 	f := &Form{}
 	f.ensure()
@@ -95,8 +86,6 @@ func (f *Form) ensure() {
 	}
 }
 
-// SetValues loads the editor from a snapshot. Call it on the UI thread before
-// showing the form.
 func (f *Form) SetValues(v FormValues) {
 	f.ensure()
 	f.ID.Set(v.ID)
@@ -109,7 +98,6 @@ func (f *Form) SetValues(v FormValues) {
 	f.Mode.Set(v.Mode)
 }
 
-// Values returns the editor's current contents.
 func (f *Form) Values() FormValues {
 	f.ensure()
 	return FormValues{
@@ -124,7 +112,6 @@ type ModeOption struct {
 	Label string
 }
 
-// ModeOptions returns the permission modes in the form's order.
 func ModeOptions() []ModeOption {
 	return []ModeOption{
 		{"plan", locales.AutoModePlan()},
@@ -134,13 +121,10 @@ func ModeOptions() []ModeOption {
 	}
 }
 
-// Model is the automations page. The app owns it and writes its signals on the
-// UI thread; the view only reads them.
 type Model struct {
-	Jobs    *ui.Signal[[]Job]
-	Error   *ui.Signal[string]
-	Message *ui.Signal[string]
-	// FormOpen shows the editor in place of the New button.
+	Jobs     *ui.Signal[[]Job]
+	Error    *ui.Signal[string]
+	Message  *ui.Signal[string]
 	FormOpen *ui.Signal[bool]
 	Form     *Form
 
@@ -154,15 +138,12 @@ type Model struct {
 	OnDismiss func()
 }
 
-// NewModel returns a Model with its signals made.
 func NewModel() *Model {
 	m := &Model{Form: NewForm()}
 	m.ensure()
 	return m
 }
 
-// ensure makes the signals a zero Model lacks, so a struct literal works as
-// well as NewModel.
 func (m *Model) ensure() {
 	if m.Jobs == nil {
 		m.Jobs = ui.NewSignalFunc([]Job(nil), nil)
@@ -223,8 +204,6 @@ func (m *Model) Page() {
 	})
 }
 
-// banners shows the save confirmation and the last error. The text follows its
-// signal, so dismissing and showing a new message need no rebuild of the page.
 func (m *Model) banners() {
 	ui.Dynamic(func() {
 		if message := m.Message.Get(); message != "" {
@@ -253,8 +232,6 @@ func (m *Model) jobCard(job Job) {
 			} else {
 				comp.Badge(comp.BadgeProps{Label: locales.AutoPaused(), Tone: comp.RoleNeutral})
 			}
-			// The switch owns the row's copy of the enabled flag: it is made
-			// with the row, and the row is made anew when the job changes.
 			on := ui.NewSignal(job.Enabled)
 			sw := ui.Switch(on, "").Label("Enable " + job.Title)
 			sw.OnChange(func() {
@@ -396,8 +373,6 @@ func runTimes(job Job) string {
 	return strings.Join(parts, " · ")
 }
 
-// formatTime writes a schedule's time in the locale's own date and time
-// pattern, as CLDR defines it.
 func formatTime(t time.Time) string {
 	return i18n.FormatDate(i18n.Locale(), t, i18n.DateOptions{Date: i18n.ShortStyle, Time: i18n.ShortStyle})
 }

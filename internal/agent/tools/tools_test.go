@@ -169,9 +169,6 @@ func (f fakePS) ParsePowerShell(context.Context, string) (shellparse.PowerShellT
 	return f.tree, f.err
 }
 
-// TestShellPlanUsesPowerShellAST checks plan 5.11's wiring: the shell tool
-// asks the injected parser, and a literal pipeline yields one target per
-// command with the read-only flags from the analyzer.
 func TestShellPlanUsesPowerShellAST(t *testing.T) {
 	reg := tool.NewRegistry()
 	err := tools.RegisterWith(reg, tools.Options{PowerShell: fakePS{tree: shellparse.PowerShellTree{
@@ -192,7 +189,7 @@ func TestShellPlanUsesPowerShellAST(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}
-	if len(plan.Targets) != 4 { // three commands plus one write target
+	if len(plan.Targets) != 4 {
 		t.Fatalf("targets = %+v", plan.Targets)
 	}
 	if !plan.Targets[0].ReadOnly || plan.Targets[1].ReadOnly || !plan.Targets[2].ReadOnly {
@@ -206,8 +203,6 @@ func TestShellPlanUsesPowerShellAST(t *testing.T) {
 	}
 }
 
-// TestShellPlanFallsBackWhenParserFails checks a broken helper degrades to the
-// conservative tokenizer instead of failing the plan.
 func TestShellPlanFallsBackWhenParserFails(t *testing.T) {
 	reg := tool.NewRegistry()
 	err := tools.RegisterWith(reg, tools.Options{PowerShell: fakePS{err: context.DeadlineExceeded}})
@@ -224,9 +219,6 @@ func TestShellPlanFallsBackWhenParserFails(t *testing.T) {
 	}
 }
 
-// TestShellPlanWithRealPowerShellHelper checks the production wiring end to
-// end: the built-in shell tool asks the resident helper and gets the AST
-// pipeline, not the fallback's Dynamic verdict.
 func TestShellPlanWithRealPowerShellHelper(t *testing.T) {
 	if _, err := exec.LookPath("pwsh"); err != nil {
 		t.Skip("pwsh is not installed")

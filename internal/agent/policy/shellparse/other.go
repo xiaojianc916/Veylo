@@ -43,7 +43,6 @@ func analyzePowerShell(script string) Result {
 	return r
 }
 
-// normalizePSCommand expands common aliases, so rules written either way match.
 func normalizePSCommand(name string) string {
 	switch strings.ToLower(name) {
 	case "ls", "dir", "gci":
@@ -82,7 +81,6 @@ func normalizePSCommand(name string) string {
 	return name
 }
 
-// isReadOnlyCmdlet classifies by the approved verb.
 func isReadOnlyCmdlet(name string) bool {
 	lower := strings.ToLower(name)
 	readVerbs := []string{"get-", "test-", "select-", "measure-", "format-", "where-", "sort-", "group-", "compare-", "find-"}
@@ -123,7 +121,6 @@ func splitCommands(script string, separators string) []string {
 	return out
 }
 
-// splitFields splits on unquoted whitespace, dropping the quote characters.
 func splitFields(s string) []string {
 	var out []string
 	var cur strings.Builder
@@ -154,8 +151,6 @@ func splitFields(s string) []string {
 	return out
 }
 
-// analyzeCmd handles cmd.exe. Only simple commands are understood; any
-// metacharacter makes the whole script Dynamic.
 func analyzeCmd(script string) Result {
 	var r Result
 	lower := strings.ToLower(script)
@@ -188,9 +183,6 @@ func isReadOnlyCmd(name string) bool {
 	return false
 }
 
-// normalizeArgv applies Windows process-name rules: the extension is optional
-// and the comparison is case-insensitive, so shell(Get-ChildItem *) matches
-// Get-ChildItem.exe typed either way. Other dialects are untouched.
 func normalizeArgv(argv []string) []string {
 	if runtime.GOOS != "windows" || len(argv) == 0 {
 		return argv
@@ -204,7 +196,6 @@ func normalizeArgv(argv []string) []string {
 		}
 	}
 	out[0] = name
-	// A drive path or UNC name compares with either separator.
 	for i := 1; i < len(out); i++ {
 		if strings.ContainsAny(out[i], "/\\") && !strings.HasPrefix(out[i], "-") {
 			out[i] = strings.ReplaceAll(out[i], "\\", "/")

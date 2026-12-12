@@ -66,7 +66,6 @@ func TestRuleIsNotSubstringMatching(t *testing.T) {
 	if verdict.Decision != policy.Ask {
 		t.Fatalf("combined command = %s, want ask", verdict.Decision)
 	}
-	// The exact command alone is allowed by the rule.
 	plan.Targets = plan.Targets[:1]
 	verdict = policy.Decide(policy.Input{
 		Mode: policy.ModeAsk, ToolName: "shell", Plan: plan, Rules: []policy.Rule{allowRule},
@@ -169,7 +168,6 @@ func TestSensitivePathDeniedEvenInAuto(t *testing.T) {
 			t.Fatalf("sensitive %v = %s from %s", effects, got.Decision, got.Source)
 		}
 	}
-	// An allow rule cannot widen it.
 	allow := policy.Rule{ID: "r", Text: "read(**)", Action: policy.ActionAllow}
 	plan := tool.Plan{Effects: tool.EffectRead, Targets: []tool.Target{{Kind: tool.TargetPath, Value: secret}}}
 	got := policy.Decide(policy.Input{
@@ -192,12 +190,11 @@ func TestHookSemantics(t *testing.T) {
 		t.Fatalf("hook deny = %s", got)
 	}
 	in = base
-	in.Rules = nil // mode says ask
+	in.Rules = nil
 	in.HookAllow = true
 	if got := policy.Decide(in).Decision; got != policy.Allow {
 		t.Fatalf("hook allow = %s", got)
 	}
-	// A hook cannot widen a hard boundary.
 	root := t.TempDir()
 	outside := policy.Input{
 		Mode: policy.ModeAuto, ToolName: "edit",

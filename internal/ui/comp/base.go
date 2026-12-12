@@ -14,13 +14,9 @@ import (
 )
 
 type TextProps struct {
-	Text string
-	// Style selects a typographic role. Zero means Body.
-	Style token.TextStyle
-	// Color overrides the role's default foreground. Zero means the theme's
-	// default text color.
-	Color s.Color
-	// MaxLines truncates with an ellipsis. Zero means unlimited.
+	Text       string
+	Style      token.TextStyle
+	Color      s.Color
 	MaxLines   int
 	Selectable bool
 }
@@ -42,9 +38,6 @@ func Text(p TextProps) ui.Element {
 	return e
 }
 
-// styleText applies family, size, weight and line height. mygo has no family
-// switch per element; the window font comes from the native theme, and code
-// text overrides it where the Markdown and code views need it.
 func styleText(e ui.Element, st token.TextStyle) ui.Element {
 	return e.Style(s.FontSize(st.Size), s.FontWeight(st.Weight), s.LineHeight(st.LineHeight))
 }
@@ -72,10 +65,8 @@ func Icon(p IconProps) ui.Element {
 }
 
 type DividerProps struct {
-	// Vertical draws a hairline between side-by-side items.
 	Vertical bool
-	// Inset is how far the line starts from its container's start edge.
-	Inset float32
+	Inset    float32
 }
 
 func Divider(p DividerProps) ui.Element {
@@ -90,11 +81,9 @@ func Divider(p DividerProps) ui.Element {
 type BadgeProps struct {
 	Label string
 	Tone  Role
-	// Dot draws a leading status dot instead of a filled badge.
-	Dot bool
+	Dot   bool
 }
 
-// Role selects a status hue for tones.
 type Role uint8
 
 const (
@@ -150,7 +139,6 @@ type ChipProps struct {
 	Icon     icon.Name
 	Selected bool
 	Disabled bool
-	// OnRemove, when non-nil, shows a remove button.
 	OnRemove func()
 	OnClick  func()
 }
@@ -214,9 +202,6 @@ func Avatar(p AvatarProps) ui.Element {
 
 type SpinnerProps struct{ Size float32 }
 
-// Spinner shows indeterminate progress. It keeps animating under Reduce
-// Motion: mygo's Loop is exempt from that preference because it communicates
-// that work is happening.
 func Spinner(p SpinnerProps) ui.Element {
 	t := theme.T()
 	size := p.Size
@@ -226,16 +211,9 @@ func Spinner(p SpinnerProps) ui.Element {
 	return ui.Spinner().Style(s.Width(size), s.Height(size), s.TextColor(t.Color.Accent.Solid))
 }
 
-// a11yWarned remembers the controls already reported, so a warning is not
-// repeated for every rebuild of the same view. Views build on the UI thread,
-// so the map needs no lock.
-//
 //archcheck:ui-thread-state
 var a11yWarned = map[string]bool{}
 
-// noteMissingA11y logs once per control when a control with no visible label
-// has no accessible name. Plan 4.7 makes A11yName required for icon-only
-// controls.
 func noteMissingA11y(iconName, label, a11y string) {
 	if a11y != "" || label != "" || iconName == "" {
 		return

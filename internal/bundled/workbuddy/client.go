@@ -1,9 +1,5 @@
 package workbuddy
 
-// WorkBuddy protocol client: sign-in, token refresh, the model catalogue,
-// credits and check-in. The constants and headers are the desktop client's
-// own; WorkBuddy has no public API.
-
 import (
 	"bytes"
 	"context"
@@ -23,8 +19,6 @@ import (
 	"time"
 )
 
-// The China build. WorkBuddy AI (www.workbuddy.ai) is not proxied: the
-// product only signs in to copilot.tencent.com.
 const (
 	defaultSiteAPI = "https://copilot.tencent.com"
 
@@ -38,19 +32,15 @@ const (
 	openAISDK = "6.25.0"
 	nodeVer   = "v22.21.1"
 
-	// earlyRefreshMS refreshes a token this close to its end before a request.
 	earlyRefreshMS = int64(60 * 1000)
 )
 
-// [id, name, context, efforts]
 type modelSpec struct {
 	id, name string
 	context  int
 	efforts  []string
 }
 
-// modelSpecs is the China build's own catalogue. It is built per call so the
-// package keeps no mutable state.
 func modelSpecs() []modelSpec {
 	return []modelSpec{
 		{"auto", "Auto", 168000, nil},
@@ -71,8 +61,6 @@ func modelSpecs() []modelSpec {
 	}
 }
 
-// staticModels is the China build's own catalogue, used until an account's
-// live list is read and whenever /v3/config cannot be read.
 func staticModels() []Model {
 	out := make([]Model, 0, len(modelSpecs()))
 	for _, spec := range modelSpecs() {
@@ -89,16 +77,12 @@ type Error struct {
 	Code         int
 	Status       int
 	Message      string
-	Bare         bool // the refresh token itself was refused
-	InvalidToken bool // the front door refused the access token itself
+	Bare         bool
+	InvalidToken bool
 }
 
 func (e *Error) Error() string { return e.Message }
 
-// client is the process-wide HTTP seam. Direct first; when the machine has an
-// HTTP(S)_PROXY (a VPN client's leftover), one retry through it if the direct
-// connection never got an answer. Domestic hosts are faster direct and some
-// proxy exits reset connections.
 type client struct {
 	baseURL string
 	direct  *http.Client
@@ -147,7 +131,6 @@ func connectionFailure(err error) bool {
 		strings.Contains(err.Error(), "no such host")
 }
 
-// send performs one request. body is replayed for the proxy fallback.
 func (c *client) send(ctx context.Context, method, url string, headers http.Header, body []byte) (*http.Response, error) {
 	makeReq := func(cl *http.Client) (*http.Response, error) {
 		var rd io.Reader
@@ -175,7 +158,6 @@ func (c *client) send(ctx context.Context, method, url string, headers http.Head
 	return makeReq(c.env)
 }
 
-// envelope is WorkBuddy's {code,msg,data} reply.
 type envelope struct {
 	Code    json.Number `json:"code"`
 	Msg     string      `json:"msg"`
@@ -212,8 +194,6 @@ func statusText(n int) string {
 	return fmt.Sprintf("HTTP %d", n)
 }
 
-// call asks WorkBuddy's plugin API, which answers {code,msg,data}; a nonzero
-// code is an error. data is decoded into dst when dst is not nil.
 func (c *client) call(ctx context.Context, method, path string, headers map[string]string, body any, dst any) error {
 	var raw []byte
 	if body != nil {
@@ -358,8 +338,6 @@ func (c Credentials) enterpriseHeaders() map[string]string {
 	return map[string]string{"X-Enterprise-Id": id, "X-Tenant-Id": id}
 }
 
-// refresh spends the account's refresh token. A refusal of the token itself
-// is marked Bare so a caller can tell "sign in again" from a transient error.
 func (c *client) refresh(ctx context.Context, creds Credentials) (Credentials, error) {
 	if creds.Refresh == "" {
 		return creds, &Error{Message: msgNoRefreshToken, Bare: true}
@@ -386,8 +364,6 @@ func (c *client) refresh(ctx context.Context, creds Credentials) (Credentials, e
 	return mergeGrant(creds, got), nil
 }
 
-// fresh returns credentials with an access token that is not about to end.
-// A failed refresh leaves the existing access token there: it may still work.
 func (c *client) fresh(ctx context.Context, creds Credentials, save func(Credentials)) (Credentials, error) {
 	if creds.Access != "" && !creds.expired() {
 		return creds, nil
@@ -451,8 +427,6 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// WaitSignIn polls the authorization result, then the account it signed in.
-// The caller runs this in the background and renders progress in the dialog.
 func (c *client) WaitSignIn(ctx context.Context, signIn *SignIn) (Credentials, error) {
 	deadline := time.Now().Add(5 * time.Minute)
 	state := encodeQuery(signIn.state)
@@ -517,7 +491,6 @@ func (c *client) WaitSignIn(ctx context.Context, signIn *SignIn) (Credentials, e
 }
 
 func encodeQuery(s string) string {
-	// state is opaque; escape the few characters a query cannot carry
 	r := strings.NewReplacer("%", "%25", "&", "%26", "+", "%2B", "#", "%23", " ", "%20", "?", "%3F", "=", "%3D")
 	return r.Replace(s)
 }
@@ -535,8 +508,6 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 
 type enterprise struct{ id, name string }
 
-// enterpriseOf is the team an account signed in as, as WorkBuddy's own client
-// merges /login/account with its account list.
 func (c *client) enterpriseOf(ctx context.Context, creds Credentials, uid, own, typ string) enterprise {
 	own = strings.TrimSpace(own)
 	typ = strings.ToLower(strings.TrimSpace(typ))
@@ -657,8 +628,6 @@ func cliAgent() string {
 	return "WorkBuddy/" + siteApp + " " + siteName + "/" + siteApp + " CLI/" + siteCLI
 }
 
-// liveModels reads /v3/config's cli agent list. Only chat models are kept:
-// the proxy speaks chat completions, and Claude models would need Messages.
 func (c *client) liveModels(ctx context.Context, creds Credentials) ([]Model, error) {
 	h := signHeaders(creds)
 	h.Set("Accept", "application/json")
@@ -755,7 +724,6 @@ func (c *client) liveModels(ctx context.Context, creds Credentials) ([]Model, er
 	return out, nil
 }
 
-// tellApartAlike names models the config lists alike by the rest of their id.
 func tellApartAlike(out []Model) {
 	alike := map[string][]int{}
 	for i, m := range out {
@@ -798,7 +766,6 @@ func tellApartAlike(out []Model) {
 	}
 }
 
-// meterAsked calls the billing API, which sits without the /v2 prefix.
 func (c *client) meterAsked(ctx context.Context, creds Credentials, path string, body map[string]any) (*http.Response, error) {
 	var raw []byte
 	if body != nil {
@@ -825,8 +792,6 @@ func (c *client) meterAsked(ctx context.Context, creds Credentials, path string,
 	return res, nil
 }
 
-// meter decodes a billing reply; errors carry the HTTP status and whether the
-// access token itself was refused.
 func (c *client) meter(ctx context.Context, creds Credentials, path string, body map[string]any) (map[string]any, error) {
 	if body == nil {
 		body = map[string]any{}
@@ -870,7 +835,6 @@ func (c *client) meter(ctx context.Context, creds Credentials, path string, body
 	return data, nil
 }
 
-// num reads a billing capacity that is a string ("438.88") or a number.
 func num(v any) float64 {
 	switch x := v.(type) {
 	case json.Number:
@@ -1073,7 +1037,6 @@ func endOfPackage(p packageRow) int64 {
 	return 0
 }
 
-// packagesOf lists every package with credits, as WorkBuddy's client asks.
 func (c *client) packagesOf(ctx context.Context, creds Credentials, now int64) []packageRow {
 	day := time.UnixMilli(now + 8*3600*1000).UTC().Format("2006-01-02")
 	type query struct {
@@ -1133,7 +1096,6 @@ func isoMillis(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format(time.RFC3339Nano)
 }
 
-// runsOutOf is when the soonest credits left are lost and how many.
 func runsOutOf(sum map[string]any, packages []packageRow, now int64, only func(string) bool) (int64, float64, bool) {
 	counted := map[string]bool{}
 	if rows, ok := sum["Packages"].([]any); ok {
@@ -1168,7 +1130,6 @@ func runsOutOf(sum map[string]any, packages []packageRow, now int64, only func(s
 	return at, amount, at > 0
 }
 
-// cycleOf is when the plan's credits start again.
 func cycleOf(sum map[string]any, packages []packageRow, now int64) (int64, float64, bool) {
 	sub := rowString(sum["SubscriptionPackageCode"])
 	of := func(p packageRow) (int64, float64, bool) {
@@ -1199,7 +1160,6 @@ func cycleOf(sum map[string]any, packages []packageRow, now int64) (int64, float
 	return 0, 0, false
 }
 
-// enrichUsage adds the plan's reset and the soonest lapsing credits.
 func (c *client) enrichUsage(ctx context.Context, creds Credentials, out *Usage, sum map[string]any) {
 	var credits, extra, total *UsageWindow
 	for i := range out.Windows {
@@ -1256,7 +1216,6 @@ func (c *client) enrichUsage(ctx context.Context, creds Credentials, out *Usage,
 	}
 }
 
-// enterpriseUsageOf reads an enterprise account's flat credit meter.
 func enterpriseUsageOf(u map[string]any) *UsageWindow {
 	limit := num(u["limitNum"])
 	if limit <= 0 {
@@ -1272,8 +1231,6 @@ func enterpriseUsageOf(u map[string]any) *UsageWindow {
 	return &w
 }
 
-// Usage reads an account's card, renewing the token once if the billing API
-// refuses it. signIn is kept, expired or renewed, as the card reports it.
 func (c *client) Usage(ctx context.Context, creds Credentials, save func(Credentials)) (Usage, error) {
 	if creds.Type == AuthAPI {
 		return Usage{
@@ -1338,7 +1295,6 @@ type checkinStatus struct {
 	TodayCredit    float64 `json:"today_credit"`
 }
 
-// Checkin claims the account's daily credits. Transient failures retry twice.
 func (c *client) Checkin(ctx context.Context, creds Credentials, save func(Credentials)) (Checkin, error) {
 	if creds.Type == AuthAPI {
 		return Checkin{Outcome: CheckinIneligible, Message: msgAPIKeyNoCheckin}, nil
@@ -1473,7 +1429,6 @@ func isOffline(err error) bool {
 	return !errors.As(err, &wb)
 }
 
-// hashID is the 32 hex digits WorkBuddy's client derives an id from.
 func hashID(salt, kind string, pieces []string) string {
 	h := sha256.New()
 	h.Write([]byte(salt + "|" + kind + "|"))

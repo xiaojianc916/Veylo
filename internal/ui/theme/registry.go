@@ -10,7 +10,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Info describes a registered theme for the appearance settings page.
 type Info struct {
 	ID      string
 	Name    string
@@ -19,8 +18,6 @@ type Info struct {
 	Dark    bool
 }
 
-// Registry holds loaded themes. Built-in themes come from the embedded assets;
-// installed themes are added at startup and when the user installs one.
 type Registry struct {
 	mu    sync.RWMutex
 	files map[string]*File
@@ -28,15 +25,10 @@ type Registry struct {
 	rev   uint64
 }
 
-// NewEmpty returns an empty registry, for tests and for the headless
-// integration tests that build a registry of their own.
 func NewEmpty() *Registry {
 	return &Registry{files: map[string]*File{}, rev: 1}
 }
 
-// NewRegistry loads the built-in themes from fsys (the embedded assets
-// directory) and returns a registry. A broken built-in is a build error and
-// fails loudly rather than being skipped.
 func NewRegistry(fsys fs.FS) (*Registry, error) {
 	r := &Registry{files: map[string]*File{}, rev: 1}
 	entries, err := fs.ReadDir(fsys, ".")
@@ -66,8 +58,6 @@ func NewRegistry(fsys fs.FS) (*Registry, error) {
 	return r, nil
 }
 
-// Add installs or replaces a theme. A theme with the same ID as a built-in is
-// rejected: built-ins are the fallback and must not be shadowed.
 func (r *Registry) Add(f *File) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -82,7 +72,6 @@ func (r *Registry) Add(f *File) error {
 	return nil
 }
 
-// Remove deletes a theme by ID. Built-ins cannot be removed.
 func (r *Registry) Remove(id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -111,16 +100,12 @@ func (r *Registry) Get(id string) (*File, bool) {
 	return f, ok
 }
 
-// Revision changes whenever a theme is added or removed; resolvers include it
-// in their cache key.
 func (r *Registry) Revision() uint64 {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.rev
 }
 
-// List returns every theme, built-ins first in registration order, then the
-// installed ones sorted by name.
 func (r *Registry) List() []Info {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -149,8 +134,6 @@ func containsAppearance(list []token.Appearance, want token.Appearance) bool {
 	return false
 }
 
-// fallbackFor returns the theme to use when id is unknown or lacks app:
-// the built-in with that appearance, preferring "veylo".
 func (r *Registry) fallbackFor(id string, app token.Appearance) *File {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -178,5 +161,4 @@ func (r *Registry) fallbackFor(id string, app token.Appearance) *File {
 	return nil
 }
 
-// DefaultThemeID is the built-in theme used when a setting names no theme.
 const DefaultThemeID = "veylo"

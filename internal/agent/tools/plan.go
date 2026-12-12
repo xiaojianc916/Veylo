@@ -29,8 +29,6 @@ func planSchema() json.RawMessage {
 	}`)
 }
 
-// planTool hands a plan to the user. Approval unblocks the turn; rejection
-// returns the feedback as a tool result so the model can revise.
 type planTool struct{}
 
 func (planTool) Spec() tool.Spec { return planSpec() }

@@ -8,14 +8,7 @@ import (
 	"time"
 )
 
-// ReadEntry is what one successful Read or Write left in the model's context:
-// the view it saw, the content digest and the file identity at that moment.
-// Edit and Write use it for read-before-write and staleness checks, and Read
-// uses it to answer a repeated identical read with a short "unchanged" stub
-// instead of paying for the same bytes twice.
 type ReadEntry struct {
-	// Content is the text the model was shown. It is empty for a partial view
-	// that was truncated by the output budget.
 	Content string
 	Hash    string
 	Offset  int
@@ -25,15 +18,10 @@ type ReadEntry struct {
 	// Partial marks a view truncated by the token cap, which must never
 	// satisfy read-before-edit.
 	Partial bool
-	// Source is "read", "write", "edit" or "patch"; only a read view is
-	// eligible for the unchanged stub.
-	Source string
-	// Mode keeps the file mode across an atomic rewrite.
-	Mode os.FileMode
+	Source  string
+	Mode    os.FileMode
 }
 
-// ReadState remembers what the model has seen. It is per session and shared by
-// every tool call in that session.
 type ReadState struct {
 	mu      sync.Mutex
 	entries map[string]ReadEntry
@@ -43,9 +31,6 @@ func NewReadState() *ReadState {
 	return &ReadState{entries: map[string]ReadEntry{}}
 }
 
-// MarkRead records the hash of the content the model was shown. It is the
-// small interface the change tracker depends on; tools that want the full view
-// use Remember.
 func (r *ReadState) MarkRead(path, hash string) {
 	if r == nil {
 		return
@@ -58,7 +43,6 @@ func (r *ReadState) MarkRead(path, hash string) {
 	r.mu.Unlock()
 }
 
-// Remember stores a complete view.
 func (r *ReadState) Remember(path string, entry ReadEntry) {
 	if r == nil {
 		return
@@ -78,8 +62,6 @@ func (r *ReadState) Entry(path string) (ReadEntry, bool) {
 	return entry, ok
 }
 
-// Forget drops a path, so a tool that failed after invalidating it cannot
-// leave a stale read credential behind.
 func (r *ReadState) Forget(path string) {
 	if r == nil {
 		return
@@ -89,8 +71,6 @@ func (r *ReadState) Forget(path string) {
 	r.mu.Unlock()
 }
 
-// WasModified reports that the file changed since it was read. A file that no
-// longer exists counts as modified, because the write would recreate it.
 func (r *ReadState) WasModified(path string) bool {
 	if r == nil {
 		return false

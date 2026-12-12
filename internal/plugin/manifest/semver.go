@@ -41,11 +41,6 @@ func (v Version) Compare(o Version) int {
 
 func (v Version) String() string { return fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch) }
 
-// Satisfies reports whether version meets a constraint. Constraints are comma
-// separated and each is one of:
-//
-//	>=1.2  >1.2  <=1.2  <1.2  =1.2  1.2 (same as =)
-//	^1.2  (same major, minor at least 2)  ~1.2.3 (same major.minor, patch at least 3)
 func Satisfies(version, constraint string) (bool, error) {
 	have, err := ParseVersion(version)
 	if err != nil {

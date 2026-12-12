@@ -1,5 +1,3 @@
-// owner: features/workspace
-
 package contract
 
 import (
@@ -8,17 +6,14 @@ import (
 )
 
 type WorkspaceInfo struct {
-	ID   WorkspaceID
-	Root string
-	Name string
-	// Trusted reports whether the user trusted this folder. Untrusted folders
-	// contribute only tightening configuration.
+	ID      WorkspaceID
+	Root    string
+	Name    string
 	Trusted bool
 	IsGit   bool
 	Branch  string
 }
 
-// WorkspaceOpened is published after a workspace is registered and usable.
 type WorkspaceOpened struct {
 	Workspace WorkspaceInfo
 	At        time.Time
@@ -40,10 +35,6 @@ type WorkspaceReader interface {
 	ActiveWorkspace(ctx context.Context) (WorkspaceInfo, bool)
 }
 
-// PathGuard answers whether a path is inside a workspace or an authorized
-// directory; the policy layer uses it for the hard boundary check.
 type PathGuard interface {
-	// Inside reports whether path resolves, after following symlinks, inside
-	// the workspace or one of the user's authorized roots.
 	Inside(ctx context.Context, ws WorkspaceID, path string) (bool, error)
 }

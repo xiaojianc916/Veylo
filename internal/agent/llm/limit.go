@@ -7,27 +7,17 @@ import (
 	"time"
 )
 
-// LimiterConfig bounds one provider profile: a token bucket for request rate,
-// a cap on concurrent streams, and a shared cooldown after a 429.
 type LimiterConfig struct {
-	// RPM is the sustained request rate per minute.
-	RPM int
-	// Burst is the bucket size, which is also how many calls may start at once.
-	Burst int
-	// MaxConcurrent caps open streams for this profile.
+	RPM           int
+	Burst         int
 	MaxConcurrent int
-	// Cooldown is how long every caller waits after a 429.
-	Cooldown time.Duration
+	Cooldown      time.Duration
 }
 
-// DefaultLimiter is the conservative fallback for a profile without a tuned
-// configuration.
 func DefaultLimiter() LimiterConfig {
 	return LimiterConfig{RPM: 60, Burst: 5, MaxConcurrent: 4, Cooldown: 15 * time.Second}
 }
 
-// Limiter is a provider profile's shared budget. It is safe for concurrent use
-// by every session that talks to the same profile.
 type Limiter struct {
 	cfg LimiterConfig
 
@@ -38,7 +28,6 @@ type Limiter struct {
 	sem    chan struct{}
 }
 
-// NewLimiter returns a limiter with cfg, filling zero fields from the default.
 func NewLimiter(cfg LimiterConfig) *Limiter {
 	def := DefaultLimiter()
 	if cfg.RPM <= 0 {
@@ -59,8 +48,6 @@ func NewLimiter(cfg LimiterConfig) *Limiter {
 	}
 }
 
-// Acquire blocks until a request may start, then returns the release function
-// that frees the concurrency slot. The release function is safe to call twice.
 func (l *Limiter) Acquire(ctx context.Context) (func(), error) {
 	if err := l.waitCooldown(ctx); err != nil {
 		return nil, err
@@ -77,7 +64,6 @@ func (l *Limiter) Acquire(ctx context.Context) (func(), error) {
 	return func() { once.Do(func() { <-l.sem }) }, nil
 }
 
-// waitCooldown sleeps out a shared 429 cooldown.
 func (l *Limiter) waitCooldown(ctx context.Context) error {
 	for {
 		l.mu.Lock()
@@ -128,8 +114,6 @@ func (l *Limiter) waitToken(ctx context.Context) error {
 	}
 }
 
-// Penalize starts the shared cooldown when err is a 429 and reports whether it
-// did.
 func (l *Limiter) Penalize(err error) bool {
 	var api *APIError
 	if !errors.As(err, &api) || api.Status != 429 {
@@ -144,8 +128,6 @@ func (l *Limiter) Penalize(err error) bool {
 	return true
 }
 
-// Limited wraps a provider with its profile's limiter. Only Stream acquires;
-// Family and Models are local and do not consume the budget.
 type Limited struct {
 	P Provider
 	L *Limiter
@@ -178,7 +160,6 @@ type limitedStream struct {
 
 func (s *limitedStream) Recv() (Chunk, error) { return s.inner.Recv() }
 
-// Close frees the slot even when the inner close fails.
 func (s *limitedStream) Close() error {
 	err := s.inner.Close()
 	s.release()

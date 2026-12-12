@@ -9,11 +9,7 @@ import (
 	wcommand "veylo/internal/workbench/command"
 )
 
-// setMenu installs the native menu as a projection of the app's existing
-// commands, not a second implementation.
 func setMenu(a *App) {
-	// Every item projects a registry command: the label, the accelerator and
-	// the action come from the same entry the palette and shortcuts use.
 	run := func(id string) func(*mygo.MenuItem, *mygo.Window) {
 		return func(*mygo.MenuItem, *mygo.Window) {
 			if a.cmdReg != nil {

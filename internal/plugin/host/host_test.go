@@ -19,15 +19,12 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// fixtureOnce builds the testdata plugin once per test binary.
 var fixtureOnce struct {
 	sync.Once
 	wasm []byte
 	err  error
 }
 
-// fixtureWasm compiles the fixture for wasip1, skipping a machine without a Go
-// toolchain that can target it.
 func fixtureWasm(t *testing.T) []byte {
 	t.Helper()
 	fixtureOnce.Do(func() {
@@ -191,8 +188,6 @@ func TestPlanExceedingManifestIsRejected(t *testing.T) {
 	h, _, _, registry := newHost(t, nil, "")
 	approve(t, h, h.deps.Grants)
 	adapter, _ := registry.Get(ToolID("fixture.demo", "echo"))
-	// The fixture does not export tool_plan, so the manifest's read-only plan
-	// stands; the model-facing effects must not grow.
 	plan, err := adapter.Plan(context.Background(), tool.Env{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +220,6 @@ func TestDisableRemovesToolsAndEnableRestores(t *testing.T) {
 func TestConsentNeededForNewPermissions(t *testing.T) {
 	h, _, grants, registry := newHost(t, nil, "")
 	approve(t, h, grants)
-	// The updated manifest asks for a new permission.
 	updated := strings.Replace(string(mustRead(t, filepath.Join("testdata", "fixture", "plugin.json"))),
 		`"agent:hooks",`, `"agent:hooks", "net:api.example.com",`, 1)
 	if err := os.WriteFile(filepath.Join(h.Dir(), "fixture.demo", "plugin.json"), []byte(updated), 0o644); err != nil {
@@ -317,8 +311,6 @@ func TestHostFunctionPermissions(t *testing.T) {
 	if len(res.Content) != 1 || !strings.HasPrefix(res.Content[0].Text, "manifest bytes: ") {
 		t.Fatalf("read_own = %+v", res.Content)
 	}
-	// A relative path resolves against the workspace, which this manifest may
-	// not read.
 	if _, err := h.Handle(context.Background(), "fixture.demo", sdk.HostFSRead,
 		[]byte(`{"path":"plugin.json"}`)); err == nil {
 		t.Fatal("reading outside the plugin dir must be denied")

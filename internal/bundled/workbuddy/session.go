@@ -14,22 +14,14 @@ import (
 type ChatResult struct {
 	Response *http.Response
 	Names    map[string]string
-	// Scope is the extra_fields store's key for this conversation.
-	Scope string
-	// Renewed is true when the answer came from a token refreshed on a 401,
-	// which takes an earlier "sign in again" mark off the account.
-	Renewed bool
+	Scope    string
+	Renewed  bool
 }
 
-// NewSession creates a channel for an account. onUpdate persists renewed
-// tokens; it may be nil.
 func NewSession(c *client, salt, accountID string, store *extraStore, creds Credentials, onUpdate func(Credentials)) *Session {
 	return &Session{client: c, salt: salt, accountID: accountID, extras: store, creds: creds, update: onUpdate}
 }
 
-// Session is one account's channel to WorkBuddy: it keeps the credentials
-// current, prepares every chat, renews once on a 401, and repairs the two 400
-// refusals WorkBuddy is known to make of agent clients.
 type Session struct {
 	client    *client
 	salt      string
@@ -60,7 +52,6 @@ func (s *Session) save(c Credentials) {
 	}
 }
 
-// fresh serializes renewal on one account.
 func (s *Session) fresh(ctx context.Context) (Credentials, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -76,8 +67,6 @@ func (s *Session) fresh(ctx context.Context) (Credentials, error) {
 	return next, err
 }
 
-// effortList is the account's live catalogue, cached five minutes; the
-// static list is the fallback.
 func (s *Session) effortList(ctx context.Context, creds Credentials) []Model {
 	s.modelsMu.Lock()
 	if s.models != nil && nowMillis()-s.modelsAt < 5*60*1000 {
@@ -126,7 +115,6 @@ func (s *Session) sendChat(ctx context.Context, creds Credentials, prep *prepare
 	post := func(c Credentials, body []byte) (*http.Response, error) {
 		h := chatHeaders(c)
 		chat := prep.body
-		// ids are the account's own: set them for whichever token answers.
 		attend(h, chat, session, scopeOf(c), s.salt)
 		gz := gzipBody(body)
 		h.Set("Content-Encoding", "gzip")
@@ -169,9 +157,6 @@ func (s *Session) sendChat(ctx context.Context, creds Credentials, prep *prepare
 	return s.recover400(ctx, creds, res, prep, session, false)
 }
 
-// recover400 handles WorkBuddy's refusals of agent-shaped chats: a channel
-// refusal (system prompt as the user's words), a chat ending with tool
-// results then a user message, and a foreign thinking signature.
 func (s *Session) recover400(ctx context.Context, creds Credentials, res *http.Response, prep *preparedChat, session string, renewed bool) (*http.Response, bool, error) {
 	triedTools, triedSystem, triedSignature, triedExtra := false, false, false, false
 	for attempt := 0; attempt < 3 && res.StatusCode == http.StatusBadRequest; attempt++ {

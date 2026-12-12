@@ -29,9 +29,6 @@ func traceTextPart(text string) core.Part {
 	return core.Part{Kind: core.PartText, Text: text}
 }
 
-// TestBuildTraceMapsToolCallsOntoAssistantRows checks the projection the
-// ledger relies on: a tool row comes from the assistant's call, keeps the
-// model's order, then takes its result and timing from the finished event.
 func TestBuildTraceMapsToolCallsOntoAssistantRows(t *testing.T) {
 	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	call := core.ToolCall{ID: "c1", Name: "shell", Args: json.RawMessage(`{"command":"echo hi"}`)}
@@ -92,8 +89,6 @@ func TestBuildTraceMapsToolCallsOntoAssistantRows(t *testing.T) {
 	}
 }
 
-// TestBuildTraceMarksRequestOnFirstRow checks the boundary dot when the
-// assistant answer is tool-call only: the first tool row starts the request.
 func TestBuildTraceMarksRequestOnFirstRow(t *testing.T) {
 	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	call := core.ToolCall{ID: "c1", Name: "glob", Args: json.RawMessage(`{"pattern":"*.go"}`)}
@@ -108,9 +103,6 @@ func TestBuildTraceMarksRequestOnFirstRow(t *testing.T) {
 	}
 }
 
-// TestTraceDisplayFolds checks the three toolbar folds and the live search:
-// turns fold into one summary line, calls fold under their assistant, and
-// subcalls drop out.
 func TestTraceDisplayFolds(t *testing.T) {
 	rows := []traceRow{
 		{kind: traceUser, text: "one", turn: 1},
@@ -144,8 +136,6 @@ func TestTraceDisplayFolds(t *testing.T) {
 	}
 }
 
-// TestTraceBarsSequence pins the harness's sequence geometry: equal slots
-// with a two DIP gap between neighbours.
 func TestTraceBarsSequence(t *testing.T) {
 	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	spans := make([]traceSpan, 4)
@@ -161,8 +151,6 @@ func TestTraceBarsSequence(t *testing.T) {
 	}
 }
 
-// TestTraceBarsActualClosesIdle checks the 时长 projection: a one second gap
-// between operations disappears, so two equal operations split the track.
 func TestTraceBarsActualClosesIdle(t *testing.T) {
 	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	spans := []traceSpan{

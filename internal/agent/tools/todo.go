@@ -36,8 +36,6 @@ func todoSchema() json.RawMessage {
 	}`)
 }
 
-// todoTool stores the plan progress. The session projection reads the newest
-// todo call, so the list needs no event of its own.
 type todoTool struct{}
 
 func (todoTool) Spec() tool.Spec { return todoSpec() }

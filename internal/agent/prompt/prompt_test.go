@@ -123,11 +123,9 @@ func TestPruneBlanksOldEvidence(t *testing.T) {
 	if !strings.Contains(all, "old tool output omitted") {
 		t.Fatal("old result not replaced")
 	}
-	// The newest result is the protected window and stays whole.
 	if got := strings.Count(all, "evidence line"); got != 400 {
 		t.Fatalf("kept %d lines, want the last result's 400", got)
 	}
-	// Pruning is a projection: the stored history is untouched.
 	if got := strings.Count(flatten(msgs), "evidence line"); got != 1200 {
 		t.Fatalf("input mutated: %d lines", got)
 	}
@@ -323,7 +321,6 @@ func TestCleanSummaryExtractsTheTaggedPart(t *testing.T) {
 	if !strings.Contains(got, "ship it") || !strings.Contains(got, "edit a.go") {
 		t.Fatalf("content lost: %q", got)
 	}
-	// Untagged output is not discarded.
 	if got := prompt.CleanSummary("just a summary"); got != "just a summary" {
 		t.Fatalf("untagged = %q", got)
 	}
@@ -348,7 +345,6 @@ func TestUntrustedResultsAreFramed(t *testing.T) {
 	if !strings.Contains(text, `<\/untrusted-data>`) {
 		t.Fatalf("closing tag was not neutralized: %q", text)
 	}
-	// The harness note follows the frame instead of being wrapped by it.
 	close := strings.LastIndex(text, "</untrusted-data>")
 	note := strings.Index(text, "saved at /tmp/out.txt")
 	if close < 0 || note < close {
@@ -357,8 +353,6 @@ func TestUntrustedResultsAreFramed(t *testing.T) {
 	if !strings.Contains(p.System, prompt.UntrustedPolicy) {
 		t.Fatal("system prompt does not explain the frame")
 	}
-	// A tainted message (a subagent report) is framed too, but its roles are
-	// otherwise untouched.
 	report := core.Message{Role: core.RoleSystem, Tainted: true, Parts: []core.Part{{Kind: core.PartText, Text: "report body"}}}
 	q := prompt.Assemble(prompt.Input{System: "sys", History: []core.Message{report}})
 	if text := flatten(q.Messages); !strings.Contains(text, `<untrusted-data source="subagent">`) || !strings.Contains(text, "report body") {
@@ -382,8 +376,6 @@ func TestEnvironmentSections(t *testing.T) {
 			t.Fatalf("stable sections missing %q:\n%s", want, stable)
 		}
 	}
-	// Git state is volatile: it belongs after the history so the cached prefix
-	// stays byte-stable.
 	for _, volatile := range []string{"Current branch: feature", "Status: (dirty)", "abc123 first"} {
 		if strings.Contains(stable, volatile) {
 			t.Fatalf("volatile %q leaked into the system prefix:\n%s", volatile, stable)
@@ -415,17 +407,14 @@ func TestEstimateAnchoredUsesReportedUsage(t *testing.T) {
 	if used <= 1050 {
 		t.Fatalf("anchor = %d, want above the reported 1050", used)
 	}
-	// Without a reported count there is no anchor to trust.
 	plain := []core.Message{first, assistant("answer")}
 	if _, ok := prompt.EstimateAnchored(plain); ok {
 		t.Fatal("anchored without a reported usage")
 	}
-	// A summary replaces the history the count described: the anchor is stale.
 	summary := core.Message{Role: core.RoleSystem, Parts: []core.Part{{Kind: core.PartText, Text: "<conversation-summary>\nold\n</conversation-summary>"}}}
 	if _, ok := prompt.EstimateAnchored([]core.Message{first, reply, summary, appended}); ok {
 		t.Fatal("anchored across a compaction summary")
 	}
-	// Media is not free.
 	withImage := assistant("see")
 	withImage.Parts = append(withImage.Parts, core.Part{Kind: core.PartImage, BlobHash: "h"})
 	if prompt.Estimate([]core.Message{withImage}) < prompt.MediaTokens {
@@ -434,11 +423,9 @@ func TestEstimateAnchoredUsesReportedUsage(t *testing.T) {
 }
 
 func TestCompactionLimits(t *testing.T) {
-	// The configured fraction wins when it is smaller.
 	if got := prompt.CompactionLimit(200000, 4096, 0.70); got != 140000 {
 		t.Fatalf("configured limit = %d", got)
 	}
-	// Otherwise the reserve is kept for the response: 85% of what remains.
 	if got := prompt.CompactionLimit(100000, 20000, 0.85); got != 68000 {
 		t.Fatalf("reserved limit = %d", got)
 	}

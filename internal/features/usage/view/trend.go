@@ -13,27 +13,13 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// The daily token trend is drawn rather than placed: five dashed rungs, one
-// monotone line per model, and a pointer column that reads the day's spend.
-// The geometry follows the reference exactly — the first and last point sit
-// just inside the plot's edges, so the axis dates line up with their points.
-
 const (
-	trendHeight = 180
-	// axisInsetShare is the share of the width the first and last point leave
-	// empty, so the end dates are not clipped by the card.
+	trendHeight    = 180
 	axisInsetShare = 0.025
-	// trendPadShare is the room above and below the line: 16 of the
-	// reference's 240-unit viewBox.
-	trendPadShare = 16.0 / 240.0
-	// axisLabels is the most dates written on the axis before every fifth (or
-	// seventh) is kept.
-	axisLabels = 14
+	trendPadShare  = 16.0 / 240.0
+	axisLabels     = 14
 )
 
-// seriesInk is the reference's rotating chart palette: blue, green, purple,
-// red, orange, teal. It is chart ink, not a semantic role; the series have no
-// right or wrong.
 func seriesInk(index int) s.Color {
 	inks := [6]s.Color{
 		s.Hex("#4099ff"), s.Hex("#46bf72"), s.Hex("#7b5ce5"),
@@ -60,9 +46,6 @@ func (p *Page) trendBody(series []modelSeries) {
 	days := series[0].days
 	ui.Column().Style(s.Gap(12)).Children(func() {
 		trendLegend(series)
-		// width is what the plot measured in its last paint. A pointer position
-		// is in the plot's box, so the column it lands on needs the measured
-		// width.
 		var width float32
 		frame := ui.Box().Style(s.Width(s.Fill), s.Height(trendHeight), s.Position(s.Relative))
 		frame.Label(locales.UsageTrendTitle())
@@ -148,9 +131,6 @@ type spendRow struct {
 	tokens int
 }
 
-// spendOf keeps the series that really spent that day. It is both what the
-// bubble lists and whether the guide is drawn: a line pointing at an empty
-// day has nothing to read.
 func spendOf(series []modelSeries, index int) []spendRow {
 	rows := make([]spendRow, 0, len(series))
 	for lineIndex, line := range series {
@@ -164,9 +144,6 @@ func spendOf(series []modelSeries, index int) []spendRow {
 	return rows
 }
 
-// trendHint is the floating reading for the hovered column. Its center is
-// clamped to the middle of the card so a bubble on the first or last column is
-// not cut by the card's clipped edge.
 func trendHint(rows []spendRow, anchor float32) {
 	t := theme.T()
 	surface, ink := tooltipFaces(t)
@@ -194,7 +171,6 @@ func trendHint(rows []spendRow, anchor float32) {
 	})
 }
 
-// drawTrend paints the grid and every series into the plot's box.
 func drawTrend(painter *ui.Painter, r ui.Rect, series []modelSeries) {
 	t := theme.T()
 	pad := r.H * trendPadShare
@@ -264,10 +240,6 @@ func seriesDays(series []modelSeries) []activityDay {
 	return days
 }
 
-// xShare is a point's horizontal fraction: the first and last points sit just
-// inside the edges and the rest divide the span evenly. It is not the cell
-// center: half a cell changes with the window, so 7 days and 30 days would read
-// as two different charts.
 func xShare(index, count int) float32 {
 	span := float32(1 - axisInsetShare*2)
 	share := float32(0.5)
@@ -277,7 +249,6 @@ func xShare(index, count int) float32 {
 	return axisInsetShare + span*share
 }
 
-// yShare is a value's fraction up the plot, zero at the bottom.
 func yShare(count, busiest int) float32 {
 	if busiest <= 0 {
 		return 0
@@ -285,10 +256,6 @@ func yShare(count, busiest int) float32 {
 	return float32(count) / float32(busiest)
 }
 
-// labelledColumns keeps every label up to two weeks, then every fifth (or
-// seventh past 45 days), always including the ends. The step is fixed rather
-// than recomputed, so switching between 7 and 30 days keeps the ticks where
-// they were.
 func labelledColumns(count int) map[int]bool {
 	marked := make(map[int]bool, count)
 	if count <= axisLabels {
@@ -313,8 +280,6 @@ func clampFloat(v, lo, hi float32) float32 {
 	return max(lo, min(hi, v))
 }
 
-// tText is a one-off typographic role for the chart's small labels, which are
-// smaller than the interface's caption and use the interface family.
 func tText(size, lineHeight float32) token.TextStyle {
 	return token.TextStyle{Size: size, LineHeight: lineHeight, Weight: 400, Family: token.UIFont}
 }

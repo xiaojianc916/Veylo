@@ -1,9 +1,5 @@
 package workbuddy
 
-// The WorkBuddy settings page and its dialogs, drawn only with design-system
-// tokens and components so the bundled extension has no app-private visual
-// helpers.
-
 import (
 	"fmt"
 	"github.com/egoist/mygo/i18n"
@@ -27,7 +23,6 @@ type UIDeps struct {
 	ModelsChanged func()
 }
 
-// UI owns the page's interaction state. Only the UI thread touches it.
 type UI struct {
 	svc     *Service
 	deps    UIDeps
@@ -36,12 +31,10 @@ type UI struct {
 }
 
 type pageState struct {
-	login    *loginView
-	err      string
-	busy     string
-	removeID string
-	// rev changes whenever the page's data or state does: the mounted page
-	// and dialogs follow it in ui.Dynamic, so the window's view may run once.
+	login      *loginView
+	err        string
+	busy       string
+	removeID   string
 	rev        *ui.Signal[int]
 	loginOpen  *ui.Signal[bool]
 	removeOpen *ui.Signal[bool]
@@ -60,13 +53,10 @@ type loginView struct {
 	URL          string
 	Instructions string
 	AccountID    string
-	State        string // waiting | failed
+	State        string
 	Message      string
 }
 
-// Page renders the reverse-proxy settings page. It reports false for any other
-// section, so the host can keep looking.
-// Title is the page title the settings navigation shows.
 func (u *UI) Title() string { return u.text("wbProxyTitle") }
 
 func (u *UI) Page(section string) bool {
@@ -91,12 +81,8 @@ func (u *UI) Page(section string) bool {
 	return true
 }
 
-// Dialogs draws the login and remove dialogs. The host calls it from the root
-// view so they survive navigation; each shows while its own signal says so.
 func (u *UI) Dialogs() {
 	loginOpen := u.state.loginOpen
-	// Dismissing the login dialog (Escape, a click outside) cancels the login
-	// the way its own button does.
 	ui.Watch(loginOpen.Get, func(open, _ bool) {
 		if !open && u.state.login != nil {
 			u.cancelLogin()
@@ -120,8 +106,6 @@ func (u *UI) Dialogs() {
 	})
 }
 
-// loginDialog shows the browser-login step. Its body follows the revision, so
-// the waiting and failed states show without remounting the root view.
 func (u *UI) loginDialog() {
 	t := theme.T()
 	comp.Dialog(comp.DialogProps{
@@ -171,9 +155,6 @@ func (u *UI) loginDialog() {
 	})
 }
 
-// removeDialog asks before removing the account chosen. Escape closes it and
-// the watch in Dialogs clears the choice; the confirm button keeps the ID it
-// showed, because closing the alert clears the choice first.
 func (u *UI) removeDialog() {
 	id := u.state.removeID
 	label, preferred := "", false
@@ -357,8 +338,6 @@ func (u *UI) accountActions(account AccountView) {
 	})
 }
 
-// iconAction is a 26 DIP icon button. The dim look is a style state, so the
-// row needs no hover poll.
 func (u *UI) iconAction(name icon.Name, label string, disabled, dim bool, color s.Color, onClick func()) {
 	t := theme.T()
 	b := ui.ButtonBase().Style(
@@ -449,8 +428,6 @@ func (u *UI) switchRow(title, desc string, value bool, disabled bool, onChange f
 	})
 }
 
-// row is a settings row via pattern.SettingsRow, so the page measures like
-// every other settings surface.
 func (u *UI) row(title, desc string, control func()) {
 	pattern.SettingsRow(pattern.SettingsRowProps{
 		Title: title, Description: desc, Control: control,
@@ -472,7 +449,6 @@ func (u *UI) textButton(label string, disabled bool, onClick func()) {
 	}
 }
 
-// run performs one page action off the UI thread and refreshes when it ends.
 func (u *UI) run(key string, fn func() error) {
 	if u.state.busy != "" {
 		return
@@ -533,9 +509,6 @@ func (u *UI) cancelLogin() {
 	u.invalidate()
 }
 
-// removeAccountByID removes the account the dialog was opened for: the alert
-// closes the dialog's signal before the button runs, which clears the stored
-// choice, so the ID is captured when the dialog is built.
 func (u *UI) removeAccountByID(id string) {
 	if id == "" {
 		return
@@ -544,7 +517,6 @@ func (u *UI) removeAccountByID(id string) {
 	u.run("remove", func() error { return u.svc.RemoveAccount(id) })
 }
 
-// HandleLogin applies a service login event on the UI thread.
 func (u *UI) HandleLogin(ev LoginEvent) {
 	u.publish(func() {
 		switch ev.State {
@@ -591,8 +563,6 @@ func (u *UI) openURL(url string) {
 	}
 }
 
-// formatNumber renders a credit count: up to two decimals, thousands
-// separators, no trailing zeros.
 func formatNumber(f float64) string {
 	neg := f < 0
 	if neg {

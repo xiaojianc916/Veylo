@@ -1,7 +1,5 @@
 //go:build wasip1
 
-// Package main is the host test plugin: three tools, a command, a panel and a
-// hook, plus host-function use under two different permissions.
 package main
 
 import (
@@ -90,7 +88,5 @@ func itoa(n int) string {
 }
 
 func main() {
-	// A reactor module never runs main; this is here so the fixture looks like
-	// an ordinary Go program to the compiler.
 	_ = os.Args
 }

@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
-	
+
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/workspace/view"
 )
 
-// TestMain pins the shipping language so the copy assertions stay meaningful.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
@@ -112,7 +111,6 @@ func TestEmptyWorkspace(t *testing.T) {
 	}
 }
 
-// TestFilesFollowSignals loads the tree and the preview after mount.
 func TestFilesFollowSignals(t *testing.T) {
 	m := view.NewModel()
 	tt := uitest.New(t, m.Page, 1100, 700)
@@ -135,8 +133,6 @@ func TestFilesFollowSignals(t *testing.T) {
 	}
 }
 
-// TestTerminalFollowsOutput types output after mount and expects the terminal
-// pane to replace its empty state.
 func TestTerminalFollowsOutput(t *testing.T) {
 	m := baseModel()
 	m.Tab.Set(view.TabTerminal)

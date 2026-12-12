@@ -1,7 +1,3 @@
-// Package grant records plugin permission consent, per plugin and per version.
-// An update that asks for permissions the user has not approved is not run: the
-// old version keeps working until the user agrees (plan §6.5). The approved set
-// is stored as data, so the diff is a set operation, not a string comparison.
 package grant
 
 import (
@@ -49,7 +45,6 @@ type Store struct {
 	clock clock.Clock
 }
 
-// New returns a store; a nil clock uses wall time.
 func New(d *db.DB, c clock.Clock) *Store {
 	if c == nil {
 		c = clock.Real{}
@@ -57,9 +52,6 @@ func New(d *db.DB, c clock.Clock) *Store {
 	return &Store{db: d, clock: c}
 }
 
-// Approve records consent for a version and its permission set, replacing any
-// earlier row. Approving a smaller set revokes permissions the plugin no longer
-// needs.
 func (s *Store) Approve(ctx context.Context, pluginID, version string, permissions []string) error {
 	if pluginID == "" {
 		return errors.New("grant: empty plugin id")
@@ -101,8 +93,6 @@ func (s *Store) Get(ctx context.Context, pluginID string) (Grant, bool, error) {
 	return g, true, nil
 }
 
-// Pending returns the candidate version's permissions the user has not approved
-// yet, in manifest order; an empty result means the new version may run.
 func (s *Store) Pending(ctx context.Context, pluginID, version string, permissions []string) ([]string, error) {
 	g, ok, err := s.Get(ctx, pluginID)
 	if err != nil {
@@ -124,7 +114,6 @@ func (s *Store) Pending(ctx context.Context, pluginID, version string, permissio
 	return out, nil
 }
 
-// Revoke removes consent, as an uninstall does, so a reinstall asks again.
 func (s *Store) Revoke(ctx context.Context, pluginID string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM plugin_grants WHERE plugin_id = ?`, pluginID)
 	return err

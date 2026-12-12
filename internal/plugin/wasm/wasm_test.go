@@ -17,8 +17,6 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// buildFixture compiles the testdata plugin for wasip1. A machine without a Go
-// toolchain that can target wasip1 skips the tests rather than failing them.
 func buildFixture(t *testing.T) []byte {
 	t.Helper()
 	goBin, err := exec.LookPath("go")
@@ -103,8 +101,6 @@ func TestInvokeToolsAndHostFunctions(t *testing.T) {
 	}
 	defer inst.Close()
 	ctx := context.Background()
-	// The host activates a plugin with its identity and settings; the low-level
-	// runtime only guarantees that veylo_init ran.
 	if err := inst.Invoke(ctx, sdk.FnActivate, sdk.InitRequest{ID: "fixture.echo", Version: "1.0.0", Dir: "/p", DataDir: "/d"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -235,8 +231,6 @@ func TestTrapIsReportedAndIsolated(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer inst.Close()
-	// An unknown tool makes the plugin return an error through the ABI; the
-	// instance stays usable.
 	if _, err := inst.Call(context.Background(), sdk.FnToolCall, sdk.ToolCallRequest{Name: "nope"}); err == nil {
 		t.Fatal("unknown tool must fail")
 	} else if !strings.Contains(err.Error(), "no tool") {
@@ -265,7 +259,6 @@ func TestPanicTrapsOnlyTheCall(t *testing.T) {
 		t.Fatal("a panic must surface as an error")
 	}
 	inst.Close()
-	// A fresh instance works, so the crash did not poison the runtime.
 	again, err := rt.Instantiate(context.Background(), "fixture.panic2", bin, newFakeHost())
 	if err != nil {
 		t.Fatal(err)

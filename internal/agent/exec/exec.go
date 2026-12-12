@@ -1,11 +1,7 @@
-// Package exec runs a batch of tool calls in four phases:
-//
-//	prepare (serial) → approve (serial) → execute (parallel waves) → settle (serial)
-//
-// Only execution is parallel, and only between calls whose Access keys do not
-// conflict. Approval order is the model's order, every call runs only after its
-// own approval, and every call gets exactly one tool.finished event — including
-// denied and cancelled calls.
+// Only execution runs in parallel, and only between calls whose Access keys do
+// not conflict. Approval order is the model's order, every call runs only after
+// its own approval, and every call gets exactly one tool.finished event —
+// including denied and cancelled calls.
 package exec
 
 import (
@@ -25,54 +21,36 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// Tracker records rollback data before a call runs and verifies that the
-// premises of a plan still hold. agent/change implements it.
 type Tracker interface {
-	// Before records the pre-image or snapshot a call needs.
 	Before(ctx context.Context, session core.SessionID, turn core.TurnID, call tool.Call, plan tool.Plan, env tool.Env) error
-	// After records post-write hashes so a rollback can detect later user
-	// changes.
 	After(ctx context.Context, call tool.Call, plan tool.Plan) error
-	// Verify reports an error when a file the plan read externally changed
-	// while the call waited for approval.
 	Verify(ctx context.Context, call tool.Call, plan tool.Plan, env tool.Env) error
 }
 
 type Deps struct {
-	Hooks      *hook.Set
-	Interactor core.Interactor
-	Rules      policy.RuleStore
-	Changes    Tracker
-	Blobs      store.BlobStore
-	// Emit appends persistent events. The session actor supplies it and
-	// assigns sequence numbers.
-	Emit func(ctx context.Context, events []core.SessionEvent) error
-	// MaxParallel bounds one wave. Zero means 8.
-	MaxParallel int
-	// MaxOutputBytes truncates or spills results larger than this. Zero means
-	// 256 KiB.
+	Hooks          *hook.Set
+	Interactor     core.Interactor
+	Rules          policy.RuleStore
+	Changes        Tracker
+	Blobs          store.BlobStore
+	Emit           func(ctx context.Context, events []core.SessionEvent) error
+	MaxParallel    int
 	MaxOutputBytes int
-	// Spill saves an oversized result so the model can page through it. Nil
-	// falls back to truncating and, when Blobs is set, storing an artifact.
-	Spill *spill.Spiller
-	Clock interface{ Now() time.Time }
+	Spill          *spill.Spiller
+	Clock          interface{ Now() time.Time }
 }
 
 type Request struct {
-	Session core.SessionID
-	Turn    core.TurnID
-	Step    int
-	Mode    policy.Mode
-	ToolSet *tool.ToolSet
-	Env     tool.Env
-	Bounds  policy.Boundaries
-	Rules   []policy.Rule
-	// Headless makes approvals deny instead of blocking forever.
+	Session  core.SessionID
+	Turn     core.TurnID
+	Step     int
+	Mode     policy.Mode
+	ToolSet  *tool.ToolSet
+	Env      tool.Env
+	Bounds   policy.Boundaries
+	Rules    []policy.Rule
 	Headless bool
-	// OnPhase reports a phase the executor enters, so the caller can mirror
-	// it into the turn machine and live state ("awaiting_permission",
-	// "executing_tools"). Nil is fine.
-	OnPhase func(phase string)
+	OnPhase  func(phase string)
 }
 
 type Outcome struct {
@@ -80,11 +58,9 @@ type Outcome struct {
 	Plan     tool.Plan
 	Result   tool.Result
 	Verdict  policy.Verdict
-	Status   string // ok, error, denied, cancelled, interrupted
+	Status   string
 	Executed core.ExecutedFlag
-	// Denied means no result is sent to the model beyond the denial notice;
-	// the caller writes the tool.finished payload.
-	Denied bool
+	Denied   bool
 }
 
 type Executor struct{ deps Deps }
@@ -94,8 +70,6 @@ func New(deps Deps) *Executor {
 		deps.MaxParallel = 8
 	}
 	if deps.MaxOutputBytes <= 0 {
-		// Large enough for a full Read-like result; a tool that wants a
-		// smaller inline budget declares it in Spec.MaxOutput.
 		deps.MaxOutputBytes = 256 << 10
 	}
 	return &Executor{deps: deps}
@@ -107,12 +81,11 @@ type prepared struct {
 	plan     tool.Plan
 	verdict  policy.Verdict
 	result   tool.Result
-	status   string // "" when it may proceed
+	status   string
 	executed core.ExecutedFlag
 	denied   bool
 }
 
-// Run executes the batch and returns outcomes in model order.
 func (e *Executor) Run(ctx context.Context, req Request, calls []tool.Call) []Outcome {
 	preps := e.prepare(ctx, req, calls)
 	e.approve(ctx, req, preps)
@@ -124,7 +97,6 @@ func (e *Executor) Run(ctx context.Context, req Request, calls []tool.Call) []Ou
 	return outcomes
 }
 
-// prepare validates, plans, hooks and decides each call, in model order.
 func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) []*prepared {
 	out := make([]*prepared, len(calls))
 	for i, call := range calls {
@@ -150,14 +122,11 @@ func (e *Executor) prepare(ctx context.Context, req Request, calls []tool.Call) 
 			continue
 		}
 		if plan.Effects.Exceeds(entry.Spec.MaxEffects) {
-			// The tool is broken: its plan claims more than its spec allows.
 			p.finish(tool.ErrorResult("Tool " + call.Name + " exceeded its declared effects; refused."))
 			continue
 		}
 		p.plan = plan
 
-		// PreToolUse hooks may rewrite arguments; a rewrite restarts schema
-		// validation and planning, and then policy decides again.
 		var hooks hook.Result
 		if e.deps.Hooks != nil {
 			hooks = e.deps.Hooks.Run(ctx, hook.PreToolUse, hook.Input{
@@ -214,15 +183,12 @@ func denyMessage(name string, v policy.Verdict) string {
 	return "Denied: " + name + " is not allowed here."
 }
 
-// approve asks for every Ask in one batched interaction, in model order.
 func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) {
 	var asks []*prepared
 	for _, p := range preps {
 		if p.status != "" || p.verdict.Decision != policy.Ask {
 			continue
 		}
-		// A PermissionRequest hook may answer without the user. It can only
-		// tighten to Deny or relax to Allow; Ask stays in the batch.
 		if e.deps.Hooks != nil {
 			res := e.deps.Hooks.Run(ctx, hook.PermissionRequest, hook.Input{
 				Session: req.Session, Turn: req.Turn, Tool: p.call.Name, Args: p.call.Args,
@@ -291,8 +257,6 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 	})
 
 	if errors.Is(ctx.Err(), context.Canceled) {
-		// Cancelling during approval cancels every undecided call; it is not a
-		// user denial, and recovery treats it differently.
 		for _, p := range asks {
 			if p.status == "" {
 				p.finish(tool.ErrorResult("Cancelled: the turn was cancelled."))
@@ -306,8 +270,6 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 	for _, d := range answer.Decisions {
 		decisions[d.Call] = d
 	}
-	// Re-judge unresolved asks as rules are added by "always allow", which
-	// keeps the batch deterministic because approval is serial.
 	remembered := map[core.CallID]bool{}
 	changed := true
 	for changed {
@@ -327,8 +289,6 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 					rule := ruleFromPlan(p.call, p.plan)
 					if err := e.deps.Rules.Add(string(req.Session), "", rule); err == nil {
 						req.Rules = append(req.Rules, rule)
-						// Remaining undecided asks can now be allowed by the
-						// new rule.
 						for _, later := range asks[i+1:] {
 							if later.status == "" && later.verdict.Decision == policy.Ask {
 								rejudged := policy.Decide(policy.Input{
@@ -359,11 +319,10 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 			}
 		}
 	}
-	// Anything the user left undecided is denied rather than silently allowed.
 	for _, p := range asks {
 		if p.status == "" {
 			if p.verdict.Decision == policy.Allow {
-				continue // a rule allowed it after all
+				continue
 			}
 			p.finish(tool.ErrorResult("Denied: no decision was given for " + p.call.Name))
 			p.status = "denied"
@@ -372,7 +331,6 @@ func (e *Executor) approve(ctx context.Context, req Request, preps []*prepared) 
 	}
 }
 
-// ruleFromPlan turns an "always allow" into a rule matching the first target.
 func ruleFromPlan(call tool.Call, plan tool.Plan) policy.Rule {
 	pattern := call.Name
 	dialect := ""
@@ -396,7 +354,6 @@ func ruleFromPlan(call tool.Call, plan tool.Plan) policy.Rule {
 	}
 }
 
-// execute runs the allowed calls in conflict-free waves.
 func (e *Executor) execute(ctx context.Context, req Request, preps []*prepared) {
 	var runnable []*prepared
 	for _, p := range preps {
@@ -426,7 +383,6 @@ func (e *Executor) execute(ctx context.Context, req Request, preps []*prepared) 
 }
 
 func (e *Executor) runOne(ctx context.Context, req Request, p *prepared) {
-	// A file that changed while approval was pending invalidates the plan.
 	if e.deps.Changes != nil {
 		if err := e.deps.Changes.Verify(ctx, p.call, p.plan, req.Env); err != nil {
 			p.finish(tool.ErrorResult("Not executed: " + err.Error()))
@@ -479,8 +435,6 @@ func (e *Executor) runOne(ctx context.Context, req Request, p *prepared) {
 	p.executed = core.ExecutedYes
 }
 
-// settle trims output, runs PostToolUse hooks and emits tool.finished in model
-// order.
 func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome {
 	if p.status == "" {
 		p.status = "ok"
@@ -489,7 +443,6 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 		p.executed = core.ExecutedNo
 	}
 	result := p.result
-	// PostToolUse hooks run before trimming so they can see the whole output.
 	if e.deps.Hooks != nil && p.status != "denied" {
 		event := hook.PostToolUse
 		if result.IsError {
@@ -530,7 +483,6 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	payload := core.ToolFinishedData{
 		Call: p.call.ID, Name: p.call.Name, Status: out.Status, Executed: out.Executed,
 		Display: result.Display, Note: result.Note, Tainted: tainted,
-		// An error always wins: a failed search is evidence, not noise.
 		Useless: result.Useless && !result.IsError,
 	}
 	// Denials are results too: the model must learn why the call did not run,
@@ -557,7 +509,6 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 	if len(text) <= limit {
 		return result
 	}
-	// Keep media and other non-text parts; only the text is replaced.
 	nonText := make([]core.Part, 0, len(result.Content))
 	for _, part := range result.Content {
 		if part.Kind != core.PartText {
@@ -567,8 +518,6 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 	if e.deps.Spill != nil {
 		if spilled, ok := e.deps.Spill.Write(session, call.Name, text); ok {
 			result.Content = append([]core.Part{{Kind: core.PartText, Text: spilled.Preview}}, nonText...)
-			// The note names the reference; prompt assembly places it after the
-			// result, outside any untrusted-data frame.
 			result.Note = spilled.Note
 			return result
 		}
@@ -576,8 +525,6 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 	if e.deps.Blobs != nil {
 		ref, err := e.deps.Blobs.Put(ctx, strings.NewReader(text))
 		if err == nil {
-			// Name the session as the owner so a later delete can drop the
-			// reference and GC may reclaim the bytes.
 			if refs, ok := e.deps.Blobs.(interface {
 				Ref(ctx context.Context, hash, owner string) error
 			}); ok {
@@ -624,9 +571,6 @@ func conflicts(wave []*prepared, p *prepared) bool {
 	return false
 }
 
-// accessesConflict implements the Access rule: the same key with a write, or
-// either side exclusive. An exclusive call owns the machine while it runs, so
-// two exclusive calls conflict even on different keys.
 func accessesConflict(a, b []tool.Access) bool {
 	for _, x := range a {
 		for _, y := range b {
@@ -685,7 +629,6 @@ func (e *Executor) now() time.Time {
 	return time.Now()
 }
 
-// truncateUTF8 cuts s to at most n bytes without splitting a rune.
 func truncateUTF8(s string, n int) string {
 	if n >= len(s) {
 		return s

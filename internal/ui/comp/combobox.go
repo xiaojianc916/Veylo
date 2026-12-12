@@ -11,26 +11,16 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// ComboboxProps configures an editable select. Value is the caller-owned text:
-// typing edits it, choosing an option replaces it, and an option not in the
-// list is allowed (a combobox, not a strict select).
 type ComboboxProps struct {
 	Value       *ui.Signal[string]
 	Options     []Option[string]
 	Placeholder string
 	A11yName    string
 	Disabled    bool
-	// Open, when non-nil, is the caller-owned state of the suggestion menu. A
-	// caller that keeps the menu across rebuilds should pass its signal.
-	Open *ui.Signal[bool]
-	// EmptyLabel is shown when nothing matches; empty uses the design system's
-	// default sentence.
-	EmptyLabel string
+	Open        *ui.Signal[bool]
+	EmptyLabel  string
 }
 
-// Combobox is an input with a filtered menu of suggestions. The menu opens on
-// focus and while typing; the caller owns the value, the component owns only
-// the open state.
 func Combobox(p ComboboxProps) ui.Element {
 	t := theme.T()
 	if p.Value == nil {

@@ -10,9 +10,6 @@ import (
 	"veylo/internal/features/conversation"
 )
 
-// recoverChildren repairs child sessions whose parent log says they started
-// but never finished. The parent gets a subagent.finished event so the next
-// startup does not repeat the scan.
 func (a *App) recoverChildren(ctx context.Context) {
 	if a.convDB == nil || a.conv == nil {
 		return
@@ -62,9 +59,6 @@ type subagentEvent struct {
 	payload json.RawMessage
 }
 
-// subagentEvents reads every event of one type across all sessions. Startup
-// recovery runs before sessions are open, so a scan is cheaper than opening
-// each parent.
 func (a *App) subagentEvents(ctx context.Context, typ core.SessionEventType) ([]subagentEvent, error) {
 	rows, err := a.convDB.DB.Read().QueryContext(ctx,
 		`SELECT session, payload FROM session_events WHERE type = ? ORDER BY session, seq`, string(typ))
@@ -84,8 +78,6 @@ func (a *App) subagentEvents(ctx context.Context, typ core.SessionEventType) ([]
 	return out, rows.Err()
 }
 
-// appendDirect appends one event to a log that no actor owns yet, assigning
-// the next sequence from the log tail.
 func (a *App) appendDirect(ctx context.Context, log *conversation.EventLog, sessionID core.SessionID, event core.SessionEvent) {
 	if sessionID == "" {
 		return

@@ -1,8 +1,3 @@
-// Package paths defines Veylo's data-directory layout in one place.
-//
-// Nothing here reads the environment or calls into mygo: the composition root
-// resolves the root (mygo.App.Path or VEYLO_DATA_DIR) and passes it to New, and
-// every other module takes the subdirectory it owns from Layout.
 package paths
 
 import (
@@ -12,18 +7,6 @@ import (
 	"veylo/internal/kit/fsx"
 )
 
-// Layout is the set of directories and files the app owns under Root.
-//
-//	<root>/
-//	├── veylo.db (+ -wal, -shm)
-//	├── backups/
-//	├── blobs/ab/cdef…            content-addressed store, two levels
-//	├── shadow/<workspace-hash>/  shadow git repositories for rollback
-//	├── plugins/<id>/<version>/   installed plugin packages
-//	├── plugin-data/<id>/         plugin-private data
-//	├── cache/wasm/               wazero compilation cache
-//	├── secrets/                  encrypted values too large for the keychain
-//	└── logs/
 type Layout struct {
 	Root       string
 	DB         string
@@ -38,7 +21,6 @@ type Layout struct {
 	Logs       string
 }
 
-// New derives the layout for root. It does not touch the filesystem.
 func New(root string) Layout {
 	return Layout{
 		Root:       root,
@@ -55,8 +37,6 @@ func New(root string) Layout {
 	}
 }
 
-// Ensure creates every directory in the layout. Call it once at startup, after
-// the root is resolved and before anything opens the database.
 func (l Layout) Ensure() error {
 	for _, dir := range []string{
 		l.Root, l.Backups, l.Blobs, l.Shadow, l.Plugins,
@@ -71,13 +51,8 @@ func (l Layout) Ensure() error {
 
 func (l Layout) LogFile() string { return filepath.Join(l.Logs, "veylo.log") }
 
-// WindowKey is the stable key mygo uses to remember the main window's size and
-// position across runs.
 func (l Layout) WindowKey() string { return "veylo-main" }
 
-// BlobPath returns the CAS path for a lowercase hex sha256, splitting it into
-// two levels so no directory grows beyond a few thousand entries. The hash
-// length is not validated; callers own the format.
 func (l Layout) BlobPath(hash string) string {
 	if len(hash) < 3 {
 		return filepath.Join(l.Blobs, hash)

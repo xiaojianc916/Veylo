@@ -60,8 +60,6 @@ func TestApproveThenUpdateAddsOne(t *testing.T) {
 	if len(pending) != 1 || pending[0] != "net:api.github.com" {
 		t.Fatalf("pending = %v", pending)
 	}
-	// The same set at a new version needs no new consent: an update that does
-	// not widen permissions runs unattended.
 	pending, err = store.Pending(ctx, "acme.github", "1.1.0", []string{"agent:tools", "storage"})
 	if err != nil {
 		t.Fatal(err)

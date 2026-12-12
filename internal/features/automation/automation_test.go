@@ -168,7 +168,6 @@ func TestDailySchedule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	// 10:00 now, so the next 09:00 is tomorrow.
 	want := time.Date(2026, 12, 7, 9, 0, 0, 0, time.Local)
 	if !created.NextRunAt.Equal(want) {
 		t.Fatalf("next = %v, want %v (now %v)", created.NextRunAt, want, *clock)

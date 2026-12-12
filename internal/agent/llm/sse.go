@@ -17,8 +17,6 @@ type SSEReader struct{ r *bufio.Reader }
 
 func NewSSEReader(r io.Reader) *SSEReader { return &SSEReader{r: bufio.NewReader(r)} }
 
-// Next returns the next event's name and data, skipping events that carry no
-// data. io.EOF ends the stream.
 func (s *SSEReader) Next() (event string, data []byte, err error) {
 	var dataBuf bytes.Buffer
 	for {
@@ -54,8 +52,6 @@ func (s *SSEReader) Next() (event string, data []byte, err error) {
 	}
 }
 
-// ProviderID maps an internal call ID to a deterministic provider-safe id.
-// Providers see ids only within one request; the mapping needs no storage.
 func ProviderID(id core.CallID) string {
 	sum := sha256.Sum256([]byte(id))
 	enc := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
@@ -72,8 +68,6 @@ func TextOf(m core.Message) string {
 	return b.String()
 }
 
-// CompatibleOpaque reports whether an opaque part may be sent to a model.
-// Default rule: same family and same model. Adapters may loosen it.
 func CompatibleOpaque(o *core.Opaque, family Family, model string) bool {
 	if o == nil || o.Family != family {
 		return false

@@ -86,9 +86,6 @@ func TestDefinitionsForPage(t *testing.T) {
 	}
 }
 
-// TestControlsCommitAsTheUserEdits checks the retained controls: the switch
-// and the text field write their signals as the user changes them, and the
-// row commits in the control's OnChange.
 func TestControlsCommitAsTheUserEdits(t *testing.T) {
 	b, store := testBuilder(t)
 	tt := uitest.New(t, func() {
@@ -114,9 +111,6 @@ func TestControlsCommitAsTheUserEdits(t *testing.T) {
 	}
 }
 
-// TestInvalidInputShowsTheError checks the retained error branch: a rejected
-// value replaces the control with its message, and the message follows the
-// error signal.
 func TestInvalidInputShowsTheError(t *testing.T) {
 	b, _ := testBuilder(t)
 	tt := uitest.New(t, func() {

@@ -1,9 +1,5 @@
 package app
 
-// The auxiliary dock beside the conversation card: the builders that fill each
-// panel. The dock's chrome and tabs belong to workbench/shell and the panel
-// list to the shell.dock.panel slot; this file only decides what a panel shows.
-
 import (
 	"strings"
 
@@ -18,8 +14,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// loadDockPanel fills a panel on first use. The workspace panels read the same
-// tree and Git status the workspace page reads, loaded once per session.
 func (a *App) loadDockPanel(id string) {
 	switch {
 	case strings.HasPrefix(id, "workspace.dock."):
@@ -30,8 +24,6 @@ func (a *App) loadDockPanel(id string) {
 	}
 }
 
-// dockBrowser opens a page in a web view: the address bar above, the page
-// below. The view itself is made by the window, because a page needs one.
 func (a *App) dockBrowser() {
 	t := theme.T()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(t.Space.Px12), s.Gap(t.Space.Px8)).Children(func() {
@@ -58,8 +50,6 @@ func (a *App) dockBrowser() {
 	})
 }
 
-// openDockBrowser loads a URL in the dock's web view, creating the view on
-// first use. Anything without a scheme gets https.
 func (a *App) openDockBrowser(raw string) {
 	url := strings.TrimSpace(raw)
 	if url == "" {

@@ -18,35 +18,22 @@ import (
 	"unicode/utf16"
 )
 
-// DefaultPowerShellTimeout bounds one parse. The resident helper answers in
-// milliseconds; a hang means it is broken, and the conservative tokenizer is
-// the fallback.
 const DefaultPowerShellTimeout = 3 * time.Second
 
-// PowerShellHelper owns one resident PowerShell process that parses scripts
-// with PowerShell's own parser (plan 5.11). It starts on first use, reuses the
-// process for every later parse, and falls back to nothing: the caller decides
-// what to do when ParsePowerShell returns an error.
 type PowerShellHelper struct {
-	mu    sync.Mutex
-	cmd   *exec.Cmd
-	stdin io.WriteCloser
-	out   *bufio.Reader
-	next  uint64
-	// failedUntil suppresses repeated spawns after the helper could not start
-	// (no pwsh, a broken install), so a shell plan does not pay the startup
-	// cost every time.
+	mu          sync.Mutex
+	cmd         *exec.Cmd
+	stdin       io.WriteCloser
+	out         *bufio.Reader
+	next        uint64
 	failedUntil time.Time
 	timeout     time.Duration
 }
 
-// NewPowerShellHelper returns an idle helper; the process starts on the first
-// ParsePowerShell call.
 func NewPowerShellHelper() *PowerShellHelper {
 	return &PowerShellHelper{timeout: DefaultPowerShellTimeout}
 }
 
-// ParsePowerShell parses script with the helper, starting it when needed.
 func (h *PowerShellHelper) ParsePowerShell(ctx context.Context, script string) (PowerShellTree, error) {
 	if err := ctx.Err(); err != nil {
 		return PowerShellTree{}, err
@@ -98,7 +85,6 @@ func (h *PowerShellHelper) ParsePowerShell(ctx context.Context, script string) (
 	return tree, nil
 }
 
-// Close stops the helper. It is safe to call more than once.
 func (h *PowerShellHelper) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -118,8 +104,6 @@ func (h *PowerShellHelper) ensureLocked() error {
 		h.failedUntil = time.Now().Add(30 * time.Second)
 		return err
 	}
-	// -OutputFormat Text keeps PowerShell 5.1's progress CLIXML on stderr;
-	// stdout carries only the greeting and the answers.
 	cmd := exec.Command(shell, "-NoLogo", "-NoProfile", "-NonInteractive",
 		"-OutputFormat", "Text", "-EncodedCommand", encodeBootstrap(psBootstrap))
 	cmd.Env = helperEnv()
@@ -137,8 +121,6 @@ func (h *PowerShellHelper) ensureLocked() error {
 		return fmt.Errorf("powershell helper: start: %w", err)
 	}
 	reader := bufio.NewReaderSize(stdout, 1<<20)
-	// PowerShell may write a host notice before the greeting; skip lines until
-	// the parser says it is ready.
 	readyDeadline := time.Now().Add(10 * time.Second)
 	ready := ""
 	for i := 0; i < 20 && time.Now().Before(readyDeadline); i++ {
@@ -175,8 +157,6 @@ func (h *PowerShellHelper) stopLocked() {
 	h.cmd, h.stdin, h.out = nil, nil, nil
 }
 
-// findPowerShell prefers PowerShell 7 (pwsh), which understands && and || and
-// is the dialect the plan names; Windows PowerShell 5.1 is the fallback.
 func findPowerShell() (string, error) {
 	if path, err := exec.LookPath("pwsh"); err == nil {
 		return path, nil
@@ -187,8 +167,6 @@ func findPowerShell() (string, error) {
 	return "", errors.New("powershell helper: neither pwsh nor powershell is installed")
 }
 
-// helperEnv is the minimal environment the parser needs. It deliberately drops
-// the app's own credentials.
 func helperEnv() []string {
 	keep := map[string]bool{
 		"PATH": true, "PATHEXT": true, "SYSTEMROOT": true, "SYSTEMDRIVE": true,
@@ -209,8 +187,6 @@ func helperEnv() []string {
 	return out
 }
 
-// encodeBootstrap wraps the script for -EncodedCommand, which expects base64 of
-// UTF-16LE text.
 func encodeBootstrap(script string) string {
 	units := utf16.Encode([]rune(script))
 	buf := make([]byte, len(units)*2)
@@ -220,9 +196,6 @@ func encodeBootstrap(script string) string {
 	return base64.StdEncoding.EncodeToString(buf)
 }
 
-// readLineBefore reads one line, killing the caller's wait at deadline. A
-// timed-out read is abandoned; the helper's caller stops the process, which
-// unblocks it.
 func readLineBefore(ctx context.Context, r *bufio.Reader, deadline time.Time) (string, error) {
 	type result struct {
 		line string
@@ -252,8 +225,6 @@ func truncate(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// psCommands decodes PowerShell's JSON, which collapses a one-element array to
-// an object. Both forms mean the same list.
 type psCommands []PowerShellCommand
 
 func (p *psCommands) UnmarshalJSON(data []byte) error {
@@ -278,7 +249,6 @@ func (p *psCommands) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// stringList is the same for a single string versus an array.
 type stringList []string
 
 func (s *stringList) UnmarshalJSON(data []byte) error {

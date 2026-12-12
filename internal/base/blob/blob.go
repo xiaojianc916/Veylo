@@ -1,8 +1,6 @@
-// Package blob is the content-addressed store for large values (tool output,
-// artifacts, pre-images, images). The database keeps only sha256 hashes; bytes
-// live in a two-level tree under the data directory. A blob is reachable while a
-// blob_refs row names an owner; GC only removes unreferenced files older than a
-// safety window, so a put about to be ref'd cannot be collected in between.
+// A blob is reachable while a blob_refs row names an owner. GC only removes
+// unreferenced files older than a safety window, so a put about to be ref'd
+// cannot be collected in between.
 package blob
 
 import (
@@ -23,11 +21,10 @@ import (
 )
 
 type Ref struct {
-	Hash string // lowercase hex sha256
+	Hash string
 	Size int64
 }
 
-// Migrations returns the tables this package owns.
 func Migrations() []db.Migration {
 	return []db.Migration{{
 		Module:  "blob",
@@ -53,8 +50,6 @@ func New(layout paths.Layout, d *db.DB) *Store {
 	return &Store{layout: layout, db: d}
 }
 
-// Put stores the content read from r and returns its hash and size. Content
-// that already exists is left untouched: the hash is the identity.
 func (s *Store) Put(ctx context.Context, r io.Reader) (Ref, error) {
 	if err := fsx.EnsureDir(s.layout.Blobs); err != nil {
 		return Ref{}, err
@@ -97,7 +92,6 @@ func (s *Store) PutBytes(ctx context.Context, b []byte) (Ref, error) {
 	return s.Put(ctx, bytes.NewReader(b))
 }
 
-// Open returns the content of hash, or errs.ErrNotFound when it is absent.
 func (s *Store) Open(hash string) (io.ReadCloser, error) {
 	if !validHash(hash) {
 		return nil, errs.Newf(errs.ErrInvalid, "blob hash %q", hash)
@@ -120,7 +114,6 @@ func (s *Store) Has(hash string) bool {
 	return err == nil
 }
 
-// Ref records that owner depends on hash; repeating it is idempotent.
 func (s *Store) Ref(ctx context.Context, hash, owner string) error {
 	if !validHash(hash) {
 		return errs.Newf(errs.ErrInvalid, "blob hash %q", hash)
@@ -132,14 +125,11 @@ func (s *Store) Ref(ctx context.Context, hash, owner string) error {
 	return db.Classify(err)
 }
 
-// Unref drops one reference. Other owners keep the bytes alive.
 func (s *Store) Unref(ctx context.Context, hash, owner string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM blob_refs WHERE hash = ? AND owner = ?`, hash, owner)
 	return db.Classify(err)
 }
 
-// UnrefOwner drops every reference held by owner, as when deleting a session or
-// thread.
 func (s *Store) UnrefOwner(ctx context.Context, owner string) error {
 	_, err := s.db.Write().ExecContext(ctx, `DELETE FROM blob_refs WHERE owner = ?`, owner)
 	return db.Classify(err)

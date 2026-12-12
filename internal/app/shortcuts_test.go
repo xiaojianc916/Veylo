@@ -33,9 +33,6 @@ func TestShortcutConflicts(t *testing.T) {
 	}
 }
 
-// TestShortcutRebindReachesTheRegistry checks plan 7.2: the shortcut table and
-// the command registry are one set of bindings, so a rebind shows up in the
-// palette's accelerator hint and in conflict detection.
 func TestShortcutRebindReachesTheRegistry(t *testing.T) {
 	a := newTestApp(t)
 	a.shortcuts["settings"] = "CmdOrCtrl+Alt+S"
@@ -50,7 +47,6 @@ func TestShortcutRebindReachesTheRegistry(t *testing.T) {
 	if _, ok := a.cmdReg.ForAccelerator("CmdOrCtrl+Alt+S"); !ok {
 		t.Fatal("rebound accelerator is not in the registry")
 	}
-	// Two actions on one binding are reported, not silently ordered.
 	a.shortcuts["dock"] = "CmdOrCtrl+Alt+S"
 	a.syncCommandKeys()
 	if got := a.cmdReg.Conflicts(); len(got) == 0 {

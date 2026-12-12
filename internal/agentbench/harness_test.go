@@ -28,8 +28,6 @@ import (
 	"veylo/internal/agent/tools"
 )
 
-// ------------------------------------------------------------------ chunks
-
 func textChunk(s string) llm.Chunk { return llm.Chunk{Kind: llm.StreamText, Text: s} }
 
 func reasoningChunk(s string) llm.Chunk { return llm.Chunk{Kind: llm.StreamReasoning, Text: s} }
@@ -48,18 +46,15 @@ func usageChunk(input, output int) llm.Chunk {
 
 func doneChunk(reason string) llm.Chunk { return llm.Chunk{Kind: llm.StreamDone, Reason: reason} }
 
-// say is a complete text answer.
 func say(answer string) []llm.Chunk {
 	return []llm.Chunk{textChunk(answer), doneChunk("stop")}
 }
 
-// toolStep is one model step that calls tools and stops.
 func toolStep(calls ...llm.Chunk) []llm.Chunk {
 	out := append([]llm.Chunk(nil), calls...)
 	return append(out, doneChunk("tool_use"))
 }
 
-// benchModel is the model the scripted provider answers as.
 func benchModel() llm.ModelInfo {
 	return llm.ModelInfo{
 		ID:            "bench-model",
@@ -71,30 +66,20 @@ func benchModel() llm.ModelInfo {
 	}
 }
 
-// ------------------------------------------------------------ fake provider
-
-// scriptProvider replays a chunk script per Stream call, like a deterministic
-// model. It records every request so cases can assert on the prompt and tools.
 type scriptProvider struct {
-	mu       sync.Mutex
-	scripts  [][]llm.Chunk
-	next     int
-	requests []llm.Request
-	// failFirst makes the first N Stream calls fail before any event, which
-	// exercises the retry path without content duplication.
-	failFirst int
-	// err is returned for those failures.
-	err error
-	// midFailAfter makes a stream fail after that many chunks, which exercises
-	// the "content already seen, do not retry" branch.
+	mu           sync.Mutex
+	scripts      [][]llm.Chunk
+	next         int
+	requests     []llm.Request
+	failFirst    int
+	err          error
 	midFailAfter int
 	midErr       error
 	chunkDelay   time.Duration
 	onStream     func(req llm.Request)
 	started      chan struct{}
 	startedOne   sync.Once
-	// noCapture keeps benchmarks from retaining every prompt they send.
-	noCapture bool
+	noCapture    bool
 }
 
 func newProvider(scripts ...[]llm.Chunk) *scriptProvider {
@@ -170,8 +155,6 @@ func (p *scriptProvider) lastRequest() llm.Request {
 	return p.requests[len(p.requests)-1]
 }
 
-// reset restarts the script sequence, for benchmark iterations that reuse one
-// provider across fresh sessions.
 func (p *scriptProvider) reset() {
 	p.mu.Lock()
 	p.next = 0
@@ -214,10 +197,6 @@ func (s *scriptStream) Recv() (llm.Chunk, error) {
 
 func (s *scriptStream) Close() error { return nil }
 
-// ------------------------------------------------------------ interactions
-
-// scriptInteractor records every request and answers through handler. A nil
-// handler denies, matching a headless run.
 type scriptInteractor struct {
 	mu       sync.Mutex
 	requests []core.Interaction
@@ -251,8 +230,6 @@ func approveAll(core.Interaction) core.Response {
 	return core.Response{Answered: true, Data: json.RawMessage(`{"decisions":[]}`)}
 }
 
-// approveCalls allows every call in the batch and remembers the decision when
-// remember is set.
 func approveCalls(remember bool) func(core.Interaction) core.Response {
 	return func(in core.Interaction) core.Response {
 		if in.Kind != core.InteractionApproval {
@@ -307,9 +284,6 @@ func reviewPlan(approved bool, feedback string) func(core.Interaction) core.Resp
 	}
 }
 
-// ------------------------------------------------------------------- rules
-
-// memoryRules is the in-memory RuleStore the app replaces with SQLite.
 type memoryRules struct {
 	mu    sync.Mutex
 	rules []policy.Rule
@@ -334,10 +308,6 @@ func (m *memoryRules) count() int {
 	return len(m.rules)
 }
 
-// ---------------------------------------------------------------- workspace
-
-// testTB is the part of testing.T the harness needs, so the same helpers can
-// build both capability cases and benchmarks.
 type testTB interface {
 	Helper()
 	Fatalf(format string, args ...any)
@@ -391,8 +361,6 @@ func jsonArgs(t testTB, v any) json.RawMessage {
 	return raw
 }
 
-// ------------------------------------------------------------------ fixture
-
 type fixtureOptions struct {
 	allowPrivate bool
 	extra        []tool.Tool
@@ -400,8 +368,6 @@ type fixtureOptions struct {
 	env          func(*fixture) tool.Env
 }
 
-// fixture is the tool-level harness: one workspace, the builtin registry and a
-// shared read state, which is exactly what a session gives its tools.
 type fixture struct {
 	t        testTB
 	root     string
@@ -462,8 +428,6 @@ func (f *fixture) entry(canonical tool.ID) tool.Entry {
 	return tool.Entry{}
 }
 
-// call runs one tool through Plan and Run, the same two phases the executor
-// drives, without the permission layer.
 func (f *fixture) call(canonical tool.ID, args any) tool.Result {
 	f.t.Helper()
 	entry := f.entry(canonical)
@@ -492,8 +456,6 @@ func resultText(res tool.Result) string {
 	return b.String()
 }
 
-// changeRewinder is the same adapter the app puts between the change tracker
-// and the session actor's narrower restore contract.
 type changeRewinder struct{ tracker *change.Tracker }
 
 func (c changeRewinder) PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error) {
@@ -524,12 +486,8 @@ func (c changeRewinder) Restore(ctx context.Context, turn core.TurnID, keep map[
 	return session.RestoreResult{Restored: res.Restored, Skipped: res.Skipped}, nil
 }
 
-// ------------------------------------------------------------------- agents
-
 type agentOptions struct {
-	scripts [][]llm.Chunk
-	// provider is the scripted model; llmProvider is a real model for the
-	// opt-in live pass. Exactly one of them is used.
+	scripts     [][]llm.Chunk
 	provider    *scriptProvider
 	llmProvider llm.Provider
 	mode        string
@@ -538,26 +496,21 @@ type agentOptions struct {
 	seedRules   []policy.Rule
 	interact    core.Interactor
 	summarize   prompt.SummarizeFunc
-	// tracker builds the change tracker once the workspace exists.
-	tracker   func(root string) exec.Tracker
-	rewinder  session.Rewinder
-	spawner   tool.Spawner
-	allow     []tool.ID
-	deny      []tool.ID
-	static    []string
-	skills    prompt.SkillSource
-	loader    tool.SkillLoader
-	extra     []tool.Tool
-	model     llm.ModelInfo
-	timeout   time.Duration
-	noBuiltin bool
-	// seed writes events before the actor opens, for recovery and compaction
-	// cases that need a specific starting log. root is the workspace.
-	seed func(root string, log *store.Memory, id core.SessionID)
+	tracker     func(root string) exec.Tracker
+	rewinder    session.Rewinder
+	spawner     tool.Spawner
+	allow       []tool.ID
+	deny        []tool.ID
+	static      []string
+	skills      prompt.SkillSource
+	loader      tool.SkillLoader
+	extra       []tool.Tool
+	model       llm.ModelInfo
+	timeout     time.Duration
+	noBuiltin   bool
+	seed        func(root string, log *store.Memory, id core.SessionID)
 }
 
-// agentHarness is the end-to-end harness: a real Runtime, actor, executor and
-// builtin tool set over an in-memory log, with the model scripted.
 type agentHarness struct {
 	t        testTB
 	id       core.SessionID
@@ -674,8 +627,6 @@ func newAgentHarness(t testTB, opts agentOptions) *agentHarness {
 	return h
 }
 
-// reopen simulates an app restart: the actor closes (persisting a projection
-// snapshot) and a new actor opens the same log and stores.
 func (h *agentHarness) reopen() {
 	h.t.Helper()
 	h.actor.Close()
@@ -687,9 +638,6 @@ func (h *agentHarness) reopen() {
 	h.closed = false
 }
 
-// freshSession closes the current actor and opens an empty session on the same
-// runtime. Benchmarks use it so each measured turn starts without accumulated
-// history; the provider is reset too.
 func (h *agentHarness) freshSession() {
 	h.t.Helper()
 	h.actor.Close()
@@ -718,7 +666,6 @@ type outcome struct {
 	proj   session.Projection
 }
 
-// submit runs one user turn and waits for its turn.ended event.
 func (h *agentHarness) submit(text, mode string) *outcome {
 	h.t.Helper()
 	ctx := context.Background()
@@ -726,8 +673,6 @@ func (h *agentHarness) submit(text, mode string) *outcome {
 	if err != nil {
 		h.t.Fatalf("head: %v", err)
 	}
-	// Subscribe before submitting: waiting on the actor's own signal keeps the
-	// measured turn latency free of polling sleeps.
 	sub := h.actor.Subscribe(session.SubOptions{From: before, Internal: true})
 	defer sub.Close()
 	if err := h.actor.Submit(ctx, session.TurnInput{
@@ -739,16 +684,12 @@ func (h *agentHarness) submit(text, mode string) *outcome {
 	return &outcome{events: events, proj: h.actor.Snapshot()}
 }
 
-// submitAndWait is submit without failing the test when the runner rejects the
-// prompt (a hook may deny it on purpose).
 func (h *agentHarness) submitExpectingError(text, mode string) error {
 	return h.actor.Submit(context.Background(), session.TurnInput{
 		Text: text, Mode: mode, Workspace: h.root,
 	})
 }
 
-// waitTurn blocks until the current session finishes a turn and returns every
-// event since after. It is used by benchmarks that submit concurrently.
 func (h *agentHarness) waitTurn(after uint64) []core.SessionEvent {
 	h.t.Helper()
 	sub := h.actor.Subscribe(session.SubOptions{From: after, Internal: true})
@@ -888,9 +829,6 @@ func countType(events []core.SessionEvent, kind core.SessionEventType) int {
 	return n
 }
 
-// ------------------------------------------------------------- extras
-
-// rawJSON is the test-side must-marshal.
 func rawJSON(v any) json.RawMessage {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -899,8 +837,6 @@ func rawJSON(v any) json.RawMessage {
 	return raw
 }
 
-// fakeSpawner records the child spec the task tool requested and returns a
-// canned report, so subagent plumbing is testable without the app's spawner.
 type fakeSpawner struct {
 	mu      sync.Mutex
 	specs   []tool.ChildSpec
@@ -960,8 +896,6 @@ func (c *fakeChild) Wait(ctx context.Context) (tool.Result, error) {
 	return tool.TextResult(c.report), nil
 }
 
-// fakeSkills implements both the prompt catalog source and the on-demand
-// loader.
 type fakeSkills struct {
 	bodies map[string]string
 }
@@ -987,9 +921,6 @@ func (s *fakeSkills) LoadSkill(_, name string) (string, bool) {
 	return body, ok
 }
 
-// seedConversation writes a finished turn with one call per assistant message
-// and large results. The projection is the only thing that matters here:
-// compaction and session recovery both read the log, never in-memory state.
 func seedConversation(t *testing.T, log *store.Memory, id core.SessionID, toolCalls, resultBytes int) core.TurnID {
 	t.Helper()
 	turn := core.NewTurnID()
@@ -1028,8 +959,6 @@ func seedConversation(t *testing.T, log *store.Memory, id core.SessionID, toolCa
 	return turn
 }
 
-// seedOpenTurn writes a turn that died after one call started and one call was
-// never started. Opening the session must repair it.
 func seedOpenTurn(t *testing.T, log *store.Memory, id core.SessionID) (startedCall, untouchedCall core.CallID) {
 	t.Helper()
 	turn := core.NewTurnID()
@@ -1053,8 +982,6 @@ func seedOpenTurn(t *testing.T, log *store.Memory, id core.SessionID) (startedCa
 	return startedCall, untouchedCall
 }
 
-// assertTurnProtocol checks the two hard invariants: every model call has
-// exactly one result and every started turn is ended.
 func assertTurnProtocol(t *testing.T, events []core.SessionEvent) {
 	t.Helper()
 	calls := map[core.CallID]int{}
@@ -1115,12 +1042,8 @@ func assertTurnProtocol(t *testing.T, events []core.SessionEvent) {
 	}
 }
 
-// caseFailure is a failed assertion carrying its own message, so the report
-// can show what broke without parsing go test output.
 type caseFailure string
 
-// failCase aborts the current capability case. runCapabilities recovers it,
-// marks the subtest failed and stores the message in the report.
 func failCase(format string, args ...any) {
 	panic(caseFailure(fmt.Sprintf(format, args...)))
 }
@@ -1153,9 +1076,6 @@ func requireEq[T comparable](t *testing.T, got, want T) {
 	}
 }
 
-// ------------------------------------------------------------- capabilities
-
-// capabilityCase is one deterministic scenario in the capability matrix.
 type capabilityCase struct {
 	ID       string
 	Category string
@@ -1165,8 +1085,6 @@ type capabilityCase struct {
 	Run      func(t *testing.T) string
 }
 
-// capabilityRegistry collects results across subtests. It is a local value
-// passed by pointer, never package state.
 type capabilityRegistry struct {
 	mu      sync.Mutex
 	started time.Time
@@ -1185,10 +1103,6 @@ func (r *capabilityRegistry) results() []CaseResult {
 	return append([]CaseResult(nil), r.cases...)
 }
 
-// runCapabilities executes the matrix. A failed case does not stop the suite;
-// the report needs the whole picture, not the first failure.
-// runCase turns a caseFailure panic back into a normal subtest failure plus a
-// reportable detail string.
 func runCase(t *testing.T, fn func(*testing.T) string) (detail string) {
 	t.Helper()
 	defer func() {
@@ -1213,8 +1127,6 @@ func runCapabilities(t *testing.T, cases []capabilityCase) {
 			start := time.Now()
 			detail := ""
 			status := "pass"
-			// Record from Cleanup: it still runs when the case calls Fatalf,
-			// which is the only way a failed case reaches the report.
 			t.Cleanup(func() {
 				if t.Skipped() {
 					status = "skip"

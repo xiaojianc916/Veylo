@@ -28,12 +28,8 @@ const (
 	globWalkLimit    = 20000
 	grepDefaultLimit = 250
 	grepMaxFileBytes = 4 << 20
-	// grepScanLimit bounds work on a pathological tree before head_limit has
-	// a chance to apply.
-	grepScanLimit = 10000
+	grepScanLimit    = 10000
 )
-
-// ---------------------------------------------------------------- Glob
 
 func globSpec() tool.Spec {
 	return tool.Spec{
@@ -85,8 +81,6 @@ type globMatch struct {
 	mtime time.Time
 }
 
-// uselessText is a result that only says nothing matched. Pruning may elide it
-// ahead of the recent window: it spent context and taught the model nothing.
 func uselessText(text string) tool.Result {
 	res := tool.TextResult(text)
 	res.Useless = true
@@ -143,8 +137,6 @@ func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan
 	return tool.TextResult(strings.Join(lines, "\n")), nil
 }
 
-// ---------------------------------------------------------------- Grep
-
 func grepSpec() tool.Spec {
 	return tool.Spec{
 		ID: "builtin/fs/grep", Title: "Grep", MaxEffects: tool.EffectRead, Untrusted: true,
@@ -179,8 +171,6 @@ func grepSpec() tool.Spec {
 }
 
 type grepTool struct {
-	// rgDir is the directory the embedded ripgrep binary is installed into on
-	// first use. Empty disables ripgrep and keeps the Go implementation.
 	rgDir string
 }
 
@@ -202,7 +192,6 @@ func (grepTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	}
 	target := pathTarget(root)
 	if artifact {
-		// A stored artifact is harness evidence, not a workspace path.
 		target = tool.Target{Kind: tool.TargetResource, Value: root}
 	}
 	return tool.Plan{
@@ -213,8 +202,6 @@ func (grepTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	}, nil
 }
 
-// grepQuery is one grep call after argument normalization. Both engines read
-// it, so a call searches the same files the same way whichever matcher runs.
 type grepQuery struct {
 	pattern      string
 	mode         string
@@ -232,8 +219,6 @@ type grepQuery struct {
 	offset       int
 }
 
-// decodeGrepQuery validates the arguments; the returned string is the message
-// the model sees when the call is malformed.
 func decodeGrepQuery(env tool.Env, args json.RawMessage) (*grepQuery, string) {
 	m, err := decodeArgs(args)
 	if err != nil {
@@ -289,9 +274,6 @@ func (g grepTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.
 	if problem != "" {
 		return tool.ErrorResult(problem), nil
 	}
-	// A build that carries ripgrep runs it. Failing to start it falls back to
-	// the Go engine rather than failing the search, so a blocked or missing
-	// binary never costs a turn.
 	if g.rgDir != "" && ripgrep.Available() {
 		if bin, err := ripgrep.Path(g.rgDir); err == nil {
 			if res, ran, err := runRipgrep(ctx, env, q, bin); ran {
@@ -302,8 +284,6 @@ func (g grepTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.
 	return runGoGrep(env, q)
 }
 
-// runRipgrep runs the bundled rg. ran is false only when the process could not
-// start, which is the one case the caller retries with the Go engine.
 func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (result tool.Result, ran bool, err error) {
 	dir := q.base
 	target := "."
@@ -353,7 +333,7 @@ func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (re
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = dir
-	configureProcess(cmd) // no console window from a GUI app
+	configureProcess(cmd)
 	var stderr limitedWriter
 	stderr.max = 8 << 10
 	cmd.Stderr = &stderr
@@ -387,13 +367,9 @@ func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (re
 		counts, scanHit, scanErr = scanRgCounts(stdout, env, q, dir)
 	}
 	if scanHit {
-		// Stop rg instead of letting it walk a tree whose output is already
-		// beyond what head_limit can show.
 		cancel()
 	}
 	werr := cmd.Wait()
-	// A cancelled or timed-out run closes the pipe under the scanner; report
-	// the context error so the executor maps it to Cancelled/Timed out.
 	if ctx.Err() != nil && !scanHit {
 		return tool.Result{}, true, ctx.Err()
 	}
@@ -436,8 +412,6 @@ func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (re
 	return tool.TextResult(strings.Join(out, "\n")), true, nil
 }
 
-// rgEvent is the subset of ripgrep's JSON event stream the tool reads: one
-// match or context line, with every match span on it.
 type rgEvent struct {
 	Type string `json:"type"`
 	Data *struct {
@@ -450,8 +424,6 @@ type rgEvent struct {
 	} `json:"data"`
 }
 
-// rgField is ripgrep's text-or-bytes pair: text is empty when the bytes are
-// not valid UTF-8, in which case the bytes are base64.
 type rgField struct {
 	Text  string `json:"text"`
 	Bytes string `json:"bytes"`
@@ -468,22 +440,17 @@ func (f rgField) String() string {
 	return string(data)
 }
 
-// rgLine is one rendered line of a file, in output order.
 type rgLine struct {
 	line  int
 	text  string
 	match bool
 }
 
-// rgFile is one file's lines; the path is already display-relative.
 type rgFile struct {
 	rel   string
 	lines []rgLine
 }
 
-// parseRgContent turns rg --json into files of lines. A match that spans lines
-// becomes one entry per line, with the numbers incrementing, because the tool
-// output format is one line per result.
 func parseRgContent(r io.Reader, env tool.Env, q *grepQuery, root string) ([]*rgFile, bool, error) {
 	sc := newRgScanner(r)
 	byRel := map[string]*rgFile{}
@@ -560,8 +527,6 @@ func scanRgPaths(r io.Reader, env tool.Env, q *grepQuery, root string) ([]string
 	return out, false, sc.Err()
 }
 
-// scanRgCounts reads the -c output, splitting at the last colon so paths with
-// spaces or drive letters keep their separator intact.
 func scanRgCounts(r io.Reader, env tool.Env, q *grepQuery, root string) ([]string, bool, error) {
 	sc := newRgScanner(r)
 	var out []string
@@ -569,7 +534,6 @@ func scanRgCounts(r io.Reader, env tool.Env, q *grepQuery, root string) ([]strin
 		line := sc.Text()
 		sep := strings.LastIndexByte(line, ':')
 		if sep <= 0 {
-			// Searching one explicit file makes rg print the count alone.
 			if q.baseIsDir || !isCount(line) {
 				continue
 			}
@@ -595,16 +559,11 @@ func scanRgCounts(r io.Reader, env tool.Env, q *grepQuery, root string) ([]strin
 	return out, false, sc.Err()
 }
 
-// isCount reports whether s is an integer, the shape of rg's per-file count in
-// -c output.
 func isCount(s string) bool {
 	n, err := strconv.Atoi(s)
 	return err == nil && n >= 0
 }
 
-// renderRgContent formats parsed events the way the Go engine does: matches
-// with ":", context lines with "-", and "--" between non-adjacent blocks. Files
-// are sorted so parallel traversal does not reorder the output.
 func renderRgContent(files []*rgFile, q *grepQuery) []string {
 	sort.Slice(files, func(i, j int) bool { return files[i].rel < files[j].rel })
 	withContext := q.before > 0 || q.after > 0
@@ -637,7 +596,6 @@ func renderRgContent(files []*rgFile, q *grepQuery) []string {
 	return out
 }
 
-// rgRel normalizes a path rg printed relative to the search root.
 func rgRel(path string) string {
 	if path == "" {
 		return ""
@@ -645,13 +603,10 @@ func rgRel(path string) string {
 	return strings.TrimPrefix(strings.ReplaceAll(path, "\\", "/"), "./")
 }
 
-// rgLines splits one rg line field into the lines the tool prints.
 func rgLines(text string) []string {
 	return strings.Split(strings.TrimSuffix(toLF(text), "\n"), "\n")
 }
 
-// splitGlobPatterns splits a user glob into the patterns rg accepts, keeping
-// brace alternation intact while allowing space or comma separated lists.
 func splitGlobPatterns(glob string) []string {
 	var out []string
 	for _, field := range strings.Fields(glob) {
@@ -668,8 +623,6 @@ func splitGlobPatterns(glob string) []string {
 	return out
 }
 
-// typeGlobPatterns maps a ripgrep type name to the globs rg filters by. The
-// mapping lives here so an unknown type stays a no-op instead of an rg error.
 func typeGlobPatterns(typ string) []string {
 	exts, ok := fileTypeExtensions(typ)
 	if !ok {
@@ -688,8 +641,6 @@ func newRgScanner(r io.Reader) *bufio.Scanner {
 	return sc
 }
 
-// limitedWriter keeps the head of a stream; rg's stderr is only used for the
-// error message, so the tail past the limit never matters.
 type limitedWriter struct {
 	buf bytes.Buffer
 	max int
@@ -708,8 +659,6 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 
 func (w *limitedWriter) String() string { return w.buf.String() }
 
-// runGoGrep is the matcher for builds without a bundled ripgrep. It walks the
-// tree itself and applies the same modes and windows as the rg path.
 func runGoGrep(env tool.Env, q *grepQuery) (tool.Result, error) {
 	flags := ""
 	if q.ignoreCase {
@@ -846,8 +795,6 @@ type grepMatch struct {
 	text string
 }
 
-// contextGroups renders each match with its surrounding lines and merges
-// overlapping windows, so a dense region is not repeated.
 func contextGroups(file grepFile, before, after int) [][]string {
 	if len(file.lines) == 0 {
 		return nil
@@ -895,8 +842,6 @@ func applyWindow(lines []string, offset, limit int) []string {
 	return lines
 }
 
-// fileTypeExtensions maps a ripgrep type name to extensions. It is a switch
-// rather than package state so the architecture check stays green.
 func fileTypeExtensions(typ string) ([]string, bool) {
 	switch strings.ToLower(typ) {
 	case "go":
@@ -954,7 +899,7 @@ func fileTypeExtensions(typ string) ([]string, bool) {
 func matchesFileType(name, typ string) bool {
 	exts, ok := fileTypeExtensions(typ)
 	if !ok {
-		return true // an unknown type does not silently filter everything out
+		return true
 	}
 	ext := strings.ToLower(filepath.Ext(name))
 	for _, candidate := range exts {
@@ -965,7 +910,6 @@ func matchesFileType(name, typ string) bool {
 	return false
 }
 
-// walkWorkspace walks files, skipping VCS and dependency directories.
 func walkWorkspace(root string, fn func(path string, info os.FileInfo) error) error {
 	if root == "" {
 		root = "."
@@ -987,9 +931,6 @@ func walkWorkspace(root string, fn func(path string, info os.FileInfo) error) er
 	})
 }
 
-// displayRel renders a path relative to the workspace root when it is inside
-// it, otherwise relative to the search base. The model sees the same path it
-// would type into Read.
 func displayRel(path, workspaceRoot, base string) string {
 	for _, root := range []string{workspaceRoot, base} {
 		if root == "" {
@@ -1002,8 +943,6 @@ func displayRel(path, workspaceRoot, base string) string {
 	return filepath.ToSlash(path)
 }
 
-// globPath matches a slash-separated relative path against a glob with ** and
-// brace alternation.
 func globPath(pattern, path string) bool {
 	for _, expanded := range expandBraces(strings.TrimPrefix(pattern, "./")) {
 		if matchSegments(strings.Split(expanded, "/"), strings.Split(path, "/")) {

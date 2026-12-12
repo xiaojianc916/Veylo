@@ -10,9 +10,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestRunningGroupOpens covers clicking the summary group while the turn still
-// runs: the closed header shows the active row, and a click must reveal the
-// rows and then a row's card.
 func TestRunningGroupOpens(t *testing.T) {
 	c1, r1 := shellCall("echo one")
 	c2, r2 := shellCall("echo two")
@@ -36,7 +33,6 @@ func TestRunningGroupOpens(t *testing.T) {
 	tt.Frame()
 	joined := strings.Join(tt.Texts(), "|")
 	t.Logf("running texts: %q", tt.Texts())
-	// The closed header shows the active row: the streaming thought.
 	header := ""
 	for _, text := range tt.Texts() {
 		if strings.Contains(text, "思考") {

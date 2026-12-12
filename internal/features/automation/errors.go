@@ -1,8 +1,5 @@
 package automation
 
-// ValidationCode is a stable reason a job was refused. The module owns the
-// code; the view owns the wording, so errors reach the UI as codes, not
-// sentences.
 type ValidationCode string
 
 const (
@@ -15,12 +12,9 @@ const (
 	ErrTime      ValidationCode = "bad_time"
 )
 
-// ValidationError is returned when a form cannot be saved. Arg carries the
-// offending value for codes that name one.
 type ValidationError struct {
 	Code ValidationCode
 	Arg  string
 }
 
-// Error implements error with the code, which is stable for logs and tests.
 func (e *ValidationError) Error() string { return "automation: " + string(e.Code) }

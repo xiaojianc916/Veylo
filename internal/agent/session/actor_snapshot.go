@@ -6,8 +6,6 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// projSnapshot is the exported, versioned form of the reducer state for the
-// snapshot store; the live reducer uses maps and unexported fields.
 type projSnapshot struct {
 	Base       []core.Message             `json:"base"`
 	Seqs       []uint64                   `json:"seqs"`
@@ -30,20 +28,13 @@ type projSnapshot struct {
 }
 
 type toolResult struct {
-	CallID  core.CallID `json:"call"`
-	Content []core.Part `json:"content"`
-	IsError bool        `json:"is_error"`
-	// Display carries the tool's rich card, which for Read includes the hash
-	// and stat a resumed edit needs. Without it a restart silently loses
-	// read-before-edit credentials.
+	CallID  core.CallID     `json:"call"`
+	Content []core.Part     `json:"content"`
+	IsError bool            `json:"is_error"`
 	Display json.RawMessage `json:"display,omitempty"`
-	// Note is harness guidance kept beside the result, not inside it.
-	Note string `json:"note,omitempty"`
-	// Tainted marks output that is evidence, not instructions.
-	Tainted bool `json:"tainted,omitempty"`
-	// Useless marks a successful result that taught nothing, which pruning may
-	// elide before the recent window ends.
-	Useless bool `json:"useless,omitempty"`
+	Note    string          `json:"note,omitempty"`
+	Tainted bool            `json:"tainted,omitempty"`
+	Useless bool            `json:"useless,omitempty"`
 }
 
 func exportProjection(p *projState) json.RawMessage {
@@ -75,8 +66,6 @@ func exportProjection(p *projState) json.RawMessage {
 	return data
 }
 
-// importProjection restores a reducer state, or reports false for a snapshot
-// that does not decode.
 func importProjection(data json.RawMessage) (*projState, bool) {
 	if len(data) == 0 {
 		return nil, false

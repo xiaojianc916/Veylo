@@ -6,14 +6,8 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// installedThemes remembers the IDs contributed by plugins, so a reload can
-// remove a theme the plugin no longer ships instead of leaving it in the
-// picker.
 type installedThemes struct{ ids map[string]bool }
 
-// syncPluginThemes loads the theme JSON files enabled plugins declare. Parsing
-// validates every key and contrast pair; a bad file is skipped with a log line
-// and never replaces the built-in theme.
 func (a *App) syncPluginThemes() {
 	if a.uiTheme == nil {
 		return

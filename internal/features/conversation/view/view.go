@@ -1,7 +1,3 @@
-// Package view renders a conversation: the timeline, tool cards, interaction
-// cards and the composer. It is a pure function of a Model that the app updates
-// from session projections; no IO or actor calls from inside the frame, only
-// callbacks the app wires to the conversation module and the broker.
 package view
 
 import (
@@ -24,238 +20,120 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// ZCode timeline metrics. The turn stack is ZCode's own: a 56 DIP top gap
-// above each turn, 20 DIP between the flow items of a turn, 16 DIP between the
-// work items inside a turn (a 4 DIP gap plus 12 DIP of row padding), a 12 DIP
-// gap above the running indicator, and 24 DIP gutters in a 1152 DIP column.
 const (
-	HeaderHeight  float32 = 40
-	HeaderControl float32 = 32
-	HeaderLabel   float32 = 28
-	// ContentWidth is ZCode's max-w-6xl reading column. The scroll container
-	// spans the whole card; only the content column caps here, so a wheel
-	// anywhere over the transcript scrolls it.
-	ContentWidth float32 = 1152
-	// DraftWidth is ZCode's max-w-2xl column on the new-chat page.
-	DraftWidth float32 = 672
-	// TurnTopGap is ZCode's pt-14 above a turn's first row: the user bubble.
-	TurnTopGap float32 = 56
-	// FlowGap is ZCode's gap-5 between the flow items of a turn: the user
-	// bubble, the work block, the answer and the running indicator.
-	FlowGap float32 = 20
-	// WorkGap is the distance between two work rows (a tool or a thought).
-	WorkGap float32 = 16
-	// GroupGap is ZCode's gap-2 inside an expanded summary group.
-	GroupGap float32 = 8
-	// LoadingGap is the gap above the running indicator: gap-5 less the
-	// indicator slot's -mt-2.
-	LoadingGap float32 = 12
-	// TextGap separates two paragraphs of one answer, as ZCode's prose does.
-	TextGap float32 = 16
-	// FoldGap is ZCode's pt-5 between the work status line and the work rows.
-	FoldGap float32 = 20
-	// UserBubbleWidth is ZCode's max-w-xl user bubble.
-	UserBubbleWidth float32 = 576
-	// FoldHeight caps an expanded reasoning or tool result, as ZCode's
-	// max-h-60 does. The content scrolls inside it.
-	FoldHeight float32 = 240
-	// GroupFoldHeight caps an expanded summary group, as ZCode's
-	// max-h-[calc(16lh+30*4px)] does at its 21 DIP line height.
-	GroupFoldHeight float32 = 456
-	// RowLineHeight is ZCode's 14px text at the inherited 1.5 line height.
-	RowLineHeight float32 = 1.5
-	// DockGap is the transparent gap between the transcript's last row and the
-	// floating composer: enough air that a reply does not run into the input.
-	DockGap float32 = 48
-	// DockHeightFallback is the idle dock height used until the first layout
-	// measures the real one.
+	HeaderHeight       float32 = 40
+	HeaderControl      float32 = 32
+	HeaderLabel        float32 = 28
+	ContentWidth       float32 = 1152
+	DraftWidth         float32 = 672
+	TurnTopGap         float32 = 56
+	FlowGap            float32 = 20
+	WorkGap            float32 = 16
+	GroupGap           float32 = 8
+	LoadingGap         float32 = 12
+	TextGap            float32 = 16
+	FoldGap            float32 = 20
+	UserBubbleWidth    float32 = 576
+	FoldHeight         float32 = 240
+	GroupFoldHeight    float32 = 456
+	RowLineHeight      float32 = 1.5
+	DockGap            float32 = 48
 	DockHeightFallback float32 = 133
-	// ReplyActionSize is the square reply-action button under a turn's answer.
-	ReplyActionSize float32 = 28
-	// ReplyActionGap is the room between two reply-action buttons.
-	ReplyActionGap float32 = 2
-	// ReplyActionTopGap is the room between the answer and its action row.
-	ReplyActionTopGap float32 = 4
+	ReplyActionSize    float32 = 28
+	ReplyActionGap     float32 = 2
+	ReplyActionTopGap  float32 = 4
 )
 
-// ReplyCopiedHold is how long the check mark stays in place of the copy icon.
 const ReplyCopiedHold = 1200 * time.Millisecond
 
 type ModelOption struct {
-	ID     string
-	Name   string
-	Detail string
-	Active bool
-	// Efforts are the reasoning levels the model accepts, in increasing order.
+	ID      string
+	Name    string
+	Detail  string
+	Active  bool
 	Efforts []string
 }
 
-// PaletteSkill is one skill row in the composer's + palette.
 type PaletteSkill struct {
 	Name        string
 	Description string
 }
 
-// Model is the view state of one conversation or of the empty new-chat page.
-//
-// The fields the view binds to are signals owned by the caller: the app sets
-// them as projections and session state change, and the widgets follow them.
-// Plain fields are read once, as the view is made, and change only when the
-// app remounts the view or bumps ChatRev.
 type Model struct {
-	Title      *ui.Signal[string]
-	Thread     contract.ThreadID
-	Projection *ui.Signal[session.Projection]
-	Live       *ui.Signal[*session.LiveState]
-	Busy       *ui.Signal[bool]
-	Draft      *ui.Signal[string]
-	// Scroll is the timeline's scroll/anchor state. It outlives the list that
-	// a streaming update makes anew, so the transcript keeps its place.
-	Scroll *ui.ScrollState
-	// committedText and committedReasoning cache what this turn already
-	// committed, so the live row can leave it out (see liveText).
+	Title              *ui.Signal[string]
+	Thread             contract.ThreadID
+	Projection         *ui.Signal[session.Projection]
+	Live               *ui.Signal[*session.LiveState]
+	Busy               *ui.Signal[bool]
+	Draft              *ui.Signal[string]
+	Scroll             *ui.ScrollState
 	committedText      committedCache
 	committedReasoning committedCache
-	// splits caches the Markdown split of each committed text part. The
-	// transcript is append-only, so a streaming frame reuses the split
-	// instead of scanning the whole conversation again.
-	splits map[string]mdSplit
-	// Expanded keeps each reasoning or tool fold open by block key; the
-	// signals are what ui.CollapsibleBase writes.
-	Expanded map[string]*ui.Signal[bool]
-	// Now is how many seconds the running turn has run. A frame loop sets it
-	// while a turn runs, so the indicator counts up without remaking the
-	// transcript every frame.
-	Now *ui.Signal[int64]
-	// runStart is when the running turn began, found from its user message the
-	// first frame the clock runs; runSeen is how many messages that scan saw,
-	// so a new message is noticed without scanning every frame.
-	runStart time.Time
-	runSeen  int
-	// Choosable keeps the user's choice for the folds ZCode opens or closes
-	// by itself: a turn's work history and a summary group. Zero is unset, so
-	// the default still follows the turn's state; the app never writes them.
-	Choosable map[string]*ui.Signal[int8]
-	// groupItems holds the rows inside an expanded summary group, keyed by the
-	// group row's key. blocks builds it; the row reads it.
-	groupItems map[string][]block
-	// rowTurns is the turn each timeline row belongs to, in row order; the
-	// turn navigator reads it to find the row a question starts at.
-	rowTurns []string
-	// NavHover is the rail entry under the pointer, -1 for none, and NavWidth
-	// the transcript's measured width, which decides whether the rail shows.
-	NavHover *ui.Signal[int]
-	NavWidth *ui.Signal[float32]
-	// DockHeight is the last measured height of the floating composer dock,
-	// in DIPs. A watch on the dock's size sets it, so the transcript reserves
-	// exactly that much room below it.
-	DockHeight *ui.Signal[float32]
-	// ComposerFocused is the composer editor's focus state; the shell
-	// publishes it as the composer.focused context key.
-	ComposerFocused *ui.Signal[bool]
-	// ModelName labels the assistant's side-chat lines; ModelBand is the active
-	// model's reasoning level and Mode the composer's permission posture.
-	ModelName *ui.Signal[string]
-	ModelBand *ui.Signal[string]
-	Mode      *ui.Signal[contract.Mode]
-	// ModeMenuOpen is the caller-owned posture menu state and OnModeSelect
-	// switches the posture.
-	ModeMenuOpen *ui.Signal[bool]
-	OnModeSelect func(mode contract.Mode)
-	// Models populates the picker; ActiveModelID marks the current one and
-	// ModelMenuOpen is the caller-owned menu state.
-	Models        *ui.Signal[[]ModelOption]
-	ActiveModelID *ui.Signal[string]
-	ModelMenuOpen *ui.Signal[bool]
-	OnModelSelect func(id string)
-	// ModelPane is the selector's page: "list" shows the model choices, the
-	// rest the active model's effort rail. ModelEffortIdx is the rail's
-	// position among the active model's efforts, and OnModelEffort stores the
-	// level the user picked.
-	ModelPane      *ui.Signal[string]
-	ModelEffortIdx *ui.Signal[float64]
-	OnModelEffort  func(effort string)
-	// Workspace and Branch feed the shelf under the composer; OnWorkspace
-	// opens the project picker.
-	Workspace   *ui.Signal[string]
-	Branch      *ui.Signal[string]
-	OnWorkspace func()
-	Error       *ui.Signal[string]
-	// AddMenuOpen is the + palette's state, and Skills feeds its 技能 group.
-	// OnAttachment, from the composer, is the palette's 添加文件 action.
-	AddMenuOpen *ui.Signal[bool]
-	Skills      func() []PaletteSkill
-	// DockOpen and OnToggleDock feed the shell's window-level dock toggle,
-	// which stays pinned to the window's top-right corner.
-	DockOpen     *ui.Signal[bool]
-	OnToggleDock func()
-	// Pinned is the thread's pin flag and OnPin toggles it; OnRename,
-	// OnExport and OnDelete are the title menu's remaining actions. A nil
-	// callback hides its row, so the menu only offers what the app can do.
-	Pinned        *ui.Signal[bool]
-	OnPin         func(pinned bool)
-	OnRename      func()
-	OnExport      func()
-	OnDelete      func()
-	TitleMenuOpen *ui.Signal[bool]
-	// ShowTrace exposes the conversation's second view, the trajectory
-	// ledger, and draws the switch beside the title. ViewMode is "chat" or
-	// "trace"; OnViewMode records the choice, and TraceView builds the ledger
-	// with the bottom clearance the floating composer needs.
-	ShowTrace  bool
-	ViewMode   *ui.Signal[string]
-	OnViewMode func(mode string)
-	TraceView  func(bottomPad float32) ui.Element
-	// Notice reports a non-fatal compatibility issue, such as a tool the
-	// current model cannot express.
-	Notice *ui.Signal[string]
-	Empty  *ui.Signal[string]
-	// Interrupted marks a turn the previous process left unfinished. The
-	// banner offers Continue, which starts a new turn that asks the model to
-	// check the workspace first.
-	Interrupted *ui.Signal[bool]
-	OnContinue  func()
+	splits             map[string]mdSplit
+	Expanded           map[string]*ui.Signal[bool]
+	Now                *ui.Signal[int64]
+	runStart           time.Time
+	runSeen            int
+	Choosable          map[string]*ui.Signal[int8]
+	groupItems         map[string][]block
+	rowTurns           []string
+	NavHover           *ui.Signal[int]
+	NavWidth           *ui.Signal[float32]
+	DockHeight         *ui.Signal[float32]
+	ComposerFocused    *ui.Signal[bool]
+	ModelName          *ui.Signal[string]
+	ModelBand          *ui.Signal[string]
+	Mode               *ui.Signal[contract.Mode]
+	ModeMenuOpen       *ui.Signal[bool]
+	OnModeSelect       func(mode contract.Mode)
+	Models             *ui.Signal[[]ModelOption]
+	ActiveModelID      *ui.Signal[string]
+	ModelMenuOpen      *ui.Signal[bool]
+	OnModelSelect      func(id string)
+	ModelPane          *ui.Signal[string]
+	ModelEffortIdx     *ui.Signal[float64]
+	OnModelEffort      func(effort string)
+	Workspace          *ui.Signal[string]
+	Branch             *ui.Signal[string]
+	OnWorkspace        func()
+	Error              *ui.Signal[string]
+	AddMenuOpen        *ui.Signal[bool]
+	Skills             func() []PaletteSkill
+	DockOpen           *ui.Signal[bool]
+	OnToggleDock       func()
+	Pinned             *ui.Signal[bool]
+	OnPin              func(pinned bool)
+	OnRename           func()
+	OnExport           func()
+	OnDelete           func()
+	TitleMenuOpen      *ui.Signal[bool]
+	ShowTrace          bool
+	ViewMode           *ui.Signal[string]
+	OnViewMode         func(mode string)
+	TraceView          func(bottomPad float32) ui.Element
+	Notice             *ui.Signal[string]
+	Empty              *ui.Signal[string]
+	Interrupted        *ui.Signal[bool]
+	OnContinue         func()
 
-	// ChatRev is bumped by the app on a structural chat update (a new
-	// projection, a title, busy state, a banner): the header and the timeline
-	// remount and read the plain fields again. Streaming text arrives through
-	// Projection, Busy and Live instead, so it rebuilds only the timeline.
-	ChatRev *ui.Signal[uint64]
-	// ComposerRev is bumped by the app when the composer's structure changes,
-	// such as new model choices or toolbar contributions. The editor and its
-	// focus survive it.
+	ChatRev     *ui.Signal[uint64]
 	ComposerRev *ui.Signal[uint64]
 
-	OnSend    func(text string)
-	OnStop    func()
-	OnRespond func(id core.InteractionID, resp core.Response)
-	OnLink    func(url string)
-	// OnCopyText writes a turn's answer to the clipboard; the app owns the
-	// clipboard. Copied names the turn that was copied last, so its button
-	// shows the check mark until the frame loop clears it. OnForkReply forks
-	// the thread from a turn; nil leaves the button disabled.
-	OnCopyText  func(text string)
-	Copied      *ui.Signal[string]
-	OnForkReply func(turn string)
-	// Drafts keeps typed elicitation answers across frames.
-	Drafts *InteractionDrafts
-	// Slot renders contributions of a slot owned by this view: header actions,
-	// message actions and per-tool renderers. Nil hides the region.
-	Slot func(id contract.SlotID, values map[string]string) []ui.Element
-	// Toolbar renders the composer toolbar contributions (the model picker and
-	// whatever else a module adds). Nil falls back to the built-in picker.
-	Toolbar func() []ui.Element
-	// Slash returns slash-command suggestions for a prefix, and Mentions the @
-	// candidates for a query. Both are fed by data-slot providers the app
-	// aggregates off the UI thread.
-	Slash    func(prefix string) []contract.SlashCommand
-	Mentions func(query string) []contract.Mention
-	// OnAttachment opens the attachment menu; it returns what to insert.
+	OnSend       func(text string)
+	OnStop       func()
+	OnRespond    func(id core.InteractionID, resp core.Response)
+	OnLink       func(url string)
+	OnCopyText   func(text string)
+	Copied       *ui.Signal[string]
+	OnForkReply  func(turn string)
+	Drafts       *InteractionDrafts
+	Slot         func(id contract.SlotID, values map[string]string) []ui.Element
+	Toolbar      func() []ui.Element
+	Slash        func(prefix string) []contract.SlashCommand
+	Mentions     func(query string) []contract.Mention
 	OnAttachment func() (contract.Attachment, bool)
 }
 
-// NewModel returns a conversation model with every signal the view binds to
-// made, so a caller can copy it into place and set the state it knows.
 func NewModel() Model {
 	return Model{
 		Title:           ui.NewSignal(""),
@@ -299,17 +177,11 @@ func NewModel() Model {
 	}
 }
 
-// Home renders the new-chat page: the composer, its project shelf and any
-// blocking notice. The composer is the page; there is no heading.
 func (m *Model) Home() {
 	t := theme.T()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 		ui.Column().Style(style.Width(style.Percent(100)), style.MaxWidth(DraftWidth+48), style.Padding(0, t.Space.Px24), style.Gap(10)).Children(func() {
 			m.banners()
-			// The home composer carries the project shelf directly under it, so
-			// the two are one stack here rather than a card and a block; the
-			// shelf's own negative margin then tucks it under the card, with no
-			// gap between them.
 			ui.Column().Style(style.Width(style.Fill)).Children(func() {
 				m.composerCard(true)
 				m.shelf()
@@ -318,8 +190,6 @@ func (m *Model) Home() {
 	})
 }
 
-// banners shows the fatal and the non-fatal line above the composer, made
-// anew as either text changes.
 func (m *Model) banners() {
 	ui.Dynamic(func() {
 		if text := m.Error.Get(); text != "" {
@@ -331,16 +201,10 @@ func (m *Model) banners() {
 	})
 }
 
-// Conversation renders an open conversation inside the card's own ground. The
-// composer is a floating dock over the transcript: the transcript fills the
-// card and scrolls behind it, and its content padding keeps the last message
-// above the dock at the end. There is no reserved band between the two.
 func (m *Model) Conversation() {
 	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			m.header()
-			// The view switch is tracked here rather than read in the body: a
-			// signal read outside a binding is what the retained model forbids.
 			ui.DynamicOn(func() string {
 				if !m.ShowTrace || m.ViewMode == nil || m.TraceView == nil {
 					return "chat"
@@ -354,19 +218,11 @@ func (m *Model) Conversation() {
 				}
 				ui.Box().Style(style.Grow(1), style.Width(style.Fill)).Children(func() {
 					if trace {
-						// The dock height is measured after the first layout, so
-						// bind it instead of reading it in the body.
 						ui.DynamicOn(func() float32 { return m.dockHeight() }, func(h float32) {
 							m.TraceView(h + DockGap)
 						})
 						return
 					}
-					// The transcript remounts only when it switches between the
-					// empty page and the timeline, or on a structural chat change.
-					// Streaming text does not remake it: the list's items are a
-					// memo, so a token diffs rows and the live row follows its
-					// source in place. Remaking the list per token is what made
-					// output stutter as the transcript grew.
 					ui.DynamicOn(func() timelineKey {
 						return timelineKey{
 							Rev:   m.ChatRev.Get(),
@@ -391,8 +247,6 @@ func (m *Model) Conversation() {
 	})
 }
 
-// chrome shows the interrupted-turn and compatibility banners above the
-// transcript, made anew as their state changes.
 func (m *Model) chrome() {
 	ui.Dynamic(func() {
 		if m.Interrupted.Get() && !m.Busy.Get() {
@@ -421,10 +275,6 @@ func (m *Model) chrome() {
 	})
 }
 
-// dock floats the error banner and the composer at the bottom of the card.
-// Its height is measured by a watch on its size and used as the transcript's
-// bottom content padding, so the last message can scroll clear of it while the
-// transcript itself continues behind the floating card.
 func (m *Model) dock() {
 	t := theme.T()
 	dock := ui.Column().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Width(style.Fill))
@@ -438,8 +288,6 @@ func (m *Model) dock() {
 				pattern.Banner(pattern.BannerProps{Title: locales.ConvCannotContinue(), Text: text, Tone: comp.RoleDanger})
 			})
 		})
-		// The card floats with a 16 DIP bottom gutter; mask that strip so the
-		// transcript cannot peek out under the composer.
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(t.Space.Px16), style.Background(t.Color.Bg.Canvas))
 		m.composer(false)
 	})
@@ -453,8 +301,6 @@ func (m *Model) dock() {
 	}
 }
 
-// dockHeight is the measured dock, or the idle estimate before the first
-// layout has run.
 func (m *Model) dockHeight() float32 {
 	if m.DockHeight != nil {
 		if h := m.DockHeight.Get(); h > 0 {
@@ -464,8 +310,6 @@ func (m *Model) dockHeight() float32 {
 	return DockHeightFallback
 }
 
-// strip centers a full-width piece of chrome, such as a banner, on the same
-// reading column as the transcript.
 func (m *Model) strip(fn func()) {
 	t := theme.T()
 	ui.Row().Style(style.Width(style.Fill), style.Padding(t.Space.Px8, 0)).Children(func() {
@@ -473,10 +317,6 @@ func (m *Model) strip(fn func()) {
 	})
 }
 
-// header is the thread title bar: one 40 DIP strip on the card's own ground,
-// with the icon, title and actions menu at the start and the auxiliary-panel
-// toggle at the end. It keeps the card's own gutter rather than the reading
-// column, so the title and panel control stay at the card's edges.
 func (m *Model) header() {
 	t := theme.T()
 	row := ui.Row().Style(style.Height(HeaderHeight), style.Width(style.Fill), style.Padding(0, t.Space.Px20), style.Gap(t.Space.Px6), style.Align(style.Center))
@@ -492,9 +332,6 @@ func (m *Model) header() {
 	})
 }
 
-// viewSwitch is the segmented 对话 / 轨迹 control just after the title.
-// It is this app's own treatment, not the reference's underlined tabs: a
-// sunken track with a raised active pill, so the two views read as one control.
 func (m *Model) viewSwitch() {
 	if !m.ShowTrace || m.ViewMode == nil {
 		return
@@ -546,10 +383,6 @@ func (m *Model) viewSwitch() {
 	})
 }
 
-// titleCluster is the card's leading segment: the conversation glyph, the
-// title as a 28 DIP label button that starts a rename, and the actions chevron.
-// The title caps at 55% of the bar, so a long name never pushes the trailing
-// controls off the card.
 func (m *Model) titleCluster() {
 	t := theme.T()
 	cluster := ui.Row().Style(style.Height(HeaderControl), style.Gap(t.Space.Px2), style.Align(style.Center))
@@ -591,7 +424,6 @@ func (m *Model) titleCluster() {
 	})
 }
 
-// titleMenuRow is one row of the title menu; a nil action drops the row.
 func (m *Model) titleMenuRow(name icon.Name, label string, action func()) {
 	if action == nil {
 		return
@@ -612,9 +444,6 @@ func (m *Model) titleMenuRow(name icon.Name, label string, action func()) {
 	})
 }
 
-// composer draws the input card. ZCode's composer dock is slightly wider than
-// the transcript's text column, so the shell keeps an 8 DIP gutter while the
-// turns keep 24. The dock itself provides the gap above it.
 func (m *Model) composer(large bool) {
 	t := theme.T()
 	ui.Row().Style(style.Width(style.Fill), style.Padding(0, t.Space.Px8, t.Space.Px16)).Children(func() {
@@ -634,8 +463,6 @@ func (m *Model) composerCard(large bool) {
 			Focused: m.ComposerFocused, Key: "conv.composer",
 			OnKey: func(k ui.TextKey) bool { return m.composerKey(k, large) },
 			Toolbar: func() {
-				// The + opens the composer palette and keeps its pressed face
-				// while the card is open.
 				if m.AddMenuOpen != nil {
 					ui.Dynamic(func() {
 						open := m.AddMenuOpen.Get()
@@ -650,8 +477,6 @@ func (m *Model) composerCard(large bool) {
 				}
 				m.modePicker()
 				ui.Spacer()
-				// The toolbar's structure changes with the app's contributions;
-				// ComposerRev remakes it without touching the editor above.
 				ui.Dynamic(func() {
 					if m.ComposerRev != nil {
 						m.ComposerRev.Get()
@@ -666,8 +491,6 @@ func (m *Model) composerCard(large bool) {
 					}
 					m.modelPicker()
 				})
-				// The action slot is one control: submit while the thread is idle,
-				// and stop while a turn runs, as the reference's composer does.
 				ui.Dynamic(func() {
 					if m.Busy.Get() && m.OnStop != nil {
 						comp.PromptStop(comp.PromptStopProps{
@@ -675,9 +498,6 @@ func (m *Model) composerCard(large bool) {
 						})
 						return
 					}
-					// The home composer needs a project before it can send; an open
-					// thread already has one. Both bind, so the button follows the
-					// draft as it is typed.
 					send := comp.PromptSend(comp.PromptSendProps{
 						Disabled: false, A11yName: locales.ConvSend(),
 						OnClick: func() { m.send() },
@@ -692,15 +512,10 @@ func (m *Model) composerCard(large bool) {
 	})
 }
 
-// promptPaletteText is a palette row's label size, one step below body text.
 const promptPaletteText float32 = 13
 
-// paletteMaxHeight is the tallest the + palette grows before it scrolls.
 const paletteMaxHeight float32 = 290
 
-// composerPalette is the + card: add file, the approval postures, and the
-// enabled skills. It opens above the composer card and matches its width, as
-// the reference palette does.
 func (m *Model) composerPalette(anchor ui.Element) {
 	if m.AddMenuOpen == nil {
 		return
@@ -803,12 +618,8 @@ func (m *Model) composerPalette(anchor ui.Element) {
 	}, ui.Placement{Side: ui.SideTop, Align: style.Start, Offset: 8, MatchWidth: true})
 }
 
-// maxSuggestions caps the popup list; more candidates would push the composer
-// too far up the card.
 const maxSuggestions = 8
 
-// suggestion is one candidate of the composer's slash-command or @-mention
-// popup, with the action that puts it in the draft.
 type suggestion struct {
 	Icon   icon.Name
 	Label  string
@@ -816,8 +627,6 @@ type suggestion struct {
 	Apply  func()
 }
 
-// suggestionList is what the composer offers for the draft, in draw order. The
-// popup rows and the Enter key share it, so Enter takes the first row.
 func (m *Model) suggestionList() []suggestion {
 	draft := m.Draft.Peek()
 	if prefix, ok := slashPrefix(draft); ok && m.Slash != nil {
@@ -871,9 +680,6 @@ func (m *Model) suggestionList() []suggestion {
 	return nil
 }
 
-// suggestions renders slash-command or @-mention candidates above the input.
-// Both are data slots: the list is what providers returned, and the owner (this
-// view) owns the popup's appearance and click selection.
 func (m *Model) suggestions() {
 	if m.Slash == nil && m.Mentions == nil {
 		return
@@ -891,8 +697,6 @@ func (m *Model) suggestions() {
 	})
 }
 
-// suggestionPanel draws the candidate list in a card. Each row is a full-width
-// button so the click target is the row, not just the label.
 func (m *Model) suggestionPanel(n int, row func(int) (icon.Name, string, string, func())) {
 	t := theme.T()
 	box := ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space.Px4), style.Gap(t.Space.Px2), style.Radius(t.Radius.Card), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Subtle), style.Background(t.Color.Bg.Overlay), style.Shadow(style.BoxShadow{X: t.Elevation.Overlay.X, Y: t.Elevation.Overlay.Y, Blur: t.Elevation.Overlay.Blur, Spread: t.Elevation.Overlay.Spread, Color: t.Elevation.Overlay.Color}))
@@ -916,8 +720,6 @@ func (m *Model) suggestionPanel(n int, row func(int) (icon.Name, string, string,
 	})
 }
 
-// slashPrefix returns the text after "/" while the draft is a single command
-// word.
 func slashPrefix(draft string) (string, bool) {
 	if !strings.HasPrefix(draft, "/") {
 		return "", false
@@ -929,7 +731,6 @@ func slashPrefix(draft string) (string, bool) {
 	return word, true
 }
 
-// mentionQuery returns what follows the last @ that starts a word.
 func mentionQuery(draft string) (string, bool) {
 	i := strings.LastIndexByte(draft, '@')
 	if i < 0 {
@@ -952,8 +753,6 @@ func (m *Model) replaceDraft(text string) {
 	m.Draft.Set(text)
 }
 
-// replaceMention swaps the @word being typed for the chosen reference, keeping
-// the text before it.
 func (m *Model) replaceMention(text string) {
 	draft := m.Draft.Peek()
 	i := strings.LastIndexByte(draft, '@')
@@ -1002,9 +801,6 @@ func modeOf(mode contract.Mode) modeOption {
 	return options[0]
 }
 
-// modePicker draws the posture chip and, when the caller owns the state, its
-// menu: the 336 DIP card's rows carry the icon, the label and the one-line
-// consequence.
 func (m *Model) modePicker() {
 	t := theme.T()
 	ui.Dynamic(func() {
@@ -1029,8 +825,6 @@ func (m *Model) modePicker() {
 						style.FocusVisible(style.Background(t.Color.Menu.Hover)),
 					).Label(option.Label)
 					row.Children(func() {
-						// The alert posture inks its glyph and name orange; every
-						// other row's glyph is the menu's quieter icon ink.
 						glyph, name := t.Color.Menu.Icon, t.Color.Menu.Ink
 						if option.Alert {
 							glyph, name = t.Color.Alert, t.Color.Alert
@@ -1054,9 +848,6 @@ func (m *Model) modePicker() {
 	})
 }
 
-// shelf is the project and branch strip tucked under the home composer. It
-// sits one radius behind the card, so the card's rounded bottom edge stays
-// visible above it.
 func (m *Model) shelf() {
 	ui.Dynamic(func() {
 		workspace := m.Workspace.Get()
@@ -1102,9 +893,6 @@ func baseName(path string) string {
 	return path
 }
 
-// The model selector's metrics: the 224 DIP card, its 29 DIP model rows and
-// the ten rows the list shows before it scrolls. The rail is 24 DIP with a
-// 28 DIP thumb, so the thumb overhangs it by two on each side.
 const (
 	modelPanelWidth float32 = 224
 	modelRowHeight  float32 = 29
@@ -1114,9 +902,6 @@ const (
 	modelHeadRadius float32 = 10
 )
 
-// modelPicker is the composer's model selector: the effort rail for the active
-// model with the model list behind its header. The chip shows the model and its
-// level.
 func (m *Model) modelPicker() {
 	t := theme.T()
 	if m.ModelMenuOpen == nil {
@@ -1139,14 +924,11 @@ func (m *Model) modelPicker() {
 			Name: active.Name, Band: m.ModelBand.Get(), A11yName: locales.ConvChooseModel(),
 		})
 		chip.OnClick(func() {
-			// The card always opens on the rail.
 			if !open.Peek() {
 				m.ModelPane.Set("band")
 			}
 			open.Set(!open.Peek())
 		})
-		// The chip keeps the focus while the card opens, so Escape reaches this
-		// before the popover's own close: from the list it goes back to the rail.
 		chip.OnShortcut(0, ui.KeyEscape, func() {
 			if m.backToEffort(active) {
 				return
@@ -1158,24 +940,17 @@ func (m *Model) modelPicker() {
 				style.Width(modelPanelWidth), style.Padding(t.Space.Px4),
 				style.Radius(t.Radius.Panel), style.Background(t.Color.Bg.Raised),
 				style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Model.PanelEdge),
-				// A 1 DIP seat and a wider lift: the reference's card sits one
-				// layer above the toolbar, lighter than a menu.
 				style.Shadow(
 					style.BoxShadow{Y: 1, Blur: 2, Color: t.Color.Model.PanelSeat},
 					style.BoxShadow{Y: 6, Blur: 16, Spread: -6, Color: t.Color.Model.PanelLift},
 				),
 			)
-			// Changing pages replaces the focused control, so the keyboard focus
-			// moves to the page that arrived; Escape keeps working on either.
 			panel.Children(func() {
 				ui.Dynamic(func() {
 					pane := m.ModelPane.Get()
 					if len(active.Efforts) == 0 {
 						pane = "list"
 					}
-					// Only the pane the card shows is made: drawing both left
-					// the effort rail above the model list, one page stacked on
-					// the other.
 					var target ui.Element
 					if pane == "list" {
 						target = m.modelList(active)
@@ -1191,8 +966,6 @@ func (m *Model) modelPicker() {
 	})
 }
 
-// backToEffort moves the card from the model list back to the rail. It
-// reports whether the key was handled; a model without levels has no rail.
 func (m *Model) backToEffort(active ModelOption) bool {
 	if m.ModelPane == nil || m.ModelPane.Peek() != "list" || len(active.Efforts) == 0 {
 		return false
@@ -1201,15 +974,8 @@ func (m *Model) backToEffort(active ModelOption) bool {
 	return true
 }
 
-// effortPane is the card's first page: level and model name over the rail.
-// Clicking the head opens the model list. It returns the pane, the page's
-// focus target.
 func (m *Model) effortPane(active ModelOption) ui.Element {
 	t := theme.T()
-	// The pane takes the focus the card gives on arrival. It is not a tab
-	// stop, so Tab goes on into the head and the rail, and it paints no ring:
-	// a pointer open must not leave a highlight on the head. Its own Escape
-	// keeps working before the popover's close.
 	pane := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px12), style.Padding(t.Space.Px8, t.Space.Px8, t.Space.Px12, t.Space.Px8)).
 		Focusable().TabStop(false).FocusRing(false)
 	pane.OnShortcut(0, ui.KeyEscape, func() {
@@ -1218,8 +984,6 @@ func (m *Model) effortPane(active ModelOption) ui.Element {
 		}
 	})
 	pane.Children(func() {
-		// The head is two centred lines, sized by their text and centred in
-		// the card: the hover covers the block, not the whole card width.
 		head := ui.ButtonBase().Style(
 			style.Padding(t.Space.Px4, t.Space.Px6), style.Radius(modelHeadRadius),
 			style.Align(style.Center), style.Justify(style.Center), style.AlignSelf(style.Center),
@@ -1248,9 +1012,6 @@ func (m *Model) effortPane(active ModelOption) ui.Element {
 	return pane
 }
 
-// effortRail is the discrete rail: the passed levels fill in the selector's
-// blue, the levels sit as dots on the track, and a white thumb marks the
-// current one.
 func (m *Model) effortRail(active ModelOption) {
 	t := theme.T()
 	idx := m.ModelEffortIdx
@@ -1267,17 +1028,12 @@ func (m *Model) effortRail(active ModelOption) {
 	passed := t.Color.Model.PassedDot
 	thumb := t.Color.Model.Thumb
 	edge := t.Color.Model.ThumbEdge
-	// Draw paints without tracking signals: read Peek and repaint as the rail
-	// moves.
 	rail.Draw(func(p *ui.Painter, r ui.Rect) {
 		cy := r.Y + r.H/2
 		track := ui.Rect{
 			X: r.X + modelThumbSize/2, Y: cy - modelRailHeight/2,
 			W: r.W - modelThumbSize, H: modelRailHeight,
 		}
-		// The face runs the rail's full width; the fill starts at its left
-		// edge and ends under the thumb, as the reference's background-size
-		// does, so the first level has blue to its left.
 		p.Fill(ui.Rect{X: r.X, Y: track.Y, W: r.W, H: track.H}, face, modelRailHeight/2)
 		ratio := float32(0)
 		if last > 0 {
@@ -1323,13 +1079,8 @@ func (m *Model) effortRail(active ModelOption) {
 	})
 }
 
-// modelList is the card's second page: models in a scroll capped at ten rows,
-// the current one checked. It returns the list, the page's focus target.
 func (m *Model) modelList(active ModelOption) ui.Element {
 	t := theme.T()
-	// As the effort pane: the list itself takes the page's focus without a
-	// ring, and Tab goes on into the rows. Escape is the page's, before the
-	// popover's own close.
 	list := ui.ScrollView().Style(style.Width(style.Fill), style.MaxHeight(modelListRows*modelRowHeight+t.Space.Px12)).
 		ScrollbarAxes(false, false).
 		Focusable().TabStop(false).FocusRing(false)
@@ -1369,12 +1120,6 @@ func (m *Model) modelList(active ModelOption) ui.Element {
 	return list
 }
 
-// composerKey gates the editor's keys before it takes them. A bare Enter sends
-// the draft, as the submit control does; Shift+Enter and Ctrl/Meta+Enter keep
-// the editor's newline. While the suggestion popup is open Enter takes its
-// first row instead of sending a half-typed word, and while the composer
-// cannot send — a running turn, or the home page before a project is chosen —
-// the key falls through to the editor, so typed text is never swallowed.
 func (m *Model) composerKey(k ui.TextKey, large bool) bool {
 	if k.Key != ui.KeyEnter || k.Mods&(ui.Shift|ui.Ctrl|ui.Alt|ui.Super) != 0 {
 		return false
@@ -1402,30 +1147,19 @@ func (m *Model) send() {
 	m.OnSend(text)
 }
 
-// timelineKey decides when the transcript itself is remade. Everything that
-// changes per token arrives through the list's items memo, so it is left out
-// here on purpose.
 type timelineKey struct {
 	Rev   uint64
 	Empty bool
 }
 
 func (m *Model) timeline() {
-	// The rows are a memo the list follows. The list diffs items by key and
-	// remakes only the rows whose block changed, so a token touches the live
-	// row alone: the rest keep their elements, their Markdown and their
-	// measured heights instead of being disposed and built again.
 	rows := ui.NewMemoFunc(m.blocks, nil)
-	// ZCode's turn stack owns the space above each row, so the list itself has
-	// no gap: a row's padding is the gap its place in the turn calls for.
 	ui.Box().Style(style.Grow(1), style.Width(style.Fill), style.Position(style.Relative)).Children(func() {
 		list := ui.List(rows, func(b block) string { return b.key }, func(b block, _ ui.ListRow) {
 			m.blockRow(b)
 		}).Style(
 			style.Width(style.Fill), style.Height(style.Fill),
 			style.PaddingBottom(func() float32 { return m.dockHeight() + DockGap }),
-			// ZCode gives the transcript 12 DIP of room beside the navigator
-			// while it shows.
 			style.MarginLeft(func() float32 {
 				if m.railShown(len(railEntries(m.Projection.Get().Messages))) {
 					return 12
@@ -1442,8 +1176,6 @@ func (m *Model) timeline() {
 		if m.Scroll != nil {
 			list.TrackScroll(m.Scroll)
 		}
-		// Visible is (0, -1) until the list has laid out once; until then the
-		// control stays hidden rather than flashing.
 		m.jumpToLatest(list)
 		m.turnRail(list)
 	})
@@ -1451,9 +1183,6 @@ func (m *Model) timeline() {
 	m.copyFeedback()
 }
 
-// copyFeedback restores the copy icon ReplyCopiedHold after a click, as
-// ZCode's copy action does, so the check mark reads as feedback for one action
-// rather than a state.
 func (m *Model) copyFeedback() {
 	if m.Copied == nil {
 		return
@@ -1477,9 +1206,6 @@ func (m *Model) copyFeedback() {
 	})
 }
 
-// clock drives the running rows' elapsed time. ZCode counts "工作中 12 秒" from
-// the frame clock, so a second signal is written only when the second it shows
-// changes, and the frame loop stops when the turn does.
 func (m *Model) clock() {
 	if m.Now == nil {
 		return
@@ -1500,7 +1226,6 @@ func (m *Model) clock() {
 		return m.Busy.Peek()
 	})
 	ui.Watch(func() bool { return m.Busy.Get() }, func(running, _ bool) {
-		// A new turn counts from its own first message.
 		m.resetClock()
 		if running {
 			loop.Start()
@@ -1508,8 +1233,6 @@ func (m *Model) clock() {
 	})
 }
 
-// railShown reports whether ZCode's turn navigator has room: two questions
-// and 864 DIP of transcript.
 func (m *Model) railShown(entries int) bool {
 	if entries < 2 {
 		return false
@@ -1520,8 +1243,6 @@ func (m *Model) railShown(entries int) bool {
 	return m.NavWidth.Get() >= 864
 }
 
-// railEntries are the turn navigator's entries: one per user question, in
-// order, named by the turn it opens.
 func railEntries(msgs []core.Message) []railEntry {
 	var out []railEntry
 	for index, msg := range msgs {
@@ -1538,15 +1259,11 @@ func railEntries(msgs []core.Message) []railEntry {
 	return out
 }
 
-// railEntry is one entry of the turn navigator: the user question it stands
-// for and the turn key that finds its row.
 type railEntry struct {
 	key   string
 	label string
 }
 
-// railRow is the first row of a turn, or zero while the list has not laid
-// out that turn yet.
 func (m *Model) railRow(key string) int {
 	for i, turn := range m.rowTurns {
 		if turn == key {
@@ -1556,10 +1273,6 @@ func (m *Model) railRow(key string) int {
 	return 0
 }
 
-// turnRail is ZCode's turn navigator: a 24 DIP column of 12×2 ticks at the
-// transcript's left, one per user question, centered vertically. The tick of
-// the question at the top of the view takes the foreground ink; the pointer
-// raises that entry and its neighbors into a ridge.
 func (m *Model) turnRail(list *ui.ListElement[block, string]) {
 	if m.NavHover == nil {
 		return
@@ -1570,8 +1283,6 @@ func (m *Model) turnRail(list *ui.ListElement[block, string]) {
 		if !m.railShown(len(entries)) {
 			return
 		}
-		// The scroll position decides which question stands at the top; the
-		// list reports the rows it shows, not a signal, so read the scroll too.
 		_ = m.Scroll.Y()
 		first, _ := list.Visible()
 		active := 0
@@ -1597,9 +1308,6 @@ func (m *Model) turnRail(list *ui.ListElement[block, string]) {
 	})
 }
 
-// railTick is one question's 10 DIP slot and the tick inside it. The peak of
-// the ridge is the pointer's entry at 2.6×, its neighbors 1.7× and 1.25×, as
-// ZCode's navigator scales them.
 func (m *Model) railTick(i int, entry railEntry, active int, list *ui.ListElement[block, string], t *token.Set) {
 	state := func() (float32, float32, style.Color) {
 		hover := m.NavHover.Get()
@@ -1650,7 +1358,6 @@ func (m *Model) railTick(i int, entry railEntry, active int, list *ui.ListElemen
 	})
 }
 
-// absIndex is the distance between two rail entries.
 func absIndex(d int) int {
 	if d < 0 {
 		return -d
@@ -1658,9 +1365,6 @@ func absIndex(d int) int {
 	return d
 }
 
-// jumpToLatest floats the round back-to-bottom control over the bottom of the
-// transcript, just above the composer, as ZCode's ConversationBackToBottomButton
-// does. It follows the list's end as the user scrolls.
 func (m *Model) jumpToLatest(list *ui.ListElement[block, string]) {
 	t := theme.T()
 	ui.Row().Style(
@@ -1686,8 +1390,6 @@ func (m *Model) jumpToLatest(list *ui.ListElement[block, string]) {
 	})
 }
 
-// fold returns the persisted open state of one collapsible row. Rows are built
-// from list callbacks, so the signal must stay stable across rebuilds.
 func (m *Model) fold(key string) *ui.Signal[bool] {
 	if m.Expanded == nil {
 		m.Expanded = map[string]*ui.Signal[bool]{}
@@ -1701,89 +1403,48 @@ func (m *Model) fold(key string) *ui.Signal[bool] {
 }
 
 type block struct {
-	kind string
-	key  string
-	// msgID and role stand in for the message. A block is compared with ==
-	// as the list diffs its rows, and a core.Message holds a parts slice, so
-	// keeping the message here would deep-compare the transcript on every
-	// token instead of the one row that changed.
-	msgID string
-	role  core.Role
-	text  string
-	// live marks the step still streaming. Its text is bound into the row as
-	// a source the Markdown view follows, not stored in text, so a token
-	// re-parses what was appended instead of remaking the row.
-	live bool
-	// gap is the space above the row, from the turn's own stack.
-	gap float32
-	// turn and turnStatus carry the running state and the work-status line a
-	// finished turn shows above its folded process.
-	turn       string
-	turnStatus bool
-	// worked is the finished turn's duration label, empty when unknown.
-	worked string
-	// foldKey is the turn or group whose fold the header toggles.
-	foldKey string
-	// foldable says the work-status line toggles a fold; without rows behind
-	// it the label stands still.
-	foldable bool
-	// foldDefault is whether ZCode opens the fold before any click.
+	kind        string
+	key         string
+	msgID       string
+	role        core.Role
+	text        string
+	live        bool
+	gap         float32
+	turn        string
+	turnStatus  bool
+	worked      string
+	foldKey     string
+	foldable    bool
 	foldDefault bool
-	// state is a tool's terminal state: running, done, failed, interrupted or
-	// pending.
-	state string
-	// group marks a summary group header; its rows are groupItems[key]. A
-	// closed group still running shows the summary of its active row instead
-	// of the statistics, as ZCode rolls the current work through its header.
-	// preview is a value, not a pointer: the group row must stay equal while
-	// tokens stream, or the list would remake it on every token.
-	group        bool
-	groupRunning bool
-	preview      summaryPreview
-	icon         icon.Name
-	toolCall     *core.ToolCall
-	toolResult   *core.ToolResult
-	// code marks a fenced code block split out of a message, with its language
-	// and line count: a long one folds at 40 lines.
-	code      bool
-	codeLang  string
-	codeLines int
-	// reasoningAt is when the thought ran, for its "持续了 N 秒" label.
-	reasoningAt time.Duration
-	// reasoningLive marks the thought still streaming.
+	state       string
+	// The group row must stay equal while tokens stream, so preview is a value:
+	// a pointer would make the list remake the row on every token.
+	group         bool
+	groupRunning  bool
+	preview       summaryPreview
+	icon          icon.Name
+	toolCall      *core.ToolCall
+	toolResult    *core.ToolResult
+	code          bool
+	codeLang      string
+	codeLines     int
+	reasoningAt   time.Duration
 	reasoningLive bool
-	// reply marks the answer row that ends a finished turn; the row carries
-	// its action buttons and the text they copy. latest marks the newest
-	// turn, whose actions stay visible.
-	reply    bool
-	latest   bool
-	copyText string
-	// forkID names the user message that opened the turn, so the fork action
-	// knows which turn it branches from.
-	forkID string
+	reply         bool
+	latest        bool
+	copyText      string
+	forkID        string
 }
 
-// toolSummary is the summary ZCode shows for a tool call: the status word it
-// leads with, the target it names and an icon. It is derived from the call's
-// JSON arguments, so it is stable while the tool runs.
 type toolSummary struct {
-	label  string
-	detail string
-	icon   icon.Name
-	// toggle says the row opens a detail card, as ZCode's shell and edit rows
-	// do; a read or a search is a line and nothing more.
-	toggle bool
-	// file says the detail is a file name ZCode shows as a chip: the icon of
-	// the file beside the name at full strength.
-	file bool
-	// detailTone is the detail's ink: ZCode inks a command's text one step
-	// below the status, while a file name reads at full strength.
+	label      string
+	detail     string
+	icon       icon.Name
+	toggle     bool
+	file       bool
 	detailTone detailTone
-	// status is the extra word a failed or stopped call shows after the target.
-	status string
-	// category is the summary group the call counts in: explore, run, change,
-	// or empty for a call that stands on its own.
-	category string
+	status     string
+	category   string
 }
 
 type detailTone int
@@ -1794,17 +1455,6 @@ const (
 	toneStrong
 )
 
-// blocks flattens messages into rows: a long answer becomes several rows so
-// virtualization works, and each tool call gets its own foldable row. A user
-// row carries first so the turn's top gap lands once, above the bubble.
-//
-// ZCode nests consecutive reasoning and tool rows in one work-items group with
-// gap-1, while text and user rows are flow items with gap-5. The flat list has
-// one gap, so each row records the gap it wants above it; blockRow turns the
-// difference into top padding.
-// mdBlock is one top-level Markdown structure: a paragraph group or a fenced
-// code block. Splitting at this level keeps a long answer from becoming one
-// enormous list row, which is what makes ui.List's virtualisation effective.
 type mdBlock struct {
 	text  string
 	code  bool
@@ -1812,16 +1462,11 @@ type mdBlock struct {
 	lines int
 }
 
-// mdSplit is one committed text part's split, kept so a stream does not scan
-// it again on every token.
 type mdSplit struct {
 	src    string
 	blocks []mdBlock
 }
 
-// splitBlocks returns a committed part's split from the cache when its text is
-// unchanged. Message IDs are unique and their text is immutable, so a key
-// whose text differs is a new message reusing an old ID and is re-split.
 func (m *Model) splitBlocks(key, src string) []mdBlock {
 	if len(m.splits) > 4096 {
 		clear(m.splits)
@@ -1837,9 +1482,6 @@ func (m *Model) splitBlocks(key, src string) []mdBlock {
 	return blocks
 }
 
-// splitMarkdownBlocks separates fenced code from prose and splits prose at
-// blank lines. It is deliberately shallow: it never tries to parse inline
-// Markdown, so mygo's parser still does the rendering.
 func splitMarkdownBlocks(src string) []mdBlock {
 	lines := strings.Split(src, "\n")
 	var out []mdBlock
@@ -1885,8 +1527,6 @@ func splitMarkdownBlocks(src string) []mdBlock {
 	return out
 }
 
-// fenceStart reports the fence marker and language of a code fence's opening
-// line.
 func fenceStart(line string) (fence, lang string, ok bool) {
 	if !strings.HasPrefix(line, "```") && !strings.HasPrefix(line, "~~~") {
 		return "", "", false
@@ -1899,7 +1539,6 @@ func fenceStart(line string) (fence, lang string, ok bool) {
 	return fence, lang, true
 }
 
-// codeBody strips the fences so pattern.CodeBlock can draw the lines itself.
 func codeBody(block string) string {
 	lines := strings.Split(block, "\n")
 	if len(lines) >= 2 {
@@ -1912,10 +1551,6 @@ func codeBody(block string) string {
 	return strings.Join(lines, "\n")
 }
 
-// choice returns the user's choice for a fold ZCode decides by itself, as
-// an int8 signal: 1 open, 0 closed, -1 untouched. blocks reads it while it
-// builds the rows, so a click on a work-status line or a group header remakes
-// them; leaving it untouched keeps the default following the turn's state.
 func (m *Model) choice(key string) *ui.Signal[int8] {
 	if m.Choosable == nil {
 		m.Choosable = map[string]*ui.Signal[int8]{}
@@ -1928,8 +1563,6 @@ func (m *Model) choice(key string) *ui.Signal[int8] {
 	return sig
 }
 
-// foldOpen reports whether a fold shows its rows: the user's choice when it
-// is set, otherwise the state the turn implies.
 func (m *Model) foldOpen(key string, def bool) bool {
 	switch m.choice(key).Get() {
 	case 1:
@@ -1940,7 +1573,6 @@ func (m *Model) foldOpen(key string, def bool) bool {
 	return def
 }
 
-// setFold records a click on a fold's header.
 func (m *Model) setFold(key string, open bool) {
 	var v int8
 	if open {
@@ -1949,31 +1581,17 @@ func (m *Model) setFold(key string, open bool) {
 	m.choice(key).Set(v)
 }
 
-// turnView is one user turn and everything the assistant did in it: the user
-// bubble, then the work and the answers in the order they arrived. ZCode
-// folds the work that precedes the last answer, so it needs the turn whole.
 type turnView struct {
-	key   string
-	start time.Time
-	end   time.Time
-	// user holds the user's own rows, which stay visible.
-	user []turnItem
-	// items are the assistant rows in order.
-	items []turnItem
-	// textStarts holds the item index each answer part begins at. A part is
-	// one assistant text message, rendered as several Markdown rows; ZCode
-	// keeps the last whole part outside the fold, not its last paragraph.
+	key        string
+	start      time.Time
+	end        time.Time
+	user       []turnItem
+	items      []turnItem
 	textStarts []int
-	// reply holds the assistant text parts, which the copy button writes out
-	// whole as ZCode does.
-	reply []string
-	// userID is the user message that opened the turn; the fork action names
-	// this turn by it.
-	userID string
+	reply      []string
+	userID     string
 }
 
-// duration is how long the turn ran, or zero when the transcript has no
-// timestamps.
 func (t *turnView) duration(now time.Time) time.Duration {
 	if t.start.IsZero() {
 		return 0
@@ -1988,7 +1606,6 @@ func (t *turnView) duration(now time.Time) time.Duration {
 	return 0
 }
 
-// hasWork reports whether the assistant used a tool or thought in the turn.
 func (t *turnView) hasWork() bool {
 	for _, it := range t.items {
 		if it.kind != "text" {
@@ -1998,10 +1615,6 @@ func (t *turnView) hasWork() bool {
 	return false
 }
 
-// lastText is the item index the answer ZCode keeps outside the folded work
-// begins at: the first Markdown row of the turn's last answer part, or -1 when
-// the turn wrote no text. Cutting at a part's start keeps every paragraph,
-// heading and table of the answer.
 func (t *turnView) lastText() int {
 	if n := len(t.textStarts); n > 0 {
 		return t.textStarts[n-1]
@@ -2009,14 +1622,10 @@ func (t *turnView) lastText() int {
 	return -1
 }
 
-// replyText is the turn's answer as one string: every text part joined as
-// paragraphs.
 func (t *turnView) replyText() string {
 	return trimSpace(strings.Join(t.reply, "\n\n"))
 }
 
-// turnKey names a turn by its opening message, falling back to its place for
-// a transcript written without ids.
 func turnKey(msg core.Message, index int) string {
 	if msg.ID != "" {
 		return "turn/" + msg.ID
@@ -2024,8 +1633,6 @@ func turnKey(msg core.Message, index int) string {
 	return "turn/@" + itoa(index)
 }
 
-// turnItem is one row of a turn before it becomes a block: a piece of text,
-// a thought, or a tool call with the result found beside it.
 type turnItem struct {
 	kind       string
 	key        string
@@ -2041,9 +1648,6 @@ type turnItem struct {
 	codeLines  int
 }
 
-// turnsFrom groups the transcript into turns. A user message opens one; the
-// assistant rows that follow belong to it. A transcript that starts with an
-// answer still opens a turn, so the renderer never loses a row.
 func (m *Model) turnsFrom(msgs []core.Message) []turnView {
 	var turns []turnView
 	cur := -1
@@ -2109,16 +1713,11 @@ func (m *Model) turnsFrom(msgs []core.Message) []turnView {
 	return turns
 }
 
-// blocks flattens the transcript into rows the way ZCode lays a turn out: the
-// user bubble, then a work-status line over the folded process of a finished
-// turn, then the answer, then the running indicator.
 func (m *Model) blocks() []block {
 	msgs := m.Projection.Get().Messages
 	running := m.Busy.Get()
 	turns := m.turnsFrom(msgs)
 	if running && len(turns) == 0 {
-		// A turn that has not written a user row yet still shows its live
-		// step and its running indicator.
 		turns = append(turns, turnView{key: "turn/live"})
 	}
 	if running && len(turns) > 0 {
@@ -2141,7 +1740,6 @@ func (m *Model) blocks() []block {
 	if running && len(turns) == 0 {
 		out = append(out, block{kind: "busy", key: "busy"})
 	}
-	// The turn navigator finds each question's first row through this.
 	m.rowTurns = m.rowTurns[:0]
 	for _, b := range out {
 		m.rowTurns = append(m.rowTurns, b.turn)
@@ -2149,17 +1747,12 @@ func (m *Model) blocks() []block {
 	return out
 }
 
-// emitTurn lays one turn out in ZCode's order and stack. running marks the
-// turn still streaming; last marks the newest turn, whose status the
-// projection explains; after says another turn stands above, whose pb-5 adds
-// to this turn's pt-14.
 func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 	prev := ""
 	gapOf := func(kind string, work bool) float32 {
 		var gap float32
 		switch {
 		case prev == "":
-			// A turn opens with pt-14; the turn above it ended with pb-5.
 			gap = TurnTopGap
 			if after {
 				gap += FlowGap
@@ -2167,7 +1760,6 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 		case work && prev == "work":
 			gap = WorkGap
 		case work && prev == "status":
-			// ZCode's pt-5 under the work-status line.
 			gap = FoldGap
 		case kind == "text" && prev == "text":
 			gap = TextGap
@@ -2190,9 +1782,6 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 		push("user", false, b)
 	}
 	hasText := t.lastText() >= 0
-	// The reply-action row sits under the turn's last answer, as ZCode puts
-	// its copy and fork row. The row keeps its space and hides until the
-	// answer is hovered; the newest turn shows it at rest.
 	finish := func() {
 		if running || !hasText {
 			return
@@ -2229,20 +1818,13 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 		return
 	}
 	m.emitItems(t, t.items, running, running, push)
-	// A turn waiting for the user shows the interaction, not a clock, as
-	// ZCode's chat loading does.
 	if running && len(m.Projection.Peek().Pending) == 0 {
 		push("busy", false, block{kind: "busy", key: "busy"})
 	}
 	finish()
 }
 
-// emitItems writes the assistant rows of a turn. Work items that ZCode folds
-// into a summary group stand as one group row; text and single tools stand
-// alone.
 func (m *Model) emitItems(t *turnView, items []turnItem, running bool, tail bool, push func(kind string, work bool, b block)) {
-	// The group that ends the turn keeps its running wording while the turn
-	// runs; an earlier group has closed.
 	lastWork := -1
 	for i := len(items) - 1; i >= 0; i-- {
 		if items[i].kind != "text" {
@@ -2261,7 +1843,7 @@ func (m *Model) emitItems(t *turnView, items []turnItem, running bool, tail bool
 			j++
 		}
 		if j < len(items) && items[j].kind != "text" {
-			j++ // a tool that stands outside the group
+			j++
 		}
 		run := items[i:j]
 		endRun := i + len(run) - 1
@@ -2271,8 +1853,6 @@ func (m *Model) emitItems(t *turnView, items []turnItem, running bool, tail bool
 	}
 }
 
-// emitWorkRun writes consecutive work items, grouping the ones ZCode counts
-// into a summary when there are two or more of them.
 func (m *Model) emitWorkRun(items []turnItem, tailRunning bool, push func(kind string, work bool, b block)) {
 	i := 0
 	for i < len(items) {
@@ -2297,8 +1877,6 @@ func (m *Model) emitWorkRun(items []turnItem, tailRunning bool, push func(kind s
 	}
 }
 
-// groupable reports whether ZCode counts an item in a summary group: a
-// thought, or a tool whose family the summary knows.
 func (m *Model) groupable(item turnItem) bool {
 	if item.kind == "reasoning" {
 		return true
@@ -2309,8 +1887,6 @@ func (m *Model) groupable(item turnItem) bool {
 	return toolCategory(item.toolCall.Name) != ""
 }
 
-// groupBlock is one summary group row and the rows it folds away. The rows
-// live in the model so the block itself stays comparable.
 func (m *Model) groupBlock(items []turnItem, completed bool) block {
 	key := "group/" + items[0].key
 	children := make([]block, 0, len(items))
@@ -2327,8 +1903,6 @@ func (m *Model) groupBlock(items []turnItem, completed bool) block {
 	m.groupItems[key] = children
 	text, name := groupStatistics(items, completed)
 	out := block{kind: "group", key: key, foldKey: key, group: true, text: text, icon: name, groupRunning: !completed}
-	// The closed header names what the group is doing right now: the active
-	// row, or the last one when nothing is streaming.
 	active := len(children) - 1
 	for i := len(children) - 1; i >= 0; i-- {
 		if children[i].live || children[i].state == "running" || children[i].state == "pending" {
@@ -2342,8 +1916,6 @@ func (m *Model) groupBlock(items []turnItem, completed bool) block {
 	return out
 }
 
-// summaryPreview is a group header's active row, reduced to what the header
-// draws: a value, so a streaming token does not remake the row.
 type summaryPreview struct {
 	reasoning bool
 	live      bool
@@ -2353,7 +1925,6 @@ type summaryPreview struct {
 	valid     bool
 }
 
-// summaryPreviewOf reads a work block into a header preview.
 func summaryPreviewOf(b block) summaryPreview {
 	p := summaryPreview{valid: true}
 	if b.kind == "reasoning" {
@@ -2367,7 +1938,6 @@ func summaryPreviewOf(b block) summaryPreview {
 	return p
 }
 
-// textBlock turns a text item into a row; a live one binds its source.
 func (m *Model) textBlock(item turnItem) block {
 	return block{
 		kind: "text", key: item.key, msgID: item.msgID, role: item.role, text: item.text,
@@ -2375,7 +1945,6 @@ func (m *Model) textBlock(item turnItem) block {
 	}
 }
 
-// workBlock turns a thought or a tool call into a row.
 func (m *Model) workBlock(item turnItem) block {
 	b := block{
 		kind: "reasoning", key: item.key, msgID: item.msgID, role: item.role,
@@ -2389,8 +1958,6 @@ func (m *Model) workBlock(item turnItem) block {
 	return b
 }
 
-// toolState is how a call ended, read once as blocks are built so a row body
-// does not subscribe the whole projection and rebuild on every token.
 func (m *Model) toolState(call *core.ToolCall, result *core.ToolResult) string {
 	if call == nil {
 		return "done"
@@ -2410,9 +1977,6 @@ func (m *Model) toolState(call *core.ToolCall, result *core.ToolResult) string {
 	return "pending"
 }
 
-// workedLabel is the work-status line ZCode writes over a finished turn's
-// process: the duration it ran, or the plain "worked" word when the
-// transcript carries no timestamps, or "stopped" for a turn that was cut.
 func (m *Model) workedLabel(t *turnView, last bool) string {
 	if status := m.Projection.Peek().TurnStatus; last && (status == "interrupted" || status == "cancelled") {
 		return locales.ConvStopped()
@@ -2423,11 +1987,6 @@ func (m *Model) workedLabel(t *turnView, last bool) string {
 	return locales.ConvWorked()
 }
 
-// liveText returns the text of the step still streaming. LiveState is per turn
-// and accumulates over its steps, so the text already committed after this
-// turn's user message is cut from the front; the remainder is what the live
-// row shows. Without the cut a finished step would show twice: once as its
-// message and once in the live block.
 func (m *Model) liveText() string {
 	state := m.Live.Get()
 	if state == nil || state.Text == "" {
@@ -2436,8 +1995,6 @@ func (m *Model) liveText() string {
 	return dropCommitted(state.Text, m.committedTurn(core.PartText))
 }
 
-// liveReasoning returns the reasoning of the step still streaming, past the
-// reasoning already committed in this turn (see liveText).
 func (m *Model) liveReasoning() string {
 	state := m.Live.Get()
 	if state == nil || state.Reasoning == "" {
@@ -2446,9 +2003,6 @@ func (m *Model) liveReasoning() string {
 	return dropCommitted(state.Reasoning, m.committedTurn(core.PartReasoning))
 }
 
-// dropCommitted cuts what this turn already committed from the front of a live
-// string. LiveState restarts when the loop settles a step, so a mismatch means
-// live holds the current step alone, and the whole of it is new.
 func dropCommitted(live, committed string) string {
 	if committed == "" {
 		return live
@@ -2459,9 +2013,6 @@ func dropCommitted(live, committed string) string {
 	return live
 }
 
-// committedTurn returns the text or reasoning of this turn's committed
-// messages, concatenated in order. It is cached by the transcript's shape, so
-// a token does not walk the whole conversation.
 func (m *Model) committedTurn(kind core.PartKind) string {
 	msgs := m.Projection.Get().Messages
 	slot := &m.committedReasoning
@@ -2493,8 +2044,6 @@ func (m *Model) committedTurn(kind core.PartKind) string {
 	return slot.text
 }
 
-// committedText and committedReasoning cache the current turn's committed
-// strings; the transcript is append-only, so its shape names the content.
 type committedCache struct {
 	shape string
 	text  string
@@ -2509,9 +2058,6 @@ func findResult(m core.Message, id core.CallID) *core.ToolResult {
 	return nil
 }
 
-// messageActions renders the conv.message.action contributions for one
-// message. Extra values carry the message identity; the When expressions only
-// see declared context keys.
 func (m *Model) messageActions(msgID string, role core.Role) {
 	if m.Slot == nil {
 		return
@@ -2530,11 +2076,6 @@ func (m *Model) messageActions(msgID string, role core.Role) {
 	})
 }
 
-// replyActions is Poietica's reply-action row under a finished turn's answer.
-// Its buttons keep their space and hide until the answer is hovered or one of
-// them takes focus; the newest turn shows them at rest. Copy writes the whole
-// answer and shows a check mark for ReplyCopiedHold; fork asks the app for a new
-// thread that ends with this turn.
 func (m *Model) replyActions(b block) {
 	row := ui.Row().Style(
 		style.Height(ReplyActionSize), style.Gap(ReplyActionGap),
@@ -2573,9 +2114,6 @@ func (m *Model) replyActions(b block) {
 	})
 }
 
-// replyButton is one square ghost button of the reply-action row, with the
-// 14 DIP glyph Poietica gives it. A disabled button keeps its quiet ink and
-// takes no input.
 func replyButton(name icon.Name, label string, disabled bool, action func()) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Group().Style(
@@ -2604,9 +2142,6 @@ func replyButton(name icon.Name, label string, disabled bool, action func()) ui.
 	return b
 }
 
-// blockRow lays a row across the whole scroll viewport and centers its
-// content on the reading column. The row's own top padding carries the turn
-// stack: ZCode gives each place in a turn its own gap, so the list holds none.
 func (m *Model) blockRow(b block) {
 	t := theme.T()
 	ui.Row().Style(style.Width(style.Fill)).Children(func() {
@@ -2615,8 +2150,6 @@ func (m *Model) blockRow(b block) {
 			style.Padding(b.gap, t.Space.Px24, 0, t.Space.Px24),
 		)
 		if b.reply {
-			// The action row follows the answer's own row as its group, so
-			// hovering the answer reveals the buttons.
 			col = col.Group()
 		}
 		col.Children(func() {
@@ -2633,10 +2166,6 @@ func (m *Model) blockBody(b block) {
 			return
 		}
 		if b.live {
-			// The live source is a binding, not a snapshot: the Markdown
-			// view follows it and parses only what was appended, so a token
-			// costs the tail of the reply instead of all of it, and the
-			// reveal runs on across frames rather than restarting.
 			pattern.MarkdownView(pattern.MarkdownProps{
 				Live: m.liveText, Done: func() bool { return !m.Busy.Peek() }, OnLink: m.OnLink,
 			})
@@ -2668,9 +2197,6 @@ func (m *Model) blockBody(b block) {
 	}
 }
 
-// userBubble is ZCode's user message: a 576 DIP card at the end of the row,
-// 12 DIP corners with the top-right squared to 4, a hairline and the surface
-// fill, 16 by 12 DIP of padding and the interface's own font size.
 func (m *Model) userBubble(b block) {
 	t := theme.T()
 	ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
@@ -2690,16 +2216,12 @@ func (m *Model) userBubble(b block) {
 	})
 }
 
-// rowText is ZCode's row type: the interface's 14 DIP at the inherited 1.5
-// line height, which makes a summary row 21 DIP tall.
 func rowText(t *token.Set) token.TextStyle {
 	st := t.Text.Body
 	st.LineHeight = RowLineHeight
 	return st
 }
 
-// codeRow is ZCode's mono text in the timeline: the interface's 14 DIP at a
-// 20 DIP line, as its leading-5 does.
 func codeRow(t *token.Set) token.TextStyle {
 	st := t.Text.Code
 	st.Size = t.Text.Body.Size
@@ -2707,23 +2229,15 @@ func codeRow(t *token.Set) token.TextStyle {
 	return st
 }
 
-// rowBorder is ZCode's hairline ink for a card or a rail: 10% white, where
-// the chrome's own border token is a little heavier.
 func rowBorder(t *token.Set) style.Color {
 	return t.Color.Border.Default.Alpha(0.625)
 }
 
-// rowFaint is ZCode's subtlest ink: the tertiary text of a command, a
-// duration or a thought's body, and the resting color of a row's arrow.
 func rowFaint(t *token.Set) style.Color {
 	return t.Color.Fg.Subtle.Alpha(0.62)
 }
 
-// muted is a row text element that turns to the foreground ink while the row
-// it belongs to is hovered, as ZCode's summary rows do.
 func muted(t *token.Set, text string, st token.TextStyle, c style.Color) ui.Element {
-	// ZCode's kind word never shrinks or wraps: it is the row's anchor, and a
-	// long command beside it gives way first (whitespace-nowrap shrink-0).
 	return comp.Text(comp.TextProps{Text: text, Style: st, Color: c}).
 		Style(
 			style.NoShrink(true), style.SingleLine(true),
@@ -2731,8 +2245,6 @@ func muted(t *token.Set, text string, st token.TextStyle, c style.Color) ui.Elem
 		)
 }
 
-// rowMotion is ZCode's transition for a row's arrow and its hover ink: a
-// 200 ms ease-out on the pose and the opacity.
 func rowMotion() *ui.Transition {
 	return &ui.Transition{
 		Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut},
@@ -2741,7 +2253,6 @@ func rowMotion() *ui.Transition {
 	}
 }
 
-// rowInkMotion is the 150 ms ease-out ZCode gives a summary row's hover ink.
 func rowInkMotion() *ui.Transition {
 	return &ui.Transition{
 		Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut},
@@ -2749,9 +2260,6 @@ func rowInkMotion() *ui.Transition {
 	}
 }
 
-// rowChevron is the 16 DIP disclosure arrow of a summary row: invisible
-// until the row is hovered or the panel is open, and turned a quarter when
-// open. ZCode keeps it in the row's trailing edge.
 func rowChevron(t *token.Set, open func() bool, always bool) ui.Element {
 	opacity := func() float32 {
 		if always || open() {
@@ -2773,9 +2281,6 @@ func rowChevron(t *token.Set, open func() bool, always bool) ui.Element {
 		)
 }
 
-// statusRow is ZCode's work-status line over a finished turn's process:
-// "已工作 12 秒" on the reading column with a hairline under it, and a
-// chevron that folds the process away.
 func (m *Model) statusRow(b block) {
 	t := theme.T()
 	open := func() bool { return m.foldOpen(b.foldKey, b.foldDefault) }
@@ -2792,7 +2297,6 @@ func (m *Model) statusRow(b block) {
 		trigger.Children(func() {
 			comp.Text(comp.TextProps{Text: label, Style: rowText(t), Color: t.Color.Fg.Subtle})
 			if b.foldable && !b.foldDefault {
-				// ZCode keeps this arrow at 70% so the line reads as chrome.
 				comp.Icon(comp.IconProps{Name: icon.ChevronRight, Size: t.Size.IconMD, Color: rowFaint(t)}).
 					Style(style.NoShrink(true), ui.Animate(rowMotion()), style.Opacity(0.7), style.Rotate(func() float32 {
 						if open() {
@@ -2809,8 +2313,6 @@ func (m *Model) statusRow(b block) {
 	})
 }
 
-// groupRow is ZCode's summary group: one line naming what the grouped tools
-// did, over the rows themselves behind a left rule when it is open.
 func (m *Model) groupRow(b block) {
 	t := theme.T()
 	open := func() bool { return m.foldOpen(b.foldKey, false) }
@@ -2820,8 +2322,6 @@ func (m *Model) groupRow(b block) {
 			style.MaxWidth(style.Percent(100)),
 		).Label(b.text)
 		trigger.Children(func() {
-			// The header swaps between what the group is doing now and what it
-			// did, so its content follows the fold.
 			ui.Dynamic(func() {
 				ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center)).Children(func() {
 					if !open() && b.groupRunning && b.preview.valid {
@@ -2846,10 +2346,6 @@ func (m *Model) groupRow(b block) {
 			}
 			ui.Column().Style(style.PaddingTop(t.Space.Px8)).Children(func() {
 				ui.ScrollView().Style(style.MaxHeight(GroupFoldHeight)).Children(func() {
-					// ZCode's rule is a pseudo-element at the group's left edge
-					// (ml-2 + pl-4), so the rows start at 24 DIP: the same x as
-					// the group's statistics. A layout border takes its pixel,
-					// hence 15 DIP of padding here.
 					ui.Column().Style(
 						style.Margin(0, 0, 0, t.Space.Px8), style.Padding(0, 0, 0, t.Space.Px16-1),
 						style.BorderWidth(0, 0, 0, t.Border.Hairline), style.BorderColor(rowBorder(t)),
@@ -2867,9 +2363,6 @@ func (m *Model) groupRow(b block) {
 	})
 }
 
-// workRow is one thought or tool summary. ZCode shows the icon, the status
-// word, the target and an arrow that only a hover reveals; inside a summary
-// group the icon is left out, because the group's rule marks the depth.
 func (m *Model) workRow(b block, inGroup bool) {
 	t := theme.T()
 	if b.kind == "reasoning" {
@@ -2882,8 +2375,6 @@ func (m *Model) workRow(b block, inGroup bool) {
 		style.MaxWidth(style.Percent(100)),
 	)
 	if !info.toggle {
-		// A read, a search or a fetch is a line: ZCode gives it no fold, so
-		// it is not a disclosure either.
 		ui.Row().Group().Style(base).Label(info.label).Children(func() {
 			m.toolSummaryChildren(info, b.state, inGroup)
 		})
@@ -2902,9 +2393,6 @@ func (m *Model) workRow(b block, inGroup bool) {
 	})
 }
 
-// workSummaryChildren writes one work row's leading content without its
-// disclosure arrow, so a closed summary group can show the active row's
-// summary inside its own header.
 func (m *Model) workSummaryChildren(b block, inGroup bool) {
 	if b.kind == "reasoning" {
 		m.reasoningSummaryChildren(b.reasoningLive, b.reasoningAt, inGroup)
@@ -2913,8 +2401,6 @@ func (m *Model) workSummaryChildren(b block, inGroup bool) {
 	m.toolSummaryChildren(describeTool(b.toolCall, b.state), b.state, inGroup)
 }
 
-// previewSummaryChildren writes the closed group header's active row, which
-// is a summary value rather than a block.
 func (m *Model) previewSummaryChildren(p summaryPreview) {
 	if p.reasoning {
 		m.reasoningSummaryChildren(p.live, p.duration, false)
@@ -2923,8 +2409,6 @@ func (m *Model) previewSummaryChildren(p summaryPreview) {
 	m.toolSummaryChildren(p.info, p.state, false)
 }
 
-// toolSummaryChildren is a tool row's icon, status word, target and any
-// failure word, in ZCode's order and inks.
 func (m *Model) toolSummaryChildren(info toolSummary, state string, inGroup bool) {
 	t := theme.T()
 	if !inGroup {
@@ -2940,8 +2424,6 @@ func (m *Model) toolSummaryChildren(info toolSummary, state string, inGroup bool
 		muted(t, info.label, rowText(t), t.Color.Fg.Subtle)
 	}
 	if info.detail != "" && info.file {
-		// ZCode's file chip: the file's icon beside its name at full
-		// strength, the whole chip shrinking before the row wraps.
 		chip := ui.Row().Style(
 			style.Gap(t.Space.Px6), style.Align(style.Center),
 			style.MinWidth(0), style.Shrink(1), style.MaxWidth(240),
@@ -2971,9 +2453,6 @@ func (m *Model) toolSummaryChildren(info toolSummary, state string, inGroup bool
 	}
 }
 
-// reasoningRow is ZCode's folded thought: a brain, the label, the last line
-// while it streams, the duration it took, and a chevron that turns as the
-// panel opens.
 func (m *Model) reasoningRow(b block, inGroup bool) {
 	t := theme.T()
 	open := m.fold(b.key)
@@ -2987,8 +2466,6 @@ func (m *Model) reasoningRow(b block, inGroup bool) {
 		rowChevron(t, func() bool { return open.Get() }, false)
 	})
 	parts.Panel(func(panel ui.Element) {
-		// ZCode pulls the thought's top padding in to 4 DIP inside a group:
-		// the group's own rule already marks the depth.
 		top := t.Space.Px12
 		if inGroup {
 			top = t.Space.Px4
@@ -3018,9 +2495,6 @@ func (m *Model) reasoningRow(b block, inGroup bool) {
 	})
 }
 
-// reasoningSummaryChildren is a thought row's leading content: the brain,
-// the streaming label with its newest line, or the finished label with the
-// time it took.
 func (m *Model) reasoningSummaryChildren(live bool, at time.Duration, inGroup bool) {
 	t := theme.T()
 	if !inGroup {
@@ -3032,8 +2506,6 @@ func (m *Model) reasoningSummaryChildren(live bool, at time.Duration, inGroup bo
 			Text: locales.ConvThinkingNow(), Size: t.Text.Body.Size, LineHeight: RowLineHeight,
 			Strong: t.Color.Fg.Default, Soft: t.Color.Fg.Subtle.Alpha(0.22),
 		})
-		// The live line is bound, not captured: it shows the newest line the
-		// step wrote, without remaking the row on every token.
 		line := func() string { return lastLine(m.liveReasoning()) }
 		ui.Text(line).Style(
 			style.FontSize(t.Text.Body.Size), style.LineHeight(RowLineHeight),
@@ -3051,15 +2523,11 @@ func (m *Model) reasoningSummaryChildren(live bool, at time.Duration, inGroup bo
 		Style(style.GroupHover(style.TextColor(t.Color.Fg.Default)))
 }
 
-// reasoningTextInset is ZCode's pl-3.5 inside a thought's left rule.
 const reasoningTextInset float32 = 14
 
-// busyRow is ZCode's running indicator: the orb, the shimmering "工作中" and
-// the seconds it has run, in the reading column's own font scale.
 func (m *Model) busyRow(b block) {
 	t := theme.T()
 	ui.Row().Style(style.Gap(t.Space.Px8), style.Align(style.Center), style.MinHeight(t.Space.Px20)).Children(func() {
-		// The 20 DIP orb sits in a 16 DIP slot, as ZCode's does.
 		ui.Box().Style(
 			style.Width(t.Size.IconMD), style.Height(t.Size.IconMD), style.NoShrink(true),
 			style.Align(style.Center), style.Justify(style.Center), style.Overflow(style.Visible),
@@ -3077,9 +2545,6 @@ func (m *Model) busyRow(b block) {
 	})
 }
 
-// elapsed is how long the running turn has run, as ZCode's mono clock shows
-// it. The label follows the clock signal, so it changes once a second rather
-// than remaking the transcript.
 func (m *Model) elapsed() string {
 	var seconds int64
 	if m.Now != nil {
@@ -3091,12 +2556,9 @@ func (m *Model) elapsed() string {
 	return workDuration(time.Duration(seconds)*time.Second, true)
 }
 
-// elapsedStart is when the running turn began: its last user message's time.
-// Without timestamps the clock has nothing to count from.
 func (m *Model) elapsedStart() (time.Time, bool) {
 	msgs := m.Projection.Peek().Messages
 	if len(msgs) != m.runSeen {
-		// A guide message starts the clock again, as ZCode's work segments do.
 		m.runSeen = len(msgs)
 		m.runStart = time.Time{}
 		for i := len(msgs) - 1; i >= 0; i-- {
@@ -3109,14 +2571,11 @@ func (m *Model) elapsedStart() (time.Time, bool) {
 	return m.runStart, !m.runStart.IsZero()
 }
 
-// resetClock makes the next frame find the running turn's start anew.
 func (m *Model) resetClock() {
 	m.runStart = time.Time{}
 	m.runSeen = -1
 }
 
-// workDuration writes a duration the way ZCode does: at most two units, in
-// the interface's language, with the seconds rounded up on a finished turn.
 func workDuration(d time.Duration, running bool) string {
 	if d < 0 {
 		d = 0
@@ -3129,8 +2588,6 @@ func workDuration(d time.Duration, running bool) string {
 		}
 	}
 	if running {
-		// ZCode's running clock counts whole seconds and writes the minutes
-		// even at zero once an hour has passed.
 		hours := total / 3600
 		minutes := (total % 3600) / 60
 		seconds := total % 60
@@ -3157,8 +2614,6 @@ func workDuration(d time.Duration, running bool) string {
 	return locales.ConvDurationSeconds(itoa(seconds))
 }
 
-// describeTool maps a call's arguments and state to the summary ZCode shows.
-// Unknown tools fall back to their model-facing name and compact arguments.
 func describeTool(call *core.ToolCall, state string) toolSummary {
 	running := state == "running"
 	if call == nil {
@@ -3257,8 +2712,6 @@ func describeTool(call *core.ToolCall, state string) toolSummary {
 	return summary
 }
 
-// toolCategory is the summary count a tool belongs to, as ZCode's groups see
-// it: a tool outside these families breaks a group.
 func toolCategory(name string) string {
 	switch name {
 	case "read", "glob", "grep", "fetch":
@@ -3271,7 +2724,6 @@ func toolCategory(name string) string {
 	return ""
 }
 
-// toolPath is the file a change tool touched, for the group's file count.
 func toolPath(call *core.ToolCall) string {
 	if call == nil {
 		return ""
@@ -3282,8 +2734,6 @@ func toolPath(call *core.ToolCall) string {
 	return trimSpace(path)
 }
 
-// groupStatistics is the line a summary group heads with: what the tools did,
-// in ZCode's wording and order, over the icon of the most telling one.
 func groupStatistics(items []turnItem, completed bool) (string, icon.Name) {
 	explore, run, unresolved := 0, 0, 0
 	files := map[string]bool{}
@@ -3354,9 +2804,6 @@ func groupStatistics(items []turnItem, completed bool) (string, icon.Name) {
 	return strings.Join(parts, locales.ConvGroupSeparator()), name
 }
 
-// loadingOrb paints ZCode's running indicator: 105 points on a turning
-// sphere, every third one showing, which every 8.24 seconds folds into a "Z"
-// and back. It rests as the Z when the desktop asks for less motion.
 func (m *Model) loadingOrb() {
 	t := theme.T()
 	ink := t.Color.Accent.Solid
@@ -3435,10 +2882,8 @@ func (m *Model) loadingOrb() {
 	})
 }
 
-// orbPoints is how many circles ZCode's orb draws.
 const orbPoints = 105
 
-// orbSphere is the Fibonacci sphere the orb starts as.
 func orbSphere() [orbPoints][3]float64 {
 	var out [orbPoints][3]float64
 	for i := range out {
@@ -3450,8 +2895,6 @@ func orbSphere() [orbPoints][3]float64 {
 	return out
 }
 
-// orbZTargets is where each point lands in the Z, in the 20 DIP view box:
-// ZCode's glyph points spread across the sphere's indices.
 func orbZTargets() map[int][2]float64 {
 	glyph := [][2]float64{
 		{3, 4}, {5, 4}, {7, 4}, {9, 4}, {13, 4}, {15, 4}, {17, 4},
@@ -3469,7 +2912,6 @@ func orbZTargets() map[int][2]float64 {
 	return out
 }
 
-// easeOrb is the orb's morph curve, as ZCode's easeOrbMorph.
 func easeOrb(t float64) float64 {
 	if t < 0.5 {
 		return 4 * t * t * t
@@ -3477,14 +2919,8 @@ func easeOrb(t float64) float64 {
 	return 1 - math.Pow(-2*t+2, 3)/2
 }
 
-// toolDetail is the folded body: a registered renderer for this tool or
-// display kind when one exists, otherwise ZCode's tool card: the command for
-// a shell call over its output, or the result alone, in the panel surface.
 func (m *Model) toolDetail(b block) {
 	t := theme.T()
-	// A registered renderer draws above the card; it never replaces it. A
-	// contribution that renders nothing must not leave an empty fold, which is
-	// how opening a tool row could show nothing at all.
 	if m.Slot != nil && b.toolCall != nil {
 		values := map[string]string{
 			"tool.name": b.toolCall.Name, "tool.call": string(b.toolCall.ID),
@@ -3524,11 +2960,8 @@ func (m *Model) toolDetail(b block) {
 	})
 }
 
-// FoldOutputHeight caps a tool card's output at ZCode's five lines.
 const FoldOutputHeight float32 = 100
 
-// commandLine is ZCode's command block: a shell prompt and the command in the
-// mono face, three lines tall until the user asks for the rest.
 func (m *Model) commandLine(command string) {
 	t := theme.T()
 	row := ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space.Px8), style.Align(style.Start))
@@ -3540,10 +2973,8 @@ func (m *Model) commandLine(command string) {
 	})
 }
 
-// FoldCommandHeight caps a command at ZCode's three lines.
 const FoldCommandHeight float32 = 60
 
-// shellCommand is the command a shell call runs, for its detail card.
 func shellCommand(call *core.ToolCall) string {
 	args := map[string]any{}
 	_ = json.Unmarshal(call.Args, &args)
@@ -3551,7 +2982,6 @@ func shellCommand(call *core.ToolCall) string {
 	return trimSpace(command)
 }
 
-// lastLine is the streaming summary of a thought: the latest non-empty line.
 func lastLine(s string) string {
 	lines := strings.Split(s, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -3562,8 +2992,6 @@ func lastLine(s string) string {
 	return ""
 }
 
-// pendingInteractions draws interaction cards above the composer, where their
-// buttons are ordinary controls rather than list rows.
 func (m *Model) pendingInteractions() {
 	ui.Dynamic(func() {
 		pending := m.Projection.Get().Pending
@@ -3581,8 +3009,6 @@ func (m *Model) pendingInteractions() {
 	})
 }
 
-// InteractionCard renders an approval, a question, a plan review or an MCP
-// elicitation. It is exported so a card can be tested on its own.
 func InteractionCard(in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
 	t := theme.T()
 	card := ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space.Px6), style.Padding(t.Space.Px12), style.Radius(t.Radius.Card), style.Background(t.Color.Bg.Raised), style.BorderWidth(t.Border.Hairline), style.BorderColor(t.Color.Border.Default))
@@ -3714,8 +3140,6 @@ func approvalResponse(req core.ApprovalRequest, allow, remember, stop bool) core
 	return core.Response{Answered: true, Data: raw}
 }
 
-// displayKind reads the root kind of a uischema document without importing the
-// SDK into the view: the renderer slot keys on it.
 func displayKind(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""

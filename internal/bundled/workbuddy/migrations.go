@@ -9,7 +9,6 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migrations returns the service's private tables.
 func Migrations() []db.Migration {
 	entries, err := migrationFS.ReadDir("migrations")
 	if err != nil {

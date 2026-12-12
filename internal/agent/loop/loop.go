@@ -1,10 +1,3 @@
-// Package loop is the turn and step state machine: it assembles context, calls
-// the model, hands tool calls to the four-phase executor, and decides when a
-// turn ends.
-//
-// The loop owns no session state. It appends events through the session actor
-// and reads its projection, which keeps the actor the single writer and makes
-// every step observable.
 package loop
 
 import (
@@ -33,75 +26,36 @@ import (
 )
 
 type Deps struct {
-	Provider llm.Provider
-	Model    llm.ModelInfo
-	ToolSet  *tool.ToolSet
-	// Resolve returns the tool set for the turn about to start. It is how MCP
-	// and plugin tool-list changes apply at the next turn boundary without
-	// reopening the session; nil keeps ToolSet.
-	Resolve func() *tool.ToolSet
-	Exec    *exec.Executor
-	Hooks   *hook.Set
-	Rules   policy.RuleStore
-	Bounds  policy.Boundaries
-	// System and Static feed the prompt. An empty System uses
-	// prompt.DefaultSystem, so the library works without a product prompt.
-	System string
-	Static []string
-	// Environment supplies the model-visible environment and git snapshot.
-	// Nil derives a basic one from the workspace and the model ID.
-	Environment func() prompt.EnvInfo
-	// Now supplies the clock for the current-date block. Nil uses time.Now.
-	Now func() time.Time
-	// Skills adds the workspace's skill directory to Static for each turn.
-	Skills prompt.SkillSource
-	// Source adds project instructions and the memory index to Static.
-	Source prompt.StaticSource
-	// SkillLoader loads skill bodies for the skill tool at call time.
-	SkillLoader tool.SkillLoader
-	// ReadStates detects a file changed between a read and a write (TOCTOU).
-	// Nil disables the check.
-	ReadStates *tool.ReadState
-	// Shell runs child processes; nil makes the shell tool use os/exec.
-	Shell tool.ShellRunner
-	// MemoryDir is the user-level memory root the memory tool reads and writes.
-	MemoryDir string
-	// Blobs stores media a tool returns, so the event log keeps a reference.
-	Blobs store.BlobStore
-	// Artifacts resolves a local:// reference to the file that backs stored
-	// tool output. The same store the executor spills into serves reads, so a
-	// truncated result stays pageable. Nil makes references unreadable.
-	Artifacts tool.Artifacts
-	// Tasks is the registry background shell commands and subagents share with
-	// TaskOutput and TaskStop. Nil disables background execution.
-	Tasks *tasks.Registry
-	// Spawner creates child sessions for the task tool.
-	Spawner tool.Spawner
-	// Interact answers ask_user and submit_plan; nil disables them.
-	Interact core.Interactor
-	// Summarize compacts history when the budget runs out. It receives the
-	// request shape the loop built, so a cached compaction can reuse the
-	// session's own system prompt and tools. Nil disables summary compaction.
-	Summarize prompt.SummarizeFunc
-	// Logf receives diagnostics such as a failed compaction. Nil discards them.
-	Logf func(format string, args ...any)
-	// Reasoning returns the provider effort for each model call, so a level
-	// changed between turns applies without rebuilding the engine. Nil sends
-	// the provider's default.
-	Reasoning func() string
-	// MaxSteps ends a turn after this many model calls. Zero means 100.
-	MaxSteps int
-	// Subagent marks a delegated child: when its step budget runs out it gets
-	// one last step without tools to write its report.
-	Subagent bool
-	// PruneKeepTokens is how much of the newest context pruning leaves
-	// verbatim. Zero uses prompt.PruneKeepTokens.
-	PruneKeepTokens int
-	// KeepTokens overrides how much recent context a summary compaction keeps
-	// verbatim. Zero derives it from the window and the estimate.
-	KeepTokens int
-	// MicroThreshold and SummaryThreshold are the compaction fractions; zero
-	// uses prompt.MicroThreshold and prompt.SummaryThreshold.
+	Provider         llm.Provider
+	Model            llm.ModelInfo
+	ToolSet          *tool.ToolSet
+	Resolve          func() *tool.ToolSet
+	Exec             *exec.Executor
+	Hooks            *hook.Set
+	Rules            policy.RuleStore
+	Bounds           policy.Boundaries
+	System           string
+	Static           []string
+	Environment      func() prompt.EnvInfo
+	Now              func() time.Time
+	Skills           prompt.SkillSource
+	Source           prompt.StaticSource
+	SkillLoader      tool.SkillLoader
+	ReadStates       *tool.ReadState
+	Shell            tool.ShellRunner
+	MemoryDir        string
+	Blobs            store.BlobStore
+	Artifacts        tool.Artifacts
+	Tasks            *tasks.Registry
+	Spawner          tool.Spawner
+	Interact         core.Interactor
+	Summarize        prompt.SummarizeFunc
+	Logf             func(format string, args ...any)
+	Reasoning        func() string
+	MaxSteps         int
+	Subagent         bool
+	PruneKeepTokens  int
+	KeepTokens       int
 	MicroThreshold   float64
 	SummaryThreshold float64
 }
@@ -120,7 +74,6 @@ func New(deps Deps) *Engine {
 	return &Engine{deps: deps}
 }
 
-// RunTurn implements session.Runner.
 func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnInput) (session.TurnResult, error) {
 	mode := policy.ModeAsk
 	if in.Mode != "" {
@@ -133,11 +86,8 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	usage := core.TokenUsage{}
 	modelName := e.deps.Model.ID
 	if in.Model != "" {
-		// A model switch set on the session takes effect at this turn boundary.
 		modelName = in.Model
 	}
-	// The plan-mode tools change the posture mid-turn. The cell is the
-	// turn-local truth; the actor owns the durable mode for the next turn.
 	modes := &modeCell{mode: mode}
 	machine := core.NewTurnMachine(in.Turn)
 	setPhase(s, machine, core.PhaseProcessingInput, 0)
@@ -147,8 +97,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 	environment := e.environment()
 	if modelName != "" {
-		// The prompt names the model actually used: a session that switched
-		// models must not keep describing the runtime default.
 		environment.Model = modelName
 	}
 	// The provider caches the prompt prefix, so the workspace-derived blocks are
@@ -167,17 +115,12 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 	}
 	volatile := environment.Dynamic()
 	history := s.Snapshot().History
-	// Two overflows at most: each one compacts from a condensed transcript and
-	// retries the same step, so a conversation that still does not fit ends
-	// with a clear error instead of a loop.
 	overflows := 0
 	rejectedTokens := 0
 	continuations := 0
 	cutoffs := 0
 	nudgedEmpty := false
 	warnedSteps := false
-	// wrapUp gives a subagent (or a stuck turn) one last step without tools to
-	// write its report.
 	wrapUp := false
 	wrapReason := "step_limit"
 	failures := map[string]int{}
@@ -213,8 +156,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 		toolSet = modeTools(toolSet, mode)
 		if wrapUp {
-			// The final step exists only for the report: the model is not
-			// offered a tool it may not call.
 			toolSet = tool.NewToolSet(nil)
 		}
 		toolDefs := e.toolDefs(toolSet)
@@ -229,7 +170,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				dynamic = append(dynamic, fmt.Sprintf("Context is about %d%% full. Prefer targeted reads and cite file paths instead of pasting large blocks; older turns may be summarized soon.", used*100/window))
 			}
 		}
-		// One wrap-up warning, early enough to plan.
 		if !warnedSteps && !wrapUp && e.deps.MaxSteps > 1 {
 			if remaining := e.deps.MaxSteps - step; remaining <= stepWarnThreshold(e.deps.MaxSteps) {
 				warnedSteps = true
@@ -245,9 +185,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		message, trace, finishReason, err := e.stream(ctx, s, step, assembled, modelName)
 		if err != nil {
 			usage = usage.Add(trace.Usage)
-			// A partial answer is preserved even when the turn fails or is
-			// cancelled: losing what the model already said makes "continue"
-			// impossible.
 			if len(message.Parts) > 0 {
 				message.Truncated = true
 				if aerr := s.Append(ctx, core.SessionEvent{
@@ -263,9 +200,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				s.UpdateLive(func(l *session.LiveState) { l.Phase = core.PhaseError })
 				return session.TurnResult{Status: "cancelled", Usage: usage, Model: modelName}, nil
 			}
-			// Overflow: the provider counted more tokens than the window holds.
-			// Compact from a condensed transcript, keep the request well below
-			// the rejected size, and retry the same step (twice at most).
 			if llm.IsContextOverflow(err) && overflows < 2 {
 				overflows++
 				rejectedTokens = prompt.Estimate(history)
@@ -283,8 +217,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 		}
 		setPhase(s, machine, core.PhaseStreaming, step)
 		usage = usage.Add(trace.Usage)
-		// An empty reply is not recorded as an assistant message: the loop
-		// nudges it once, and a second empty reply fails the turn.
 		if len(message.Parts) > 0 {
 			// Freeze each call's canonical ID into the persisted message, so
 			// replay does not depend on what the registry looks like later.
@@ -311,9 +243,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			return session.TurnResult{Status: "completed", Reason: "refusal", Usage: usage, Model: modelName}, nil
 		}
 		if len(calls) == 0 {
-			// A reply cut off by the output limit is continued instead of
-			// being reported as a complete answer. The cap prevents a model
-			// that keeps hitting the limit from looping forever.
 			if isLengthStop(finishReason) {
 				if continuations < 3 {
 					continuations++
@@ -332,12 +261,9 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				setPhase(s, machine, core.PhaseCompleting, step)
 				return session.TurnResult{Status: "completed", Reason: wrapReason, Usage: usage, Model: modelName}, nil
 			}
-			// The server paused a long turn: ask it to continue.
 			if strings.EqualFold(strings.TrimSpace(finishReason), "pause_turn") {
 				continue
 			}
-			// An empty answer is almost always a slip: ask once for more, then
-			// fail rather than record a silent completed turn.
 			if !hasText(message) {
 				if !nudgedEmpty && step+1 < e.deps.MaxSteps {
 					nudgedEmpty = true
@@ -433,8 +359,6 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 			},
 		}, calls)
 		setPhase(s, machine, core.PhaseAggregatingResults, step)
-		// Count failed calls that are retried unchanged. The second failure
-		// warns; the fourth stops the turn (a subagent still writes a report).
 		stuck := 0
 		for _, outcome := range outcomes {
 			key := outcome.Call.Name + "\x00" + string(outcome.Call.Args)
@@ -544,9 +468,6 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 			})
 		case llm.StreamUsage:
 			if chunk.Usage != nil {
-				// Usage chunks are cumulative snapshots (Anthropic reports the
-				// prompt at message_start and the final output at
-				// message_delta), so take the maximum instead of summing.
 				usage = usageMax(usage, *chunk.Usage)
 				trace.Usage = usage
 				trace.UsageReported = true
@@ -560,23 +481,14 @@ func (e *Engine) stream(ctx context.Context, s *session.Actor, step int, assembl
 	for _, call := range calls.Complete() {
 		cp := call
 		if !json.Valid(cp.Args) {
-			// Arguments are assembled from model-controlled fragments; a
-			// provider that stops mid-token leaves invalid JSON, which cannot
-			// be persisted as a RawMessage. Normalize it here so the turn
-			// survives and the schema validator rejects the call with a
-			// model-visible error instead of the process panicking.
 			cp.Args = json.RawMessage(`{}`)
 		}
 		message.Parts = append(message.Parts, core.Part{Kind: core.PartToolCall, Call: &cp})
 	}
-	// An empty stream is not retried here: the loop asks the model once for a
-	// real answer, then fails the turn if it stays silent.
 	trace.Usage = usage
 	return message, trace, finishReason, nil
 }
 
-// usageMax merges cumulative usage reports: a provider may report the prompt
-// first and the final output later, so the latest snapshot wins per field.
 func usageMax(a, b core.TokenUsage) core.TokenUsage {
 	max := func(x, y int) int {
 		if y > x {
@@ -593,16 +505,12 @@ func usageMax(a, b core.TokenUsage) core.TokenUsage {
 	}
 }
 
-// traceFirstToken stamps the first content chunk of a request. Providers that
-// stream usage before content still get the right first-token delay.
 func traceFirstToken(trace *core.MessageTrace) {
 	if trace.FirstTokenAt.IsZero() {
 		trace.FirstTokenAt = time.Now()
 	}
 }
 
-// tracePtr returns the trace pointer a message payload stores, or nil when the
-// request recorded nothing worth keeping.
 func tracePtr(trace core.MessageTrace) *core.MessageTrace {
 	if trace.StartedAt.IsZero() && trace.CompletedAt.IsZero() && trace.Usage == (core.TokenUsage{}) {
 		return nil
@@ -621,9 +529,6 @@ func appendText(m *core.Message, kind core.PartKind, text string) {
 	m.Parts = append(m.Parts, core.Part{Kind: kind, Text: text})
 }
 
-// toolInteractor records ask_user and submit_plan interactions as persistent
-// events before handing them to the real interactor; approvals are recorded by
-// the executor.
 func (e *Engine) toolInteractor(s *session.Actor, turn core.TurnID, step int) core.Interactor {
 	if e.deps.Interact == nil {
 		return nil
@@ -631,8 +536,6 @@ func (e *Engine) toolInteractor(s *session.Actor, turn core.TurnID, step int) co
 	return &recordedInteractor{inner: e.deps.Interact, actor: s, turn: turn, step: step}
 }
 
-// recordedInteractor persists the request and the resolution around the real
-// interaction, which is what crash recovery and the timeline read.
 type recordedInteractor struct {
 	inner core.Interactor
 	actor *session.Actor
@@ -640,7 +543,6 @@ type recordedInteractor struct {
 	step  int
 }
 
-// Request implements core.Interactor.
 func (r *recordedInteractor) Request(ctx context.Context, in core.Interaction) (core.Response, error) {
 	if in.ID == "" {
 		in.ID = core.NewInteractionID()
@@ -665,17 +567,11 @@ func (r *recordedInteractor) Request(ctx context.Context, in core.Interaction) (
 	return resp, err
 }
 
-// compactIfNeeded trims or summarizes history when the next request would
-// cross the compaction point. condensed starts with a transcript instead of
-// resending the history (after an overflow), and cap bounds that transcript.
 func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history []core.Message, turn core.TurnID, step int, system string, tools []prompt.ToolDef, force, condensed bool, cap int) []core.Message {
 	window := e.deps.Model.ContextWindow
 	if window <= 0 {
 		return history
 	}
-	// Anchor on the provider's own count when there is one; fall back to the
-	// full text estimate only when no request since the last compaction
-	// reported usage.
 	used, anchored := prompt.EstimateAnchored(history)
 	if !anchored {
 		used = prompt.Estimate(history)
@@ -713,14 +609,12 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		}
 		snap := s.Snapshot()
 		opts := prompt.CompactOptions{
-			KeepTokens:  e.compactionKeep(window, used),
-			Seqs:        snap.HistorySeqs,
-			Prev:        snap.Compaction,
-			PrevSummary: snap.Summary,
-			System:      system,
-			Tools:       tools,
-			// PreCompact hooks may name facts the summary must keep. They cannot
-			// block compaction, so a failure is just a diagnostic.
+			KeepTokens:     e.compactionKeep(window, used),
+			Seqs:           snap.HistorySeqs,
+			Prev:           snap.Compaction,
+			PrevSummary:    snap.Summary,
+			System:         system,
+			Tools:          tools,
 			ForceCondensed: condensed,
 			Window:         window,
 			Reserve:        reserve,
@@ -742,8 +636,6 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		if summary.Text == "" {
 			return history
 		}
-		// The dropped part is what the summary replaced: the next boundary sits
-		// at its last message, and the kept messages must stay in context.
 		cut := historyCutIndex(snap.HistorySeqs, summary.UptoSeq)
 		if err := s.Append(ctx, core.SessionEvent{
 			Type: core.TypeCompactBoundary, Turn: turn, Step: step,
@@ -764,8 +656,6 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 			dropped = history[:cut]
 		}
 		history = s.Snapshot().History
-		// Re-attach the newest full reads the summary dropped. The reminder is
-		// persisted after the boundary, so it survives subsequent steps.
 		if restored := restoredReadFiles(dropped, e.deps.Bounds.WorkspaceRoot); restored != "" {
 			_ = e.remind(ctx, s, turn, step, restored)
 			history = s.Snapshot().History
@@ -775,9 +665,6 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 	return history
 }
 
-// recordModelUsage journals a side model call so its cost is visible without a
-// turn or a transcript message. A call that neither reported usage nor failed is
-// not worth an event.
 func (e *Engine) recordModelUsage(ctx context.Context, s *session.Actor, turn core.TurnID, step int, purpose string, usage core.TokenUsage, started time.Time, err error) {
 	if usage == (core.TokenUsage{}) && err == nil {
 		return
@@ -794,8 +681,6 @@ func (e *Engine) recordModelUsage(ctx context.Context, s *session.Actor, turn co
 	})
 }
 
-// compactionReserve is the output room kept free when the compaction point is
-// computed: at least 8k, never more than a quarter of the window.
 func compactionReserve(window, maxOutput int) int {
 	if window <= 0 {
 		return 0
@@ -810,8 +695,6 @@ func compactionReserve(window, maxOutput int) int {
 	return reserve
 }
 
-// compactionKeep is how much recent context stays verbatim: a slice of the
-// window and never more than a quarter of what the compaction replaces.
 func (e *Engine) compactionKeep(window, used int) int {
 	if e.deps.KeepTokens > 0 {
 		return e.deps.KeepTokens
@@ -833,8 +716,6 @@ func (e *Engine) compactionKeep(window, used int) int {
 	return keep
 }
 
-// historyCutIndex is the first history index whose event is newer than the
-// boundary; everything before it was summarized.
 func historyCutIndex(seqs []uint64, upto uint64) int {
 	for i, seq := range seqs {
 		if seq > upto {
@@ -850,8 +731,6 @@ func (e *Engine) logf(format string, args ...any) {
 	}
 }
 
-// microFraction and summaryFraction apply the configured thresholds, falling
-// back to the package defaults for values outside the usable range.
 func (e *Engine) microFraction() float64 {
 	if f := e.deps.MicroThreshold; f > 0 && f < 1 {
 		return f
@@ -880,10 +759,6 @@ func (e *Engine) toolDefs(set *tool.ToolSet) []prompt.ToolDef {
 	return out
 }
 
-// modeTools applies the mode's tool visibility. Plan mode hides tools that can
-// only write, so the model is not offered an edit the policy would deny on
-// every call; tools that can be read-only (shell) stay, because only their
-// plan knows which command is being run.
 func modeTools(set *tool.ToolSet, mode policy.Mode) *tool.ToolSet {
 	if set == nil || mode != policy.ModePlan {
 		return set
@@ -901,9 +776,6 @@ func modeTools(set *tool.ToolSet, mode policy.Mode) *tool.ToolSet {
 	return tool.NewToolSet(entries)
 }
 
-// errorCode classifies a failed turn for turn.ended.code. It prefers the
-// provider's HTTP status, so the UI can explain a failure without parsing the
-// message text.
 func errorCode(err error) string {
 	var api *llm.APIError
 	if errors.As(err, &api) {
@@ -926,8 +798,6 @@ func errorCode(err error) string {
 	return "error"
 }
 
-// remind appends a model-visible note that is not user-authored, so a hook's
-// instruction never masquerades as something the user typed.
 func (e *Engine) remind(ctx context.Context, s *session.Actor, turn core.TurnID, step int, text string) error {
 	msg := core.Message{
 		ID: string(core.NewCallID()), Role: core.RoleUser,
@@ -948,8 +818,6 @@ func hasText(m core.Message) bool {
 	return false
 }
 
-// stepWarnThreshold is when the model gets its one wrap-up warning: about a
-// fifth of the step budget, capped at ten steps.
 func stepWarnThreshold(maxSteps int) int {
 	threshold := maxSteps / 5
 	if threshold < 1 {
@@ -961,9 +829,6 @@ func stepWarnThreshold(maxSteps int) int {
 	return threshold
 }
 
-// notExecuted closes calls the loop refuses to run (a cut-off response, or a
-// report step after the budget). Every call still gets exactly one result, so
-// the history stays valid.
 func (e *Engine) notExecuted(ctx context.Context, s *session.Actor, turn core.TurnID, step int, calls []tool.Call, reason string) error {
 	for _, call := range calls {
 		msg := core.Message{
@@ -1002,7 +867,6 @@ func (e *Engine) dynamicReminders(s *session.Actor) []string {
 	return out
 }
 
-// todoReminder restates the open items so a long turn does not lose the plan.
 func todoReminder(todos []core.TodoItem) string {
 	var open []string
 	for _, item := range todos {
@@ -1061,9 +925,6 @@ func setPhase(s *session.Actor, machine *core.TurnMachine, to core.TurnPhase, st
 	s.UpdateLive(func(l *session.LiveState) { l.Phase = to })
 }
 
-// settleLive empties the live tail once a step's message is durable. LiveState
-// belongs to the step still streaming; leaving the finished text there would
-// show it twice, once as the message and once below the tools that follow.
 func settleLive(s *session.Actor) {
 	s.UpdateLive(func(l *session.LiveState) { l.Text, l.Reasoning = "", "" })
 }
@@ -1088,8 +949,6 @@ func (c *modeCell) Set(mode policy.Mode) {
 	c.mu.Unlock()
 }
 
-// Compact performs a manual summary compaction for the actor. It implements
-// the session's optional Compactor interface; a turn must not be running.
 func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 	if e.deps.Summarize == nil {
 		return errors.New("summary compaction is not configured")
@@ -1150,8 +1009,6 @@ func (e *Engine) Compact(ctx context.Context, s *session.Actor) error {
 		_ = e.deps.Hooks.Run(ctx, hook.PostCompact, hook.Input{Session: s.ID()})
 	}
 	if restored := restoredReadFiles(dropped, e.deps.Bounds.WorkspaceRoot); restored != "" {
-		// Manual compaction has no turn to attach the reminder to; the event
-		// still lands after the boundary and is visible to the next turn.
 		return s.Append(ctx, core.SessionEvent{
 			Type: core.TypeMessageReminder,
 			Payload: must(core.MessageData{Message: core.Message{
@@ -1234,8 +1091,6 @@ func restoredReadFiles(dropped []core.Message, workspaceRoot string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// looksBinary rejects a NUL-containing file, which a restore must never put
-// into the model context.
 func looksBinary(data []byte) bool {
 	for _, b := range data {
 		if b == 0 {
@@ -1245,7 +1100,6 @@ func looksBinary(data []byte) bool {
 	return false
 }
 
-// isLengthStop reports a provider stop caused by the output token limit.
 func isLengthStop(reason string) bool {
 	switch strings.ToLower(strings.TrimSpace(reason)) {
 	case "length", "max_tokens", "max_output_tokens", "model_length":
@@ -1254,7 +1108,6 @@ func isLengthStop(reason string) bool {
 	return false
 }
 
-// mediaLoader reads a blob for a provider that must serialize image bytes.
 func (e *Engine) mediaLoader() func(hash string) ([]byte, error) {
 	if e.deps.Blobs == nil {
 		return nil
@@ -1269,7 +1122,6 @@ func (e *Engine) mediaLoader() func(hash string) ([]byte, error) {
 	}
 }
 
-// environment resolves the environment block once per turn.
 func (e *Engine) environment() prompt.EnvInfo {
 	if e.deps.Environment != nil {
 		info := e.deps.Environment()
@@ -1291,8 +1143,6 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-// StripThinking removes reasoning parts from a message, for providers that
-// reject their own older thinking blocks.
 func StripThinking(m core.Message) core.Message {
 	var parts []core.Part
 	for _, p := range m.Parts {

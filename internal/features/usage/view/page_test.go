@@ -61,7 +61,6 @@ func TestPageRendersOverviewHeatmapAndTrend(t *testing.T) {
 func TestPageWindowFollowsSegmentedControl(t *testing.T) {
 	p := view.NewPage(sample())
 	tt := uitest.New(t, p.View, 1000, 800)
-	// The day ten days back is outside the default 7-day window.
 	if tt.HasText("2.5K") {
 		t.Fatalf("7-day window already counted the older day: %q", tt.Texts())
 	}
@@ -85,8 +84,6 @@ func TestPageEmptyStateKeepsTheFrame(t *testing.T) {
 	}
 }
 
-// TestPageFollowsData sets new data after mount and expects the readings to
-// follow without remounting the page.
 func TestPageFollowsData(t *testing.T) {
 	p := view.NewPage(view.PageData{})
 	tt := uitest.New(t, p.View, 1000, 800)

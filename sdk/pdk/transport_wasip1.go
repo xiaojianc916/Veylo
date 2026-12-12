@@ -11,9 +11,6 @@ import (
 	"veylo/sdk/api"
 )
 
-// Host imports. Each call passes a request as (ptr,len) into plugin memory and
-// returns (status<<32)|len, where the result bytes land in hostResult.
-//
 //go:wasmimport veylo_v1 log
 func hostLog(ptr, n uint32) uint64
 
@@ -59,8 +56,6 @@ func hostPanelInvalidate(ptr, n uint32) uint64
 //go:wasmimport veylo_v1 emit
 func hostEmit(ptr, n uint32) uint64
 
-// hostFuncs maps a host function name to its import. The registry lives in a
-// function so a plugin cannot mutate it.
 func hostFuncs() map[string]func(ptr, n uint32) uint64 {
 	return map[string]func(ptr, n uint32) uint64{
 		api.HostLog:             hostLog,
@@ -81,13 +76,8 @@ func hostFuncs() map[string]func(ptr, n uint32) uint64 {
 	}
 }
 
-// hostResult is the buffer host functions write into. It is package state, so
-// it stays alive and its address stays valid for the life of the instance.
 var hostResult = make([]byte, api.HostResultCap)
 
-// handles keeps every live buffer. A Go slice's address is not enough: only a
-// reference in the table keeps the bytes from being collected while the host
-// holds the handle.
 var handles = struct {
 	mu   sync.Mutex
 	next uint32
@@ -110,13 +100,10 @@ func lookup(h uint32) ([]byte, bool) {
 	return b, ok
 }
 
-// pack joins two 32-bit values into the ABI's u64.
 func pack(hi, lo uint32) uint64 { return uint64(hi)<<32 | uint64(lo) }
 
 func unpack(v uint64) (hi, lo uint32) { return uint32(v >> 32), uint32(v) }
 
-// bytesAt views n bytes at ptr without copying. The caller must keep the
-// underlying memory alive, which is true inside one host call.
 func bytesAt(ptr, n uint32) []byte {
 	if n == 0 {
 		return nil
@@ -201,14 +188,10 @@ func exportInvoke(fnHandle, argHandle uint32) uint64 {
 
 func ok(body []byte) uint64 { return pack(0, retain(body)) }
 
-// failHandle returns an invoke failure: status 1 and a handle to the error JSON.
 func failHandle(err error) uint64 {
 	return pack(1, retain(mustError(err)))
 }
 
-// failBuffer writes the error JSON into the host-result buffer and returns
-// status 1 with its length, the shape a host function uses. veylo_init and the
-// host functions share it; only veylo_invoke returns a handle.
 func failBuffer(err error) uint64 {
 	n := copy(hostResult, mustError(err))
 	return pack(1, uint32(n))

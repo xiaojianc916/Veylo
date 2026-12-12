@@ -10,8 +10,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// defaultSpace is the spacing scale shared by every theme. Themes cannot
-// change it: spacing is product interaction design, not color.
 func defaultSpace() token.Space {
 	return token.Space{
 		Px0: 0, Px2: 2, Px4: 4, Px6: 6, Px8: 8, Px12: 12, Px16: 16,
@@ -181,10 +179,6 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 		Selected:         c.Accent.Subtle,
 		SelectedInactive: n[3],
 	}
-	// The model selector's palette. Its blue is the reference's own, not the
-	// window accent: the level, rail fill and white thumb stay the same under
-	// every desktop accent. The quiet inks and the rail face are the only
-	// values the appearance swaps.
 	c.Model = token.ModelColors{
 		Level:     style.Hex("#339cff"),
 		RailFace:  style.Hex("#e8e7e8"),
@@ -208,8 +202,6 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 		c.Model.PanelSeat = style.RGBA(0, 0, 0, 0.20)
 		c.Model.PanelLift = style.RGBA(0, 0, 0, 0.40)
 	}
-	// Menu cards are opaque even in dark, where a popover is glass: the
-	// reference keeps the options readable over whatever sits behind them.
 	c.Menu = token.MenuColors{
 		Surface: style.Hex("#ffffff"),
 		Hover:   style.Hex("#f0f0f0"),
@@ -237,11 +229,7 @@ func deriveColors(neutral, accent style.Color, app token.Appearance) token.Color
 	}
 	c.Scrollbar = n[3]
 	c.Alert = style.Hex("#e46620")
-	// The title bar's close control keeps the platform red in both appearances:
-	// it is chrome, not a status, and users read it as the window control it is.
 	c.CloseHover = style.Hex("#c42b1c")
-	// A disabled accent control keeps the accent's hue at about a third of its
-	// strength over the surface behind it.
 	idleBase := c.Bg.Canvas
 	if app == token.Dark {
 		idleBase = c.Bg.Chrome
@@ -263,9 +251,6 @@ func roleFromScale(s [12]style.Color, app token.Appearance) token.Role {
 	}
 }
 
-// buildSet derives a complete set for one theme variant, then applies the
-// explicit overrides on top. It never consults preferences; those are applied
-// later by the resolver.
 func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Set, error) {
 	variant, ok := f.Variant(app)
 	if !ok {
@@ -304,8 +289,6 @@ func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Se
 		return nil, fmt.Errorf("theme %q %s: %w", f.ID, app, err)
 	}
 
-	// High contrast: the theme's own overrides when provided, the algorithm
-	// otherwise.
 	if contrast == token.High {
 		if hc, ok := f.HighContrast[app.String()]; ok {
 			if err := applyOverrides(set, hc); err != nil {
@@ -318,7 +301,6 @@ func buildSet(f *File, app token.Appearance, contrast token.Contrast) (*token.Se
 	return set, nil
 }
 
-// applyHighContrastAlgorithm raises contrast without per-token overrides.
 func applyHighContrastAlgorithm(s *token.Set) {
 	bg := s.Color.Bg.Canvas
 	s.Color.Fg.Muted, _ = ensureContrast(s.Color.Fg.Muted, bg, 7)
@@ -326,13 +308,11 @@ func applyHighContrastAlgorithm(s *token.Set) {
 	s.Color.Border.Subtle = s.Color.Border.Default
 	s.Color.Border.Strong, _ = ensureContrast(s.Color.Border.Strong, bg, 7)
 	s.Color.Border.Focus, _ = ensureContrast(s.Color.Border.Focus, bg, 4.5)
-	// Overlays become opaque fills, as ReduceTransparency does.
 	s.Color.State.Hover = over(s.Color.State.Hover, s.Color.Bg.Surface)
 	s.Color.State.Pressed = over(s.Color.State.Pressed, s.Color.Bg.Surface)
 	s.Color.State.Selected = over(s.Color.State.Selected, s.Color.Bg.Surface)
 	s.Color.State.SelectedInactive = over(s.Color.State.SelectedInactive, s.Color.Bg.Surface)
 	s.Color.Scrim = over(s.Color.Scrim, bg)
-	// Focus ring: wider and opaque (the width is mapped into ui.Theme later).
 	s.Color.Border.Focus.A = 255
 }
 
@@ -385,8 +365,6 @@ func applyOverrides(s *token.Set, o Overrides) error {
 	return nil
 }
 
-// overrideTargets maps token paths to the field they set. Building the maps per
-// call keeps them out of package state; themes load rarely.
 func overrideTargets() (colors, syntax, diff, terminal map[string]func(*token.Set) *style.Color) {
 	colors = map[string]func(*token.Set) *style.Color{
 		"bg.canvas":     func(s *token.Set) *style.Color { return &s.Color.Bg.Canvas },

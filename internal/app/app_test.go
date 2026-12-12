@@ -16,9 +16,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestComposerUsesTheConversationModelPicker guards the one picker style: the
-// models module must not contribute another menu to the composer toolbar, so
-// the home page and a thread draw the same card.
 func TestComposerUsesTheConversationModelPicker(t *testing.T) {
 	a := newTestApp(t)
 	if got := a.composerToolbar(); len(got) != 0 {
@@ -26,8 +23,6 @@ func TestComposerUsesTheConversationModelPicker(t *testing.T) {
 	}
 }
 
-// TestRelativeTimeCountsWholeUnits checks the sidebar labels drop fractions:
-// 25 hours reads 昨天 or 1 天前, never 1.073 天前.
 func TestRelativeTimeCountsWholeUnits(t *testing.T) {
 	_ = newTestApp(t)
 	for _, d := range []time.Duration{
@@ -52,8 +47,6 @@ func newTestApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
-	// The window is not part of a headless test; start what the first frame
-	// would have started.
 	a.StartBackground(context.Background())
 	return a
 }
@@ -69,7 +62,6 @@ func TestSettingsPagesRender(t *testing.T) {
 	}
 
 	a.router.Push("/plugins")
-	// The plugin list loads off the UI thread; pump frames until it lands.
 	deadline := time.Now().Add(3 * time.Second)
 	for !tt.HasText("未安装插件") && time.Now().Before(deadline) {
 		tt.Frame()
@@ -120,10 +112,6 @@ func TestModelEffortFromComposer(t *testing.T) {
 	}
 }
 
-// TestPagesDrawInTheFrameTheme covers the white cards: a region mygo remakes
-// after the view run (a Show branch, a Dynamic body) used to get the neutral
-// light token set, so cards painted white inside a dark window. Every page
-// rebuild here must draw in the frame's theme instead.
 func TestPagesDrawInTheFrameTheme(t *testing.T) {
 	a := newTestApp(t)
 	ctx := context.Background()
@@ -149,9 +137,6 @@ func TestPagesDrawInTheFrameTheme(t *testing.T) {
 	}
 }
 
-// TestUsagePageLoadsOnce covers the freeze: the usage route refreshed its
-// summary on every tick, and each load invalidated the window, so the page
-// kept refetching and the UI thread never settled.
 func TestUsagePageLoadsOnce(t *testing.T) {
 	a := newTestApp(t)
 	tt := uitest.New(t, a.View(), 1220, 820)
@@ -175,10 +160,6 @@ func TestUsagePageLoadsOnce(t *testing.T) {
 	}
 }
 
-// TestStartupWithConfiguredModel reopens a data directory that already has a
-// saved model. New used to write the composer's label signal before the view
-// existed, which panicked on startup; an empty model list hid it because the
-// lookup loop never ran.
 func TestStartupWithConfiguredModel(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })

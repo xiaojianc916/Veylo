@@ -77,8 +77,6 @@ func (a *App) applyGitStatus(status workspace.GitStatus) {
 	a.ws.View.Diff.Set("")
 }
 
-// workspacePage draws the workspace surface. Its model is prepared in tick, so
-// this only draws: preparing writes signals.
 func (a *App) workspacePage(tab int) {
 	if a.wsMod == nil {
 		return

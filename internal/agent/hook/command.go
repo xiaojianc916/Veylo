@@ -13,20 +13,14 @@ import (
 // base/proc-backed runner.
 type Runner func(ctx context.Context, argv []string, stdin []byte, timeout time.Duration) (stdout []byte, code int, err error)
 
-// CommandHook is a hook configured by the user or the workspace: an executable
-// that reads one JSON request on stdin and writes one JSON response on stdout.
-// It is the second form of hook next to plugin hooks.
 type CommandHook struct {
 	HookID     string
 	HookSource Source
 	HookEvents []Event
-	// Block makes a failure deny instead of ask. Only user hooks may set it.
-	Block bool
-	// Argv is the executable and its arguments.
-	Argv []string
-	// Limit overrides the set's per-hook timeout, capped at one minute.
-	Limit time.Duration
-	Run   Runner
+	Block      bool
+	Argv       []string
+	Limit      time.Duration
+	Run        Runner
 }
 
 func (h CommandHook) ID() string { return h.HookID }
@@ -37,8 +31,6 @@ func (h CommandHook) Events() []Event { return h.HookEvents }
 
 func (h CommandHook) FailureBlock() bool { return h.Block }
 
-// TimeoutOverride is read by Set.Run for per-hook timeouts. The plan caps a
-// configured timeout at 60s.
 func (h CommandHook) TimeoutOverride() time.Duration {
 	if h.Limit <= 0 {
 		return 0
@@ -49,8 +41,6 @@ func (h CommandHook) TimeoutOverride() time.Duration {
 	return h.Limit
 }
 
-// commandInput is the JSON a hook executable reads. It deliberately carries
-// only the documented fields; host internals stay out of the extension surface.
 type commandInput struct {
 	Event   string          `json:"event"`
 	Session string          `json:"session"`
@@ -62,8 +52,6 @@ type commandInput struct {
 	IsError bool            `json:"is_error,omitempty"`
 }
 
-// commandOutput is the JSON a hook executable writes. Unknown fields are
-// ignored.
 type commandOutput struct {
 	Decision string          `json:"decision,omitempty"`
 	Reason   string          `json:"reason,omitempty"`
@@ -91,7 +79,6 @@ func (h CommandHook) Invoke(ctx context.Context, in Input) (Output, error) {
 	if code != 0 {
 		return Output{}, fmt.Errorf("hook %s: exited with status %d", h.HookID, code)
 	}
-	// Empty output means "no opinion", which is a valid hook result.
 	if len(stdout) == 0 {
 		return Output{}, nil
 	}
@@ -119,8 +106,6 @@ func (h CommandHook) Invoke(ctx context.Context, in Input) (Output, error) {
 	return res, nil
 }
 
-// CommandSpec is the persisted shape of a command hook. It is configuration,
-// so it uses stable strings rather than the typed enums.
 type CommandSpec struct {
 	ID           string   `json:"id"`
 	Events       []string `json:"events"`
@@ -129,8 +114,6 @@ type CommandSpec struct {
 	FailureBlock bool     `json:"failure_block,omitempty"`
 }
 
-// NewCommandHook builds a hook from its spec. An empty or unknown event list
-// is rejected by the caller, not silently ignored, so a typo is loud.
 func NewCommandHook(id string, source Source, spec CommandSpec, run Runner) (CommandHook, error) {
 	if id == "" {
 		id = spec.ID
@@ -157,7 +140,6 @@ func NewCommandHook(id string, source Source, spec CommandSpec, run Runner) (Com
 	}
 	return CommandHook{
 		HookID: id, HookSource: source, HookEvents: events,
-		// Only a user hook may block on failure.
 		Block: spec.FailureBlock && source == SourceUser,
 		Argv:  spec.Command, Limit: limit, Run: run,
 	}, nil

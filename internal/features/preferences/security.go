@@ -7,8 +7,6 @@ import (
 	"veylo/internal/agent/policy"
 )
 
-// RuleSpec is one permission rule as stored in the settings value. The text is
-// the policy syntax (`shell(git status)`); action is allow, ask or deny.
 type RuleSpec struct {
 	ID      string `json:"id,omitempty"`
 	Text    string `json:"text"`
@@ -16,8 +14,6 @@ type RuleSpec struct {
 	Dialect string `json:"dialect,omitempty"`
 }
 
-// ParseRules decodes a settings value into rule specs and validates each one.
-// The setting is configuration, so a typo is reported instead of ignored.
 func ParseRules(v any) ([]RuleSpec, error) {
 	if v == nil {
 		return nil, nil
@@ -46,9 +42,6 @@ func ParseRules(v any) ([]RuleSpec, error) {
 	return specs, nil
 }
 
-// Rules returns the policy rules for the given specs. Workspace-sourced specs
-// are marked ScopeWorkspace; the decision engine does not use the scope, but
-// the approval card does.
 func Rules(specs []RuleSpec, scope policy.Scope) []policy.Rule {
 	out := make([]policy.Rule, 0, len(specs))
 	for _, spec := range specs {
@@ -69,9 +62,6 @@ func Rules(specs []RuleSpec, scope policy.Scope) []policy.Rule {
 	return out
 }
 
-// TightenRules merges a workspace rule list into the user's. Adding deny and ask
-// rules only narrows access; an allow rule would widen it, which needs trust and
-// one explicit confirmation, so the caller is told.
 func TightenRules(current, proposed any) (any, bool, error) {
 	user, err := ParseRules(current)
 	if err != nil {
@@ -90,7 +80,6 @@ func TightenRules(current, proposed any) (any, bool, error) {
 	return append(user, ws...), relaxed, nil
 }
 
-// HookSpec is one command hook as stored in the settings value.
 type HookSpec struct {
 	ID           string   `json:"id"`
 	Events       []string `json:"events"`
@@ -99,9 +88,6 @@ type HookSpec struct {
 	FailureBlock bool     `json:"failure_block,omitempty"`
 }
 
-// ParseHooks decodes and validates a hook list. The event names are the hook
-// package's contract; an unknown one is an error so a typo does not silently
-// disable a check.
 func ParseHooks(v any) ([]HookSpec, error) {
 	if v == nil {
 		return nil, nil
@@ -139,10 +125,6 @@ func ParseHooks(v any) ([]HookSpec, error) {
 	return specs, nil
 }
 
-// TightenHooks appends workspace hooks to the user's. A hook can only tighten or
-// inject context, so a workspace addition never widens access; the workspace's
-// failure_block flag is dropped when the hooks are built, because only user
-// hooks may block.
 func TightenHooks(current, proposed any) (any, bool, error) {
 	user, err := ParseHooks(current)
 	if err != nil {
@@ -163,7 +145,6 @@ func validHookEvent(name string) bool {
 	return false
 }
 
-// NormalizeRuleText trims surrounding whitespace from a pasted rule.
 func NormalizeRuleText(text string) string {
 	for len(text) > 0 && (text[0] == ' ' || text[0] == '\t' || text[0] == '\n' || text[0] == '\r') {
 		text = text[1:]

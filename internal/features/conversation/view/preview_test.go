@@ -21,9 +21,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// TestPreviewTimeline writes a PNG of the conversation for visual review, as
-// the ZCode parity work compares the timeline against screenshots. It runs
-// only when VEYLO_PREVIEW names a directory, so the suite stays headless-only.
 func TestPreviewTimeline(t *testing.T) {
 	dir := os.Getenv("VEYLO_PREVIEW")
 	if dir == "" {
@@ -132,8 +129,6 @@ func TestPreviewTimeline(t *testing.T) {
 		write("timeline-running-hover.png")
 	}
 
-	// A finished turn: the process folds behind its work-status line and the
-	// answer stays out.
 	m.Busy.Set(false)
 	m.Live.Set(nil)
 	msgs = append(msgs, msg(core.RoleAssistant, "a2", start.Add(40*time.Second),
@@ -151,7 +146,6 @@ func TestPreviewTimeline(t *testing.T) {
 	tt.Frame()
 	write("timeline-done.png")
 
-	// The folded process opened again.
 	label := ""
 	for _, text := range tt.Texts() {
 		if strings.Contains(text, "已工作") {
@@ -168,7 +162,6 @@ func TestPreviewTimeline(t *testing.T) {
 	tt.Frame()
 	write("timeline-open.png")
 
-	// The summary group opened: its rows with the group's left rule.
 	groupLabel := ""
 	for _, text := range tt.Texts() {
 		if strings.Contains(text, "命令") {
@@ -185,7 +178,6 @@ func TestPreviewTimeline(t *testing.T) {
 	tt.Frame()
 	write("timeline-group.png")
 
-	// One shell row's detail card.
 	if err := tt.Click("已执行"); err != nil {
 		t.Fatalf("click shell row: %v", err)
 	}
@@ -193,7 +185,6 @@ func TestPreviewTimeline(t *testing.T) {
 	tt.Frame()
 	write("timeline-detail.png")
 
-	// The pointer over a summary row reveals its arrow.
 	if err := tt.Hover(groupLabel); err != nil {
 		t.Fatalf("hover group: %v", err)
 	}
@@ -201,7 +192,6 @@ func TestPreviewTimeline(t *testing.T) {
 	tt.Frame()
 	write("timeline-hover.png")
 
-	// A second turn shows the 56 DIP top gap between turns.
 	msgs = append(msgs,
 		msg(core.RoleUser, "u2", start.Add(60*time.Second), text("那 internal 呢？")),
 		msg(core.RoleAssistant, "a3", start.Add(63*time.Second), text("internal 742 行，cmd 462 行。")),
@@ -219,11 +209,6 @@ func TestPreviewTimeline(t *testing.T) {
 		write("timeline-rail-hover.png")
 	}
 
-	// The conversation's second view: the segmented switch in the title bar and
-	// the trajectory body above the floating composer. The stub stands in for
-	// the app's ledger, whose own preview lives beside this file. A new host is
-	// made for each mode because the preview closure is only rebuilt when the
-	// app asks for a frame, which this Model cannot do on its own.
 	m.ShowTrace = true
 	m.OnViewMode = func(string) {}
 	m.TraceView = func(bottomPad float32) ui.Element {
@@ -263,7 +248,6 @@ func TestPreviewTimeline(t *testing.T) {
 	}
 }
 
-// jsonQuote writes s as a JSON string value, for the fixture's tool arguments.
 func jsonQuote(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)

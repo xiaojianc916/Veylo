@@ -1,9 +1,6 @@
-// Package hook runs extension hooks: automatic formatting, notifications,
-// team checks, context injection.
-//
-// Hooks are not the permission system: they can tighten a decision or, at user
-// level, relax an Ask into an Allow, but never widen a Deny or a hard boundary,
-// and a broken hook makes the app ask more, never less.
+// Hooks can tighten a decision or, at user level, relax an Ask into an Allow,
+// but never widen a Deny or a hard boundary, and a broken hook makes the app ask
+// more, never less.
 package hook
 
 import (
@@ -35,8 +32,6 @@ const (
 	Stop               Event = "Stop"
 )
 
-// Source says where a hook was configured. Only user hooks may allow, and only
-// user hooks may declare failure: block.
 type Source uint8
 
 const (
@@ -58,24 +53,19 @@ func (s Source) String() string {
 type Decision uint8
 
 const (
-	// DecisionNone has no opinion.
 	DecisionNone Decision = iota
 	DecisionAllow
 	DecisionAsk
 	DecisionDeny
 )
 
-// Input is what a hook sees. It never includes host internals.
 type Input struct {
 	Event   Event
 	Session core.SessionID
 	Turn    core.TurnID
-	// Tool and Args apply to tool events; Args may be rewritten by PreToolUse.
-	Tool string
-	Args json.RawMessage
-	// Prompt is the user's text for UserPromptSubmit.
-	Prompt string
-	// Result is the tool output for PostToolUse.
+	Tool    string
+	Args    json.RawMessage
+	Prompt  string
 	Result  string
 	IsError bool
 }
@@ -83,13 +73,8 @@ type Input struct {
 type Output struct {
 	Decision Decision
 	Reason   string
-	// Args, when non-nil for PreToolUse, replaces the call's arguments. They
-	// are validated again after the rewrite.
-	Args json.RawMessage
-	// Context is text appended to the model's context.
-	Context string
-	// Continue asks the turn to run once more; Stop honors it up to three
-	// times per turn.
+	Args     json.RawMessage
+	Context  string
 	Continue bool
 }
 
@@ -97,13 +82,10 @@ type Hook interface {
 	ID() string
 	Source() Source
 	Events() []Event
-	// FailureBlock reports that a failure should deny instead of upgrading to
-	// Ask. Only user hooks may set it.
 	FailureBlock() bool
 	Invoke(ctx context.Context, in Input) (Output, error)
 }
 
-// Func is a hook built from a function, for tests and simple hooks.
 type Func struct {
 	HookID     string
 	HookSource Source
@@ -123,23 +105,13 @@ func (f Func) FailureBlock() bool { return f.Block }
 func (f Func) Invoke(ctx context.Context, in Input) (Output, error) { return f.Fn(ctx, in) }
 
 type Options struct {
-	// TrustedWorkspace gates workspace hooks: untrusted folders contribute
-	// none.
 	TrustedWorkspace bool
-	// Headless makes a failed PreToolUse deny instead of ask.
-	Headless bool
-	// Timeout bounds one hook. Zero means 10s.
-	Timeout time.Duration
-	// Budget bounds all hooks of one call. Zero means 30s.
-	Budget time.Duration
-	// MaxContext bounds appended context per call. Zero means 4 KiB.
-	MaxContext int
-	// MaxFailures disables a hook after that many consecutive failures. Zero
-	// means 5.
-	MaxFailures int
-	// OnDisabled is called once when repeated failures disable a hook, so the
-	// user learns why their check stopped running.
-	OnDisabled func(hookID string)
+	Headless         bool
+	Timeout          time.Duration
+	Budget           time.Duration
+	MaxContext       int
+	MaxFailures      int
+	OnDisabled       func(hookID string)
 }
 
 type Diagnostic struct {
@@ -149,17 +121,12 @@ type Diagnostic struct {
 }
 
 type Result struct {
-	// Decision is the strictest hook opinion; DecisionNone when no hook spoke.
-	Decision Decision
-	Reason   string
-	// Args is the rewritten tool arguments, nil when unchanged.
-	Args json.RawMessage
-	// Context is the appended text, capped.
-	Context  string
-	Continue bool
-	// Diagnostics explains failures and ignored hooks.
+	Decision    Decision
+	Reason      string
+	Args        json.RawMessage
+	Context     string
+	Continue    bool
 	Diagnostics []Diagnostic
-	// AllowByUser reports that a user-level hook allowed the call.
 	AllowByUser bool
 }
 
@@ -192,7 +159,6 @@ func NewSet(opts Options) *Set {
 	}
 }
 
-// Add registers a hook; duplicate IDs are rejected.
 func (s *Set) Add(h Hook) error {
 	if h == nil || h.ID() == "" {
 		return errs.Newf(errs.ErrInvalid, "hook needs an ID")
@@ -230,8 +196,6 @@ func (s *Set) Disabled(id string) bool {
 	return s.disabled[id]
 }
 
-// For returns the hooks that run for event, in order: user, workspace, plugin;
-// by ID within a source. An untrusted workspace contributes nothing.
 func (s *Set) For(event Event) []Hook {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -320,7 +284,7 @@ func (s *Set) Run(ctx context.Context, event Event, in Input) Result {
 		case DecisionDeny:
 			res.Decision = DecisionDeny
 			res.Reason = out.Reason
-			return res // deny short-circuits
+			return res
 		case DecisionAsk:
 			res.Decision = stricter(res.Decision, DecisionAsk)
 			if out.Reason != "" {
@@ -333,19 +297,14 @@ func (s *Set) Run(ctx context.Context, event Event, in Input) Result {
 		}
 	}
 	if res.AllowByUser && res.Decision == DecisionNone {
-		// A user hook's Allow is a relaxation the caller may act on; Ask and
-		// Deny from any hook still win.
 		res.Decision = DecisionAllow
 	}
 	if res.Decision == DecisionAllow && !res.AllowByUser {
-		// Only user hooks may speak allow; a plugin or workspace allow is an
-		// opinion, not a relaxation.
 		res.Decision = DecisionNone
 	}
 	return res
 }
 
-// StopRun runs Stop hooks and enforces the three-continuation limit per turn.
 func (s *Set) StopRun(ctx context.Context, in Input) Result {
 	res := s.Run(ctx, Stop, in)
 	if !res.Continue {
@@ -379,8 +338,6 @@ func stricter(a, b Decision) Decision {
 	return a
 }
 
-// recordFailure counts consecutive failures and disables a hook after the
-// limit. The callback fires once, on the transition, never on every failure.
 func (s *Set) recordFailure(h Hook) {
 	s.mu.Lock()
 	s.failures[h.ID()]++

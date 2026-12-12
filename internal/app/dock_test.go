@@ -11,8 +11,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// TestDockTogglesFromTheConversationHeader checks the header's toggle: it is
-// the only way back to the dock once the card is closed.
 func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/chat")
@@ -37,8 +35,6 @@ func TestDockTogglesFromTheConversationHeader(t *testing.T) {
 	}
 }
 
-// TestDockBelongsToTheConversation checks that the dock card is a conversation
-// surface: no conversation, no card.
 func TestDockBelongsToTheConversation(t *testing.T) {
 	a := newTestApp(t)
 	a.shellState.DockWanted = true
@@ -54,9 +50,6 @@ func TestDockBelongsToTheConversation(t *testing.T) {
 	}
 }
 
-// TestSlotContextPublishesTheOwnedKeys checks plan 7.2: the owning modules
-// publish workspace.isGit, composer.focused and dock.open, not just thread
-// keys, so a contribution's When expression can read them.
 func TestSlotContextPublishesTheOwnedKeys(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/chat")
@@ -78,8 +71,6 @@ func TestSlotContextPublishesTheOwnedKeys(t *testing.T) {
 	}
 }
 
-// TestDockPanelsComeFromTheSlotTable checks the panel list moved: the dock
-// panels are contributions, and the plugin ones are added as plugins appear.
 func TestDockPanelsComeFromTheSlotTable(t *testing.T) {
 	a := newTestApp(t)
 	var ids []string
@@ -104,9 +95,6 @@ func TestDockPanelsComeFromTheSlotTable(t *testing.T) {
 	}
 }
 
-// TestOpenedThreadKeepsTheHeaderControls guards a regression: opening a thread
-// rebuilt the view state and dropped the header's callbacks, so the dock
-// toggle and the title chevron disappeared on every conversation.
 func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	a := newTestApp(t)
 	provider := &chatProvider{replies: []string{"ok"}}
@@ -127,8 +115,6 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	if a.chat.View.Thread == "" {
 		t.Fatal("thread did not open")
 	}
-	// Let the first turn finish: while it runs the header swaps the stop and
-	// send controls, so a click measured in one layout can miss in the next.
 	turnDeadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(turnDeadline) {
 		a.drainPendingChat()
@@ -137,8 +123,6 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	// The header's thread actions are filled by the frame that draws the
-	// conversation, so build a frame (and a second, settled one) first.
 	tt := uitest.New(t, a.View(), 1200, 800)
 	tt.Frame()
 	tt.Frame()
@@ -148,16 +132,13 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	if a.chat.View.TitleMenuOpen == nil || a.chat.View.OnRename == nil {
 		t.Fatal("opened thread has no title menu")
 	}
-	// The toggle is the only way in: it has to be clickable on the real frame.
 	if err := tt.Click("切换辅助面板"); err != nil {
 		t.Fatalf("Click toggle: %v", err)
 	}
-	// The click runs in this frame; the shell visibility follows in the next.
 	tt.Frame()
 	if !a.shellState.DockOpen {
 		t.Fatal("clicking the header toggle did not open the dock")
 	}
-	// The same toggle, never remounted, closes the dock again.
 	if err := tt.Click("切换辅助面板"); err != nil {
 		t.Fatalf("Click toggle to close: %v", err)
 	}
@@ -167,9 +148,6 @@ func TestOpenedThreadKeepsTheHeaderControls(t *testing.T) {
 	}
 }
 
-// TestDockLauncherOpensAPanel drives the shell's dock launcher: with no pane
-// open the launcher offers every pane, and choosing one opens it as the first
-// tab.
 func TestDockLauncherOpensAPanel(t *testing.T) {
 	a := newTestApp(t)
 	a.shellState.DockWanted = true

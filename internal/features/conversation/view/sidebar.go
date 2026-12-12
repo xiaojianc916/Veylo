@@ -19,29 +19,17 @@ type SidebarNav struct {
 	OnClick func()
 }
 
-// SidebarEntry is one row of the thread list: a header, a thread, or the "more"
-// row that expands a project.
 type SidebarEntry struct {
-	// ID is the row's key: the thread ID for a chat row, the group for a
-	// header, "more:<group>" for the expander.
 	ID        contract.ThreadID
-	Kind      string // header, chat, more
+	Kind      string
 	Title     string
 	Pinned    bool
 	Archived  bool
 	UpdatedAt time.Time
 	Busy      bool
-	// When is the row's relative time, formatted by the owner.
-	When string
+	When      string
 }
 
-// Sidebar is the conversation's section of the window sidebar: the navigation
-// rows, the project and thread list, and its search. The shell owns the region
-// and its footer; the feature owns what goes in the section.
-//
-// Entries and Nav are data the owner refreshes; the signals here are the state
-// widgets and the view follow: the search text, the list's place and the
-// selected row.
 type Sidebar struct {
 	Nav                                []SidebarNav
 	Projects                           string
@@ -62,12 +50,9 @@ type Sidebar struct {
 
 	OnOpenThread func(id contract.ThreadID)
 	OnMore       func(id contract.ThreadID)
-	// OnAction runs after a thread menu choice: rename, pin, unpin, archive,
-	// restore, export or delete.
-	OnAction func(kind string, id contract.ThreadID)
+	OnAction     func(kind string, id contract.ThreadID)
 }
 
-// NewSidebar returns the section's state with its signals made.
 func NewSidebar() *Sidebar {
 	return &Sidebar{
 		List:         ui.NewScrollState(),
@@ -113,7 +98,6 @@ func (m *Sidebar) View() ui.Element {
 	return root
 }
 
-// threadList draws the rows; the list owns selection and scroll.
 func (m *Sidebar) threadList() {
 	items := m.Entries
 	selected := m.Selected
@@ -127,18 +111,12 @@ func (m *Sidebar) threadList() {
 	list.RowLabel(func(e SidebarEntry) string { return e.Title })
 	list.Header(func(e SidebarEntry) bool { return e.Kind == "header" })
 	list.Select(selected)
-	// Chosen rows use the same quiet fill as the navigation rows, not the
-	// engine's accent: this list sits in the shell's chrome, not beside a
-	// document where an accent selection reads as the active item.
 	t := theme.T()
 	list.SelectionColor(t.Color.State.SelectedInactive)
 	list.SelectionTextColor(t.Color.Fg.Default)
 	if m.List != nil {
 		list.TrackScroll(m.List)
 	}
-	// A selection the user makes opens its thread, as the list's own
-	// selection changed before 1.0. The first apply is the route's current
-	// row, which is already open.
 	first := true
 	ui.Watch(func() contract.ThreadID { return selected.Get() }, func(id contract.ThreadID, _ contract.ThreadID) {
 		if first {
@@ -149,7 +127,6 @@ func (m *Sidebar) threadList() {
 	})
 }
 
-// activate runs the action of the row with the given key.
 func (m *Sidebar) activate(id contract.ThreadID) {
 	for _, entry := range m.Entries {
 		if entry.ID != id {
@@ -169,8 +146,6 @@ func (m *Sidebar) activate(id contract.ThreadID) {
 	}
 }
 
-// entryRow draws one row of the thread list: a header, the thread, or the
-// expander.
 func (m *Sidebar) entryRow(entry SidebarEntry) {
 	t := theme.T()
 	switch entry.Kind {

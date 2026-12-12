@@ -1,7 +1,3 @@
-// Package slot is the extension registry for the interface.
-//
-// A slot is a place an owning module declares (the sidebar, the composer
-// toolbar, a dock panel). A contribution is what another module puts there.
 // Ordering is deterministic: group order, then Rank, then source
 // (builtin < bundled < plugin), then ID, so startup order never changes the
 // interface.
@@ -19,8 +15,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// Source says who contributed. The registry fills it; a contributor cannot
-// claim to be builtin.
 type Source uint8
 
 const (
@@ -39,43 +33,31 @@ func (s Source) String() string {
 	return "plugin"
 }
 
-// Cardinality says how many contributions of a slot are shown.
 type Cardinality struct {
 	Kind Kind
-	// N is the limit for Overflow.
-	N int
+	N    int
 }
 
 type Kind uint8
 
 const (
-	// Many shows every contribution in order.
 	Many Kind = iota
-	// One shows only the highest priority contribution.
 	One
-	// Overflow shows the first N and collects the rest into a "more" menu.
 	Overflow
-	// PerKey shows one contribution per key, for renderers keyed by tool or
-	// display kind.
 	PerKey
 )
 
 type Spec struct {
-	// Groups are the groups contributions may name, in display order. An
-	// empty list allows only the default group.
 	Groups      []string
 	Cardinality Cardinality
 }
 
-// Context is the read-only information an owner passes to contributions. It is
-// also what When expressions read: Values holds the same keys.
 type Context struct {
 	Thread    contract.ThreadID
 	Workspace contract.WorkspaceID
 	Values    map[string]string
 }
 
-// Get returns a context value, or "".
 func (c Context) Get(key string) string {
 	if c.Values == nil {
 		return ""
@@ -84,32 +66,21 @@ func (c Context) Get(key string) string {
 }
 
 type Contribution struct {
-	// ID is globally unique: <owner>.<name>.
 	ID     string
 	Slot   contract.SlotID
 	Group  string
 	Rank   int
 	When   string
 	Source Source
-	// Render is the view for a render slot. Nil for data slots.
 	Render func(sc Context) ui.Element
-	// Data is the provider object for a data slot.
-	Data any
-	// Key names the contribution for PerKey slots and route pages, such as a
-	// tool ID, a display kind or a path.
-	Key string
-	// Title is the tab or menu label a plugin contribution declares. Native
-	// contributions draw their own label and leave it empty.
-	Title string
-	// Icon names a glyph for owners that draw a navigation row, such as the
-	// settings sidebar. The owner interprets the name; the registry only
-	// carries it.
-	Icon string
+	Data   any
+	Key    string
+	Title  string
+	Icon   string
 
 	when func(Context) bool
 }
 
-// Diagnostic records why a contribution was rejected or a slot ignored.
 type Diagnostic struct {
 	Slot    contract.SlotID
 	ID      string
@@ -123,11 +94,8 @@ type Registry struct {
 	seen   map[string]contract.SlotID
 	frozen bool
 	diags  []Diagnostic
-	// report receives render timings over the dev threshold; nil disables it.
 	report func(id string, d time.Duration)
-	// prefs is the user's pick for an exclusive slot, keyed "slot" or
-	// "slot/key" and mapped to a contribution ID (plan 4.8 rule 3).
-	prefs map[string]string
+	prefs  map[string]string
 }
 
 func New() *Registry {
@@ -138,7 +106,6 @@ func New() *Registry {
 	}
 }
 
-// Declare registers a slot. Declaring the same ID twice is an error.
 func (r *Registry) Declare(id contract.SlotID, spec Spec) error {
 	if id == "" {
 		return fmt.Errorf("slot: empty id")
@@ -165,8 +132,6 @@ func (r *Registry) Spec(id contract.SlotID) (Spec, bool) {
 	return s, ok
 }
 
-// Add registers a contribution. The first registration of an ID wins; later
-// ones are rejected and reported.
 func (r *Registry) Add(c Contribution) error {
 	if c.ID == "" || c.Slot == "" {
 		return fmt.Errorf("slot: contribution needs an ID and a slot")
@@ -211,7 +176,6 @@ func (r *Registry) Add(c Contribution) error {
 	return nil
 }
 
-// Remove unregisters a contribution, for plugin disable and uninstall.
 func (r *Registry) Remove(id string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -229,24 +193,18 @@ func (r *Registry) Remove(id string) {
 	}
 }
 
-// Freeze closes the static registry. Plugin contributions may still be added
-// and removed; everything else is fixed.
 func (r *Registry) Freeze() {
 	r.mu.Lock()
 	r.frozen = true
 	r.mu.Unlock()
 }
 
-// Diagnostics returns the rejected contributions and their reasons.
 func (r *Registry) Diagnostics() []Diagnostic {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return append([]Diagnostic(nil), r.diags...)
 }
 
-// Contributions returns the contributions of a slot that pass their When
-// expression, in draw order. The slice is a copy: callers may hold it after
-// plugin changes.
 func (r *Registry) Contributions(id contract.SlotID, ctx Context) []Contribution {
 	r.mu.RLock()
 	list := r.bySlot[id]
@@ -260,8 +218,6 @@ func (r *Registry) Contributions(id contract.SlotID, ctx Context) []Contribution
 	return out
 }
 
-// Render builds the render contributions of a slot. The caller decides how to
-// lay them out; this is the common case of a vertical list.
 func (r *Registry) Render(id contract.SlotID, ctx Context) []ui.Element {
 	list := r.Contributions(id, ctx)
 	out := make([]ui.Element, 0, len(list))
@@ -274,17 +230,12 @@ func (r *Registry) Render(id contract.SlotID, ctx Context) []ui.Element {
 	return out
 }
 
-// ReportRender installs the dev-only reporter for a render contribution that
-// takes too long. Plan 4.8 requires render contributions to be pure views; a
-// slow one is almost always IO or plugin work on the UI thread.
 func (r *Registry) ReportRender(report func(id string, d time.Duration)) {
 	r.mu.Lock()
 	r.report = report
 	r.mu.Unlock()
 }
 
-// RenderOne runs one contribution's Render, reporting it once it exceeds the
-// dev threshold. It returns a zero element for a data contribution.
 func (r *Registry) RenderOne(contrib Contribution, ctx Context) ui.Element {
 	if contrib.Render == nil {
 		return ui.Element{}
@@ -303,8 +254,6 @@ func (r *Registry) RenderOne(contrib Contribution, ctx Context) ui.Element {
 	return el
 }
 
-// Take applies a cardinality to an ordered contribution list, returning the
-// visible ones and the overflow. `One` keeps the highest priority (the first).
 func Take(k Cardinality, list []Contribution) (shown, overflow []Contribution) {
 	switch k.Kind {
 	case One:
@@ -321,8 +270,6 @@ func Take(k Cardinality, list []Contribution) (shown, overflow []Contribution) {
 	return list, nil
 }
 
-// sort keeps a slot in draw order. Groups follow the declaration order, then
-// Rank, then source, then ID.
 func (r *Registry) sort(id contract.SlotID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -364,9 +311,6 @@ func ContextFrom(thread contract.ThreadID, workspace contract.WorkspaceID, value
 	return Context{Thread: thread, Workspace: workspace, Values: values}
 }
 
-// TakeKeyed selects the highest-priority contribution for a PerKey slot: an
-// exact key wins, and a contribution keyed "*" is the fallback. The plan's
-// per-tool renderer slot uses this so a tool with no renderer gets the default.
 func TakeKeyed(list []Contribution, key string) []Contribution {
 	for _, c := range list {
 		if c.Key == key {
@@ -381,10 +325,6 @@ func TakeKeyed(list []Contribution, key string) []Contribution {
 	return nil
 }
 
-// SetPreferences replaces the user's picks for exclusive slots. A key is a slot
-// ID for a One slot, or "slotID/key" for a PerKey slot; the value is the
-// contribution ID that should win. Unknown IDs simply fall back to the
-// deterministic order, so a stale preference never hides a working slot.
 func (r *Registry) SetPreferences(prefs map[string]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -402,8 +342,6 @@ func (r *Registry) preferred(key string) string {
 	return r.prefs[key]
 }
 
-// preferredFirst moves the chosen contribution to the front. A preference for
-// an ID that is not present leaves the list alone.
 func preferredFirst(list []Contribution, id string) []Contribution {
 	if id == "" {
 		return list
@@ -421,14 +359,11 @@ func preferredFirst(list []Contribution, id string) []Contribution {
 	return list
 }
 
-// PickKeyed is TakeKeyed with the user's preference applied: an explicit pick
-// for this slot and key wins, then the deterministic per-key order.
 func (r *Registry) PickKeyed(slotID contract.SlotID, list []Contribution, key string) []Contribution {
 	chosen := r.preferred(string(slotID) + "/" + key)
 	return TakeKeyed(preferredFirst(list, chosen), key)
 }
 
-// Pick applies a One slot's cardinality with the user's preference.
 func (r *Registry) Pick(slotID contract.SlotID, list []Contribution) []Contribution {
 	chosen := r.preferred(string(slotID))
 	shown, _ := Take(Cardinality{Kind: One}, preferredFirst(list, chosen))

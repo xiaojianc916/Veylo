@@ -48,7 +48,6 @@ func TestMigrateAppliesEverythingOnce(t *testing.T) {
 	if _, err := h.Write().ExecContext(ctx, `INSERT INTO a (id, v) VALUES ('x', 'y')`); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
-	// Inserting a duplicate maps onto the shared conflict sentinel.
 	_, raw := h.Write().ExecContext(ctx, `INSERT INTO a (id, v) VALUES ('x', 'y')`)
 	if !errors.Is(db.Classify(raw), errs.ErrConflict) {
 		t.Fatalf("duplicate insert error = %v, want ErrConflict", raw)
@@ -69,7 +68,6 @@ func TestNewerDatabaseOpensReadOnly(t *testing.T) {
 	}
 	h.Close()
 
-	// A build that only knows module a version 1 must not touch the database.
 	older := []db.Migration{{Module: "a", Version: 1, Name: "init", SQL: `CREATE TABLE a (id TEXT PRIMARY KEY, v TEXT);`}}
 	h2, err := db.OpenWithMigrations(context.Background(), db.OpenOptions{
 		Path:       filepath.Join(dir, "test.db"),
@@ -93,11 +91,9 @@ func TestNewerDatabaseOpensReadOnly(t *testing.T) {
 func TestBackupBeforeMigration(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()
-	// First version.
 	h := openTestDB(t, dir, migrations()[:1])
 	h.Close()
 
-	// Second version: the open must back up the v1 database first.
 	var backupPath string
 	h2, err := db.OpenWithMigrations(ctx, db.OpenOptions{
 		Path:       filepath.Join(dir, "test.db"),

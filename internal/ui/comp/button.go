@@ -9,11 +9,9 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Variant is the visual weight of a button.
 type Variant uint8
 
 const (
-	// Secondary is the default: a bordered surface button.
 	Secondary Variant = iota
 	Primary
 	Ghost
@@ -28,7 +26,6 @@ const (
 	SizeLG
 )
 
-// ButtonProps configures Button. The zero value is a secondary, medium button.
 type ButtonProps struct {
 	Label    string
 	Icon     icon.Name
@@ -37,8 +34,6 @@ type ButtonProps struct {
 	Size     Size
 	Disabled bool
 	Loading  bool
-	// A11yName names a button whose label is empty, which is required for icon
-	// buttons and reported in development builds.
 	A11yName string
 	Grow     bool
 }
@@ -58,9 +53,6 @@ func Button(p ButtonProps) ui.Element {
 	if p.Disabled || p.Loading {
 		e = e.Disabled(true)
 	}
-	// Only name the button when the visible label is absent or different;
-	// a duplicate accessibility label would double the text node and confuse
-	// click targeting by label.
 	if p.A11yName != "" {
 		e = e.Label(p.A11yName)
 	} else if p.Label == "" && p.Icon != "" {
@@ -84,9 +76,6 @@ func Button(p ButtonProps) ui.Element {
 	return e
 }
 
-// buttonIconSize is the glyph size in text buttons. The product has always
-// drawn button glyphs one step below the 16 DIP icon standard; keeping the
-// value here stops a button size change from resizing its icon.
 const buttonIconSize float32 = 15
 
 func buttonMetrics(t *token.Set, s Size) (token.TextStyle, float32, float32, float32) {
@@ -104,12 +93,9 @@ type IconButtonProps struct {
 	Size     Size
 	Variant  Variant
 	Disabled bool
-	// A11yName is required: the button has no visible label.
 	A11yName string
 }
 
-// IconButton is a square icon-only button. Its glyph stays at the fixed icon
-// size at every hit-area size.
 func IconButton(p IconButtonProps) ui.Element {
 	t := theme.T()
 	_, height, _, _ := buttonMetrics(t, p.Size)

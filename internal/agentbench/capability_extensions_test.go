@@ -93,7 +93,6 @@ func subagentCases() []capabilityCase {
 	}
 }
 
-// jsonError is a tiny error type for spawn failures.
 type jsonError struct{ message string }
 
 func (e jsonError) Error() string { return e.message }

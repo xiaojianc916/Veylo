@@ -1,7 +1,3 @@
-// Package view renders the integrations settings: plugins, MCP servers,
-// prompt skills and subagent definitions. It reads the signals the feature
-// Model owns and calls back into the feature or the composition root for
-// changes.
 package view
 
 import (
@@ -20,7 +16,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// Sections are the settings page IDs this package renders.
 func Sections() []string { return []string{"plugins", "skills", "mcp", "subagents"} }
 
 func Handles(section string) bool {
@@ -33,22 +28,21 @@ func Handles(section string) bool {
 }
 
 type Plugin struct {
-	ID          string
-	Name        string
-	Version     string
-	Description string
-	Author      string
-	Permissions []string
-	Enabled     bool
-	Loaded      bool
-	Official    bool
-	Tools       int
-	Commands    int
-	Panels      int
-	Dir         string
-	Error       string
-	Settings    string
-	// NeedsConsent are permissions the user has not approved yet.
+	ID           string
+	Name         string
+	Version      string
+	Description  string
+	Author       string
+	Permissions  []string
+	Enabled      bool
+	Loaded       bool
+	Official     bool
+	Tools        int
+	Commands     int
+	Panels       int
+	Dir          string
+	Error        string
+	Settings     string
 	NeedsConsent []string
 }
 
@@ -77,7 +71,6 @@ type Agent struct {
 	Background   bool
 }
 
-// MCPServer is one configured server with its live connection status.
 type MCPServer struct {
 	ID            string
 	Name          string
@@ -97,8 +90,6 @@ type MCPServer struct {
 	UpdatedAt     time.Time
 }
 
-// MCPFormState is the add/edit editor's state. Args is one argument per line
-// and Env is KEY=VALUE per line, matching what a user would paste.
 type MCPFormState struct {
 	ID                *ui.Signal[string]
 	Name              *ui.Signal[string]
@@ -114,7 +105,6 @@ type MCPFormState struct {
 	Enabled           *ui.Signal[bool]
 }
 
-// MCPFormValues is a plain snapshot of the editor.
 type MCPFormValues struct {
 	ID                string
 	Name              string
@@ -130,7 +120,6 @@ type MCPFormValues struct {
 	Enabled           bool
 }
 
-// NewMCPForm returns the editor state with its signals made.
 func NewMCPForm() *MCPFormState {
 	f := &MCPFormState{}
 	f.ensure()
@@ -176,8 +165,6 @@ func (f *MCPFormState) ensure() {
 	}
 }
 
-// SetValues loads the editor from a snapshot. Call it on the UI thread before
-// showing the form.
 func (f *MCPFormState) SetValues(v MCPFormValues) {
 	f.ensure()
 	f.ID.Set(v.ID)
@@ -194,7 +181,6 @@ func (f *MCPFormState) SetValues(v MCPFormValues) {
 	f.Enabled.Set(v.Enabled)
 }
 
-// Values returns the editor's current contents.
 func (f *MCPFormState) Values() MCPFormValues {
 	f.ensure()
 	return MCPFormValues{
@@ -206,8 +192,6 @@ func (f *MCPFormState) Values() MCPFormValues {
 	}
 }
 
-// Model is the management pages' state. The app owns it and writes its signals
-// on the UI thread; the view only reads them.
 type Model struct {
 	Plugins *ui.Signal[[]Plugin]
 	Skills  *ui.Signal[[]Skill]
@@ -225,10 +209,8 @@ type Model struct {
 	MCPFormOpen *ui.Signal[bool]
 	MCPForm     *MCPFormState
 
-	OnPluginToggle  func(id string, enabled bool)
-	OnPluginApprove func(id string)
-	// OnPluginSettingsBody renders the settings plugins declare, at the end of
-	// the plugins page.
+	OnPluginToggle     func(id string, enabled bool)
+	OnPluginApprove    func(id string)
 	PluginSettingsBody func()
 	OnPluginReload     func(id string)
 	OnPluginReloadAll  func()
@@ -246,15 +228,12 @@ type Model struct {
 	OnDismiss          func()
 }
 
-// NewModel returns a Model with its signals made.
 func NewModel() *Model {
 	m := &Model{MCPForm: NewMCPForm()}
 	m.ensure()
 	return m
 }
 
-// ensure makes the signals a zero Model lacks, so a struct literal works as
-// well as NewModel.
 func (m *Model) ensure() {
 	if m.Plugins == nil {
 		m.Plugins = ui.NewSignalFunc([]Plugin(nil), nil)
@@ -455,8 +434,6 @@ func (m *Model) SkillsPage() {
 					})
 				},
 				Build: func() {
-					// The field stays mounted while the list under it follows
-					// the query, so typing never loses the caret.
 					comp.Input(comp.InputProps{
 						Value: m.SkillQuery, Placeholder: locales.IntegSkillSearchPlaceholder(),
 						A11yName: locales.IntegSkillSearchLabel(),
@@ -512,8 +489,6 @@ func (m *Model) skillRow(skill Skill) {
 					m.OnSkillToggle(skill.Path, on.Peek())
 				}
 			})
-			// The button reads the selection, so its word follows the panel
-			// this row shows.
 			ui.Dynamic(func() {
 				label := locales.IntegView()
 				if selected.Get() == path {
@@ -816,8 +791,6 @@ func (m *Model) agentRow(agent Agent) {
 			})
 		},
 		Control: func() {
-			// The button reads the selection, so its word follows the panel
-			// this row shows.
 			ui.Dynamic(func() {
 				label := locales.IntegViewPrompt()
 				if selected.Get() == name {
@@ -872,8 +845,6 @@ func (m *Model) loading() {
 	})
 }
 
-// filteredSkills reads both signals, so the list follows the query and the
-// data without remounting the field.
 func (m *Model) filteredSkills() []Skill {
 	skills := m.Skills.Get()
 	query := strings.ToLower(strings.TrimSpace(m.SkillQuery.Get()))

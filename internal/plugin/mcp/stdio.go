@@ -11,9 +11,6 @@ import (
 	"veylo/internal/base/proc"
 )
 
-// stdioTransport speaks newline-delimited JSON-RPC over a child process's
-// standard streams. The child runs in its own process tree, so a crash or a
-// stop kills whatever it spawned (plan §6.7).
 type stdioTransport struct {
 	name   string
 	proc   *proc.Process
@@ -30,7 +27,6 @@ func newStdio(ctx context.Context, name, command string, args []string, env map[
 	p, err := proc.Start(ctx, proc.Spec{
 		Path: command, Args: args, Dir: dir, Env: env,
 		KeepStdin: true,
-		// MCP servers are long-lived; the caller's context bounds them.
 	})
 	if err != nil {
 		return nil, err
@@ -77,7 +73,6 @@ func (t *stdioTransport) Recv() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		// Skip blank lines: some servers separate messages with them.
 		if len(trimSpace(line)) == 0 {
 			continue
 		}

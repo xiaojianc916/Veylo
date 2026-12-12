@@ -17,15 +17,12 @@ func (a *App) reloadAppearance() {
 			a.prefState.Mode, a.prefState.Contrast, a.prefState.Follow = m, c, f
 		}
 	}
-	// The shell asks for these every frame, so cache them with the rest of the
-	// appearance inputs instead of reading SQLite in a render.
 	a.prefState.LightTheme = a.prefString(preferences.KeyLightTheme, theme.DefaultThemeID)
 	a.prefState.DarkTheme = a.prefString(preferences.KeyDarkTheme, theme.DefaultThemeID)
 	a.uiZoom = float32(a.prefFloat(preferences.KeyZoom, 1))
 	a.prefState.Loaded = true
 }
 
-// preferencesChanged applies a setting as soon as it is saved.
 func (a *App) preferencesChanged(key string) {
 	switch {
 	case strings.HasPrefix(key, "appearance."):
@@ -43,8 +40,6 @@ func (a *App) preferencesChanged(key string) {
 		a.prefState.Workspace = a.prefString(preferences.KeyWorkspace, "")
 		a.homeWorkspace = a.prefState.Workspace
 	case key == preferences.KeyDefaultMode:
-		// The settings page and the composer write the same key; keep the
-		// cached home posture and the picker in step with either source.
 		if mode := contract.Mode(a.prefString(preferences.KeyDefaultMode, "")); mode.Valid() {
 			a.homeMode = mode
 			if a.chat.Thread == "" {
@@ -91,11 +86,6 @@ func (a *App) prefString(key, def string) string {
 	return def
 }
 
-// renderSettingsPage draws a feature-owned settings page and reports false for
-// a section no feature claims.
-
-// reloadSlotPreferences applies the user's exclusive-slot picks (plan 4.8 rule
-// 3). A malformed value is ignored: the deterministic order still applies.
 func (a *App) reloadSlotPreferences() {
 	if a.slots == nil {
 		return

@@ -37,7 +37,6 @@ func TestModelNameSanitizesAndCaps(t *testing.T) {
 	if strings.ContainsAny(name, " ./:") {
 		t.Fatalf("name contains invalid characters: %q", name)
 	}
-	// Underscores inside a segment collapse; the separators stay.
 	if got := tool.ModelName("mcp/srv/weird__tool"); got != "mcp__srv__weird_tool" {
 		t.Fatalf("collapsing = %q", got)
 	}
@@ -70,8 +69,6 @@ func TestResolveFiltersAndResolvesConflicts(t *testing.T) {
 	if len(set.Entries) != 4 {
 		t.Fatalf("entries = %d", len(set.Entries))
 	}
-	// builtin/edit does not exist, so plugin/edit and mcp/edit collide; both
-	// get suffixes.
 	models := map[string]int{}
 	for _, e := range set.Entries {
 		models[e.Model]++
@@ -86,7 +83,6 @@ func TestResolveFiltersAndResolvesConflicts(t *testing.T) {
 		t.Fatalf("plugin edit name = %v", models)
 	}
 
-	// Deny wins over allow, and globs work on canonical IDs.
 	set = tool.Resolve(r, []tool.ID{"mcp/*"}, []tool.ID{"mcp/github/read"})
 	if len(set.Entries) != 1 || set.Entries[0].Canonical != "mcp/github/edit" {
 		t.Fatalf("filtered set = %+v", set.Entries)

@@ -55,7 +55,6 @@ func TestPutGetRoundTrip(t *testing.T) {
 		t.Fatalf("content = %q", got)
 	}
 
-	// The same content again is the same hash and no error.
 	again, err := s.Put(ctx, strings.NewReader(content))
 	if err != nil || again.Hash != ref.Hash {
 		t.Fatalf("second Put = %+v, %v", again, err)
@@ -101,7 +100,6 @@ func TestGCKeepsYoungBlobs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Put: %v", err)
 	}
-	// A cutoff in the past leaves the file alone even without a reference.
 	if _, err := s.GC(ctx, time.Now().Add(-time.Hour)); err != nil {
 		t.Fatalf("GC: %v", err)
 	}

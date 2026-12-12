@@ -15,8 +15,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// prepareModelsSettingsPage fills the providers and roles models from the
-// models module's cache. It writes signals, so tick runs it, not the view.
 func (a *App) prepareModelsSettingsPage() {
 	if a.models == nil {
 		return
@@ -41,8 +39,6 @@ func (a *App) prepareModelsSettingsPage() {
 	m.OnAddToProvider = a.openModelFormFor
 }
 
-// renderModelsSettingsPage draws the providers and roles pages from the models
-// module's cache.
 func (a *App) renderModelsSettingsPage(section string) bool {
 	if a.models == nil || !modelsettings.Handles(section) {
 		return false
@@ -67,8 +63,6 @@ func (a *App) openModelForm() {
 	m.Message.Set("")
 }
 
-// openModelFormFor adds a model beside the provider's existing ones: the same
-// endpoint, family and name prefix, so the group keeps its identity.
 func (a *App) openModelFormFor(provider string) {
 	m := &a.modelState.Model
 	m.FormOpen.Set(true)
@@ -89,14 +83,11 @@ func (a *App) openModelFormFor(provider string) {
 	m.Message.Set("")
 }
 
-// refreshModelsPage rereads the profiles from the module, which is what the
-// page's refresh control asks for.
 func (a *App) refreshModelsPage() {
 	a.reloadModels()
 	a.invalidate()
 }
 
-// reloadHiddenModels caches the switch list the composer's picker filters by.
 func (a *App) reloadHiddenModels() {
 	a.modelState.Hidden = nil
 	if a.settingsStore == nil {
@@ -111,9 +102,6 @@ func (a *App) reloadHiddenModels() {
 	}
 }
 
-// setModelVisible writes one model's place in the picker: hidden means the
-// composer leaves it out, while the stored list stays sorted so the same set
-// always serializes the same way.
 func (a *App) setModelVisible(id string, visible bool) {
 	hidden := make([]string, 0, len(a.modelState.Hidden)+1)
 	for _, existing := range a.modelState.Hidden {
@@ -173,7 +161,6 @@ func (a *App) saveModelForm(form modelsettings.FormValues) {
 	if profile.ID == "" {
 		profile.ID = string(id.New())
 	} else {
-		// Editing keeps the capability, price and reasoning metadata.
 		for _, existing := range a.modelState.Profiles {
 			if existing.ID == profile.ID {
 				profile.Caps = existing.Caps

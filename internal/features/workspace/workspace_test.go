@@ -46,7 +46,6 @@ func TestOpenTrustAndList(t *testing.T) {
 	if err != nil || !got.Trusted {
 		t.Fatalf("Get = %+v, %v", got, err)
 	}
-	// Reopening preserves trust.
 	again, err := m.Open(ctx, root)
 	if err != nil || !again.Trusted || again.ID != ws.ID {
 		t.Fatalf("reopen = %+v, %v", again, err)

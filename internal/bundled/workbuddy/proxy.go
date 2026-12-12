@@ -1,9 +1,5 @@
 package workbuddy
 
-// The local OpenAI-compatible endpoint. It only ever forwards chat requests
-// to WorkBuddy; the path carries a per-process secret so no other local
-// process can spend the accounts' credits by guessing the port.
-
 import (
 	"bytes"
 	"context"
@@ -23,18 +19,13 @@ type ProxyAccount struct {
 	Session *Session
 }
 
-// ProxyAccounts is the list the service offers for one request. An empty list
-// with RestingUntil says "all accounts are cooling down", which is a 429 and
-// not a sign-in failure.
 type ProxyAccounts struct {
 	Accounts     []ProxyAccount
 	RestingUntil int64
 }
 
 type ProxyOptions struct {
-	Secret string
-	// Accounts is called once per chat request. session is the conversation
-	// identifier (x-conversation-id, or derived from the first user message).
+	Secret   string
 	Accounts func(session string) (ProxyAccounts, error)
 	Models   func() []Model
 
@@ -42,10 +33,8 @@ type ProxyOptions struct {
 	OnAccountRenewed  func(accountID string)
 	OnAccountAnswered func(accountID, session string)
 	Log               func(message string, data map[string]any)
-	// Upstream is the WorkBuddy base URL. Empty means the production site.
-	Upstream string
-	// Extras is the reasoning-signature store shared with the service.
-	Extras *extraStore
+	Upstream          string
+	Extras            *extraStore
 }
 
 type Proxy struct {
@@ -62,7 +51,6 @@ const (
 	maxProxyBody = 64 << 20
 )
 
-// privateHeaderNames are response headers that must not cross the proxy.
 func privateHeaderNames() []string {
 	return []string{
 		"Set-Cookie", "WWW-Authenticate", "Proxy-Authenticate", "Cache-Control",
@@ -71,7 +59,6 @@ func privateHeaderNames() []string {
 	}
 }
 
-// StartProxy listens on 127.0.0.1 with a random port.
 func StartProxy(opts ProxyOptions) (*Proxy, error) {
 	if opts.Log == nil {
 		opts.Log = func(string, map[string]any) {}
@@ -97,10 +84,8 @@ func StartProxy(opts ProxyOptions) (*Proxy, error) {
 	p.server = &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 15 * time.Second,
-		// No idle timeout: model thinking can leave an SSE connection silent
-		// for minutes while the upstream connection is still healthy.
-		IdleTimeout: 0,
-		ErrorLog:    nil,
+		IdleTimeout:       0,
+		ErrorLog:          nil,
 	}
 	p.listener = ln
 	go func() {
@@ -109,7 +94,6 @@ func StartProxy(opts ProxyOptions) (*Proxy, error) {
 	return p, nil
 }
 
-// Stop closes the listener without cutting in-flight streams abruptly.
 func (p *Proxy) Stop() {
 	if p == nil {
 		return
@@ -243,8 +227,6 @@ func (h *proxyHandler) sendToAccounts(w http.ResponseWriter, r *http.Request, ac
 			h.opts.OnAccountFailure(account.ID, *result.failure)
 		}
 		if result.failure != nil && result.failure.Kind == FailRestricted {
-			// Risk control matched the request itself; sending it to another
-			// account would restrict that one too.
 			writeResponse(w, result.resp)
 			return
 		}
@@ -279,8 +261,6 @@ func (h *proxyHandler) ask(ctx context.Context, account ProxyAccount, body []byt
 	}, nil
 }
 
-// passThrough strips headers the next hop must decide for itself, and the
-// plugin's private sign-in marker.
 func passThrough(res *http.Response) *http.Response {
 	clean := res.Header.Clone()
 	for _, name := range privateHeaderNames() {
@@ -292,8 +272,6 @@ func passThrough(res *http.Response) *http.Response {
 	}
 }
 
-// judgeFailure reads an error body once, classifies it, and rebuilds the
-// response so the read body can still be relayed.
 func judgeFailure(res *http.Response, model, said string) (*http.Response, *Failure) {
 	declared := res.ContentLength
 	if declared > maxErrorBytes {

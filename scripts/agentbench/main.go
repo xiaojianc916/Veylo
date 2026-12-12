@@ -1,14 +1,3 @@
-// Command agentbench runs the agent benchmark suite and writes one report.
-//
-//	go run ./scripts/agentbench
-//	go run ./scripts/agentbench -benchtime 500ms
-//	go run ./scripts/agentbench -no-bench
-//
-// It runs the deterministic capability matrix and the Go benchmarks in
-// internal/agentbench, merges their output with the budgets declared in
-// internal/agentbench/spec.go, and writes docs/benchmarks/REPORT.md plus
-// latest.json. Exit status is non-zero only when the suite could not run; a
-// capability failure is a result, not a tooling error.
 package main
 
 import (
@@ -96,7 +85,6 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-// findRoot walks up to the module root so the command works from any subdir.
 func findRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -114,9 +102,6 @@ func findRoot() (string, error) {
 	}
 }
 
-// runCapabilities executes the capability test with a JSON side channel. A
-// failing case still produces a report; only a missing report is a tooling
-// error.
 func runCapabilities(root string) (agentbench.CapabilityEnvelope, string, error) {
 	dir, err := os.MkdirTemp("", "agentbench-caps-*")
 	if err != nil {
@@ -140,8 +125,6 @@ func runCapabilities(root string) (agentbench.CapabilityEnvelope, string, error)
 	return envelope, "", nil
 }
 
-// runBenchmarks executes the benchmarks and parses go test's table. The
-// package also contains the capability tests, so -run '^$' keeps them out.
 func runBenchmarks(root, benchtime string, count int) ([]agentbench.BenchResult, string, error) {
 	cmd := exec.Command("go", "test", "./internal/agentbench",
 		"-run", "^$", "-bench", "^Benchmark", "-benchmem",
@@ -158,8 +141,6 @@ func runBenchmarks(root, benchtime string, count int) ([]agentbench.BenchResult,
 	return results, "", nil
 }
 
-// medianBenchmarks folds repeated -count runs into one row per benchmark, so
-// one noisy sample cannot decide the verdict.
 func medianBenchmarks(rows []agentbench.BenchResult) []agentbench.BenchResult {
 	grouped := map[string][]agentbench.BenchResult{}
 	var order []string
@@ -195,9 +176,6 @@ func medianFloat(runs []agentbench.BenchResult, pick func(agentbench.BenchResult
 	return values[len(values)/2]
 }
 
-// parseBenchmarks reads rows like:
-//
-//	BenchmarkRead1MB-20  6  50305500 ns/op  21.87 MB/s  45105796 B/op  718390 allocs/op
 func parseBenchmarks(output string) []agentbench.BenchResult {
 	var results []agentbench.BenchResult
 	for _, line := range strings.Split(output, "\n") {
@@ -232,8 +210,6 @@ func parseBenchmarks(output string) []agentbench.BenchResult {
 	return results
 }
 
-// environment records the machine, because a report without hardware context
-// cannot be compared with another one.
 func environment(root string) agentbench.Environment {
 	env := agentbench.Environment{
 		OS: runtime.GOOS, Arch: runtime.GOARCH, NumCPU: runtime.NumCPU(),
@@ -326,8 +302,6 @@ func writeJSON(path string, report agentbench.Report) {
 	}
 }
 
-// writeMarkdown renders the human-readable half. Tables use the same numbers
-// as the JSON, so the two never drift.
 func writeMarkdown(path string, report agentbench.Report, envelope agentbench.CapabilityEnvelope) {
 	var b strings.Builder
 	env := report.Environment
@@ -456,8 +430,6 @@ func writeCapabilitySection(b *strings.Builder, report agentbench.Report) {
 	b.WriteString("\n")
 }
 
-// compactDetail makes one failure readable: newlines collapse, pathological
-// runs of one character shrink, and the whole thing is capped.
 func compactDetail(detail string) string {
 	if detail == "" {
 		return "（无详情）"
@@ -471,8 +443,6 @@ func compactDetail(detail string) string {
 	return detail
 }
 
-// collapseRuns shortens a repeated character run such as the body of a large
-// file echoed by a failed assertion.
 func collapseRuns(text string, limit int) string {
 	runes := []rune(text)
 	var b strings.Builder

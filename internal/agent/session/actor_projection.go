@@ -8,53 +8,30 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// ProjectionVersion changes when the reduce logic changes; snapshots from
-// another version are discarded and the log is replayed instead.
 const ProjectionVersion = 6
 
-// Projection is the observable state of a session, rebuilt from the log by a
-// pure reducer. It is immutable once returned.
 type Projection struct {
-	// Messages is the full transcript with tool results attached, as the UI
-	// shows it.
-	Messages []core.Message
-	// History is what the model sees: the summary boundary, then messages.
-	// HistorySeqs is parallel to it: the event sequence each message came from,
-	// used to place a new compaction boundary exactly at the last dropped
-	// message.
-	History     []core.Message
-	HistorySeqs []uint64
-	Usage       core.TokenUsage
-	Pending     []core.Interaction
-	Model       string
-	Mode        string
-	Running     bool
-	// TurnStatus and TurnReason describe the most recently finished turn. They
-	// outlive it so reopening a thread still explains a failure, even when a
-	// turn ended with nobody watching.
-	TurnStatus    string
-	TurnReason    string
-	TurnCode      string
-	CompactedUpto uint64
-	Summary       string
-	// Compaction carries what the latest boundary kept verbatim, for the next
-	// compaction to merge.
-	Compaction core.CompactCarry
-	// CompactionReplaced and CompactionMode describe the latest boundary.
+	Messages           []core.Message
+	History            []core.Message
+	HistorySeqs        []uint64
+	Usage              core.TokenUsage
+	Pending            []core.Interaction
+	Model              string
+	Mode               string
+	Running            bool
+	TurnStatus         string
+	TurnReason         string
+	TurnCode           string
+	CompactedUpto      uint64
+	Summary            string
+	Compaction         core.CompactCarry
 	CompactionReplaced int
 	CompactionMode     string
-	// Todos is the task list the model last wrote with the todo tool.
-	Todos []core.TodoItem
-	// ToolStatus is the terminal status of each tool call, so the timeline can
-	// tell "interrupted" from "failed" without guessing from IsError.
-	ToolStatus map[core.CallID]string
-	// Leaf is the entry the session continues from. Messages and History are the
-	// path to it, not the whole log: an abandoned branch stays on disk and stays
-	// readable, but it is not what the model or the transcript shows.
-	Leaf uint64
+	Todos              []core.TodoItem
+	ToolStatus         map[core.CallID]string
+	Leaf               uint64
 }
 
-// projState is the reducer's mutable accumulator.
 type projState struct {
 	base     []core.Message
 	seqs     []uint64
@@ -75,10 +52,8 @@ type projState struct {
 	replaced int
 	compact  string
 	todos    []core.TodoItem
-	// leaf is the entry the next append continues from.
-	leaf uint64
-	// lastSeq is the newest entry the reducer saw, for snapshot bookkeeping.
-	lastSeq uint64
+	leaf     uint64
+	lastSeq  uint64
 }
 
 func newProjState() *projState {
@@ -93,11 +68,9 @@ func (p *projState) reduce(e core.SessionEvent) {
 	if e.Seq > p.lastSeq {
 		p.lastSeq = e.Seq
 	}
-	// Every entry continues the path it was appended on, and the leaf is the
-	// newest entry. A branch move is recorded on the branch it moved to, so it
-	// is an audit entry there, not a pointer change: the path is what decides
-	// where the session continues. The leaf only moves forward here because
-	// parallel tool calls can apply out of sequence.
+	// A branch move is an audit entry on the branch it moved to, not a pointer
+	// change: the path decides where the session continues. The leaf only moves
+	// forward here because parallel calls can apply out of sequence.
 	if e.Seq > p.leaf {
 		p.leaf = e.Seq
 	}
@@ -114,8 +87,6 @@ func (p *projState) reduce(e core.SessionEvent) {
 		}
 	case core.TypeTurnStarted:
 		p.running = true
-		// A new turn supersedes the previous outcome; keeping the old reason
-		// would make a stale banner sit above a running answer.
 		p.turn, p.reason, p.code = "", "", ""
 	case core.TypeTurnEnded:
 		p.running = false
@@ -127,8 +98,6 @@ func (p *projState) reduce(e core.SessionEvent) {
 	case core.TypeMessageUser, core.TypeMessageAssistant, core.TypeMessageReminder:
 		var data core.MessageData
 		if json.Unmarshal(e.Payload, &data) == nil && len(data.Message.Parts) > 0 {
-			// Keep the request's reported usage on the message: it is the anchor
-			// for the next context estimate, and it must survive a snapshot.
 			data.Message.Trace = data.Trace
 			p.base = append(p.base, data.Message)
 			p.seqs = append(p.seqs, e.Seq)
@@ -168,8 +137,6 @@ func (p *projState) reduce(e core.SessionEvent) {
 			if strings.TrimSpace(data.Footer) != "" {
 				text += "\n" + strings.TrimSpace(data.Footer)
 			}
-			// The report is evidence, not something the user said: a system
-			// message marked tainted is framed at prompt assembly.
 			msg := core.Message{
 				ID: string(data.Child), Role: core.RoleSystem, Tainted: true,
 				Parts: []core.Part{{Kind: core.PartText, Text: text}},
@@ -207,8 +174,6 @@ func (p *projState) reduce(e core.SessionEvent) {
 	case core.TypeBranchSummary:
 		var data core.BranchSummaryData
 		if json.Unmarshal(e.Payload, &data) == nil && strings.TrimSpace(data.Summary) != "" {
-			// The summary sits where the new branch continues, so both the model
-			// and the timeline see what the abandoned branch did.
 			p.base = append(p.base, core.BranchSummaryMessage(data.Summary))
 			p.seqs = append(p.seqs, e.Seq)
 		}
@@ -224,8 +189,6 @@ func (p *projState) reduce(e core.SessionEvent) {
 	}
 }
 
-// readTodos replaces the task list from the newest todo tool call. The todo
-// tool writes the complete list every time, so no merge is needed.
 func (p *projState) readTodos(m core.Message) {
 	for _, part := range m.Parts {
 		if part.Kind != core.PartToolCall || part.Call == nil || part.Call.Name != "todo" {
@@ -243,7 +206,6 @@ func (p *projState) readTodos(m core.Message) {
 func (p *projState) snapshot() Projection {
 	msgs := make([]core.Message, len(p.base))
 	copy(msgs, p.base)
-	// Attach tool results to the assistant messages that called them.
 	for i := range msgs {
 		var parts []core.Part
 		for _, part := range msgs[i].Parts {

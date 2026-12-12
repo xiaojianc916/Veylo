@@ -1,5 +1,3 @@
-// Package openai adapts OpenAI-compatible chat completions endpoints: OpenAI
-// itself, DeepSeek, OpenRouter, Ollama and the like.
 package openai
 
 import (
@@ -18,13 +16,10 @@ import (
 )
 
 type Config struct {
-	// BaseURL is the API root, without a trailing slash.
 	BaseURL string
 	APIKey  string
-	// Models is the provider's static catalog.
-	Models []llm.ModelInfo
-	HTTP   *http.Client
-	// Headers adds provider-specific headers, such as OpenRouter's.
+	Models  []llm.ModelInfo
+	HTTP    *http.Client
 	Headers map[string]string
 }
 
@@ -54,8 +49,6 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
-	// The chat-completions spelling of a reasoning level. A proxy that picks
-	// its own default only does so while the field is absent.
 	if req.Reasoning != "" {
 		body["reasoning_effort"] = req.Reasoning
 	}
@@ -102,9 +95,6 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body)}, nil
 }
 
-// errorFromBody turns a chat-completions error body into an APIError, preferring
-// the nested error.message; otherwise the stored failure reason would be the
-// whole JSON document, which the conversation then shows to the user.
 func errorFromBody(status int, retryAfter string, body []byte) *llm.APIError {
 	message := strings.TrimSpace(string(body))
 	code := ""
@@ -156,8 +146,6 @@ func encodeMessages(req llm.Request) []map[string]any {
 				msg["tool_calls"] = calls
 			}
 			out = append(out, msg)
-			// chat-completions requires tool results after the assistant
-			// message that requested them.
 			var images []map[string]any
 			for _, p := range m.Parts {
 				if p.Kind == core.PartToolResult && p.Result != nil {
@@ -170,8 +158,6 @@ func encodeMessages(req llm.Request) []map[string]any {
 				}
 			}
 			if len(images) > 0 {
-				// chat-completions tool messages are text-only; expose the
-				// media in the user turn that follows the tool results.
 				content := append([]map[string]any{{"type": "text", "text": "Attached image(s) from the tool result:"}}, images...)
 				out = append(out, map[string]any{"role": "user", "content": content})
 			}
@@ -180,8 +166,6 @@ func encodeMessages(req llm.Request) []map[string]any {
 	return out
 }
 
-// chatContent renders a user message, switching to the multimodal array form
-// only when it actually contains an image.
 func chatContent(m core.Message, req llm.Request) any {
 	var blocks []map[string]any
 	hasImage := false
@@ -285,13 +269,11 @@ type wireChunk struct {
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		// Cached is a subset of PromptTokens on providers that report it.
+		PromptTokens        int `json:"prompt_tokens"`
+		CompletionTokens    int `json:"completion_tokens"`
 		PromptTokensDetails struct {
 			CachedTokens int `json:"cached_tokens"`
 		} `json:"prompt_tokens_details"`
-		// Reasoning is a subset of CompletionTokens on reasoning models.
 		CompletionTokensDetails struct {
 			ReasoningTokens int `json:"reasoning_tokens"`
 		} `json:"completion_tokens_details"`
@@ -325,7 +307,7 @@ func (s *stream) Recv() (llm.Chunk, error) {
 		}
 		var chunk wireChunk
 		if err := json.Unmarshal(data, &chunk); err != nil {
-			continue // a keep-alive or a provider's non-JSON notice
+			continue
 		}
 		if chunk.Error != nil {
 			return llm.Chunk{}, &llm.APIError{Message: chunk.Error.Message, Code: chunk.Error.Type}

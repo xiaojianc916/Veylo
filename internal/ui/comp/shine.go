@@ -10,25 +10,16 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// ShineTextProps is one run of the swept text ZCode uses for work in
-// progress: a gradient of the strong ink with a soft notch travelling across
-// it every four seconds, as its animated-gradient-text does.
 type ShineTextProps struct {
-	Text string
-	Size float32
-	// Weight and LineHeight default to the row's own: regular at 1.5.
+	Text       string
+	Size       float32
 	Weight     int
 	LineHeight float32
 	Strong     style.Color
 	Soft       style.Color
-	// Period is one sweep; zero is ZCode's four seconds.
-	Period time.Duration
+	Period     time.Duration
 }
 
-// ShineText draws the text with the sweeping gradient ZCode paints over its
-// running labels. The gradient sweeps a 300% wide box from right to left, so
-// the colors are computed per rune from the text's own width: at 14 DIP the
-// difference from a per-pixel gradient is under a glyph's width.
 func ShineText(p ShineTextProps) ui.Element {
 	t := theme.T()
 	if p.Size <= 0 {
@@ -68,8 +59,6 @@ func ShineText(p ShineTextProps) ui.Element {
 		if width <= 0 || runes == 0 {
 			return
 		}
-		// background-position runs 100% -> 0% -> 100%: the 300% wide gradient
-		// starts two widths to the left at the first phase.
 		origin := -2 * width * float32(math.Abs(1-2*phase))
 		pnt.TextColored(layout, r.X, r.Y, strong, func(rune int) (style.Color, bool) {
 			u := (float32(rune) + 0.5) / float32(runes)

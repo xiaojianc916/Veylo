@@ -34,8 +34,6 @@ func TestWhenExpressions(t *testing.T) {
 		{"workspace.isGit == \"false\"", map[string]string{"workspace.isGit": "true"}, false},
 		{"workspace.isGit != 'true'", map[string]string{"workspace.isGit": "true"}, false},
 		{"!thread.active && (workspace.isGit || composer.focused)", map[string]string{"composer.focused": "yes"}, true},
-		// An unset value is "", not "false": the difference a renderer's
-		// `tool.display_json != ''` depends on.
 		{"tool.display_json != ''", map[string]string{"tool.display_json": ""}, false},
 		{"tool.display_json != ''", map[string]string{"tool.display_json": "{}"}, true},
 		{"tool.display_json == ''", map[string]string{"tool.display_json": ""}, true},
@@ -97,7 +95,6 @@ func TestConflictsAndFreeze(t *testing.T) {
 	if err := r.Add(c); err != nil {
 		t.Fatal(err)
 	}
-	// The first registration wins; the second is rejected, not replaced.
 	if err := r.Add(slot.Contribution{ID: "a.one", Slot: contract.SlotSidebarSection, Source: slot.Plugin}); err == nil {
 		t.Fatal("duplicate ID accepted")
 	}
@@ -185,8 +182,6 @@ func mustCompile(t *testing.T, src string) func(slot.Context) bool {
 	return fn
 }
 
-// TestSlowRenderContributionIsReported checks plan 4.8 rule 5: a render
-// contribution that spends over 2ms is reported through the dev reporter.
 func TestSlowRenderContributionIsReported(t *testing.T) {
 	reg := slot.New()
 	reported := ""
@@ -206,8 +201,6 @@ func TestSlowRenderContributionIsReported(t *testing.T) {
 	}
 }
 
-// TestExclusiveSlotPreference checks plan 4.8 rule 3: the user's pick wins for
-// a PerKey slot, and an unknown ID falls back to the deterministic order.
 func TestExclusiveSlotPreference(t *testing.T) {
 	reg := slot.New()
 	list := []slot.Contribution{

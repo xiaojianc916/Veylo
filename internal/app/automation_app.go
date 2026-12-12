@@ -13,8 +13,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// autoError maps a validation code onto the user's language. Other errors keep
-// their own text; only the module's refusals need a translation.
 func (a *App) autoError(err error) string {
 	var v *automation.ValidationError
 	if !errors.As(err, &v) {
@@ -80,8 +78,6 @@ func convertJobs(jobs []automation.Job) []automationview.Job {
 	return out
 }
 
-// automationsNewPage draws the automations page. It only draws: the model is
-// prepared by prepareAutomationsPage in tick.
 func (a *App) automationsNewPage() {
 	if a.autom == nil {
 		return
@@ -94,7 +90,6 @@ func (a *App) automationsNewPage() {
 	a.auto.View.Page()
 }
 
-// prepareAutomationsPage fills the page's model before the frame draws it.
 func (a *App) prepareAutomationsPage() {
 	if a.autom == nil {
 		return
@@ -118,7 +113,7 @@ func (a *App) openAutomationForm() {
 		Schedule:  0,
 		Interval:  "60",
 		DailyTime: "09:00",
-		Mode:      2, // autoedit
+		Mode:      2,
 	})
 	a.auto.View.Message.Set("")
 	a.auto.View.Error.Set("")

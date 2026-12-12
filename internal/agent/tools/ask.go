@@ -30,8 +30,6 @@ func askSchema() json.RawMessage {
 	}`)
 }
 
-// askTool asks a human. The loop records the interaction before the request,
-// so an unanswered question survives a restart as a pending card.
 type askTool struct{}
 
 func (askTool) Spec() tool.Spec { return askSpec() }

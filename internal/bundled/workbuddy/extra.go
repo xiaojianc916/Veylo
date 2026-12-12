@@ -1,11 +1,5 @@
 package workbuddy
 
-// WorkBuddy signs a reasoning block with an extra_fields object on some
-// delta of a reply, and refuses (11159) a later turn that replays the thinking
-// without that signature. Clients drop unknown fields, so the proxy keeps the
-// signature by conversation, account and model, and hangs it back on the
-// matching assistant message on the next turn.
-
 import (
 	"encoding/json"
 	"strings"
@@ -24,8 +18,6 @@ type extraTurn struct {
 	size      int
 }
 
-// extraStore keeps reasoning signatures for one service instance. The salt
-// separates this process's opaque ids from any other.
 type extraStore struct {
 	salt   string
 	mu     sync.Mutex
@@ -144,7 +136,6 @@ func (s *extraStore) keep(scope string, extra map[string]any, ids []string, text
 	}
 }
 
-// fieldsOn attaches stored signatures to assistant messages that lack one.
 func (s *extraStore) fieldsOn(chat map[string]any, scope string) int {
 	if scope == "" {
 		return 0
@@ -223,7 +214,6 @@ func withoutExtraFields(chat map[string]any) bool {
 	return changed
 }
 
-// extraScope names one conversation, account and model.
 func extraScope(chat map[string]any, session string, creds Credentials, model, salt string) string {
 	conv := conversationParts(chat, session)
 	if len(conv) == 0 || model == "" {
@@ -233,7 +223,6 @@ func extraScope(chat map[string]any, session string, creds Credentials, model, s
 	return hashID(salt, "extra", []string{PluginID, "|", scopeOf(creds), "|", model, "|", conversation})
 }
 
-// extraTap collects one reply's extra_fields as its chunks pass.
 type extraTap struct {
 	store     *extraStore
 	scope     string

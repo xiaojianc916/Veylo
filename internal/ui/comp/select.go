@@ -15,7 +15,6 @@ type Option[T comparable] struct {
 	Disabled bool
 }
 
-// SelectProps configures Select. The zero value selects nothing.
 type SelectProps[T comparable] struct {
 	Selected    *ui.Signal[T]
 	Options     []Option[T]
@@ -24,8 +23,6 @@ type SelectProps[T comparable] struct {
 	A11yName    string
 }
 
-// Select is a dropdown choosing one value. The trigger looks like an input;
-// the popup looks like a menu.
 func Select[T comparable](p SelectProps[T]) ui.Element {
 	t := theme.T()
 	if p.Selected == nil {

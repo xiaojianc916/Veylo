@@ -209,8 +209,6 @@ func TestSatisfies(t *testing.T) {
 	}
 }
 
-// strictWhen stands in for the slot registry's parser: it rejects a dangling
-// binary operator, which is what a real compile does.
 func strictWhen(expr string) error {
 	if err := CheckWhen(expr); err != nil {
 		return err

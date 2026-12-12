@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
-	
+
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/automation/view"
@@ -22,7 +22,6 @@ func sampleJob() view.Job {
 	}
 }
 
-// TestMain pins the shipping language so the copy assertions stay meaningful.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
@@ -101,8 +100,6 @@ func TestDailyForm(t *testing.T) {
 	}
 }
 
-// TestFormFollowsScheduleSwitch changes the schedule while the form is mounted
-// and expects the field below it to follow without remounting the page.
 func TestFormFollowsScheduleSwitch(t *testing.T) {
 	m := view.NewModel()
 	m.FormOpen.Set(true)
@@ -121,7 +118,6 @@ func TestFormFollowsScheduleSwitch(t *testing.T) {
 	}
 }
 
-// TestBannersFollowMessage sets and clears the banner text after mount.
 func TestBannersFollowMessage(t *testing.T) {
 	m := view.NewModel()
 	tt := uitest.New(t, m.Page, 900, 700)

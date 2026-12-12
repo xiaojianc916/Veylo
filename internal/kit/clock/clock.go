@@ -1,7 +1,3 @@
-// Package clock abstracts time for code that must be tested without waiting.
-//
-// Production code takes a Clock; Real is the default. Tests use Fake and
-// advance it by hand.
 package clock
 
 import (
@@ -10,8 +6,6 @@ import (
 	"time"
 )
 
-// Clock is the time source an owned component uses. It has no Stop method:
-// timers are created per call and released when they fire or are abandoned.
 type Clock interface {
 	Now() time.Time
 	Since(t time.Time) time.Duration
@@ -71,9 +65,6 @@ func (f *Fake) NewTimer(d time.Duration) Timer {
 	return t
 }
 
-// Advance moves the clock forward by d and fires every timer that is due, in
-// the order they were created. Timers scheduled from callbacks see the new
-// time.
 func (f *Fake) Advance(d time.Duration) {
 	f.mu.Lock()
 	f.now = f.now.Add(d)
@@ -134,11 +125,9 @@ func (t *fakeTimer) Reset(d time.Duration) bool {
 	return wasArmed
 }
 
-// Sleep waits for d or for ctx to end, whichever comes first. It reports
-// whether the full duration elapsed.
 func Sleep(ctx context.Context, c Clock, d time.Duration) bool {
 	if d <= 0 {
-		return ctx.Err() == nil // a zero wait succeeds unless already cancelled
+		return ctx.Err() == nil
 	}
 	t := c.NewTimer(d)
 	defer t.Stop()

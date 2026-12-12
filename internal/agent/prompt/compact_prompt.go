@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// CompactSystemPrompt is the instruction for the model that summarizes old
-// turns. It asks for the sections that a continuing agent actually needs, so
-// compaction loses prose but keeps decisions, paths and constraints.
 func CompactSystemPrompt() string {
 	return strings.Join([]string{
 		"Summarize the conversation below so another model can continue the work without seeing it.",
@@ -30,13 +27,7 @@ func CompactSystemPrompt() string {
 	}, "\n")
 }
 
-// CleanSummary strips the model's analysis and unwraps the summary tags. It
-// never returns an empty string when the model produced content outside the
-// tags: a chatty summary is better than losing the turn.
 func CleanSummary(text string) string {
-	// Compiled here rather than in a package var: the architecture check
-	// forbids new package-level state, and compaction is rare enough that the
-	// compile cost disappears.
 	text = regexp.MustCompile(`(?is)<analysis>.*?</analysis>`).ReplaceAllString(text, "")
 	if match := regexp.MustCompile(`(?is)<summary>(.*?)</summary>`).FindStringSubmatch(text); len(match) > 1 {
 		text = match[1]

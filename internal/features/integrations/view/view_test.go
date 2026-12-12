@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
-	
+
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/integrations/view"
 )
 
-// TestMain pins the shipping language so the copy assertions stay meaningful.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
@@ -177,8 +176,6 @@ func TestAgentsPage(t *testing.T) {
 	}
 }
 
-// TestPluginsFollowData loads the plugins after mount and expects the list to
-// replace the empty state.
 func TestPluginsFollowData(t *testing.T) {
 	m := view.NewModel()
 	m.Loading.Set(true)
@@ -194,7 +191,6 @@ func TestPluginsFollowData(t *testing.T) {
 	}
 }
 
-// TestMCPFormFollowsEdit loads another server into the open editor.
 func TestMCPFormFollowsEdit(t *testing.T) {
 	m := view.NewModel()
 	m.MCPFormOpen.Set(true)

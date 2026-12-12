@@ -1,10 +1,5 @@
 package app
 
-// The event inspector beside the trajectory ledger ports deepseek-harness's
-// 事件详情 panel: a 42 DIP title row, a 34 DIP tab strip, the 概述 fields on a
-// 94 DIP label column, the 预览 quote and the 请求计时 rows. Geometry and type
-// follow dsh-client-ui-trajectory's TrajectoryTable.module.css.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -34,8 +29,6 @@ const (
 	traceSectionHeight      = 24
 )
 
-// traceDetails draws the inspector for one selected record. The aside keeps
-// the harness's clamp(320px, 38%, 440px) width beside the ledger.
 func (a *App) traceDetails(c traceColors, t *token.Set, led traceLedger, source int, bottomPad float32) {
 	row := led.rows[source]
 	aside := ui.Column().Style(
@@ -50,8 +43,6 @@ func (a *App) traceDetails(c traceColors, t *token.Set, led traceLedger, source 
 	})
 }
 
-// traceDetailHeader is the 42 DIP title row: the kind tag, the turn/step
-// location in the code face, and the close button.
 func (a *App) traceDetailHeader(c traceColors, t *token.Set, row traceRow) {
 	header := ui.Row().Style(
 		s.Width(s.Fill), s.Height(traceDetailHeaderHeight), s.Padding(0, 8, 0, 12),
@@ -80,8 +71,6 @@ func (a *App) traceDetailHeader(c traceColors, t *token.Set, row traceRow) {
 	})
 }
 
-// traceDetailTabs is the harness's 34 DIP tab strip: 概述 / 预览 / 原始内容,
-// with the active tab in the business blue and a 2 DIP bar under it.
 func (a *App) traceDetailTabs(c traceColors, t *token.Set, row traceRow) {
 	strip := ui.Row().Style(
 		s.Width(s.Fill), s.Height(traceDetailTabsHeight), s.Padding(0, 8),
@@ -121,8 +110,6 @@ func (a *App) traceDetailTabs(c traceColors, t *token.Set, row traceRow) {
 	})
 }
 
-// traceDetailBody is the scrolling tab panel. The overview and preview keep
-// the composer's clearance at the bottom, as the ledger does.
 func (a *App) traceDetailBody(c traceColors, t *token.Set, led traceLedger, row traceRow, bottomPad float32) {
 	scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Height(s.Fill))
 	scroll.Children(func() {
@@ -141,8 +128,6 @@ func (a *App) traceDetailBody(c traceColors, t *token.Set, led traceLedger, row 
 	})
 }
 
-// traceDetailOverview is the summary tab: the field rows, then the preview and
-// timing sections.
 func (a *App) traceDetailOverview(c traceColors, t *token.Set, led traceLedger, row traceRow) {
 	detail := row.detail
 	if detail == nil {
@@ -255,8 +240,6 @@ func (a *App) traceDetailOverview(c traceColors, t *token.Set, led traceLedger, 
 	}
 }
 
-// traceSourceField is the 来源 row: 请求 #N with the harness's jump chevron,
-// which opens the raw payload here because this app has no request records.
 func (a *App) traceSourceField(c traceColors, request int) {
 	a.traceField(c, locales.WbTraceDetailSource(), false, func() {
 		btn := ui.ButtonBase().Style(
@@ -271,7 +254,6 @@ func (a *App) traceSourceField(c traceColors, request int) {
 	})
 }
 
-// traceField is one 22 DIP label/value row on the harness's 94 DIP column.
 func (a *App) traceField(c traceColors, label string, indent bool, value func()) {
 	row := ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(traceDetailFieldHeight), s.Padding(0, 14), s.Align(s.Center),
@@ -287,8 +269,6 @@ func (a *App) traceField(c traceColors, label string, indent bool, value func())
 	})
 }
 
-// traceOverviewSection is a heading plus a preview body. A nil onOpen draws
-// the heading without the jump chevron.
 func (a *App) traceOverviewSection(c traceColors, t *token.Set, label string, onOpen func(), body func()) {
 	section := ui.Column().Style(s.Width(s.Fill))
 	section.Children(func() {
@@ -314,8 +294,6 @@ func (a *App) traceOverviewSection(c traceColors, t *token.Set, label string, on
 	})
 }
 
-// traceMessagePreview renders an assistant message the way the inspector's
-// preview does: the thinking quote, the answer's Markdown, then its calls.
 func (a *App) traceMessagePreview(c traceColors, t *token.Set, led traceLedger, row traceRow) {
 	detail := row.detail
 	if detail == nil {
@@ -359,8 +337,6 @@ func (a *App) traceMessagePreview(c traceColors, t *token.Set, led traceLedger, 
 	}
 }
 
-// traceThinkingToggle is the 思考 disclosure. It starts open, as the harness
-// opens the thought preview by default.
 func (a *App) traceThinkingToggle(c traceColors, source string) {
 	ui.Dynamic(func() {
 		expanded := a.traceThink.Get()
@@ -383,8 +359,6 @@ func (a *App) traceThinkingToggle(c traceColors, source string) {
 	})
 }
 
-// traceTimingRows is the 请求计时 block. A message keeps the full request
-// timing; a tool keeps the start and its run duration.
 func (a *App) traceTimingRows(c traceColors, row traceRow, request bool) {
 	detail := row.detail
 	start, first, end := time.Time{}, time.Time{}, time.Time{}
@@ -429,7 +403,6 @@ func (a *App) traceTimingRows(c traceColors, row traceRow, request bool) {
 	})
 }
 
-// traceDetailPreview is the 预览 tab: the unclamped message preview.
 func (a *App) traceDetailPreview(c traceColors, t *token.Set, led traceLedger, row traceRow) {
 	if row.kind == traceMessage {
 		a.traceMessagePreview(c, t, led, row)
@@ -444,8 +417,6 @@ func (a *App) traceDetailPreview(c traceColors, t *token.Set, led traceLedger, r
 	traceNoPayload(c)
 }
 
-// traceDetailRaw is the 原始内容 tab: the event payload, pretty-printed and
-// selectable.
 func (a *App) traceDetailRaw(c traceColors, t *token.Set, row traceRow) {
 	if len(row.raw) == 0 {
 		traceNoPayload(c)
@@ -460,7 +431,6 @@ func (a *App) traceDetailRaw(c traceColors, t *token.Set, row traceRow) {
 	})
 }
 
-// traceMonoText is a payload block in the code face.
 func traceMonoText(c traceColors, text string) {
 	e := ui.Text(text).Style(
 		s.Width(s.Fill), s.Font(theme.T().Fonts.Code), s.FontSize(12), s.LineHeight(1.5),
@@ -475,7 +445,6 @@ func traceNoPayload(c traceColors) {
 	})
 }
 
-// traceDetailText is the plain source a non-assistant record previews.
 func traceDetailText(row traceRow) string {
 	if row.detail != nil && row.detail.output != "" {
 		return row.detail.output
@@ -486,8 +455,6 @@ func traceDetailText(row traceRow) string {
 	return row.result
 }
 
-// traceLocation is the header's position label: 第 N 轮 · 第 M 步, or the
-// event type for records before the first turn.
 func traceLocation(row traceRow) string {
 	if row.turn <= 0 {
 		if row.eventType != "" {
@@ -511,8 +478,6 @@ func traceStatusText(status string) string {
 	return locales.WbTraceStatusCompleted()
 }
 
-// traceSpanDuration formats a duration between two stamps, or 未记录 when one
-// stamp is missing.
 func traceSpanDuration(from, to time.Time) string {
 	if from.IsZero() || to.IsZero() || to.Before(from) {
 		return locales.WbTraceNotRecorded()
@@ -559,8 +524,6 @@ func tracePrettyJSON(raw json.RawMessage) string {
 	return out.String()
 }
 
-// traceChevronSVG is the thinking disclosure's 12 DIP chevron: right while
-// closed, down while open.
 func traceChevronSVG(expanded bool, color s.Color) string {
 	path := `M4.5 6.25 8 9.75l3.5-3.5`
 	if expanded {

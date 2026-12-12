@@ -9,9 +9,6 @@ import (
 	"veylo/internal/locales"
 )
 
-// TestAuditCategoryMatches checks the audit page's chips partition the fact
-// stream: a decision is not an interaction, a change is not a decision, and
-// "all" keeps the three durable categories.
 func TestAuditCategoryMatches(t *testing.T) {
 	decided := core.SessionEvent{Type: core.TypeToolDecided}
 	asked := core.SessionEvent{Type: core.TypeInteractionRequested}
@@ -40,8 +37,6 @@ func TestAuditCategoryMatches(t *testing.T) {
 	}
 }
 
-// TestTurnFailureLabelsTheErrorCode checks plan 3.11: the banner explains a
-// failed turn from its code, with the provider detail after it.
 func TestTurnFailureLabelsTheErrorCode(t *testing.T) {
 	failed := session.Projection{TurnStatus: "failed", TurnCode: "auth", TurnReason: "401 unauthorized"}
 	got := turnFailure(failed)

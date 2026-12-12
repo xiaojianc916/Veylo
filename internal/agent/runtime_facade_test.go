@@ -107,8 +107,6 @@ func TestRuntimeRunsATurn(t *testing.T) {
 	if last.Parts[0].Text != "done" {
 		t.Fatalf("last message = %+v", last)
 	}
-	// The tool ran through the whole pipeline: policy allowed the write in
-	// auto mode, and the result is paired with the call.
 	foundResult := false
 	for _, m := range snap.Messages {
 		for _, part := range m.Parts {
@@ -142,7 +140,6 @@ func (f fakeSkillLoader) LoadSkill(_, name string) (string, bool) {
 	return body, ok
 }
 
-// spawner records the child spec and returns an immediate report.
 type spawner struct{ got tool.ChildSpec }
 
 func (s *spawner) Spawn(_ context.Context, spec tool.ChildSpec) (tool.Child, error) {
@@ -235,8 +232,6 @@ func TestRuntimePromptSourcesAndToolEnv(t *testing.T) {
 	}
 }
 
-// answeringInteractor answers every question with one option and approves
-// every plan.
 type answeringInteractor struct {
 	asked []core.Interaction
 }
@@ -369,7 +364,6 @@ func TestTodoProjectionPersistsAcrossReopen(t *testing.T) {
 	if got := sess.Snapshot().Todos; len(got) != 2 || got[1].Content != "b" {
 		t.Fatalf("todos = %+v", got)
 	}
-	// A fresh actor replays the log and rebuilds the same projection.
 	reopened, err := rt.Open(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)

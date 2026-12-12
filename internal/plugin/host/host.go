@@ -1,8 +1,3 @@
-// Package host runs plugins: it discovers packages, validates manifests, keeps
-// the enabled/consent state, activates wasm lazily, and turns contributions
-// into tools, commands, panels, hooks, settings and theme/skill/agent paths.
-// It is headless: a panel is a declarative tree and a slot is data, so
-// automation and tests can run plugins without a window.
 package host
 
 import (
@@ -49,8 +44,6 @@ func Migrations() []db.Migration {
 	return out
 }
 
-// Priority orders the mailbox: a tool call the agent is waiting on outranks a
-// panel render, which outranks a background event.
 type Priority uint8
 
 const (
@@ -60,22 +53,20 @@ const (
 )
 
 type Plugin struct {
-	ID          string
-	Name        string
-	Version     string
-	Description string
-	Author      string
-	Permissions []string
-	Enabled     bool
-	Loaded      bool
-	Official    bool
-	Tools       int
-	Commands    int
-	Panels      int
-	Dir         string
-	Error       string
-	// NeedsConsent lists permissions this version adds that the user has not
-	// approved. A plugin with pending permissions does not run.
+	ID           string
+	Name         string
+	Version      string
+	Description  string
+	Author       string
+	Permissions  []string
+	Enabled      bool
+	Loaded       bool
+	Official     bool
+	Tools        int
+	Commands     int
+	Panels       int
+	Dir          string
+	Error        string
 	NeedsConsent []string
 	SettingsKeys []string
 }
@@ -101,8 +92,6 @@ type Diagnostic struct {
 	Message  string
 }
 
-// Sessions is the session service a plugin may read and write under the
-// sessions permissions.
 type Sessions interface {
 	List(limit int) ([]sdk.SessionSummary, error)
 	Get(id string) (*sdk.SessionGetResult, error)
@@ -110,51 +99,29 @@ type Sessions interface {
 }
 
 type Options struct {
-	// Dir is the plugins directory, normally <data>/plugins.
-	Dir string
-	// DataDir is the app data directory; per-plugin storage lives below it.
-	DataDir  string
-	CacheDir string
-	// AppVersion is checked against each manifest's engines.veylo.
-	AppVersion string
-	// ValidateWhen compiles a manifest's When expression; the composition root
-	// passes the slot registry's compiler so both agree on the grammar.
-	ValidateWhen func(string) error
-	Tools        *tool.Registry
-	Logger       *slog.Logger
-	// Timeout is one call's deadline; zero uses the wasm default.
+	Dir            string
+	DataDir        string
+	CacheDir       string
+	AppVersion     string
+	ValidateWhen   func(string) error
+	Tools          *tool.Registry
+	Logger         *slog.Logger
 	Timeout        time.Duration
 	MaxMemoryPages uint32
-	// WatchInterval enables reloading a plugin whose files changed; zero
-	// disables the watcher.
-	WatchInterval time.Duration
+	WatchInterval  time.Duration
 }
 
-// Deps are the host's collaborators.
 type Deps struct {
-	// Grants records consent; nil means every plugin is treated as unapproved.
-	Grants *grant.Store
-	// Settings returns a plugin's declared setting values.
-	Settings func(pluginID string) map[string]any
-	// Secrets reads a plugin's secret; nil disables the secrets host function.
-	Secrets func(pluginID, key string) (string, bool, error)
-	// Sessions serves the sessions host functions.
-	Sessions Sessions
-	// Notify raises a system notification; nil disables the notify function.
-	Notify func(title, body string)
-	// Emit receives a plugin-defined event; nil drops them.
-	Emit func(pluginID, name string, payload []byte)
-	// PutBlob stores a tool result artifact; nil drops artifacts.
-	PutBlob func(data []byte, name, mime string) (core.ArtifactRef, error)
-	// Workspace returns the active workspace root for tool calls and host
-	// functions.
-	Workspace func() string
-	// Locale names the app's language for plugin-visible strings.
-	Locale func() string
-	// OnChanged runs after any contribution set changes, so the shell can
-	// refresh tools, commands and panels.
-	OnChanged func()
-	// PanelInvalidated asks the UI to re-render a panel.
+	Grants           *grant.Store
+	Settings         func(pluginID string) map[string]any
+	Secrets          func(pluginID, key string) (string, bool, error)
+	Sessions         Sessions
+	Notify           func(title, body string)
+	Emit             func(pluginID, name string, payload []byte)
+	PutBlob          func(data []byte, name, mime string) (core.ArtifactRef, error)
+	Workspace        func() string
+	Locale           func() string
+	OnChanged        func()
 	PanelInvalidated func(pluginID, panel string)
 }
 
@@ -165,20 +132,16 @@ type Host struct {
 	wasm *wasm.Runtime
 	kv   *kvStore
 
-	mu      sync.RWMutex
-	plugins map[string]*entry
-	order   []string
-	diags   []Diagnostic
-	// registered is the set of plugin tool IDs currently in the registry, so a
-	// reload or an uninstall removes exactly what it added.
+	mu         sync.RWMutex
+	plugins    map[string]*entry
+	order      []string
+	diags      []Diagnostic
 	registered map[tool.ID]bool
 
 	watchCancel context.CancelFunc
 	watchDone   chan struct{}
 }
 
-// entry is one plugin's host-side state. The worker owns the instance; every
-// other field is guarded by Host.mu.
 type entry struct {
 	man          *manifest.Plugin
 	enabled      bool
@@ -188,18 +151,14 @@ type entry struct {
 	needsConsent []string
 	worker       *worker
 	hooks        []hookSpec
-	// dropped counts events evicted from this plugin's mailbox; the next
-	// delivered event reports it as Lagged.
-	dropped int
-	// mtime is the newest modification time of the package, for the watcher.
-	mtime time.Time
+	dropped      int
+	mtime        time.Time
 }
 
 type hookSpec struct {
 	event string
 }
 
-// New opens the host database, loads the wasm runtime and discovers packages.
 func New(o Options, deps Deps, database *db.DB) (*Host, error) {
 	if o.Dir == "" {
 		return nil, errors.New("plugin host: no plugin directory")
@@ -214,8 +173,6 @@ func New(o Options, deps Deps, database *db.DB) (*Host, error) {
 		o.CacheDir = filepath.Join(o.DataDir, "cache", "wasm")
 	}
 	if o.Tools == nil {
-		// A host without an agent registry still loads plugins; its tools just
-		// have nowhere to register.
 		o.Tools = tool.NewRegistry()
 	}
 	rt, err := wasm.New(wasm.Options{
@@ -241,8 +198,6 @@ func New(o Options, deps Deps, database *db.DB) (*Host, error) {
 	return h, nil
 }
 
-// Close stops the watcher, deactivates every plugin and releases the compiled
-// cache.
 func (h *Host) Close() error {
 	h.stopWatcher()
 	h.mu.Lock()
@@ -261,7 +216,6 @@ func (h *Host) Close() error {
 	return h.wasm.Close()
 }
 
-// Start launches the file watcher when it is enabled.
 func (h *Host) Start(ctx context.Context) error {
 	if h.opts.WatchInterval <= 0 {
 		return nil
@@ -284,8 +238,6 @@ func (h *Host) stopWatcher() {
 
 func (h *Host) Dir() string { return h.opts.Dir }
 
-// discover reads every package directory, validates its manifest and applies
-// the persisted enabled state and the consent record.
 func (h *Host) discover() error {
 	entries, err := os.ReadDir(h.opts.Dir)
 	if err != nil {
@@ -365,8 +317,6 @@ func manifestHooks(man *manifest.Plugin) []hookSpec {
 	return out
 }
 
-// newestModTime returns the newest modification time under dir; the watcher
-// compares it to detect a changed package.
 func newestModTime(dir string) time.Time {
 	var newest time.Time
 	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
@@ -426,8 +376,6 @@ func (h *Host) Diagnostics() []Diagnostic {
 	return append([]Diagnostic(nil), h.diags...)
 }
 
-// SetEnabled turns a plugin on or off. Disabling deactivates it and removes its
-// tools; enabling registers them again.
 func (h *Host) SetEnabled(id string, enabled bool) error {
 	h.mu.Lock()
 	e, ok := h.plugins[id]
@@ -498,8 +446,6 @@ func (h *Host) Uninstall(ctx context.Context, id string) error {
 	if err := h.kv.remove(id); err != nil {
 		return err
 	}
-	// The plugin's private files are part of its installation; leaving them
-	// behind would resurrect stale state if the same ID is installed again.
 	if err := os.RemoveAll(h.pluginDataDir(id)); err != nil {
 		return err
 	}
@@ -512,8 +458,6 @@ func (h *Host) Uninstall(ctx context.Context, id string) error {
 	return nil
 }
 
-// Reload re-reads one package from disk. A changed manifest replaces the old
-// one; a changed wasm module is recompiled on the next activation.
 func (h *Host) Reload(id string) error {
 	h.mu.RLock()
 	e, ok := h.plugins[id]
@@ -546,14 +490,11 @@ func (h *Host) Reload(id string) error {
 	e.mtime = newestModTime(man.Dir)
 	e.hooks = manifestHooks(man)
 	h.mu.Unlock()
-	// A reloaded package may have changed a tool's schema, effects or timeout;
-	// the old adapter must go so refreshContributions builds the new one.
 	h.unregisterTools(id)
 	h.refreshContributions()
 	return nil
 }
 
-// locale returns the app language, or "" when the host was built headless.
 func (h *Host) locale() string {
 	if h.deps.Locale == nil {
 		return ""
@@ -561,8 +502,6 @@ func (h *Host) locale() string {
 	return h.deps.Locale()
 }
 
-// unregisterTools removes the tool adapters a plugin registered, so a reload
-// replaces them instead of silently keeping the old manifest's behavior.
 func (h *Host) unregisterTools(pluginID string) {
 	prefix := "plugin/" + pluginID + "/"
 	h.mu.Lock()
@@ -660,8 +599,6 @@ func (h *Host) lookup(id string) (*entry, bool) {
 
 type kvStore struct{ db *db.DB }
 
-// enabled reads the persisted enabled flag; a missing row means enabled, which
-// is what a freshly copied plugin should be.
 func (s *kvStore) enabled(id string) (bool, error) {
 	var enabled int
 	err := s.db.Read().QueryRow(`SELECT enabled FROM plugin_state WHERE plugin_id = ?`, id).Scan(&enabled)
@@ -751,7 +688,6 @@ func (s *kvStore) list(ctx context.Context, pluginID, prefix string) ([]string, 
 	return out, rows.Err()
 }
 
-// checkKVKey bounds the keyspace a plugin can create.
 func checkKVKey(key string) error {
 	if strings.TrimSpace(key) == "" {
 		return errors.New("kv: empty key")
@@ -762,7 +698,6 @@ func checkKVKey(key string) error {
 	return nil
 }
 
-// escapeLike makes a prefix literal in a LIKE pattern.
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

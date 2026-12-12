@@ -62,8 +62,6 @@ func TestSubagentSystemAddsIsolationRules(t *testing.T) {
 	}
 }
 
-// TestSubagentModeNeverEscalates checks plan 5.17's permission intersection: a
-// child cannot be looser than its parent, and an empty child mode is Ask.
 func TestSubagentWithSchemaStatesTheContract(t *testing.T) {
 	system := subagentWithSchema("base instructions", json.RawMessage(`{"type":"object","required":["summary"]}`))
 	for _, want := range []string{"base instructions", "single JSON value", `"required":["summary"]`} {

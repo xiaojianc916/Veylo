@@ -18,8 +18,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// TestMalformedArgsChild is the subprocess body for
-// stream.malformed-tool-args. It skips unless the parent enables it.
 func TestMalformedArgsChild(t *testing.T) {
 	if os.Getenv("AGENTBENCH_MALFORMED_CHILD") != "1" {
 		t.Skip("subprocess helper")
@@ -39,8 +37,6 @@ func TestMalformedArgsChild(t *testing.T) {
 	finished := out.toolFinished(t)
 	requireEq(t, len(finished), 1)
 	requireEq(t, finished[0].Status, "error")
-	// The call must still exist in history, otherwise the result is an orphan
-	// and a resumed model sees a different conversation.
 	callPresent := false
 	for _, m := range out.proj.Messages {
 		for _, p := range m.Parts {
@@ -285,9 +281,6 @@ func streamCases() []capabilityCase {
 			ID: "stream.malformed-tool-args", Category: "stream", Ref: RefCore,
 			Title: "畸形工具参数不崩溃且历史不丢失", Weight: 3,
 			Run: func(t *testing.T) string {
-				// The turn runs in its own process: a crash there must not take
-				// the whole benchmark down, and the parent needs the exit code
-				// to record it as the finding it is.
 				marker := filepath.Join(t.TempDir(), "ok")
 				cmd := exec.Command(os.Args[0], "-test.run=^TestMalformedArgsChild$", "-test.count=1")
 				cmd.Env = append(os.Environ(),
@@ -357,8 +350,6 @@ func promptCases() []capabilityCase {
 				for _, want := range []string{"# Environment", "# Model", "# Context management"} {
 					requireContains(t, req.System, want)
 				}
-				// Git state moves every turn, so it belongs after the history
-				// instead of in the provider-cached system prefix.
 				requireNotContains(t, req.System, "# gitStatus")
 				last := req.Messages[len(req.Messages)-1]
 				for _, want := range []string{"# gitStatus", "# Current date", "Today's date is"} {
@@ -494,8 +485,6 @@ func promptCases() []capabilityCase {
 	}
 }
 
-// manyExtraTools builds enough plugin tools to push the resolved set past the
-// 40-tool deferral threshold.
 func manyExtraTools(n int) []tool.Tool {
 	out := make([]tool.Tool, 0, n)
 	for i := 0; i < n; i++ {

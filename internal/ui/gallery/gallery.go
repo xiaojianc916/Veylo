@@ -1,7 +1,3 @@
-// Package gallery renders every component in every variant, state, appearance
-// and accessibility mode. It is a development route: the release build does
-// not link it, and it is the place to check a change against the design system
-// rather than against the app.
 package gallery
 
 import (
@@ -19,12 +15,8 @@ type Gallery struct {
 	Resolver *theme.Resolver
 }
 
-// View builds the whole gallery: two appearance columns, each with a normal
-// and a high-contrast pass, at 1x and 1.5x text.
 func (g *Gallery) View() ui.Element {
 	c := ui.Current()
-	// The resolver is a field fixed as the gallery is mounted, so a plain
-	// branch is right: the view runs once.
 	if g.Resolver == nil {
 		return ui.Column()
 	}
@@ -59,8 +51,6 @@ func (g *Gallery) View() ui.Element {
 
 func (g *Gallery) sections() {
 	t := theme.T()
-	// Demo state: the widgets write these signals, and the gallery view runs
-	// once per mount, so they are made here and live as long as the page.
 	draft := ui.NewSignal("Text")
 	field := ui.NewSignal("Value")
 	invalidField := ui.NewSignal("")

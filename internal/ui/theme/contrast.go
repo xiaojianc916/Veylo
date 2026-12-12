@@ -8,19 +8,13 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Contrast thresholds from the design system spec. They are WCAG 2.x ratios;
-// the numbers live here so the loader, the tests and the documentation agree.
 const (
-	TextContrast   = 4.5 // body and muted text on the surfaces behind it
-	SolidContrast  = 4.5 // text on a solid status fill
-	FocusContrast  = 3.0 // the focus ring against the canvas
-	SubtleContrast = 3.0 // non-critical secondary text
+	TextContrast   = 4.5
+	SolidContrast  = 4.5
+	FocusContrast  = 3.0
+	SubtleContrast = 3.0
 )
 
-// EnforceContrast checks a freshly resolved set and repairs the tokens that
-// miss their threshold, returning one warning per repair. Repairing keeps the
-// theme usable; rejecting it would leave the user without the theme they
-// installed. Structure and unknown keys are still fatal (see Parse).
 func EnforceContrast(s *token.Set, high bool) []string {
 	var warnings []string
 	fix := func(name string, fg *style.Color, bg style.Color, ratio float64, surface string) {
@@ -63,8 +57,6 @@ func EnforceContrast(s *token.Set, high bool) []string {
 	}
 
 	if high {
-		// The algorithm in applyHighContrastAlgorithm already widened the ring;
-		// this keeps a theme's own high-contrast overrides honest too.
 		fix("border.focus", &s.Color.Border.Focus, s.Color.Bg.Canvas, FocusContrast, "canvas")
 	}
 	return warnings

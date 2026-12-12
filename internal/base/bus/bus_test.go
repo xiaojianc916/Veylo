@@ -74,9 +74,6 @@ func TestCoalesceKeepsLatestPerKey(t *testing.T) {
 		bus.Publish(b, usageEvent{Thread: "a", Percent: float64(i)})
 	}
 
-	// Delivery runs concurrently with publishing, so the first event read may
-	// be an early value. What coalescing guarantees is that the last value
-	// read is the newest, and that nothing was dropped.
 	var last usageEvent
 	for i := 0; i < 2; i++ {
 		select {
@@ -108,7 +105,7 @@ func TestCloseClosesEvents(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Events was not closed")
 	}
-	sub.Close() // idempotent
+	sub.Close()
 }
 
 func TestSubscribeAfterBusCloseIsDead(t *testing.T) {

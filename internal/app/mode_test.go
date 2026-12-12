@@ -14,10 +14,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestHomeModeSelectionUpdatesThePickerAndPersists checks the two failures the
-// composer's mode menu had: the chip kept the old posture because nothing set
-// the view signal, and the chosen posture was lost on restart because the
-// setting key was never registered.
 func TestHomeModeSelectionUpdatesThePickerAndPersists(t *testing.T) {
 	dataDir := t.TempDir()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -47,8 +43,6 @@ func TestHomeModeSelectionUpdatesThePickerAndPersists(t *testing.T) {
 		t.Fatalf("setting write failed: %s", first.chat.Err)
 	}
 
-	// A thread's posture switches through the same menu and is stored on the
-	// thread, which is what the next turn reads.
 	ctx := context.Background()
 	first.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
 		return &failingProvider{err: errors.New("not called")},
@@ -89,8 +83,6 @@ func TestHomeModeSelectionUpdatesThePickerAndPersists(t *testing.T) {
 	if second.homeMode != contract.ModeAutoEdit {
 		t.Fatalf("home mode after restart = %q, want %q", second.homeMode, contract.ModeAutoEdit)
 	}
-	// The default is a registered setting, so the General page can render it
-	// and a write is not rejected.
 	if _, ok := second.settingsReg.Lookup(preferences.KeyDefaultMode); !ok {
 		t.Fatal("default mode setting is not registered")
 	}

@@ -3,9 +3,6 @@ package conversation_test
 import (
 	"testing"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/contract"
@@ -14,8 +11,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// TestContributeOwnsItsRegions checks the conversation module, not the app,
-// registers its sidebar section and side-chat pane, with their When conditions.
 func TestContributeOwnsItsRegions(t *testing.T) {
 	m := conversation.New(conversation.Deps{
 		Sidebar:  func() *convview.Sidebar { s := convview.NewSidebar(); s.Projects = "p"; return s },
@@ -41,8 +36,6 @@ func TestContributeOwnsItsRegions(t *testing.T) {
 	if dock[0].When != "dock.surface" {
 		t.Fatalf("when = %q", dock[0].When)
 	}
-	// The renderer is the module's own view, not an app callback: it makes
-	// the pane's elements inside a window.
 	if dock[0].Render == nil {
 		t.Fatal("dock panel has no renderer")
 	}

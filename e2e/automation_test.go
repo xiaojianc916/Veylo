@@ -16,10 +16,6 @@ import (
 	"time"
 )
 
-// TestWindowComposerAndSettings launches the real app with the automation
-// plugin, types into the composer, and navigates to settings. It is the
-// end-to-end check plan 7.4 asks for: a real window, a real input path, and the
-// accessibility tree the user's assistive technology would see.
 func TestWindowComposerAndSettings(t *testing.T) {
 	if os.Getenv("VEYLO_E2E") != "1" {
 		t.Skip("set VEYLO_E2E=1 to run the window test")
@@ -79,8 +75,6 @@ func TestWindowComposerAndSettings(t *testing.T) {
 	window := windows.Windows[0].ID
 
 	nextID := 2
-	// The composer and the settings entry have stable keys, so acting on them
-	// does not race the per-frame element IDs.
 	fill := func(action, text string) {
 		params := map[string]any{"window": window, "key": "conv.composer", "action": action}
 		if text != "" {
@@ -104,8 +98,6 @@ func TestWindowComposerAndSettings(t *testing.T) {
 		}, nil)
 		nextID++
 		if errSet != nil {
-			// The editor's key can be momentarily absent from the key map;
-			// typing through the window's input path works after focus.
 			_ = tryCall(enc, dec, nextID, "input", map[string]any{
 				"window": window,
 				"events": []map[string]any{{"type": "text", "text": "hello e2e"}},
@@ -175,8 +167,6 @@ func call(t *testing.T, enc *json.Encoder, dec *json.Decoder, id int, method str
 	}
 }
 
-// tryCall is call for the retry loops: an element may be replaced between the
-// tree that named it and the action, which is not a test failure by itself.
 func tryCall(enc *json.Encoder, dec *json.Decoder, id int, method string, params map[string]any, out any) error {
 	req := map[string]any{"id": id, "method": method}
 	if params != nil {
@@ -220,8 +210,6 @@ func waitForSocket(t *testing.T, path string, timeout time.Duration) net.Conn {
 	return nil
 }
 
-// shortSocketPath keeps the Unix socket path under the platform limit; a
-// t.TempDir path on macOS can exceed it.
 func shortSocketPath() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("veylo-e2e-%d.sock", os.Getpid()))
 }
@@ -247,9 +235,6 @@ func readTail(path string) string {
 	return strings.TrimSpace(text)
 }
 
-// TestWindowDockAndSettingsInteract drives the shell's own controls through
-// the accessibility tree: the sidebar toggle, the dock, and a settings switch
-// whose state must follow the signal after the view's single run.
 func TestWindowDockAndSettingsInteract(t *testing.T) {
 	if os.Getenv("VEYLO_E2E") != "1" {
 		t.Skip("set VEYLO_E2E=1 to run the window test")
@@ -305,8 +290,6 @@ func TestWindowDockAndSettingsInteract(t *testing.T) {
 	window := windows.Windows[0].ID
 	nextID := 2
 
-	// The sidebar toggle is the shell's own button; the sidebar's thread
-	// navigation rows disappear when it closes.
 	hasText := func(want string) bool {
 		nodes := tree(t, enc, dec, nextID, window)
 		nextID++

@@ -1,11 +1,7 @@
-// Package uischema is the declarative UI tree a plugin returns for a panel and
-// for a tool's rich result.
-//
-// The tree is data, never code: the host validates it, stores it as an
-// immutable snapshot and renders it on the UI thread. A plugin cannot reach the
-// host's widgets, state or event loop through it. Node IDs are stable for the
-// life of a panel, which is what lets the host keep form values and route an
-// action back to the node that produced it.
+// The tree is data, never code: the host validates it and renders it on the UI
+// thread, so a plugin cannot reach the host's widgets, state or event loop
+// through it. Node IDs stay stable for the life of a panel, which is what lets
+// the host keep form values and route an action back to its node.
 package uischema
 
 import (
@@ -14,8 +10,6 @@ import (
 	"strings"
 )
 
-// Limits are the host's hard caps. A tree beyond them is truncated, never
-// trusted as-is.
 const (
 	MaxNodes    = 2000
 	MaxDepth    = 32
@@ -23,7 +17,6 @@ const (
 	MaxChildren = 512
 )
 
-// Type is a node kind. The set is closed: a plugin cannot invent a widget.
 type Type string
 
 const (
@@ -46,7 +39,6 @@ const (
 	Image    Type = "image"
 )
 
-// types is the closed set, used by validation.
 var types = map[Type]bool{
 	Text: true, Markdown: true, Stack: true, Row: true, Card: true,
 	Divider: true, Spacer: true, Button: true, Input: true, Textarea: true,
@@ -54,68 +46,40 @@ var types = map[Type]bool{
 	Progress: true, Image: true,
 }
 
-// Node is one element of the tree. Only the fields the node's Type uses are
-// meaningful; the rest stay empty. The JSON shape is the ABI, so field names
-// are stable.
 type Node struct {
 	Type Type `json:"type"`
 
-	// ID is required for interactive nodes (button, input, textarea, select,
-	// checkbox) and for list rows that carry an action. It is the key the host
-	// keeps form values under and echoes back in an Action.
 	ID string `json:"id,omitempty"`
 
-	// Text is the body of text, markdown, button, badge and link nodes.
-	Text string `json:"text,omitempty"`
-	// Label is the caption of a form control or the column header prefix.
-	Label string `json:"label,omitempty"`
-	// Hint is secondary copy under a control.
-	Hint string `json:"hint,omitempty"`
-	// Placeholder is the empty-state copy of an input.
+	Text        string `json:"text,omitempty"`
+	Label       string `json:"label,omitempty"`
+	Hint        string `json:"hint,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
 
-	// Value is the initial value of a form control. Form values the user edits
-	// live in the host, keyed by ID; this field is only the fallback.
-	Value   string   `json:"value,omitempty"`
-	Checked bool     `json:"checked,omitempty"`
-	Options []Option `json:"options,omitempty"`
-	// Rows is the content of a table; the first row is the header.
-	Rows [][]string `json:"rows,omitempty"`
-	// Fraction is 0..1 for a progress node.
-	Fraction float64 `json:"fraction,omitempty"`
-	// Level tints a badge or a text block: "info", "success", "warning" or
-	// "danger".
-	Level string `json:"level,omitempty"`
-	// Source is an https image URL or a data: URL for an image node.
-	Source string `json:"source,omitempty"`
+	Value    string     `json:"value,omitempty"`
+	Checked  bool       `json:"checked,omitempty"`
+	Options  []Option   `json:"options,omitempty"`
+	Rows     [][]string `json:"rows,omitempty"`
+	Fraction float64    `json:"fraction,omitempty"`
+	Level    string     `json:"level,omitempty"`
+	Source   string     `json:"source,omitempty"`
 
-	// Children are laid out by stack, row, card and list.
 	Children []Node `json:"children,omitempty"`
 
-	// Action makes a button, a list row or a link invoke the plugin. A button
-	// without an action is disabled.
-	Action *Action `json:"action,omitempty"`
-	// OnChange calls the plugin when an input, textarea, select or checkbox
-	// changes. Without it, typing only updates the host-held form value.
-	OnChange bool `json:"on_change,omitempty"`
+	Action   *Action `json:"action,omitempty"`
+	OnChange bool    `json:"on_change,omitempty"`
 }
 
-// Option is one choice of a select.
 type Option struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 }
 
-// Action is what the host sends back when the user activates a node. The
-// plugin receives the node ID and the current form values; Payload is the
-// plugin's own opaque data, echoed unchanged.
 type Action struct {
-	// Kind is "click" for buttons, "submit" for forms and "row" for list rows.
 	Kind    string          `json:"kind,omitempty"`
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-// interactive reports whether a node type carries user input.
 func interactive(t Type) bool {
 	switch t {
 	case Button, Input, Textarea, Select, Checkbox:
@@ -124,10 +88,6 @@ func interactive(t Type) bool {
 	return false
 }
 
-// Validate walks the tree and reports the first structural problem. It also
-// returns a truncated copy that always satisfies the limits, so the host can
-// show something instead of nothing: over-long text is cut, excess children
-// and nodes are dropped, and a too-deep subtree becomes a notice.
 func Validate(root Node) (Node, []string) {
 	var problems []string
 	budget := MaxNodes
@@ -198,7 +158,6 @@ func safeSource(s string) bool {
 	return strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "data:image/")
 }
 
-// clamp cuts s at n bytes on a rune boundary and marks the cut.
 func clamp(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -210,8 +169,6 @@ func clamp(s string, n int) string {
 	return s[:cut] + "…"
 }
 
-// Walk visits every node in document order. The host uses it to collect
-// form defaults and the set of valid action targets.
 func Walk(n Node, fn func(Node)) {
 	fn(n)
 	for _, c := range n.Children {

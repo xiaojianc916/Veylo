@@ -11,13 +11,10 @@ import (
 )
 
 type PopoverProps struct {
-	Open *ui.Signal[bool]
-	// Trigger builds the anchor. It runs in the current parent, so the
-	// popover appears where the caller placed the trigger.
+	Open    *ui.Signal[bool]
 	Trigger func()
 	Build   func(panel ui.Element)
-	// Width is the panel's fixed width; zero sizes it to its content.
-	Width float32
+	Width   float32
 }
 
 func Popover(p PopoverProps) ui.Element {
@@ -44,19 +41,16 @@ func Popover(p PopoverProps) ui.Element {
 type DialogAction struct {
 	Label   string
 	Variant Variant
-	// OnClick runs when pressed. It may close the dialog.
 	OnClick func()
 }
 
 type DialogProps struct {
-	Open  *ui.Signal[bool]
-	Title string
-	Icon  icon.Name
-	Width float32
-	Body  func()
-	// Actions are footer buttons, right-aligned.
-	Actions []DialogAction
-	// A11yName names the dialog; it defaults to Title.
+	Open     *ui.Signal[bool]
+	Title    string
+	Icon     icon.Name
+	Width    float32
+	Body     func()
+	Actions  []DialogAction
 	A11yName string
 }
 
@@ -117,7 +111,6 @@ func Dialog(p DialogProps) ui.Element {
 			}
 		})
 	})
-	// DialogBase draws its own root; nothing else is returned.
 	return ui.Element{}
 }
 
@@ -170,7 +163,6 @@ type ToastProps struct {
 	Icon icon.Name
 }
 
-// Toast draws a short, inverted message; the shell positions it.
 func Toast(p ToastProps) ui.Element {
 	t := theme.T()
 	name := p.Icon
@@ -194,18 +186,15 @@ type MenuAction struct {
 	Shortcut  string
 	Disabled  bool
 	Separator bool
-	// Checked, when non-nil, draws the row as a check item.
-	Checked *ui.Signal[bool]
-	OnClick func()
+	Checked   *ui.Signal[bool]
+	OnClick   func()
 }
 
 type MenuProps struct {
-	Open    *ui.Signal[bool]
-	Trigger func()
-	Items   []MenuAction
-	Width   float32
-	// TriggerHeight and TriggerRadius override the trigger frame. Zero keeps
-	// the default control size.
+	Open          *ui.Signal[bool]
+	Trigger       func()
+	Items         []MenuAction
+	Width         float32
 	TriggerHeight float32
 	TriggerRadius float32
 }

@@ -12,7 +12,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// fakeKeychain is an in-memory Backend.
 type fakeKeychain struct {
 	values      map[string][]byte
 	unsupported bool
@@ -75,7 +74,6 @@ func TestSmallValueUsesKeychain(t *testing.T) {
 	if err != nil || string(got) != "dummy-secret-value-42" {
 		t.Fatalf("Get = %q, %v", got, err)
 	}
-	// The value was handed to the redactor.
 	if out := red.Redact("key is sk-test-0123456789abcdef"); strings.Contains(out, "dummy-secret-value-42") {
 		t.Fatalf("redactor did not strip the secret: %q", out)
 	}
@@ -94,7 +92,7 @@ func TestLargeValueIsEncryptedNextToDataKey(t *testing.T) {
 	backend := newFake()
 	s, _ := store(t, backend, secret.FallbackMemory)
 	ref := secret.Ref{Owner: "oauth", Name: "bundle"}
-	large := bytes.Repeat([]byte("token-material-"), 400) // ~6 KB, over the keychain limit
+	large := bytes.Repeat([]byte("token-material-"), 400)
 	if err := s.Set(ref, large); err != nil {
 		t.Fatalf("Set large: %v", err)
 	}
@@ -111,7 +109,6 @@ func TestLargeValueIsEncryptedNextToDataKey(t *testing.T) {
 	if !bytes.Equal(got, large) {
 		t.Fatal("large value did not round-trip")
 	}
-	// The file on disk must not contain the plaintext.
 	var encPath string
 	filepath.Walk(s.Dir(), func(path string, info os.FileInfo, err error) error {
 		if err == nil && !info.IsDir() {

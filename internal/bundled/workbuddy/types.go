@@ -1,17 +1,11 @@
-// Package workbuddy is the built-in WorkBuddy reverse proxy. It is compiled
-// into the binary, runs in process, and exposes one settings page (the reverse
-// proxy) plus a local OpenAI-compatible endpoint. Only WorkBuddy is proxied; no
-// other host is ever contacted.
 package workbuddy
 
 import (
 	"time"
 )
 
-// PluginID is both the plugin_state namespace and the provider label.
 const PluginID = "workbuddy"
 
-// ProviderName is the display name registered in the model list.
 const ProviderName = "WorkBuddy"
 
 type AuthType string
@@ -21,7 +15,6 @@ const (
 	AuthAPI   AuthType = "api"
 )
 
-// Credentials is one account's tokens and where they are served.
 type Credentials struct {
 	Type             AuthType `json:"type"`
 	Access           string   `json:"access"`
@@ -36,7 +29,6 @@ type Credentials struct {
 	Key              string   `json:"key"`
 }
 
-// UsageWindow is one card of an account's credits.
 type UsageWindow struct {
 	Name      string   `json:"name"`
 	Used      *float64 `json:"used,omitempty"`
@@ -55,7 +47,6 @@ type UsageWindow struct {
 	NotModels []string `json:"notModels,omitempty"`
 }
 
-// Usage is one account's credit card.
 type Usage struct {
 	Plan    *string       `json:"plan"`
 	Windows []UsageWindow `json:"windows"`
@@ -73,7 +64,6 @@ const (
 	CheckinFailed     CheckinOutcome = "failed"
 )
 
-// Checkin is what came of an account's check-in on Day (Beijing time).
 type Checkin struct {
 	At        int64          `json:"at"`
 	Day       string         `json:"day"`
@@ -98,7 +88,7 @@ type Account struct {
 	EnterpriseID     string   `json:"enterpriseId"`
 	APIKey           string   `json:"apiKey"`
 	Plan             string   `json:"plan"`
-	Status           string   `json:"status"` // ok | expired | error
+	Status           string   `json:"status"`
 	StatusMessage    string   `json:"statusMessage"`
 	Usage            *Usage   `json:"usage"`
 	UsageAt          *int64   `json:"usageAt"`
@@ -135,12 +125,11 @@ type Model struct {
 	DefaultEffort string   `json:"defaultEffort,omitempty"`
 }
 
-// AccountView is one account as the settings page sees it.
 type AccountView struct {
 	ID            string   `json:"id"`
 	Label         string   `json:"label"`
 	UID           string   `json:"uid"`
-	Kind          string   `json:"kind"` // browser | api_key
+	Kind          string   `json:"kind"`
 	Plan          *string  `json:"plan"`
 	Preferred     bool     `json:"preferred"`
 	Status        string   `json:"status"`
@@ -154,18 +143,16 @@ type AccountView struct {
 	RestReason    *string  `json:"restReason"`
 }
 
-// ProxyView is the reverse proxy's state for the settings page.
 type ProxyView struct {
 	Enabled         bool   `json:"enabled"`
 	Running         bool   `json:"running"`
 	Port            int    `json:"port"`
 	Endpoint        string `json:"endpoint"`
 	ProviderID      string `json:"providerId"`
-	ProviderState   string `json:"providerState"` // disabled | registered | missing | conflict | error
+	ProviderState   string `json:"providerState"`
 	ProviderMessage string `json:"providerMessage"`
 }
 
-// Snapshot is one render of the whole page.
 type Snapshot struct {
 	Accounts    []AccountView `json:"accounts"`
 	Proxy       ProxyView     `json:"proxy"`
@@ -187,18 +174,14 @@ type LoginEvent struct {
 	Message   string     `json:"message"`
 }
 
-// SignIn is a started browser authorization.
 type SignIn struct {
 	URL          string
 	Instructions string
 	state        string
 }
 
-// ModelList is the account's live catalogue, or the static fallback.
 type ModelList []Model
 
-// nowMillis is the wall clock in milliseconds; tests inject a fixed clock
-// through Deps.Now instead of replacing this function.
 func nowMillis() int64 { return time.Now().UnixMilli() }
 
 func stringPtr(s string) *string {

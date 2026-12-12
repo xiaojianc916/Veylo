@@ -9,9 +9,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// TestLaunchArgsOpenADirectory checks plan 7.6's argument forwarding: a
-// directory argument (from the first launch or a second instance) becomes the
-// workspace of the new chat, and flags are ignored.
 func TestLaunchArgsOpenADirectory(t *testing.T) {
 	a := newTestApp(t)
 	dir := t.TempDir()
@@ -28,8 +25,6 @@ func TestLaunchArgsOpenADirectory(t *testing.T) {
 	}
 }
 
-// TestSlotPreferenceSettingReachesTheRegistry checks plan 4.8 rule 3 end to
-// end: the advanced setting is read, and the slot registry applies the pick.
 func TestSlotPreferenceSettingReachesTheRegistry(t *testing.T) {
 	a := newTestApp(t)
 	if err := a.settingsStore.SetUser(context.Background(), preferences.KeySlotPrefs, map[string]any{

@@ -1,33 +1,9 @@
-//! Rust PDK for Veylo plugins.
-//!
-//! The ABI is the same handle-based JSON protocol the Go PDK speaks
-//! (`sdk/api`): the host allocates buffers in plugin memory through
-//! `veylo_alloc`, reads them through `veylo_data`, and calls one dispatcher,
-//! `veylo_invoke`. Host functions are imports from module `veylo_v1`.
-//!
-//! A plugin defines one handler and exports the ABI with the macro:
-//!
-//! ```ignore
-//! fn handle(fn_name: &str, args: &[u8]) -> Result<Vec<u8>, String> {
-//!     match fn_name {
-//!         "tool_call" => Ok(veylo_pdk::tool_text_result("hi")),
-//!         _ => Err("not implemented".into()),
-//!     }
-//! }
-//!
-//! veylo_pdk::export_plugin!(handle);
-//! ```
-//!
-//! Build with `cargo build --release --target wasm32-wasip1` and put the
-//! resulting `.wasm` in the plugin package as `main`.
 #![allow(clippy::missing_safety_doc)]
 
 use std::sync::Mutex;
 
-/// ABI version the host implements.
 pub const ABI_VERSION: u32 = 1;
 
-/// Host function names, as the imports are exported by the host.
 pub const HOST_LOG: &str = "log";
 pub const HOST_KV_GET: &str = "kv_get";
 pub const HOST_KV_SET: &str = "kv_set";
@@ -44,7 +20,6 @@ pub const HOST_NOTIFY: &str = "notify";
 pub const HOST_PANEL_INVALIDATE: &str = "panel_invalidate";
 pub const HOST_EMIT: &str = "emit";
 
-/// Invoke function names a handler sees.
 pub const FN_ACTIVATE: &str = "activate";
 pub const FN_DEACTIVATE: &str = "deactivate";
 pub const FN_TOOL_PLAN: &str = "tool_plan";
@@ -55,14 +30,12 @@ pub const FN_PANEL_RENDER: &str = "panel_render";
 pub const FN_PANEL_ACTION: &str = "panel_action";
 pub const FN_EVENT: &str = "event";
 
-/// The buffer host functions write their result into.
 const HOST_RESULT_CAP: usize = 1 << 20;
 
-/// Handle table. Handles, not pointers, because a pointer into a moved or
-/// collected `Vec` would not keep the bytes alive.
+// Handles, not pointers: a pointer into a moved or collected Vec would not
+// keep the bytes alive.
 static HANDLES: Mutex<Option<Vec<Vec<u8>>>> = Mutex::new(None);
 
-/// The fixed host-result buffer.
 static HOST_RESULT: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
 fn handles<T>(f: impl FnOnce(&mut Vec<Vec<u8>>) -> T) -> T {
@@ -77,17 +50,14 @@ fn host_result<T>(f: impl FnOnce(&mut Vec<u8>) -> T) -> T {
     f(buf)
 }
 
-/// pack joins two 32-bit values the way the ABI expects.
 fn pack(hi: u32, lo: u32) -> u64 {
     ((hi as u64) << 32) | (lo as u64)
 }
 
-/// unpack splits one.
 fn unpack(v: u64) -> (u32, u32) {
     ((v >> 32) as u32, v as u32)
 }
 
-/// allocates a buffer and returns its handle.
 pub fn alloc(n: u32) -> u32 {
     handles(|table| {
         table.push(vec![0u8; n as usize]);
@@ -95,7 +65,6 @@ pub fn alloc(n: u32) -> u32 {
     })
 }
 
-/// free releases a handle.
 pub fn free(handle: u32) {
     handles(|table| {
         if handle >= 1 && (handle as usize) <= table.len() {
@@ -104,7 +73,6 @@ pub fn free(handle: u32) {
     })
 }
 
-/// data returns (ptr << 32) | len for a handle.
 pub fn data(handle: u32) -> u64 {
     if handle == 0 {
         return 0;
@@ -119,20 +87,16 @@ pub fn data(handle: u32) -> u64 {
     })
 }
 
-/// host_result_ptr returns the host-result buffer's address and capacity.
 pub fn host_result_ptr() -> u64 {
     host_result(|buffer| pack(buffer.as_ptr() as u32, buffer.len() as u32))
 }
 
-/// init prepares the buffers. It runs once per instance.
 pub fn init() -> u64 {
     host_result(|_| 0);
     handles(|_| 0);
     0
 }
 
-/// invoke dispatches one ABI function through the plugin's handler and returns
-/// (status << 32) | result handle.
 pub fn invoke(fn_handle: u32, args_handle: u32, handler: fn(&str, &[u8]) -> Result<Vec<u8>, String>) -> u64 {
     let name = read_handle(fn_handle).unwrap_or_default();
     let args = read_handle(args_handle).unwrap_or_default();
@@ -143,7 +107,6 @@ pub fn invoke(fn_handle: u32, args_handle: u32, handler: fn(&str, &[u8]) -> Resu
     }
 }
 
-/// read_handle copies a handle's bytes.
 fn read_handle(handle: u32) -> Option<Vec<u8>> {
     if handle == 0 {
         return Some(Vec::new());
@@ -154,7 +117,6 @@ fn read_handle(handle: u32) -> Option<Vec<u8>> {
     })
 }
 
-/// alloc_bytes stores bytes and returns the handle.
 fn alloc_bytes(bytes: Vec<u8>) -> u32 {
     handles(|table| {
         table.push(bytes);
@@ -162,14 +124,10 @@ fn alloc_bytes(bytes: Vec<u8>) -> u32 {
     })
 }
 
-/// error_body builds the ABI's error JSON.
 fn error_body(message: &str) -> Vec<u8> {
     format!("{{\"error\":{}}}", json_string(message)).into_bytes()
 }
 
-/// host_call calls one host function with a JSON request and returns its JSON
-/// result. The host checks permissions and answers with an error body when it
-/// refuses.
 pub fn host_call(name: &str, request: &[u8]) -> Result<Vec<u8>, String> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -192,12 +150,10 @@ pub fn host_call(name: &str, request: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
-/// error_text extracts the message of an error body.
 fn error_text(body: &[u8]) -> String {
     string_field(body, "error").unwrap_or_else(|| String::from_utf8_lossy(body).to_string())
 }
 
-// ── host imports ─────────────────────────────────────────────────────────
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "veylo_v1")]
@@ -234,7 +190,6 @@ extern "C" {
     fn ext_emit(ptr: *const u8, len: u32) -> u64;
 }
 
-/// call_import routes one host function call.
 #[cfg(target_arch = "wasm32")]
 fn call_import(name: &str, request: &[u8]) -> Result<u64, String> {
     let function = match name {
@@ -259,9 +214,7 @@ fn call_import(name: &str, request: &[u8]) -> Result<u64, String> {
     Ok(unsafe { function(ptr, request.len() as u32) })
 }
 
-// ── ergonomics ───────────────────────────────────────────────────────────
 
-/// Log writes one line to the host log.
 pub fn log(level: &str, message: &str) {
     let body = format!(
         "{{\"level\":{},\"message\":{}}}",
@@ -271,12 +224,10 @@ pub fn log(level: &str, message: &str) {
     let _ = host_call(HOST_LOG, body.as_bytes());
 }
 
-/// tool_text_result builds a `ToolCallResult` carrying one text part.
 pub fn tool_text_result(text: &str) -> Vec<u8> {
     format!("{{\"text\":{}}}", json_string(text)).into_bytes()
 }
 
-/// tool_error_result builds an error `ToolCallResult`.
 pub fn tool_error_result(text: &str) -> Vec<u8> {
     format!(
         "{{\"text\":{},\"is_error\":true}}",
@@ -285,7 +236,6 @@ pub fn tool_error_result(text: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// tool_plan_result builds a plan with the given effects and one host target.
 pub fn tool_plan_result(effects: &[&str], host: Option<&str>) -> Vec<u8> {
     let effects: Vec<String> = effects.iter().map(|e| json_string(e)).collect();
     let targets = match host {
@@ -303,9 +253,6 @@ pub fn tool_plan_result(effects: &[&str], host: Option<&str>) -> Vec<u8> {
     .into_bytes()
 }
 
-/// string_field reads a top-level string field from a JSON object. It is a
-/// small scanner, not a full parser: plugins that need more should bring their
-/// own JSON crate.
 pub fn string_field(json: &[u8], key: &str) -> Option<String> {
     let text = String::from_utf8_lossy(json);
     let needle = format!("\"{key}\"");
@@ -342,7 +289,6 @@ pub fn string_field(json: &[u8], key: &str) -> Option<String> {
     None
 }
 
-/// json_string quotes a string for JSON output.
 pub fn json_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -361,9 +307,6 @@ pub fn json_string(value: &str) -> String {
     out
 }
 
-/// export_plugin defines the ABI exports around a handler. The handler sees the
-/// invoke function name (`tool_call`, `command_run`, …) and the raw arguments,
-/// and returns the raw result or an error message.
 #[macro_export]
 macro_rules! export_plugin {
     ($handler:path) => {

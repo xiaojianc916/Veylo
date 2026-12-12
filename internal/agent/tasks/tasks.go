@@ -1,7 +1,3 @@
-// Package tasks is the single registry for work that outlives one tool call:
-// background shell commands, background subagents and workflows. The model
-// sees task IDs through Bash/TaskOutput/TaskStop, and the UI can list the same
-// records without a second source of truth.
 package tasks
 
 import (
@@ -26,7 +22,6 @@ const (
 	KindWorkflow Kind = "workflow"
 )
 
-// Status is the task lifecycle. Terminal statuses never change again.
 type Status string
 
 const (
@@ -58,8 +53,6 @@ type Task struct {
 
 func (t Task) Done() bool { return t.Status.Terminal() }
 
-// Registry holds tasks in memory and their output on disk. It is safe for
-// concurrent use by tool goroutines, the session actor and the UI.
 type Registry struct {
 	mu    sync.Mutex
 	dir   string
@@ -67,8 +60,6 @@ type Registry struct {
 	order []string
 }
 
-// New returns a registry. dir is where output files live; empty uses a
-// per-process temporary directory.
 func New(dir string) *Registry {
 	if strings.TrimSpace(dir) == "" {
 		dir = filepath.Join(os.TempDir(), "veylo-tasks")
@@ -97,8 +88,6 @@ func (r *Registry) Create(kind Kind, title string, session core.SessionID, call 
 	return *task
 }
 
-// Attach installs the stop function, which is how Bash and subagents expose
-// cancellation without the registry knowing their internals.
 func (r *Registry) Attach(taskID string, stop func() bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -124,7 +113,6 @@ func (r *Registry) Finish(taskID string, status Status, exitCode int, err error)
 	task.EndedAt = time.Now()
 }
 
-// Progress updates mutable fields a running task wants to expose.
 func (r *Registry) Progress(taskID string, fn func(*Task)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -133,7 +121,6 @@ func (r *Registry) Progress(taskID string, fn func(*Task)) {
 	}
 }
 
-// Get returns a copy.
 func (r *Registry) Get(taskID string) (Task, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -144,7 +131,6 @@ func (r *Registry) Get(taskID string) (Task, bool) {
 	return *task, true
 }
 
-// List returns tasks newest first, optionally filtered by session.
 func (r *Registry) List(session core.SessionID) []Task {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -160,7 +146,6 @@ func (r *Registry) List(session core.SessionID) []Task {
 	return out
 }
 
-// Stop cancels a running task. It reports whether a stop was issued.
 func (r *Registry) Stop(taskID string) bool {
 	r.mu.Lock()
 	task, ok := r.tasks[taskID]
@@ -183,7 +168,6 @@ func (r *Registry) Stop(taskID string) bool {
 	return true
 }
 
-// StopAll cancels every running task, for session close or app exit.
 func (r *Registry) StopAll(session core.SessionID) int {
 	var ids []string
 	r.mu.Lock()
@@ -203,9 +187,6 @@ func (r *Registry) StopAll(session core.SessionID) int {
 	return stopped
 }
 
-// Output reads the task's output file, capped at maxBytes. A missing file is
-// an empty output rather than an error: a command that has not written yet is
-// still running.
 func (r *Registry) Output(taskID string, maxBytes int64) (string, Task, error) {
 	task, ok := r.Get(taskID)
 	if !ok {
@@ -232,8 +213,6 @@ func (r *Registry) Output(taskID string, maxBytes int64) (string, Task, error) {
 	return text, task, nil
 }
 
-// FormatNotification renders the ZCode-shaped task notification the parent
-// conversation receives when a background task settles.
 func FormatNotification(task Task, summary string) string {
 	var b strings.Builder
 	b.WriteString("<task-notification>\n")

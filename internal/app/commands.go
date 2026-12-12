@@ -9,9 +9,6 @@ import (
 	wcommand "veylo/internal/workbench/command"
 )
 
-// initCommands builds the single registry of user actions. The menu, the
-// palette, plugin commands and the shortcuts all name entries here; a menu item
-// projects a command instead of reimplementing it.
 func (a *App) initCommands() {
 	a.cmdReg = wcommand.New()
 	add := func(c wcommand.Command) {
@@ -19,8 +16,6 @@ func (a *App) initCommands() {
 			a.logger.Warn("register command", "id", c.ID, "err", err)
 		}
 	}
-	// keys collects every shortcut bound to a command, using the user's
-	// current bindings; the settings page rebinds through Registry.SetKeys.
 	keys := func(commandID string) []string {
 		var out []string
 		for _, spec := range shortcutSpecs() {
@@ -153,8 +148,6 @@ func (a *App) initCommands() {
 	})
 }
 
-// commandPalette builds the command palette from the registry plus the plugin
-// commands the host contributes.
 func (a *App) commandPalette() {
 	for _, spec := range shortcutSpecs() {
 		spec := spec
@@ -164,8 +157,6 @@ func (a *App) commandPalette() {
 	icommand.Palette(a.palette, items, a.runCommand)
 }
 
-// commandItems is the palette's list: registry commands enabled in this
-// context, then plugin commands.
 func (a *App) commandItems() []icommand.Item {
 	var items []icommand.Item
 	if a.cmdReg != nil {

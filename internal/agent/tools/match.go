@@ -7,10 +7,8 @@ import (
 	"unicode/utf8"
 )
 
-// MatchStrategy names how an edit's old text was found. The order is the order
-// the matcher tries: exact first, then increasingly forgiving forms. A broad
-// match is only accepted when it identifies one unique block, so an edit can
-// repair a copy/paste mismatch without ever guessing between two candidates.
+// A broad match is accepted only when it identifies one unique block, so an edit
+// can repair a copy/paste mismatch without guessing between two candidates.
 type MatchStrategy string
 
 const (
@@ -24,10 +22,8 @@ const (
 	MatchBlockAnchor        MatchStrategy = "block_anchor"
 )
 
-// MatchResult is the outcome of findEditMatch. ActualString is the exact text
-// in the file, which is what gets replaced; Strategy explains the repair.
 type MatchResult struct {
-	Status         string // matched, ambiguous, not_found
+	Status         string
 	ActualString   string
 	Strategy       MatchStrategy
 	CandidateCount int
@@ -43,7 +39,6 @@ func isBroadMatcher(strategy MatchStrategy) bool {
 	return false
 }
 
-// findEditMatch locates search in content using the ZCode matcher ladder.
 func findEditMatch(content, search string, replaceAll bool) MatchResult {
 	if candidates := exactCandidates(content, search); len(candidates) > 0 {
 		return matchResult(MatchExact, candidates)
@@ -135,9 +130,6 @@ func exactCandidates(content, search string) []candidate {
 }
 
 func normalizedCandidates(content, search string, normalize func(string) string) []candidate {
-	// Normalizing both sides can change byte lengths (curly quotes are 3
-	// bytes, straight ones are 1), so map normalized offsets back to the
-	// original content by walking runes.
 	normalizedContent := normalize(content)
 	normalizedSearch := normalize(search)
 	if normalizedSearch == search {
@@ -160,7 +152,6 @@ func normalizedCandidates(content, search string, normalize func(string) string)
 	return out
 }
 
-// normalizeOffsets maps an offset in the normalized string to the original.
 func normalizeOffsets(content string, normalize func(string) string) map[int]int {
 	out := map[int]int{0: 0}
 	var normalized strings.Builder
@@ -246,7 +237,6 @@ func averageMiddleSimilarity(block, search []string) float64 {
 	return total / float64(len(search)-2)
 }
 
-// lineSimilarity is 1 - normalized edit distance.
 func lineSimilarity(a, b string) float64 {
 	ar, br := []rune(a), []rune(b)
 	longest := max(len(ar), len(br))
@@ -288,8 +278,6 @@ func removeCommonIndent(lines []string) string {
 	return joinLines(out)
 }
 
-// stripReadLineNumberPrefixes removes the "  12\t" prefix Read adds, so a
-// model that copies a numbered block can still edit.
 func stripReadLineNumberPrefixes(text string) string {
 	prefix := regexp.MustCompile(`^\s*\d+\t`)
 	lines := splitLines(text)
@@ -306,9 +294,6 @@ func stripReadLineNumberPrefixes(text string) string {
 	return joinLines(lines)
 }
 
-// unescapeVisible turns literal \n, \t, \", \\ sequences from a model's JSON
-// quoting back into characters. It scans instead of using a replacer, so an
-// escaped backslash followed by "n" stays a backslash and an n.
 func unescapeVisible(text string) string {
 	if !strings.Contains(text, `\`) {
 		return text
@@ -371,8 +356,6 @@ func normalizeQuotes(text string) string {
 	).Replace(text)
 }
 
-// preserveQuoteStyle rewrites the replacement with curly quotes when the
-// matched original used them, so an edit does not change typography.
 func preserveQuoteStyle(oldString, actualOld, newString string) string {
 	if oldString == actualOld {
 		return newString
@@ -423,8 +406,6 @@ func applyCurlySingle(text string) string {
 	return b.String()
 }
 
-// normalizeReplacementForMatch undoes visible escapes when the search matched
-// through the escape-normalized strategy, so the file receives real newlines.
 func normalizeReplacementForMatch(strategy MatchStrategy, newString string) string {
 	if strategy == MatchEscapeNormalized {
 		return unescapeVisible(newString)
@@ -432,8 +413,6 @@ func normalizeReplacementForMatch(strategy MatchStrategy, newString string) stri
 	return newString
 }
 
-// applyEdit replaces the matched text. replaceAll uses strings.Replace in
-// contrast to the single call, which is already guaranteed unique by the matcher.
 func applyEdit(content, actualOld, actualNew string, replaceAll bool) string {
 	if replaceAll {
 		return strings.ReplaceAll(content, actualOld, actualNew)
@@ -441,8 +420,6 @@ func applyEdit(content, actualOld, actualNew string, replaceAll bool) string {
 	return strings.Replace(content, actualOld, actualNew, 1)
 }
 
-// countOccurrences is used to enforce uniqueness after a fuzzy match narrowed
-// the block.
 func countOccurrences(content, text string) int {
 	if text == "" {
 		return 0

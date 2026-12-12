@@ -52,7 +52,6 @@ func TestTurnMachineFailAndReset(t *testing.T) {
 	if m.Phase() != core.PhaseError || m.State().Error != "provider down" {
 		t.Fatalf("state = %+v", m.State())
 	}
-	// The first failure wins.
 	m.Fail("something else")
 	if m.State().Error != "provider down" {
 		t.Fatalf("error overwritten: %+v", m.State())

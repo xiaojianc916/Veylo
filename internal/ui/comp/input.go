@@ -11,10 +11,8 @@ type InputProps struct {
 	Value       *ui.Signal[string]
 	Placeholder string
 	Disabled    bool
-	// Invalid marks the field as failing validation.
-	Invalid bool
-	// A11yName names fields whose label is drawn outside.
-	A11yName string
+	Invalid     bool
+	A11yName    string
 }
 
 func Input(p InputProps) ui.Element {
@@ -51,11 +49,8 @@ type TextAreaProps struct {
 	Disabled    bool
 	MinHeight   float32
 	A11yName    string
-	// Invalid marks the field as failing validation.
-	Invalid bool
-	// Bare removes the field frame so a surrounding card owns the border, as
-	// the composer does.
-	Bare bool
+	Invalid     bool
+	Bare        bool
 }
 
 func TextArea(p TextAreaProps) ui.Element {
@@ -103,11 +98,7 @@ type SwitchProps struct {
 	A11yName string
 }
 
-// Switch is a toggle. mygo draws it with the native theme's accent, which the
-// resolver already set from the token set.
 func Switch(p SwitchProps) ui.Element {
-	// A named switch would draw the name beside its track; the settings row
-	// already shows the title, so the name is only the accessible label.
 	e := ui.Switch(p.On, "")
 	if p.A11yName != "" {
 		e = e.Label(p.A11yName)

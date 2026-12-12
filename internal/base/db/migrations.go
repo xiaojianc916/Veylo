@@ -11,14 +11,11 @@ import (
 	"veylo/internal/kit/jsonx"
 )
 
-// Migration is one versioned statement group owned by a module. Modules number
-// their own versions from 1; the migrator applies module order then version
-// order, so adding a module never renumbers another's history.
 type Migration struct {
-	Module  string // owns the tables; also the schema_migrations namespace
-	Version int    // starts at 1, increases by one
-	Name    string // short description, for diagnostics
-	SQL     string // one or more statements, applied in a transaction
+	Module  string
+	Version int
+	Name    string
+	SQL     string
 }
 
 func (m Migration) Valid() bool {
@@ -30,8 +27,6 @@ type Migrator struct {
 	mods []Migration
 }
 
-// NewMigrator validates mods and returns a migrator. It does not touch the
-// database; call Migrate for that.
 func NewMigrator(d *DB, mods []Migration) (*Migrator, error) {
 	seen := make(map[string]map[int]bool, len(mods))
 	for _, m := range mods {
@@ -56,9 +51,6 @@ func NewMigrator(d *DB, mods []Migration) (*Migrator, error) {
 	return &Migrator{db: d, mods: sorted}, nil
 }
 
-// ProgramModules returns the highest version this build knows per module.
-// The database records the same map; a database entry that is higher means the
-// database was written by a newer build.
 func (m *Migrator) ProgramModules() map[string]int {
 	out := map[string]int{}
 	for _, mod := range m.mods {
@@ -69,8 +61,6 @@ func (m *Migrator) ProgramModules() map[string]int {
 	return out
 }
 
-// ensureMeta creates the bookkeeping tables. They are the migrator's own, not
-// any module's.
 func (m *Migrator) ensureMeta(ctx context.Context) error {
 	_, err := m.db.write.ExecContext(ctx, `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -111,8 +101,6 @@ func (m *Migrator) applied(ctx context.Context) (map[string]map[int]bool, error)
 	return out, Classify(rows.Err())
 }
 
-// Pending returns the migrations this build has that the database does not: an
-// empty slice when current, everything on a fresh database.
 func (m *Migrator) Pending(ctx context.Context) ([]Migration, error) {
 	if err := m.ensureMeta(ctx); err != nil {
 		return nil, err
@@ -130,9 +118,6 @@ func (m *Migrator) Pending(ctx context.Context) ([]Migration, error) {
 	return out, nil
 }
 
-// NewerModules reports database modules whose version is higher than this
-// build knows. A non-empty result means the database belongs to a newer build
-// and must be opened read-only (see OpenWithMigrations).
 func (m *Migrator) NewerModules(ctx context.Context) (map[string]int, error) {
 	if err := m.ensureMeta(ctx); err != nil {
 		return nil, err
@@ -155,9 +140,6 @@ func (m *Migrator) NewerModules(ctx context.Context) (map[string]int, error) {
 	return out, nil
 }
 
-// Migrate applies pending migrations. Before the first one it calls backup with
-// the number about to run; a nil backup skips the copy (tests do this; the app
-// always passes one).
 func (m *Migrator) Migrate(ctx context.Context, backup func(pending int) error) (applied []Migration, err error) {
 	pending, err := m.Pending(ctx)
 	if err != nil {
@@ -196,8 +178,6 @@ func (m *Migrator) applyOne(ctx context.Context, mod Migration, at string) error
 	})
 }
 
-// recordModules stores the program's module versions so a later, older build
-// can detect that it must not write.
 func (m *Migrator) recordModules(ctx context.Context) error {
 	raw, err := json.Marshal(m.ProgramModules())
 	if err != nil {

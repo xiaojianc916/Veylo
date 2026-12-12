@@ -6,13 +6,8 @@ import (
 	"time"
 )
 
-// SuiteVersion is bumped when the cases, budgets or scoring change, so two
-// reports are comparable only when the versions match.
 const SuiteVersion = "1.0.0"
 
-// Reference sources. Every case says which reference feature it mirrors; the
-// report aggregates by source so ZCode parity and oi parity are visible
-// separately from Veylo-only invariants.
 const (
 	RefZCode = "zcode"
 	RefOI    = "oi"
@@ -20,14 +15,12 @@ const (
 	RefCore  = "core"
 )
 
-// Category is one scored capability area.
 type Category struct {
 	Name  string
 	Title string
 	Note  string
 }
 
-// Categories returns the capability areas in report order.
 func Categories() []Category {
 	return []Category{
 		{"stream", "流式与回合循环", "文本/推理/工具增量聚合、续写、重试、取消、多步循环"},
@@ -45,8 +38,6 @@ func Categories() []Category {
 	}
 }
 
-// Budget is the performance guardrail for one benchmark: a nanosecond budget
-// derived from a calibrated baseline, plus the weight it carries in the score.
 type BenchmarkSpec struct {
 	Name     string
 	Title    string
@@ -56,10 +47,6 @@ type BenchmarkSpec struct {
 	BudgetNS float64
 }
 
-// Benchmarks returns every performance case in report order. Budgets are
-// ceilings, not expectations: the 1.0 suite calibrated them from the measured
-// median on the reference machine with ~3x headroom, so a regression is
-// visible without the report becoming noise-sensitive.
 func Benchmarks() []BenchmarkSpec {
 	return []BenchmarkSpec{
 		{"TurnEmpty", "空回合（1 次模型调用）", "turn", "每次对话往返的固定开销", 3, 1e6},
@@ -94,20 +81,18 @@ func Benchmarks() []BenchmarkSpec {
 	}
 }
 
-// CaseResult is one capability outcome.
 type CaseResult struct {
 	ID       string             `json:"id"`
 	Category string             `json:"category"`
 	Ref      string             `json:"ref"`
 	Title    string             `json:"title"`
 	Weight   int                `json:"weight"`
-	Status   string             `json:"status"` // pass | fail | skip
+	Status   string             `json:"status"`
 	Detail   string             `json:"detail,omitempty"`
 	Duration float64            `json:"duration_ms"`
 	Metrics  map[string]float64 `json:"metrics,omitempty"`
 }
 
-// BenchResult is one measured benchmark.
 type BenchResult struct {
 	Name       string  `json:"name"`
 	Iterations int     `json:"iterations"`
@@ -116,8 +101,6 @@ type BenchResult struct {
 	AllocsOp   float64 `json:"allocs_op"`
 }
 
-// Environment describes the machine a report was produced on, so two reports
-// are not compared across different hardware without knowing it.
 type Environment struct {
 	OS          string `json:"os"`
 	Arch        string `json:"arch"`
@@ -127,8 +110,6 @@ type Environment struct {
 	CPUTimeNote string `json:"cpu_note,omitempty"`
 }
 
-// Report is the machine-readable suite output. The runner writes it next to a
-// Markdown rendering with the same data.
 type Report struct {
 	SuiteVersion string          `json:"suite_version"`
 	GeneratedAt  time.Time       `json:"generated_at"`
@@ -139,7 +120,6 @@ type Report struct {
 	Notes        []string        `json:"notes,omitempty"`
 }
 
-// CapabilityByCategory groups results by category in Categories order.
 func CapabilityByCategory(cases []CaseResult) map[string][]CaseResult {
 	out := map[string][]CaseResult{}
 	for _, c := range cases {
@@ -148,9 +128,6 @@ func CapabilityByCategory(cases []CaseResult) map[string][]CaseResult {
 	return out
 }
 
-// ScoreCapability is the weighted percentage of executed cases that passed.
-// Skipped cases are excluded from the denominator; an all-skipped category
-// scores zero and is called out separately.
 func ScoreCapability(cases []CaseResult) float64 {
 	total, passed := 0, 0
 	for _, c := range cases {
@@ -168,10 +145,6 @@ func ScoreCapability(cases []CaseResult) float64 {
 	return 100 * float64(passed) / float64(total)
 }
 
-// ScoreBenchmark grades one measurement against its budget:
-// 100 under budget, 70 within twice the budget, 0 beyond that. The bands are
-// deliberately coarse: a microbenchmark is a regression alarm, not a
-// precision instrument.
 func ScoreBenchmark(ns, budget float64) float64 {
 	if budget <= 0 || ns <= 0 {
 		return 0
@@ -186,9 +159,6 @@ func ScoreBenchmark(ns, budget float64) float64 {
 	}
 }
 
-// ScorePerformance is the weighted average of per-benchmark grades. A spec
-// without a measurement counts as zero so a missing benchmark cannot inflate
-// the score.
 func ScorePerformance(results []BenchResult) float64 {
 	measured := map[string]BenchResult{}
 	for _, r := range results {
@@ -207,13 +177,10 @@ func ScorePerformance(results []BenchResult) float64 {
 	return sum / float64(total)
 }
 
-// OverallScore combines both halves. Capability is weighted higher because a
-// fast agent that refuses a legal edit is not a better agent.
 func OverallScore(capability, performance float64) float64 {
 	return 0.6*capability + 0.4*performance
 }
 
-// Grade turns a score into a coarse letter for the report header.
 func Grade(score float64) string {
 	switch {
 	case score >= 95:
@@ -230,7 +197,6 @@ func Grade(score float64) string {
 	return "F"
 }
 
-// FormatDuration renders a nanosecond measurement for the report table.
 func FormatDuration(ns float64) string {
 	switch {
 	case ns >= 1e9:
@@ -243,8 +209,6 @@ func FormatDuration(ns float64) string {
 	return fmt.Sprintf("%.0fns", ns)
 }
 
-// SortedBenchNames returns measured names ordered by the spec list; callers
-// use it to keep reports deterministic.
 func SortedBenchNames(results []BenchResult) []string {
 	names := make([]string, 0, len(results))
 	for _, r := range results {
@@ -254,8 +218,6 @@ func SortedBenchNames(results []BenchResult) []string {
 	return names
 }
 
-// CapabilityEnvelope is the JSON the capability test writes for the report
-// runner.
 type CapabilityEnvelope struct {
 	SuiteVersion string         `json:"suite_version"`
 	GeneratedAt  time.Time      `json:"generated_at"`

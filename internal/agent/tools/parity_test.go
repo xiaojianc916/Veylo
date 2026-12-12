@@ -45,7 +45,6 @@ func TestReadWindowAndUnchangedStub(t *testing.T) {
 	if err := json.Unmarshal(res.Display, &display); err != nil || !display.Partial {
 		t.Fatalf("truncated read not marked partial: %s (%v)", res.Display, err)
 	}
-	// A complete read of a small file is answered with the stub when repeated.
 	if err := os.WriteFile(filepath.Join(env.WorkspaceRoot, "small.txt"), []byte("only line\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +123,6 @@ func TestEditFuzzyAndReplaceAll(t *testing.T) {
 	if _, err := run(t, byName["read"], env, map[string]any{"file_path": "block.go"}); err != nil {
 		t.Fatal(err)
 	}
-	// The model pasted the block with different indentation.
 	res, err := run(t, byName["edit"], env, map[string]any{
 		"file_path":  "block.go",
 		"old_string": "if x {\nreturn 1\n}",
@@ -138,7 +136,6 @@ func TestEditFuzzyAndReplaceAll(t *testing.T) {
 		t.Fatalf("content = %q", updated)
 	}
 
-	// Read-number prefixes are stripped before matching.
 	if _, err := run(t, byName["read"], env, map[string]any{"file_path": "block.go"}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +146,6 @@ func TestEditFuzzyAndReplaceAll(t *testing.T) {
 		t.Fatalf("missing edit = %+v", res)
 	}
 
-	// replace_all applies to every occurrence.
 	_ = os.WriteFile(filepath.Join(env.WorkspaceRoot, "many.txt"), []byte("x x x\n"), 0o644)
 	_, _ = run(t, byName["read"], env, map[string]any{"file_path": "many.txt"})
 	res, _ = run(t, byName["edit"], env, map[string]any{
@@ -249,7 +245,6 @@ func TestApplyPatchVerifiesBeforeWriting(t *testing.T) {
 	if !res.IsError || !strings.Contains(res.Content[0].Text, "File not found") {
 		t.Fatalf("missing update = %+v", res)
 	}
-	// A failed hunk in the second section must not leave the first one applied.
 	_ = os.WriteFile(filepath.Join(env.WorkspaceRoot, "first.txt"), []byte("a\n"), 0o644)
 	res, _ = run(t, byName["apply_patch"], env, map[string]any{"patch_text": `*** Begin Patch
 *** Update File: first.txt

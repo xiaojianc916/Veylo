@@ -1,6 +1,3 @@
-// Package view renders the workspace surface: the file tree and preview, the
-// Git review and the command runner. It reads the signals the feature Model
-// owns and calls back into the feature for loading and running.
 package view
 
 import (
@@ -43,9 +40,6 @@ type GitFile struct {
 	Path string
 }
 
-// Scroll remembers where each pane was scrolled to, so switching tabs and
-// refreshing the tree do not jump back to the top. The page and the dock have
-// panes of their own.
 type Scroll struct {
 	Tree     *ui.ScrollState
 	Preview  *ui.ScrollState
@@ -57,8 +51,6 @@ type Scroll struct {
 	DockTerm *ui.ScrollState
 }
 
-// Model is the workspace surface. The app owns it and writes its signals on
-// the UI thread; the view only reads them.
 type Model struct {
 	Root    *ui.Signal[string]
 	Name    *ui.Signal[string]
@@ -95,15 +87,12 @@ type Model struct {
 	OnClear        func()
 }
 
-// NewModel returns a Model with its signals made.
 func NewModel() *Model {
 	m := &Model{}
 	m.ensure()
 	return m
 }
 
-// ensure makes the signals and scroll states a zero Model lacks, so a struct
-// literal works as well as NewModel.
 func (m *Model) ensure() {
 	if m.Root == nil {
 		m.Root = ui.NewSignal("")
@@ -336,9 +325,6 @@ func (m *Model) files() {
 	})
 }
 
-// treeRows draws one directory's rows. Each level reads the entries and the
-// expansion set inside its own Dynamic, so a load or a toggle remounts only the
-// affected subtree.
 func (m *Model) treeRows(dir string, depth int) {
 	key := dir
 	if key == "" {
@@ -383,8 +369,6 @@ func (m *Model) treeRow(entry Entry, depth int) {
 	})
 	if entry.Dir {
 		ui.Show(func() bool { return m.Expanded.Get()[entry.Path] }, func() {
-			// The children read the entries signal, so they need a Dynamic of
-			// their own: Show's body runs at mount, where reads do not follow.
 			ui.Dynamic(func() { m.treeRows(entry.Path, depth+1) })
 		})
 	}

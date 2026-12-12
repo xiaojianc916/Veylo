@@ -37,11 +37,10 @@ func EmptyState(p EmptyStateProps) ui.Element {
 }
 
 type BannerProps struct {
-	Title  string
-	Text   string
-	Tone   comp.Role
-	Action func()
-	// OnDismiss, when non-nil, shows a close button.
+	Title     string
+	Text      string
+	Tone      comp.Role
+	Action    func()
 	OnDismiss func()
 }
 
@@ -116,21 +115,16 @@ func Skeleton(p SkeletonProps) ui.Element {
 }
 
 type KeyValueProps struct {
-	Rows []KeyValueRow
-	// LabelWidth is the label column. Zero uses the product's 120 DIP, wide
-	// enough for the longest setting label.
+	Rows       []KeyValueRow
 	LabelWidth float32
 }
 
 type KeyValueRow struct {
-	Key   string
-	Value string
-	// ValueColor tints the value; zero uses default text.
+	Key        string
+	Value      string
 	ValueColor s.Color
 }
 
-// KeyValue is a property list for a settings card. The rows carry the same
-// padding as SettingsRow, so the list lines up with the rows around it.
 func KeyValue(p KeyValueProps) ui.Element {
 	t := theme.T()
 	labelWidth := p.LabelWidth

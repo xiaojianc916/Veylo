@@ -7,17 +7,11 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// PowerShellTree is the helper's parse of one script: the simple commands it
-// contains, their literal redirection targets, and whether an element could
-// not be determined statically.
 type PowerShellTree struct {
 	Commands []PowerShellCommand
-	// Errors are the parser's syntax errors. A script with errors falls back
-	// to the conservative tokenizer, which marks it Dynamic.
-	Errors []string
+	Errors   []string
 }
 
-// PowerShellCommand is one simple command from the AST.
 type PowerShellCommand struct {
 	Argv    []string
 	Writes  []string
@@ -32,8 +26,6 @@ type PowerShellParser interface {
 	ParsePowerShell(ctx context.Context, script string) (PowerShellTree, error)
 }
 
-// AnalyzeContext is Analyze with an optional PowerShell parser. POSIX and cmd
-// ignore the parser: their grammars are handled in-process.
 func AnalyzeContext(ctx context.Context, dialect Dialect, script string, ps PowerShellParser) Result {
 	if dialect != PowerShell {
 		return Analyze(dialect, script)
@@ -43,17 +35,11 @@ func AnalyzeContext(ctx context.Context, dialect Dialect, script string, ps Powe
 	}
 	tree, err := ps.ParsePowerShell(ctx, script)
 	if err != nil || len(tree.Errors) > 0 {
-		// The helper is a preference, not a dependency: an unavailable or
-		// failing parser degrades to the conservative split.
 		return analyzePowerShell(script)
 	}
 	return analyzePowerShellTree(tree)
 }
 
-// analyzePowerShellTree classifies the commands the AST found. The AST is
-// better than the tokenizer at pipelines and quoting, but classification is
-// the same policy: approved read verbs are read-only, aliases normalize, and
-// anything the AST could not resolve is Dynamic.
 func analyzePowerShellTree(tree PowerShellTree) Result {
 	var r Result
 	for _, c := range tree.Commands {

@@ -1,7 +1,3 @@
-// Package anthropic adapts the Messages API, including extended thinking.
-// Thinking blocks carry a signature that must be sent back exactly; the
-// adapter stores each block's raw JSON in core.Opaque and re-emits it only to
-// the same family and model.
 package anthropic
 
 import (
@@ -24,7 +20,6 @@ type Config struct {
 	APIKey  string
 	Models  []llm.ModelInfo
 	HTTP    *http.Client
-	// Version is the anthropic-version header. Empty uses 2023-06-01.
 	Version string
 }
 
@@ -90,8 +85,6 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 			})
 		}
 		if req.Cache && len(tools) > 0 {
-			// Caching the whole tool block is what makes a long tool set
-			// cheap on every subsequent request.
 			tools[len(tools)-1]["cache_control"] = map[string]any{"type": "ephemeral"}
 		}
 		body["tools"] = tools
@@ -126,8 +119,6 @@ func (a *Adapter) Stream(ctx context.Context, req llm.Request) (llm.Stream, erro
 	return &stream{body: resp.Body, sse: llm.NewSSEReader(resp.Body), model: req.Model}, nil
 }
 
-// encodeMessages renders the conversation in Messages API shape, merging
-// consecutive messages of the same role, which the API requires.
 func encodeMessages(req llm.Request) (string, []map[string]any) {
 	var systemParts []string
 	if req.System != "" {
@@ -175,8 +166,6 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 		case core.RoleAssistant:
 			var blocks []map[string]any
 			var results []map[string]any
-			// Thinking blocks go first and unchanged: Anthropic requires the
-			// original block before the text it produced.
 			for _, p := range m.Parts {
 				if p.Opaque != nil && llm.CompatibleOpaque(p.Opaque, core.FamilyAnthropic, req.Model) {
 					blocks = append(blocks, rawBlock(p.Opaque))
@@ -185,7 +174,6 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 			for _, p := range m.Parts {
 				switch p.Kind {
 				case core.PartReasoning:
-					// Thinking is only sent back as its original opaque block.
 				case core.PartText:
 					if p.Text != "" {
 						blocks = append(blocks, map[string]any{"type": "text", "text": p.Text})
@@ -217,8 +205,6 @@ func encodeMessages(req llm.Request) (string, []map[string]any) {
 	return strings.Join(systemParts, "\n\n"), out
 }
 
-// toolResultContent renders a tool result as a string or as content blocks
-// when it carries an image.
 func toolResultContent(r *core.ToolResult, req llm.Request) any {
 	var blocks []map[string]any
 	hasImage := false
@@ -394,9 +380,6 @@ func (s *stream) Recv() (llm.Chunk, error) {
 		case "message_start":
 			if ev.Message != nil {
 				u := ev.Message.Usage
-				// The wire reports the uncached prompt separately; TokenUsage
-				// carries the full prompt with cache reads as a subset, which is
-				// what anchored context estimates and usage totals need.
 				return llm.Chunk{Kind: llm.StreamUsage, Usage: &core.TokenUsage{
 					InputTokens:     u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens,
 					OutputTokens:    u.OutputTokens,

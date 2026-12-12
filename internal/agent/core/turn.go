@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// TurnPhase is the observable phase of one turn. It mirrors ZCode's
-// TurnPhase: every step goes through input processing, a model request,
-// streaming, tool scheduling, execution, aggregation and completion.
 type TurnPhase string
 
 const (
@@ -26,14 +23,12 @@ const (
 
 func (p TurnPhase) String() string { return string(p) }
 
-// TurnState is the machine's snapshot.
 type TurnState struct {
 	Turn      TurnID
 	Phase     TurnPhase
 	Step      int
 	StartedAt time.Time
-	// Error is set when the machine entered PhaseError.
-	Error string
+	Error     string
 }
 
 // transitions is the legal edge set. It is deliberately small: a phase that
@@ -64,22 +59,17 @@ func transitions(from TurnPhase) []TurnPhase {
 
 var ErrInvalidPhaseTransition = errors.New("invalid turn phase transition")
 
-// TurnMachine guards one turn's phase transitions. It is not shared between
-// goroutines; the loop owns it and mirrors the phase into LiveState.
 type TurnMachine struct {
 	state TurnState
 	now   func() time.Time
 }
 
-// NewTurnMachine starts a turn in ProcessingInput, the only phase reachable
-// from Idle.
 func NewTurnMachine(turn TurnID) *TurnMachine {
 	m := &TurnMachine{now: time.Now}
 	m.state = TurnState{Turn: turn, Phase: PhaseIdle, StartedAt: m.now()}
 	return m
 }
 
-// State returns a copy.
 func (m *TurnMachine) State() TurnState { return m.state }
 
 func (m *TurnMachine) Phase() TurnPhase { return m.state.Phase }
@@ -93,8 +83,6 @@ func (m *TurnMachine) CanTransition(to TurnPhase) bool {
 	return false
 }
 
-// Transition moves to to, or returns ErrInvalidTurnPhase. Step is recorded for
-// the next phase so a state dump explains which model step was in flight.
 func (m *TurnMachine) Transition(to TurnPhase, step int) error {
 	if !m.CanTransition(to) {
 		return fmt.Errorf("%w: %s → %s", ErrInvalidPhaseTransition, m.state.Phase, to)
@@ -107,8 +95,6 @@ func (m *TurnMachine) Transition(to TurnPhase, step int) error {
 	return nil
 }
 
-// Fail records a reason and enters PhaseError. A machine already in Error is
-// left alone, so the first failure wins.
 func (m *TurnMachine) Fail(reason string) {
 	if m.state.Phase == PhaseError {
 		return
@@ -117,7 +103,6 @@ func (m *TurnMachine) Fail(reason string) {
 	m.state.Error = reason
 }
 
-// Reset returns a completed/error machine to idle, ready for another turn.
 func (m *TurnMachine) Reset(turn TurnID) {
 	m.state = TurnState{Turn: turn, Phase: PhaseIdle, StartedAt: m.now()}
 }

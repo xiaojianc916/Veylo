@@ -20,10 +20,6 @@ import (
 	"veylo/internal/agent/tools"
 )
 
-// TestGoldenTurn compares the durable event trajectory of one write/tool turn
-// with a checked-in golden file. Update it with GOLDEN_UPDATE=1 after an
-// intentional change, then read the diff: IDs, timestamps and absolute paths
-// are normalized, so every remaining difference is behaviour.
 func TestGoldenTurn(t *testing.T) {
 	provider := &fakeProvider{scripts: [][]llm.Chunk{
 		{
@@ -92,9 +88,6 @@ func TestGoldenTurn(t *testing.T) {
 	}
 }
 
-// trajectory renders the events that describe what the agent did. Streaming
-// events never reach the log; ids, timestamps and template paths are dropped
-// so the golden file stays readable.
 func trajectory(events []core.SessionEvent, root string) string {
 	var b strings.Builder
 	for _, e := range events {
@@ -142,8 +135,6 @@ func trajectory(events []core.SessionEvent, root string) string {
 	return b.String()
 }
 
-// decode unmarshals an event payload, ignoring errors: the trajectory test
-// fails on a missing line rather than on payload details.
 func decode[T any](e core.SessionEvent) T {
 	v, _ := core.DecodeEventPayload[T](e)
 	return v
@@ -159,7 +150,6 @@ func messageText(m core.Message) string {
 	return b.String()
 }
 
-// callsOf renders the tool calls of a message with their arguments, in order.
 func callsOf(m core.Message) string {
 	var out []string
 	for _, p := range m.Parts {

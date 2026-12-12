@@ -9,8 +9,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// TestContributeOwnsItsPanes checks the workspace module registers its dock
-// panes itself.
 func TestContributeOwnsItsPanes(t *testing.T) {
 	m := workspace.New(workspace.Deps{Dock: func() *wsview.Model { return &wsview.Model{} }})
 	reg := slot.New()

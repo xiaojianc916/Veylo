@@ -9,8 +9,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestToolDetailAtHiDPI covers the window's scale: the card must open at 150%
-// as at 100%.
 func TestToolDetailAtHiDPI(t *testing.T) {
 	c, r := shellCall("echo one")
 	m := view.NewModel()

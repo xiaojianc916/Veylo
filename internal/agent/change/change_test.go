@@ -20,9 +20,7 @@ func tracker(t *testing.T) (*change.Tracker, string) {
 	tr := change.New(change.Deps{Options: change.Options{
 		Blobs:         mem.Blobs(),
 		WorkspaceRoot: root,
-		// The shadow repository lives outside the workspace, as it does in the
-		// app's data directory, so a snapshot never contains itself.
-		ShadowDir: filepath.Join(t.TempDir(), "shadow"),
+		ShadowDir:     filepath.Join(t.TempDir(), "shadow"),
 	}})
 	return tr, root
 }

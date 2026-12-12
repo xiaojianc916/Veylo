@@ -15,8 +15,6 @@ import (
 
 const nl = '\n'
 
-// TestMain doubles as the fake server: when the helper environment variable is
-// set, the test binary speaks MCP on stdio instead of running tests.
 func TestMain(m *testing.M) {
 	if os.Getenv("VEYLO_MCP_HELPER") == "1" {
 		runHelper()
@@ -62,7 +60,7 @@ func runHelper() {
 			continue
 		}
 		if msg.ID == nil {
-			continue // a notification
+			continue
 		}
 		switch msg.Method {
 		case "initialize":
@@ -221,9 +219,6 @@ func TestUntrustedAnnotationsAreIgnored(t *testing.T) {
 	}
 }
 
-// TestElicitationBecomesAnInteraction drives the whole path: a server asks for
-// input during a tool call, the adapter turns it into an Interaction on the
-// session, and the answer goes back to the server.
 func TestElicitationBecomesAnInteraction(t *testing.T) {
 	m, registry := newTestManager(t, true)
 	if err := m.Connect(context.Background(), "fake"); err != nil {
@@ -258,8 +253,6 @@ func TestElicitationBecomesAnInteraction(t *testing.T) {
 		t.Fatalf("result = %+v", res.Content)
 	}
 
-	// Without an interactor the server gets a decline, which is the headless
-	// policy.
 	res, err = adapter.Run(context.Background(), tool.Env{}, tool.Call{Args: json.RawMessage(`{}`)}, tool.Plan{})
 	if err != nil {
 		t.Fatal(err)
@@ -349,9 +342,6 @@ func TestBrokenServerStatus(t *testing.T) {
 	}
 }
 
-// TestRequestHandlerPingAndUnknown checks the manager answers ping and refuses
-// what it does not know. Elicitation is answered by the client, which knows the
-// waiting tool call (TestElicitationBecomesAnInteraction).
 func TestRequestHandlerPingAndUnknown(t *testing.T) {
 	m := New(Options{})
 	defer m.Close()
@@ -364,8 +354,6 @@ func TestRequestHandlerPingAndUnknown(t *testing.T) {
 	}
 }
 
-// TestLazyStartWaitsForWake proves a lazy manager starts no process before the
-// first use, then Wake connects the server and registers its tools.
 func TestLazyStartWaitsForWake(t *testing.T) {
 	registry := tool.NewRegistry()
 	m := New(Options{Tools: registry, Lazy: true})
@@ -373,7 +361,7 @@ func TestLazyStartWaitsForWake(t *testing.T) {
 	cfg := helperConfig(t)
 	cfg.Enabled = true
 	m.SetServers([]Config{cfg})
-	m.Start() // lazy: no-op
+	m.Start()
 
 	time.Sleep(300 * time.Millisecond)
 	if status := m.Statuses()["fake"]; status.Connected || status.Tools != 0 {

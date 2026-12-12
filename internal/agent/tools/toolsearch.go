@@ -10,9 +10,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// toolSearch finds tools the prompt listed by name only. A tool set that gets
-// too large for the prompt marks the non-core tools Deferred; this is how the
-// model loads one back without carrying every schema in every request.
 type toolSearchTool struct{}
 
 func (toolSearchTool) Spec() tool.Spec {

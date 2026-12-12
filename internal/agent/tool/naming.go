@@ -6,18 +6,8 @@ import (
 	"strings"
 )
 
-// MaxModelName is the longest tool name sent to a model. It is the intersection
-// of the mainstream providers' limits.
 const MaxModelName = 64
 
-// ModelName derives the model-facing name from a canonical ID.
-//
-//	builtin/fs/edit            → edit
-//	plugin/acme.github/search  → github__search
-//	mcp/github/search_issues   → mcp__github__search_issues
-//
-// The result uses only [A-Za-z0-9_-], collapses double underscores inside a
-// segment, and is capped at 64 characters with a deterministic hash suffix.
 func ModelName(id ID) string {
 	parts := strings.Split(string(id), "/")
 	var base string
@@ -52,8 +42,6 @@ func hashSuffix(s ID, n int) string {
 	return strings.ToLower(enc[:n])
 }
 
-// segment makes one segment safe for a model name: allowed characters only,
-// and no "__" inside, because that is the separator.
 func segment(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -83,8 +71,6 @@ func matchGlob(pattern, value string) bool {
 	if pattern == "" || pattern == "*" {
 		return true
 	}
-	// Dynamic programming keeps the matcher simple and avoids regexp escapes
-	// for IDs that contain dots, slashes and stars.
 	prev := make([]bool, len(value)+1)
 	prev[0] = true
 	for i := 0; i < len(pattern); i++ {

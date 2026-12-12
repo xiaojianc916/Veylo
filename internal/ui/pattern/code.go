@@ -17,21 +17,11 @@ import (
 
 type MarkdownProps struct {
 	Source string
-	// Live, when set, is the source of a reply still being written. The view
-	// follows it and parses only what was appended, and its reveal runs on
-	// instead of restarting each frame; Source is then ignored.
-	Live func() string
-	// Done reports whether the reply is complete. The view is built with
-	// markdown.Stream either way: 1.0 keeps one Stream for the whole reply and
-	// lets Done finish it, instead of switching to View and dropping the reveal.
+	Live   func() string
 	Done   func() bool
 	OnLink func(url string)
-	// Size overrides the prose size in DIPs; zero keeps the interface body
-	// size. The trajectory inspector uses 13, as the harness's preview does.
-	Size float32
-	// Quiet inks the prose and its inline code in the secondary color, for a
-	// preview inside an inspector rather than a message the user is reading.
-	Quiet bool
+	Size   float32
+	Quiet  bool
 }
 
 func MarkdownView(p MarkdownProps) ui.Element {
@@ -51,18 +41,13 @@ func MarkdownView(p MarkdownProps) ui.Element {
 	return markdown.Stream(p.Source, done, opts).Element
 }
 
-// markdownOptions maps tokens onto mygo's Markdown theme, so prose, code and
-// tables match the rest of the interface. The reading scale follows ZCode:
-// 14 DIP at the inherited 1.5 line height, with 18/16/14 DIP headings.
 func markdownOptions(t *token.Set, onLink func(string), size float32, quiet bool) *markdown.Options {
 	text, strong, code := t.Color.Fg.Default, t.Color.Fg.Default, t.Syntax.Foreground
 	if quiet {
 		text, strong, code = t.Color.Fg.Muted, t.Color.Fg.Muted, t.Color.Fg.Muted
 	}
 	th := &markdown.Theme{
-		FontSize: size,
-		// ZCode's prose inherits the interface's 1.5 line height: 21 DIP at
-		// the 14 DIP reading size.
+		FontSize:       size,
 		LineHeight:     1.5,
 		CodeFont:       t.Fonts.Code,
 		CodeLineHeight: 1.5,
@@ -107,10 +92,8 @@ type CodeBlockProps struct {
 	Code            string
 	Language        string
 	ShowLineNumbers bool
-	// CollapseAfter hides lines beyond this count; zero means no limit.
-	CollapseAfter int
-	// Expanded is the caller-owned collapse state. Nil disables collapsing.
-	Expanded *ui.Signal[bool]
+	CollapseAfter   int
+	Expanded        *ui.Signal[bool]
 }
 
 func CodeBlock(p CodeBlockProps) ui.Element {
@@ -176,9 +159,6 @@ type DiffLine struct {
 	Text    string
 }
 
-// ParseUnifiedDiff parses a unified diff into renderable lines. It is
-// deliberately simple: the conversation feature uses it for tool output, and
-// the full-file view uses mygo's editors.
 func ParseUnifiedDiff(diff string) []DiffLine {
 	var out []DiffLine
 	oldN, newN := 0, 0
@@ -204,7 +184,6 @@ func ParseUnifiedDiff(diff string) []DiffLine {
 	return out
 }
 
-// parseHunkStart reads the old and new start lines from "@@ -a,b +c,d @@".
 func parseHunkStart(line string) (int, int) {
 	rest := strings.TrimSpace(strings.TrimPrefix(line, "@@"))
 	oldN, newN := 1, 1
@@ -220,8 +199,7 @@ func parseHunkStart(line string) (int, int) {
 }
 
 type DiffViewProps struct {
-	Diff string
-	// ShowLineNumbers draws the old and new line numbers.
+	Diff            string
 	ShowLineNumbers bool
 }
 
@@ -290,15 +268,11 @@ func DiffView(p DiffViewProps) ui.Element {
 	return view
 }
 
-// diffSegment is a run of one line's text, marked when it changed within the
-// paired old/new lines.
 type diffSegment struct {
 	text    string
 	changed bool
 }
 
-// diffSegments pairs the deletion and addition lines of each hunk and marks the
-// words that differ. Unpaired lines are shown whole.
 func diffSegments(lines []DiffLine) map[int][]diffSegment {
 	out := map[int][]diffSegment{}
 	for i := 0; i < len(lines); {
@@ -324,7 +298,6 @@ func diffSegments(lines []DiffLine) map[int][]diffSegment {
 	return out
 }
 
-// wordDiff is a word-level LCS; only inside a hunk, and only for paired lines.
 func wordDiff(oldLine, newLine string) (oldSegs, newSegs []diffSegment) {
 	oldWords := splitWords(oldLine)
 	newWords := splitWords(newLine)
@@ -373,7 +346,6 @@ func wordDiff(oldLine, newLine string) (oldSegs, newSegs []diffSegment) {
 	return mergeSegments(oldSegs), mergeSegments(newSegs)
 }
 
-// splitWords keeps whitespace as tokens so reassembling the line is lossless.
 func splitWords(line string) []string {
 	var out []string
 	start := 0
@@ -417,12 +389,9 @@ func minInt(a, b int) int {
 
 type TerminalProps struct {
 	Output string
-	// Wrap wraps long lines instead of scrolling horizontally.
-	Wrap bool
+	Wrap   bool
 }
 
-// TerminalView renders command output, translating ANSI SGR colors into the
-// terminal tokens. Other escape sequences are stripped.
 func TerminalView(p TerminalProps) ui.Element {
 	t := theme.T()
 	lines := strings.Split(strings.TrimRight(p.Output, "\n"), "\n")
@@ -458,8 +427,6 @@ type ansiSegment struct {
 	Bold  bool
 }
 
-// parseANSI splits a line on SGR sequences and maps the colors to the
-// terminal tokens. Sequences it does not understand are skipped.
 func parseANSI(line string, t *token.Set) []ansiSegment {
 	var out []ansiSegment
 	cur := ansiSegment{Color: t.Terminal.Foreground}
@@ -542,8 +509,6 @@ func ansiColor(t *token.Set, i int) style.Color {
 	return colors[i]
 }
 
-// ansi256 approximates the 256-color palette: the first sixteen map exactly,
-// the rest to grays or the nearest token hue.
 func ansi256(t *token.Set, n int) style.Color {
 	if n < 16 {
 		return ansiColor(t, n)
@@ -562,8 +527,6 @@ func ansi256(t *token.Set, n int) style.Color {
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
-// replaceTabs expands tabs for display; a tab in terminal output would
-// otherwise collapse the row's alignment.
 func replaceTabs(s string) string { return strings.ReplaceAll(s, "	", "    ") }
 
 func atoi(s string) int {

@@ -14,80 +14,50 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Runner executes one turn. The loop package implements it; the session actor
-// only sequences commands and events, which is what keeps a single writer.
 type Runner interface {
 	RunTurn(ctx context.Context, s *Actor, in TurnInput) (TurnResult, error)
 }
 
-// TurnInput is one user turn.
 type TurnInput struct {
-	Text  string
-	Model string
-	Mode  string
-	// Workspace scopes prompt sources such as skills.
+	Text      string
+	Model     string
+	Mode      string
 	Workspace string
-	// Turn is set by the actor before the runner starts; runners use it when
-	// they append events.
-	Turn core.TurnID
+	Turn      core.TurnID
 }
 
 type TurnResult struct {
-	Status string // completed | cancelled | failed | interrupted
+	Status string
 	Reason string
-	// Code is a stable error class for a failed turn (auth, invalid_request,
-	// rate_limited, server_error, network, error), so the UI can explain it
-	// without parsing a provider's message.
-	Code  string
-	Usage core.TokenUsage
-	Model string
+	Code   string
+	Usage  core.TokenUsage
+	Model  string
 }
 
-// ActorDeps are the actor's ports.
 type ActorDeps struct {
 	Log       agentstore.EventLog
 	Snapshots agentstore.SnapshotStore
 	Drafts    agentstore.DraftStore
 	Clock     clock.Clock
 	Runner    Runner
-	// Rewinder restores a turn's files. Nil disables rewind.
-	Rewinder Rewinder
+	Rewinder  Rewinder
 	// OnClose runs once when the actor closes, for SessionEnd hooks. It is
 	// called after the turn goroutine has stopped, so it cannot race a tool.
-	OnClose func(ctx context.Context)
-	// PromptSubmit runs UserPromptSubmit hooks before the user message is
-	// written. It returns context to append and a reason to reject the prompt.
-	PromptSubmit func(ctx context.Context, session core.SessionID, turn core.TurnID, text string) (added, deny string)
-	// IdleTimeout closes the actor after this long without a subscriber or a
-	// running turn. Zero means ten minutes.
-	IdleTimeout time.Duration
-	// Model is the default model name; Toolset is the frozen tool-set digest.
-	// Both are recorded in turn.started.
-	Model   string
-	Toolset string
-	// ToolMap resolves the current tool set's digest and mapping. The actor
-	// records the mapping when the digest changed, so a new or removed tool is
-	// visible in history without writing it every turn.
-	ToolMap func() (digest string, tools map[string]string)
-	// BranchSummary accounts for the branch a leaf move leaves behind, so the
-	// branch that continues knows what was already tried. Nil skips the summary;
-	// an error cancels the move.
+	OnClose       func(ctx context.Context)
+	PromptSubmit  func(ctx context.Context, session core.SessionID, turn core.TurnID, text string) (added, deny string)
+	IdleTimeout   time.Duration
+	Model         string
+	Toolset       string
+	ToolMap       func() (digest string, tools map[string]string)
 	BranchSummary func(ctx context.Context, abandoned []core.Message) (string, core.TokenUsage, error)
 }
 
-// RestorePlan is what a rollback can do for a turn, without changing anything.
-// It is the session's own shape so the actor never imports the change package.
 type RestorePlan struct {
-	Turn core.TurnID
-	// Exact files that can be restored byte for byte.
-	Exact []RestoreFile
-	// Snapshot is the revision a workspace snapshot can restore to.
-	Snapshot string
-	// Degraded means the workspace was too large to snapshot.
-	Degraded bool
-	// Conflicts are files the user changed after the agent wrote them.
-	Conflicts []RestoreConflict
-	// Irreversible lists effects a rollback cannot undo.
+	Turn         core.TurnID
+	Exact        []RestoreFile
+	Snapshot     string
+	Degraded     bool
+	Conflicts    []RestoreConflict
 	Irreversible []string
 }
 
@@ -108,14 +78,11 @@ type RestoreResult struct {
 	Skipped  []string
 }
 
-// Rewinder is implemented by the composition root over the change tracker.
 type Rewinder interface {
 	PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error)
 	Restore(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error)
 }
 
-// Actor owns one session: its log, projections, subscribers and live state.
-// Every write goes through Append, which assigns the sequence under a lock.
 type Actor struct {
 	id   core.SessionID
 	deps ActorDeps
@@ -135,41 +102,22 @@ type Actor struct {
 	followUps []string
 	pending   map[core.InteractionID]chan core.Response
 
-	// idleTimer closes an unused session so its projection is not kept in
-	// memory forever. Subscribers and running turns cancel it.
-	idleTimer *time.Timer
-	// lastToolset is the digest recorded by the previous turn.
+	idleTimer   *time.Timer
 	lastToolset string
-	// broken latches a failed durable write. The projection can no longer be
-	// trusted to match the log, so further appends are refused until reopen.
-	broken error
-	// leaf is the entry the next append continues from. It is set at reservation
-	// time, not when the projection catches up: parallel writers reserve before
-	// they write, and each one has to chain onto the previous reservation.
-	leaf uint64
-	// applied is the newest sequence the projection has seen, contiguous from the
-	// start. waiting holds appends that finished before an earlier one, so the
-	// reducer still sees entries in sequence order.
-	applied uint64
-	waiting map[uint64][]core.SessionEvent
-	// snapAt is the sequence of the newest saved snapshot, so an append knows
-	// when another 500 entries have landed.
-	snapAt uint64
+	broken      error
+	leaf        uint64
+	applied     uint64
+	waiting     map[uint64][]core.SessionEvent
+	snapAt      uint64
 
 	wg sync.WaitGroup
 }
 
-// RingSize bounds the in-memory event buffer. A subscriber further behind
-// reads the log by cursor instead.
 const RingSize = 2048
 
-// LiveState is the merged streaming state of the current step. Subscribers
-// receive a copy; writers merge deltas instead of queueing them.
 type LiveState struct {
-	Version uint64
-	Step    int
-	// Phase mirrors core.TurnPhase so the UI can explain a long wait
-	// (streaming vs executing a tool vs waiting for approval).
+	Version   uint64
+	Step      int
 	Phase     core.TurnPhase
 	Text      string
 	Reasoning string
@@ -193,8 +141,6 @@ func (l *LiveState) clone() *LiveState {
 	return &out
 }
 
-// NewActor opens a session actor: it loads the newest projection snapshot,
-// replays the rest of the log, and repairs any interrupted turn.
 func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, error) {
 	if deps.Log == nil {
 		return nil, errs.Newf(errs.ErrInvalid, "session actor needs an event log")
@@ -223,8 +169,6 @@ func (a *Actor) load(ctx context.Context) error {
 	haveSnapshot := false
 	if a.deps.Snapshots != nil {
 		snap, err := a.deps.Snapshots.Load(ctx, a.id, ProjectionVersion)
-		// A snapshot is only a prefix of the active path when its own leaf is the
-		// entry it was taken at; otherwise the session was navigated after it.
 		if err == nil {
 			if p, ok := importProjection(snap.Data); ok && p.leaf == snap.Seq {
 				a.proj = p
@@ -242,7 +186,6 @@ func (a *Actor) load(ctx context.Context) error {
 		a.snapAt = from
 	}
 	if haveSnapshot && !hasBranchMove(events) {
-		// The snapshot sits on the active path and the tail only extends it.
 		for _, e := range events {
 			a.apply(e)
 		}
@@ -251,8 +194,6 @@ func (a *Actor) load(ctx context.Context) error {
 	}
 	all := events
 	if haveSnapshot {
-		// A leaf move after the snapshot means the tail is not one path; replay
-		// the log and keep the active branch.
 		all, err = a.deps.Log.Read(ctx, a.id, 0, 0)
 		if err != nil {
 			return err
@@ -271,8 +212,6 @@ func (a *Actor) load(ctx context.Context) error {
 			a.apply(e)
 		}
 	}
-	// A path can end before the log head when another branch is newer; the next
-	// append still has to continue past every assigned sequence.
 	if head > a.seq {
 		a.seq = head
 	}
@@ -281,8 +220,6 @@ func (a *Actor) load(ctx context.Context) error {
 	return nil
 }
 
-// apply adds an event to the in-memory state; during load the caller holds no
-// lock.
 func (a *Actor) apply(e core.SessionEvent) {
 	if e.Seq > a.seq {
 		a.seq = e.Seq
@@ -302,8 +239,6 @@ func (a *Actor) Seq() uint64 {
 	return a.seq
 }
 
-// Recent returns the newest events, for a debug inspector or an audit view.
-// It copies under the actor lock and never blocks a writer.
 func (a *Actor) Recent(limit int) []core.SessionEvent {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -316,8 +251,6 @@ func (a *Actor) Recent(limit int) []core.SessionEvent {
 	return out
 }
 
-// Append writes events as the session's single writer: it assigns sequence
-// numbers, persists them, then makes them visible to readers.
 func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	if len(events) == 0 {
 		return nil
@@ -333,8 +266,6 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 		return err
 	}
 	now := a.deps.Clock.Now()
-	// Topology belongs to the single writer, like the sequence: the first entry
-	// continues from the leaf, and the rest chain onto the entry before them.
 	parent := a.leaf
 	for i := range events {
 		events[i].Session = a.id
@@ -352,8 +283,6 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	a.mu.Unlock()
 
 	if err := a.deps.Log.Append(ctx, a.id, events); err != nil {
-		// A hole in the log breaks the parent chain, so the actor fails closed
-		// rather than pretending the in-memory state is still durable.
 		a.mu.Lock()
 		a.broken = err
 		a.mu.Unlock()
@@ -393,9 +322,6 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 	return nil
 }
 
-// wake notifies every subscriber that new events or live state exist. Each
-// subscription has a one-slot channel, so one slow reader cannot swallow
-// another's wakeup; repeated signals coalesce.
 func (a *Actor) wake() {
 	a.mu.Lock()
 	subs := make([]*Subscription, 0, len(a.subs))
@@ -414,8 +340,6 @@ func (a *Actor) Snapshot() Projection {
 	return a.proj.snapshot()
 }
 
-// UpdateLive merges a streaming update. The function must be quick; it runs
-// under the actor's lock.
 func (a *Actor) UpdateLive(fn func(*LiveState)) {
 	a.mu.Lock()
 	if a.live == nil {
@@ -427,14 +351,12 @@ func (a *Actor) UpdateLive(fn func(*LiveState)) {
 	a.wake()
 }
 
-// Live returns a copy of the live state, or nil.
 func (a *Actor) Live() *LiveState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.live.clone()
 }
 
-// Submit starts a turn, or queues a follow-up when one is running.
 func (a *Actor) Submit(ctx context.Context, in TurnInput) error {
 	a.mu.Lock()
 	if a.running {
@@ -457,10 +379,8 @@ func (a *Actor) startTurn(ctx context.Context, in TurnInput) error {
 	if in.Mode != "" {
 		mode = in.Mode
 	}
-	// The resolved session defaults are what the runner must use. Passing only
-	// the caller's input would ignore a model or mode set on the session: the
-	// loop falls back to the runtime default and the turn.started event would
-	// describe a model the request never used.
+	// Passing only the caller's input would ignore a model or mode set on the
+	// session, and turn.started would describe a model the request never used.
 	in.Model = model
 	in.Mode = mode
 	digest := a.deps.Toolset
@@ -533,8 +453,6 @@ func (a *Actor) runTurn(ctx context.Context, turn core.TurnID, in TurnInput) {
 		if next != "" {
 			_ = a.startTurn(context.Background(), TurnInput{Text: next})
 		}
-		// With no follow-up and no subscriber, the session becomes eligible for
-		// idle reclamation after the timeout.
 		a.armIdle()
 	}()
 
@@ -567,9 +485,6 @@ func (a *Actor) modelAndMode() (string, string) {
 	return snap.Model, snap.Mode
 }
 
-// Compact runs a manual summary compaction through the runner's optional
-// Compactor interface. A running turn owns the history, so compaction is
-// rejected until it ends rather than racing the model step.
 func (a *Actor) Compact(ctx context.Context) error {
 	if a.Snapshot().Running {
 		return errs.Newf(errs.ErrConflict, "cannot compact while a turn is running")
@@ -583,8 +498,6 @@ func (a *Actor) Compact(ctx context.Context) error {
 	return compactor.Compact(ctx, a)
 }
 
-// Steer queues a message for the current turn; the loop drains it at a step
-// boundary.
 func (a *Actor) Steer(_ context.Context, text string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -609,20 +522,14 @@ func (a *Actor) Cancel(reason string) {
 	}
 }
 
-// SetModel switches the model at the next turn boundary: the actor records it,
-// the loop reads Snapshot().Model when it starts.
 func (a *Actor) SetModel(ctx context.Context, model string) error {
 	return a.Append(ctx, core.SessionEvent{Type: core.TypeSessionModel, Payload: must(core.ModelSetData{Model: model})})
 }
 
-// SetMode switches the permission mode at the next turn boundary.
 func (a *Actor) SetMode(ctx context.Context, mode string) error {
 	return a.Append(ctx, core.SessionEvent{Type: core.TypeSessionMode, Payload: must(core.ModeSetData{Mode: mode})})
 }
 
-// PlanRestore reports what rolling back turn would change, without touching
-// the workspace. The UI shows exact, best-effort and irreversible work from it
-// before asking the user.
 func (a *Actor) PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error) {
 	if a.deps.Rewinder == nil {
 		return RestorePlan{}, errs.Newf(errs.ErrUnsupported, "session has no change tracker")
@@ -630,9 +537,6 @@ func (a *Actor) PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan,
 	return a.deps.Rewinder.PlanRestore(ctx, turn)
 }
 
-// Rewind restores the files a turn changed. Conversation rollback is separate
-// (a fork at the turn's start), because the log is append-only and the original
-// history is never destroyed.
 func (a *Actor) Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error) {
 	if a.deps.Rewinder == nil {
 		return RestoreResult{}, errs.Newf(errs.ErrUnsupported, "session has no change tracker")
@@ -650,8 +554,6 @@ func (a *Actor) Rewind(ctx context.Context, turn core.TurnID, keep map[string]bo
 	return res, nil
 }
 
-// Respond answers a pending interaction. An answer to an expired question is
-// submitted as a new user message ("补答").
 func (a *Actor) Respond(ctx context.Context, id core.InteractionID, resp core.Response) error {
 	a.mu.Lock()
 	ch, ok := a.pending[id]
@@ -663,19 +565,14 @@ func (a *Actor) Respond(ctx context.Context, id core.InteractionID, resp core.Re
 		}
 		return nil
 	}
-	// The interaction expired across a restart: submit the answer as text so
-	// the model sees it, starting a new turn.
 	if text := responseText(resp.Data); text != "" {
 		return a.Submit(ctx, TurnInput{Text: "About your earlier question: " + text})
 	}
 	return errs.Newf(errs.ErrNotFound, "interaction %s", id)
 }
 
-// RequestInteraction blocks until the user answers or ctx ends.
 func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (core.Response, error) {
 	if !in.Deadline.IsZero() {
-		// Headless and automation callers set a deadline; when it passes the
-		// interaction expires instead of blocking a turn forever.
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, in.Deadline)
 		defer cancel()
@@ -697,9 +594,6 @@ func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (co
 	}
 }
 
-// ForkTurn copies the thread through the end of the turn that userMsg opened
-// into a new session and returns it. The fork keeps that turn's question and
-// answer; the source thread is untouched.
 func (a *Actor) ForkTurn(ctx context.Context, userMsg string) (*Actor, error) {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
@@ -732,20 +626,11 @@ func (a *Actor) ForkTurn(ctx context.Context, userMsg string) (*Actor, error) {
 	return a.Fork(ctx, at)
 }
 
-// NavigateOptions says where a leaf move goes and why.
 type NavigateOptions struct {
-	// Reason is recorded with the move, for the tree view and diagnostics.
-	Reason string
-	// Summarize asks the configured summarizer to account for the abandoned
-	// branch. It costs a model call, so it is off unless the caller asks.
+	Reason    string
 	Summarize bool
 }
 
-// Navigate moves the leaf to an earlier entry, so the next turn continues from
-// there instead of from the newest one. History is not rewritten: the abandoned
-// branch stays in the log and stays readable, it simply is not on the active
-// path any more. It refuses while a turn is running, because moving the leaf
-// mid-turn would let an in-flight tool call land on an abandoned branch.
 func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) error {
 	a.mu.Lock()
 	if a.closed {
@@ -792,8 +677,6 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) e
 		return err
 	}
 	if strings.TrimSpace(summary) != "" {
-		// Parented to the target, so it is part of the new branch and the next
-		// append chains onto it.
 		if err := a.Append(ctx, core.SessionEvent{
 			Type:    core.TypeBranchSummary,
 			Payload: must(core.BranchSummaryData{From: from, To: to, Summary: summary}),
@@ -811,8 +694,6 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) e
 	return nil
 }
 
-// rebuild replays the path that ends at leaf into a fresh reducer. It only runs
-// when the leaf moves; appends after that are incremental again.
 func (a *Actor) rebuild(ctx context.Context, leaf uint64) error {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
@@ -826,8 +707,6 @@ func (a *Actor) rebuild(ctx context.Context, leaf uint64) error {
 	for _, e := range pathTo(events, leaf) {
 		p.reduce(e)
 	}
-	// A leaf behind the log head leaves the projection behind it; the next append
-	// still has to continue past every assigned sequence.
 	a.mu.Lock()
 	a.proj = p
 	a.leaf = leaf
@@ -839,9 +718,6 @@ func (a *Actor) rebuild(ctx context.Context, leaf uint64) error {
 	return nil
 }
 
-// pathEvents returns the entries on the active path, oldest first. Repair and
-// diagnostics read the session through this, so an abandoned branch is never
-// mistaken for work in progress.
 func (a *Actor) pathEvents(ctx context.Context) ([]core.SessionEvent, error) {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil || !hasBranchMove(events) {
@@ -850,10 +726,6 @@ func (a *Actor) pathEvents(ctx context.Context) ([]core.SessionEvent, error) {
 	return pathTo(events, leafOf(events, 0)), nil
 }
 
-// Fork copies the path that ends at atSeq into a new session. The new session is
-// independent: deletion of either one leaves the other intact. Copying the path
-// rather than the file prefix means a fork of an abandoned branch starts from
-// that branch, not from whatever happened to be appended last.
 func (a *Actor) Fork(ctx context.Context, atSeq uint64) (*Actor, error) {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
@@ -866,7 +738,6 @@ func (a *Actor) Fork(ctx context.Context, atSeq uint64) (*Actor, error) {
 	newID := core.NewSessionID()
 	copyEvents := make([]core.SessionEvent, 0, len(path)+1)
 	for _, e := range path {
-		// A branch move carries no content; the copied path is linear.
 		if e.Type == core.TypeBranchMoved {
 			continue
 		}
@@ -907,16 +778,12 @@ func (a *Actor) Close() {
 	a.saveSnapshot()
 }
 
-// Closed reports that the actor is idle-closed or explicitly closed. A caller
-// holding a cached actor reopens the session when it sees true.
 func (a *Actor) Closed() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.closed
 }
 
-// saveSnapshot persists the projection at the current head. It is the idle
-// boundary: reopening reads the snapshot and only the tail after it.
 func (a *Actor) saveSnapshot() {
 	if a.deps.Snapshots == nil {
 		return
@@ -932,7 +799,6 @@ func (a *Actor) saveSnapshot() {
 	}
 }
 
-// armIdle starts the idle countdown. A running turn or a subscriber cancels it.
 func (a *Actor) armIdle() {
 	timeout := a.deps.IdleTimeout
 	if timeout <= 0 {
@@ -958,8 +824,6 @@ func (a *Actor) cancelIdle() {
 	a.mu.Unlock()
 }
 
-// hasExternalSubsLocked reports a subscriber that means someone is watching.
-// Internal watchers (usage, recovery) do not count.
 func (a *Actor) hasExternalSubsLocked() bool {
 	for sub := range a.subs {
 		if !sub.internal {
@@ -969,8 +833,6 @@ func (a *Actor) hasExternalSubsLocked() bool {
 	return false
 }
 
-// idleClose closes an actor nobody is using. It rechecks under the lock so a
-// subscriber that arrived first wins.
 func (a *Actor) idleClose() {
 	a.mu.Lock()
 	if a.running || a.hasExternalSubsLocked() || a.closed {
@@ -984,7 +846,6 @@ func (a *Actor) idleClose() {
 	a.wake()
 }
 
-// must encodes a payload, panicking only for types this package controls.
 func must(v any) json.RawMessage {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -993,8 +854,6 @@ func must(v any) json.RawMessage {
 	return raw
 }
 
-// responseText is the text of an answer that arrived after its interaction
-// expired. Only a free-text question answer has one.
 func responseText(data json.RawMessage) string {
 	var answer core.QuestionResponse
 	if json.Unmarshal(data, &answer) != nil {

@@ -48,12 +48,9 @@ type Module struct {
 	profiles []Profile
 	active   string
 
-	// limiters are the per-profile request budgets shared by every session.
 	limMu    sync.Mutex
 	limiters map[string]*llm.Limiter
 
-	// factories are the registered adapter families. The built-ins are
-	// resolved by providerFactory; a bundled extension adds its own here.
 	factoryMu sync.Mutex
 	factories map[string]ProviderFactory
 }
@@ -69,7 +66,6 @@ func (m *Module) Name() string { return "models" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Start seeds a default profile on a fresh database and caches the list.
 func (m *Module) Start(ctx context.Context) error {
 	if err := m.ensureDefault(ctx); err != nil {
 		return err
@@ -77,9 +73,6 @@ func (m *Module) Start(ctx context.Context) error {
 	return m.Reload(ctx)
 }
 
-// ensureDefault gives a fresh database one editable profile, so the composer
-// has a target and the settings page explains what is missing instead of
-// showing an empty list.
 func (m *Module) ensureDefault(ctx context.Context) error {
 	profiles, err := m.Profiles(ctx)
 	if err != nil || len(profiles) > 0 {
@@ -98,8 +91,6 @@ func (m *Module) ensureDefault(ctx context.Context) error {
 
 func (m *Module) Stop(context.Context) error { return nil }
 
-// Contribute adds nothing: the conversation's composer draws the model picker
-// itself, so the menu has one style on the home page and in a thread.
 func (m *Module) Contribute(*workbench.Registry) {}
 
 func (m *Module) Reload(ctx context.Context) error {
@@ -115,16 +106,12 @@ func (m *Module) Reload(ctx context.Context) error {
 	return nil
 }
 
-// Cached returns the last loaded profiles and active ID, for UI frames that
-// must not touch the database.
 func (m *Module) Cached() ([]Profile, string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]Profile(nil), m.profiles...), m.active
 }
 
-// EffectiveEffortCached returns a profile's reasoning effort from the cache.
-// A turn reads it on its own goroutine, so it never waits on the database.
 func (m *Module) EffectiveEffortCached(id string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -147,7 +134,6 @@ func (m *Module) ActiveCached() (Profile, bool) {
 	return Profile{}, false
 }
 
-// SetActive makes a profile the main role and notifies subscribers.
 func (m *Module) SetActive(ctx context.Context, id string) error {
 	if _, err := m.Profile(ctx, id); err != nil {
 		return err
@@ -170,7 +156,6 @@ func (m *Module) Active(ctx context.Context) (Profile, error) {
 	if err == nil {
 		return p, nil
 	}
-	// A database without any role falls back to the first profile.
 	profiles, lerr := m.Profiles(ctx)
 	if lerr != nil {
 		return Profile{}, lerr

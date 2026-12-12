@@ -12,7 +12,6 @@ import (
 	"veylo/internal/agent/tools"
 )
 
-// setupRg registers the builtins with ripgrep enabled, the way the app does.
 func setupRg(t *testing.T) (tool.Env, map[string]tool.Tool, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -75,7 +74,6 @@ func TestGrepRipgrepModesAndContext(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("multiline = %+v", res)
 	}
-	// The match spans lines 1-2, so both are matched entries.
 	for _, want := range []string{"src/a.go:1:alpha", "src/a.go:2:needle"} {
 		if !strings.Contains(res.Content[0].Text, want) {
 			t.Fatalf("multiline output missing %q:\n%s", want, res.Content[0].Text)
@@ -155,7 +153,6 @@ func TestGrepRipgrepPatternAndErrors(t *testing.T) {
 	env, byName, _ := setupRg(t)
 	writeFile(t, env.WorkspaceRoot, "dash.txt", "-needle\n")
 
-	// A pattern starting with "-" is a pattern, not a flag.
 	res, err := run(t, byName["grep"], env, map[string]any{"pattern": "-needle", "output_mode": "content"})
 	if err != nil || res.IsError || !strings.Contains(res.Content[0].Text, "dash.txt:1:-needle") {
 		t.Fatalf("dash pattern = %+v, %v", res, err)
@@ -191,7 +188,6 @@ func TestGrepRipgrepSingleFileAndWindow(t *testing.T) {
 		t.Fatalf("single-file content = %+v", res)
 	}
 
-	// Window applies to the sorted file list, across engines.
 	res, _ = run(t, byName["grep"], env, map[string]any{"pattern": "needle", "head_limit": 2, "offset": 1})
 	if res.IsError {
 		t.Fatalf("window = %+v", res)

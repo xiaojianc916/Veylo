@@ -1,15 +1,3 @@
-// Command archcheck enforces the architecture rules: the dependency table
-// layer by layer, token literals, locale ownership and package-level state.
-//
-// It compares the result with a baseline of known violations. New violations
-// fail the command; as a violation is fixed, its entry must leave the baseline,
-// and `-strict` ignores the baseline entirely.
-//
-// Run:
-//
-//	go run ./scripts/archcheck
-//	go run ./scripts/archcheck -write-baseline
-//	go run ./scripts/archcheck -strict
 package main
 
 import (
@@ -34,7 +22,6 @@ type violation struct {
 	Target string `json:"target"`
 }
 
-// baselineFile is the on-disk record of tolerated violations.
 type baselineFile struct {
 	Comment    string      `json:"comment"`
 	Suppressed []violation `json:"suppressed"`
@@ -78,8 +65,6 @@ func main() {
 		fresh = append(fresh, v)
 	}
 
-	// Report stale baseline entries: their code has been fixed or removed, and
-	// the entry must go so the baseline does not drift.
 	stale := 0
 	if !*strict {
 		present := make(map[string]bool, len(vs))
@@ -199,10 +184,6 @@ func check(root string) ([]violation, error) {
 	return out, nil
 }
 
-// isStd reports whether path is a standard-library import: its first segment
-// has no dot and it does not belong to this module. The module path itself has
-// no dot, so without the second check every internal import would look
-// standard.
 func isStd(path string) bool {
 	if path == modulePath || strings.HasPrefix(path, modulePath+"/") {
 		return false
@@ -258,8 +239,6 @@ func checkImports(pkg *packages.Package) []violation {
 	var out []violation
 	layer := layerOf(pkg.PkgPath)
 	if layer == "scripts" || layer == "cmd" || layer == "app" || layer == "other" {
-		// The composition root may see everything; main and tooling are not
-		// part of the layered architecture.
 		return nil
 	}
 	for path := range pkg.Imports {
@@ -284,12 +263,9 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if hasPrefix(imp, m+"/internal/kit", m+"/internal/base") || imp == "modernc.org/sqlite" {
 			return true, ""
 		}
-		// x/sys provides the process-tree primitives (Job Objects) and only
-		// base/proc needs it.
 		if strings.HasPrefix(imp, "golang.org/x/sys") {
 			return strings.HasPrefix(pkg, m+"/internal/base/proc"), "base-layer"
 		}
-		// mygo is allowed only where the platform API is the point.
 		if strings.HasPrefix(imp, "github.com/egoist/mygo") &&
 			(strings.HasPrefix(pkg, m+"/internal/base/secret") || strings.HasPrefix(pkg, m+"/internal/base/proc")) {
 			return true, ""
@@ -300,8 +276,6 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return hasPrefix(imp, m+"/internal/kit"), "contract-purity"
 
 	case "locales":
-		// The generated catalog imports mygo's own translated control
-		// strings, the one dependency locales allows besides i18n.
 		return imp == "github.com/egoist/mygo/i18n" ||
 			strings.HasPrefix(imp, "github.com/egoist/mygo/locales/"), "locales-purity"
 
@@ -315,14 +289,12 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if strings.HasPrefix(imp, "github.com/egoist/mygo") || imp == "database/sql" || strings.HasPrefix(imp, m+"/internal/") {
 			return false, "agent-purity"
 		}
-		return true, "" // small pure libraries such as a shell parser
+		return true, ""
 
 	case "ui":
 		if hasPrefix(imp, m+"/internal/ui", m+"/internal/kit", m+"/internal/contract", m+"/internal/locales") {
 			return true, ""
 		}
-		// In 1.0 the design tokens and style attributes live in mygo/style,
-		// which ui re-exports in part: the layer needs both packages.
 		if hasPrefix(imp, "github.com/egoist/mygo/ui", "github.com/egoist/mygo/style", "github.com/egoist/mygo/i18n") {
 			return true, ""
 		}
@@ -339,8 +311,6 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return false, "workbench-layer"
 
 	case "plugin-view":
-		// This is the one package that may see both the plugin host and the
-		// widget toolkit, so it gets the same mygo access as the feature views.
 		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/workbench", m+"/internal/ui",
 			m+"/sdk", m+"/internal/locales", m+"/internal/kit", m+"/internal/contract",
 			m+"/internal/base") || strings.HasPrefix(imp, "github.com/egoist/mygo") {
@@ -349,9 +319,6 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		return false, "plugin-view-layer"
 
 	case "plugin":
-		// The headless plugin host. Its own subpackages are the plugin system;
-		// veylo/sdk is the ABI it implements; wazero is the sanctioned sandbox
-		// and only plugin/wasm may import it.
 		if hasPrefix(imp, m+"/internal/plugin", m+"/internal/agent", m+"/internal/base",
 			m+"/internal/contract", m+"/internal/kit", m+"/sdk") {
 			return true, ""
@@ -368,7 +335,6 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 		if strings.HasPrefix(imp, featureRoot(pkg)) {
 			return true, ""
 		}
-		// A feature's own subpackage may import its parent module.
 		if imp == strings.TrimSuffix(featureRoot(pkg), "/") {
 			return true, ""
 		}
@@ -403,8 +369,6 @@ func importAllowed(layer, pkg, imp string) (bool, string) {
 	return true, ""
 }
 
-// featureRoot returns "veylo/internal/features/<name>/" for a package in a
-// feature, so its own subpackages are always allowed.
 func featureRoot(pkg string) string {
 	const prefix = modulePath + "/internal/features/"
 	rest := strings.TrimPrefix(pkg, prefix)
@@ -412,7 +376,6 @@ func featureRoot(pkg string) string {
 	return prefix + name + "/"
 }
 
-// bundledRoot is the same for official bundled extensions.
 func bundledRoot(pkg string) string {
 	const prefix = modulePath + "/internal/bundled/"
 	rest := strings.TrimPrefix(pkg, prefix)
@@ -420,7 +383,6 @@ func bundledRoot(pkg string) string {
 	return prefix + name + "/"
 }
 
-// otherFeature reports whether a features/X package imports features/Y.
 func otherFeature(pkg, imp string) bool {
 	const prefix = "veylo/internal/features/"
 	if !strings.HasPrefix(pkg, prefix) || !strings.HasPrefix(imp, prefix) {
@@ -431,7 +393,6 @@ func otherFeature(pkg, imp string) bool {
 	return mine != theirs
 }
 
-// checkAgentRoot enforces that agent subpackages never import the agent root.
 func checkAgentRoot(pkg *packages.Package, layer string) []violation {
 	if layer != "agent" || pkg.PkgPath == modulePath+"/internal/agent" {
 		return nil
@@ -445,12 +406,6 @@ func checkAgentRoot(pkg *packages.Package, layer string) []violation {
 	return out
 }
 
-// checkFiles applies the syntax-level rules:
-//   - token literals in feature/bundled/plugin-view code
-//   - locale imports only from view/ui/workbench/app code
-//   - locale functions must carry the package's prefix
-//   - no init functions
-//   - no package-level mutable variables (generated files exempt)
 func checkFiles(pkg *packages.Package) []violation {
 	layer := layerOf(pkg.PkgPath)
 	if layer == "scripts" || layer == "cmd" {
@@ -478,8 +433,6 @@ func checkFiles(pkg *packages.Package) []violation {
 		locAlias := importAlias(file, modulePath+"/internal/locales")
 		baseName := filepath.Base(fileName)
 
-		// Only top-level declarations count for init and package state; a local
-		// var inside a function is fine.
 		for _, decl := range file.Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
@@ -494,7 +447,6 @@ func checkFiles(pkg *packages.Package) []violation {
 			}
 		}
 
-		// Expression rules apply anywhere in the file.
 		ast.Inspect(file, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
 			if ok {
@@ -522,10 +474,6 @@ func checkFiles(pkg *packages.Package) []violation {
 	return out
 }
 
-// hasArchcheckExemption reports whether a declaration carries the explicit
-// marker for state that must be package-level, such as the UI-thread token
-// scope stack. The marker is reviewed like code: it is the only way to keep a
-// package-level var.
 func hasArchcheckExemption(doc *ast.CommentGroup) bool {
 	if doc == nil {
 		return false
@@ -538,8 +486,6 @@ func hasArchcheckExemption(doc *ast.CommentGroup) bool {
 	return false
 }
 
-// isEmbedVar reports whether a var declaration only holds embed.FS values,
-// which are immutable and required by //go:embed.
 func isEmbedVar(decl *ast.GenDecl) bool {
 	for _, spec := range decl.Specs {
 		vs, ok := spec.(*ast.ValueSpec)
@@ -554,8 +500,6 @@ func isEmbedVar(decl *ast.GenDecl) bool {
 	return true
 }
 
-// isBlankVar reports whether a var declaration only paints blank identifiers, as
-// in `var _ io.Closer = (*T)(nil)` assertions.
 func isBlankVar(decl *ast.GenDecl) bool {
 	for _, spec := range decl.Specs {
 		vs, ok := spec.(*ast.ValueSpec)
@@ -571,8 +515,6 @@ func isBlankVar(decl *ast.GenDecl) bool {
 	return true
 }
 
-// isSentinelVar reports whether a var declaration only defines error sentinels,
-// the one package-level var convention the codebase keeps (var ErrX = errors.New…).
 func isSentinelVar(decl *ast.GenDecl) bool {
 	for _, spec := range decl.Specs {
 		vs, ok := spec.(*ast.ValueSpec)
@@ -593,8 +535,6 @@ func isIdent(e ast.Expr, name string) bool {
 	return ok && id.Name == name
 }
 
-// importAlias returns the name a file uses for an import path, or "" if the
-// file does not import it.
 func importAlias(file *ast.File, path string) string {
 	for _, imp := range file.Imports {
 		if imp.Path.Value != `"`+path+`"` {
@@ -609,24 +549,17 @@ func importAlias(file *ast.File, path string) string {
 	return ""
 }
 
-// localesAllowed implements "only view, ui, workbench, plugin/view and app".
 func localesAllowed(pkg string) bool {
 	switch layerOf(pkg) {
 	case "ui", "workbench", "plugin-view", "app":
 		return true
 	case "feature", "bundled":
-		// Settings packages are views too; the boundary is "no copy in domain
-		// code", and these packages only render. The preferences module is the
-		// settings surface itself: its module code declares the settings metadata
-		// and draws the custom pages, so its copy comes from the catalog like a
-		// view's.
 		return strings.Contains(pkg, "/view") || strings.HasSuffix(pkg, "/view") ||
 			strings.Contains(pkg, "/settings") || pkg == modulePath+"/internal/features/preferences"
 	}
 	return false
 }
 
-// localePrefixes maps a package to the message prefixes it may call.
 func localePrefixes(pkg string) []string {
 	switch layerOf(pkg) {
 	case "ui":
@@ -654,14 +587,12 @@ func localePrefixes(pkg string) []string {
 		case "preferences":
 			return []string{"pref"}
 		case "workbuddy":
-			return []string{"wb."} // bundled extensions own a prefix of their id
+			return []string{"wb."}
 		}
 	}
 	return nil
 }
 
-// hasLocalePrefix checks the generated function name against the allowed
-// prefixes. Names are CamelCase (ConvSend, WbClose); prefixes are lowercase.
 func hasLocalePrefix(name string, prefixes []string) bool {
 	lower := strings.ToLower(name)
 	for _, p := range prefixes {

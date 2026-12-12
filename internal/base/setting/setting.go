@@ -1,7 +1,3 @@
-// Package setting is the settings registry: modules declare keys, types, defaults
-// and scopes; this package validates and stores user values, reads a trusted
-// workspace's overrides and resolves the effective value. Scope order is
-// default < user < workspace, and Restricted keys can only be tightened there.
 package setting
 
 import (
@@ -35,41 +31,22 @@ const (
 	KindJSON       Kind = "json"
 )
 
-// Definition declares one setting key. The module that owns the key registers
-// it before the registry freezes.
 type Definition struct {
-	Key         string
-	Kind        Kind
-	Default     any
-	Title       string
-	Description string
-	// Page groups the key into a settings page, such as "general" or
-	// "appearance". Empty means "general".
-	Page string
-	// Group orders and titles sections within the page. Empty means the
-	// page's default group.
-	Group string
-	// Options, when non-empty, restricts a string setting to these values.
-	Options []string
-	// OptionLabels localizes the display of an option without changing the
-	// stored value, which is data: a missing label falls back to the value.
-	OptionLabels map[string]string
-	// WorkspaceOverridable allows a plain workspace value to replace the user
-	// value.
+	Key                  string
+	Kind                 Kind
+	Default              any
+	Title                string
+	Description          string
+	Page                 string
+	Group                string
+	Options              []string
+	OptionLabels         map[string]string
 	WorkspaceOverridable bool
-	// Restricted marks a security-sensitive key. A workspace may only supply a
-	// tighter value, and only through Tighten.
-	Restricted bool
-	// Tighten merges a workspace value into the current one. It reports
-	// relaxed when the workspace value widens the setting; callers require
-	// trust and confirmation for that. Only Restricted keys use it.
-	Tighten func(current, proposed any) (next any, relaxed bool, err error)
-	// Validate rejects values that are the right type but still wrong.
-	Validate func(v any) error
+	Restricted           bool
+	Tighten              func(current, proposed any) (next any, relaxed bool, err error)
+	Validate             func(v any) error
 }
 
-// Registry holds the declared settings. After Freeze it is read-only and safe
-// for concurrent readers.
 type Registry struct {
 	mu     sync.RWMutex
 	defs   map[string]Definition
@@ -78,8 +55,6 @@ type Registry struct {
 
 func NewRegistry() *Registry { return &Registry{defs: map[string]Definition{}} }
 
-// Register adds def. It rejects duplicate keys, unknown kinds and defaults of
-// the wrong type.
 func (r *Registry) Register(def Definition) error {
 	if def.Key == "" {
 		return errs.Newf(errs.ErrInvalid, "setting has no key")
@@ -122,8 +97,6 @@ func (r *Registry) Lookup(key string) (Definition, bool) {
 	return d, ok
 }
 
-// DefinitionsForPage returns the definitions of one settings page in group
-// order, then key order.
 func (r *Registry) DefinitionsForPage(page string) []Definition {
 	if page == "" {
 		page = "general"
@@ -149,7 +122,6 @@ func (r *Registry) DefinitionsForPage(page string) []Definition {
 	return out
 }
 
-// Definitions returns every definition, sorted by key.
 func (r *Registry) Definitions() []Definition {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -169,8 +141,6 @@ func validKind(k Kind) bool {
 	return false
 }
 
-// coerce checks that v has the declared type, including the JSON shapes a
-// settings file produces, and returns the canonical value.
 func coerce(def Definition, v any) (any, error) {
 	switch def.Kind {
 	case KindString:
@@ -236,7 +206,6 @@ func coerce(def Definition, v any) (any, error) {
 	return nil, errs.Newf(errs.ErrInvalid, "unknown kind %q", def.Kind)
 }
 
-// Migrations returns the tables this package owns.
 func Migrations() []db.Migration {
 	return []db.Migration{{
 		Module:  "setting",
@@ -263,7 +232,6 @@ type Store struct {
 
 func NewStore(reg *Registry, d *db.DB) *Store { return &Store{reg: reg, db: d} }
 
-// User returns the user-scope value of key, and whether it was set.
 func (s *Store) User(ctx context.Context, key string) (any, bool, error) {
 	def, ok := s.reg.Lookup(key)
 	if !ok {
@@ -334,9 +302,7 @@ func decodeValue(def Definition, raw string) (any, error) {
 }
 
 type Workspace struct {
-	Root string
-	// Trusted reports whether the user trusted this workspace. Untrusted
-	// workspaces contribute only tightening values.
+	Root    string
 	Trusted bool
 }
 
@@ -344,12 +310,8 @@ func WorkspaceFile(root string) string {
 	return filepath.Join(root, ".veylo", "settings.json")
 }
 
-// workspaceFile is the on-disk shape: a flat map of key to JSON value.
 type workspaceFile map[string]json.RawMessage
 
-// readWorkspace reads and validates the workspace file, returning the raw
-// values, the file hash (for confirmations) and warnings for ignored keys. A
-// missing file is not an error.
 func (s *Store) readWorkspace(ws Workspace) (workspaceFile, string, []string, error) {
 	if ws.Root == "" {
 		return nil, "", nil, nil
@@ -377,9 +339,6 @@ func (s *Store) readWorkspace(ws Workspace) (workspaceFile, string, []string, er
 	return file, hex.EncodeToString(sum[:]), warnings, nil
 }
 
-// ConfirmWorkspace records that the user accepted the current content of the
-// workspace settings file, which lets its Restricted values widen settings.
-// Confirmation is per content hash: editing the file requires confirming again.
 func (s *Store) ConfirmWorkspace(ctx context.Context, ws Workspace) error {
 	_, hash, _, err := s.readWorkspace(ws)
 	if err != nil {
@@ -412,8 +371,6 @@ func (s *Store) WorkspaceConfirmed(ctx context.Context, ws Workspace) (bool, err
 	return stored == hash, nil
 }
 
-// Effective resolves the value of key: default, then user, then workspace.
-// It returns the value the UI and services should use.
 func (s *Store) Effective(ctx context.Context, ws Workspace, key string) (any, error) {
 	all, err := s.EffectiveAll(ctx, ws)
 	if err != nil {
@@ -427,14 +384,10 @@ func (s *Store) Effective(ctx context.Context, ws Workspace, key string) (any, e
 }
 
 type Warnings struct {
-	// Ignored lists workspace keys that were not applied, with the reason.
 	Ignored []string
-	// Unknown lists keys in the file that no module declared.
 	Unknown []string
 }
 
-// EffectiveAll resolves every registered key. It reads the user values and the
-// workspace file once.
 func (s *Store) EffectiveAll(ctx context.Context, ws Workspace) (map[string]any, error) {
 	out, _, err := s.Resolve(ctx, ws)
 	return out, err
@@ -466,7 +419,7 @@ func (s *Store) Resolve(ctx context.Context, ws Workspace) (map[string]any, Warn
 	for k, raw := range userRaw {
 		def, ok := s.reg.Lookup(k)
 		if !ok {
-			continue // a key removed from this build
+			continue
 		}
 		if v, err := decodeValue(def, raw); err == nil {
 			out[k] = v
@@ -564,8 +517,6 @@ func GetInt(ctx context.Context, s *Store, ws Workspace, key string) (int, error
 	return n, nil
 }
 
-// GetFloat reads a float setting; JSON numbers arrive as float64 and a value
-// stored through the typed path may arrive as int.
 func GetFloat(ctx context.Context, s *Store, ws Workspace, key string) (float64, error) {
 	v, err := s.Effective(ctx, ws, key)
 	if err != nil {

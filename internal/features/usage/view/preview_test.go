@@ -1,7 +1,3 @@
-// A visual preview of the usage page, for comparing it against the reference
-// screenshots. It runs only when VEYLO_PREVIEW names a directory, so the suite
-// stays headless-only.
-
 package view_test
 
 import (

@@ -1,7 +1,5 @@
-// Package models owns model profiles: the endpoints, models, capabilities,
-// prices and role mapping the agent uses. Credentials never live here: a
-// profile stores a secret reference and the key stays in the credential store.
-// The module builds llm.Provider values, so callers never branch on provider kinds.
+// Credentials never live here: a profile stores a secret reference and the key
+// stays in the credential store.
 package models
 
 import (
@@ -9,7 +7,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// Role is a model slot the agent resolves through this module.
 type Role string
 
 const (
@@ -27,7 +24,6 @@ func (r Role) Valid() bool {
 	return false
 }
 
-// Caps is the capability set shown in the picker and used by the loop.
 type Caps struct {
 	Tools           bool     `json:"tools,omitempty"`
 	ParallelTools   bool     `json:"parallelTools,omitempty"`
@@ -37,7 +33,6 @@ type Caps struct {
 	SchemaDialect   string   `json:"schemaDialect,omitempty"`
 }
 
-// Pricing is the list price per million tokens.
 type Pricing struct {
 	InputPerMTok  float64 `json:"inputPerMTok,omitempty"`
 	OutputPerMTok float64 `json:"outputPerMTok,omitempty"`
@@ -45,9 +40,8 @@ type Pricing struct {
 }
 
 type Profile struct {
-	ID   string
-	Name string
-	// Family is openai-chat or anthropic.
+	ID               string
+	Name             string
 	Family           string
 	BaseURL          string
 	Model            string
@@ -58,17 +52,13 @@ type Profile struct {
 	Pricing          Pricing
 	ReasoningLevels  []string
 	DefaultReasoning string
-	// SecretRef is secret://model/<ID>; empty when no key is stored.
-	SecretRef string
+	SecretRef        string
 }
 
 func (p Profile) Ref(role Role) contract.ModelRef {
 	return contract.ModelRef{ProfileID: p.ID, Provider: p.Family, Model: p.Model, Role: string(role)}
 }
 
-// EffectiveEffort returns the reasoning level the model runs at: its stored
-// default when that is one of its levels, otherwise the level reasoning models
-// normally default to ("high", else the middle of the ladder).
 func (p Profile) EffectiveEffort() string {
 	if len(p.ReasoningLevels) == 0 {
 		return ""

@@ -131,7 +131,7 @@ func TestRestrictedTightenWorksUntrusted(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	writeWorkspace(t, root, `{"policy.approval":"plan"}`)
-	ws := setting.Workspace{Root: root} // untrusted: tightening is still allowed
+	ws := setting.Workspace{Root: root}
 	if v, _ := setting.GetString(ctx, s, ws, "policy.approval"); v != "plan" {
 		t.Fatalf("approval = %q, want the tighter plan", v)
 	}
@@ -152,7 +152,6 @@ func TestRestrictedWidenNeedsConfirmation(t *testing.T) {
 	if v, _ := setting.GetString(ctx, s, ws, "policy.approval"); v != "auto" {
 		t.Fatalf("approval = %q after confirmation, want auto", v)
 	}
-	// Editing the file invalidates the confirmation.
 	writeWorkspace(t, root, `{"policy.approval":"autoedit"}`)
 	if v, _ := setting.GetString(ctx, s, ws, "policy.approval"); v != "ask" {
 		t.Fatalf("approval = %q after file edit, want ask", v)

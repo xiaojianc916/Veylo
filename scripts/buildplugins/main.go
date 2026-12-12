@@ -1,13 +1,3 @@
-// Command buildplugins builds the example plugins into drop-in packages.
-//
-// A Go example is compiled to wasip1 with -buildmode=c-shared, which produces a
-// reactor module the host can instantiate. A manifest-only example (no
-// main.go) is copied as-is. The output directory is a plugins directory: point
-// Veylo's data directory at it, or copy its contents next to plugin.json under
-// <data>/plugins.
-//
-//	go run ./scripts/buildplugins
-//	go run ./scripts/buildplugins -out build/plugins
 package main
 
 import (
@@ -22,7 +12,6 @@ import (
 	"strings"
 )
 
-// manifest is the subset of plugin.json this tool needs.
 type manifest struct {
 	ID   string `json:"id"`
 	Main string `json:"main"`
@@ -43,11 +32,7 @@ func main() {
 	}
 }
 
-// Build compiles and copies every example into out. It returns the plugin IDs
-// it wrote.
 func Build(src, out string) ([]string, error) {
-	// Resolve the output once: the per-example commands run with their own
-	// working directory, so a relative path would land inside the example.
 	abs, err := filepath.Abs(out)
 	if err != nil {
 		return nil, err
@@ -77,7 +62,6 @@ func Build(src, out string) ([]string, error) {
 		if man.ID == "" {
 			return nil, fmt.Errorf("%s: manifest has no id", dir)
 		}
-		// A fresh output directory, so a removed file cannot linger.
 		dest := filepath.Join(out, man.ID)
 		if err := os.RemoveAll(dest); err != nil {
 			return nil, err
@@ -108,9 +92,6 @@ func buildWasm(dir, out string) error {
 	}
 	cmd := exec.Command(goBin, "build", "-buildmode=c-shared", "-o", out, ".")
 	cmd.Dir = dir
-	// Each example is its own module. Build it outside the repository's
-	// go.work, where -mod=mod is rejected because workspace mode owns the
-	// module graph.
 	cmd.Env = append(os.Environ(),
 		"GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOFLAGS=-mod=mod", "GOWORK=off")
 	if combined, err := cmd.CombinedOutput(); err != nil {
@@ -124,9 +105,6 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// buildRust compiles one example crate for wasm32-wasip1 and copies its module
-// to main. The target directory lives under the output, so a build leaves no
-// artifacts in the example directory.
 func buildRust(dir, main, targetDir string) error {
 	cargoBin, err := exec.LookPath("cargo")
 	if err != nil {
@@ -145,8 +123,6 @@ func buildRust(dir, main, targetDir string) error {
 	return copyFile(built[0], main)
 }
 
-// copyResources copies everything except sources and build leftovers, so the
-// output is exactly what a plugin package ships.
 func copyResources(src, dest string) error {
 	hasCargo := fileExists(filepath.Join(src, "Cargo.toml"))
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {

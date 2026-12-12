@@ -16,8 +16,6 @@ import (
 	"veylo/internal/base/db"
 )
 
-// TestMain pins the shipping language so the page's copy assertions stay
-// meaningful: the extension's catalog follows the app's language.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("MYGO_LOCALE", "zh-Hans")
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })

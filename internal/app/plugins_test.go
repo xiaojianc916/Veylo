@@ -11,9 +11,6 @@ import (
 	"slices"
 	"testing"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/agent/tool"
@@ -23,7 +20,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// buildExamples compiles the example plugins into a plugins directory.
 func buildExamples(t *testing.T, dir string) {
 	t.Helper()
 	goBin, err := exec.LookPath("go")
@@ -37,9 +33,6 @@ func buildExamples(t *testing.T, dir string) {
 	}
 }
 
-// TestExamplePluginsReachTheShell checks the composition root's half of P5: a
-// built example is discovered at startup, its tool is in the agent's registry,
-// its panel is a dock panel and its command is in the palette.
 func TestExamplePluginsReachTheShell(t *testing.T) {
 	dataDir := t.TempDir()
 	buildExamples(t, dataDir)
@@ -57,7 +50,6 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 	if len(list) != 4 {
 		t.Fatalf("plugins = %+v", list)
 	}
-	// Consent is the app's job through the management surface.
 	for _, p := range list {
 		if err := a.pluginGrants.Approve(context.Background(), p.ID, p.Version, p.Permissions); err != nil {
 			t.Fatal(err)
@@ -81,8 +73,6 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 		t.Fatalf("greet = %+v", res.Content)
 	}
 
-	// The panel reaches the dock through the shell.dock.panel slot, with the
-	// source the registry assigned.
 	var panelIDs []string
 	var panelTitle string
 	for _, panel := range a.slots.Contributions(contract.SlotDockPanel, a.slotContext()) {
@@ -107,8 +97,6 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 		t.Fatalf("plugin command missing from the palette: %v", commandIDs)
 	}
 
-	// The management surface sees the same three plugins, with no pending
-	// consent after approval.
 	managed := a.integrations.Plugins()
 	if len(managed) != 4 {
 		t.Fatalf("managed plugins = %+v", managed)
@@ -120,8 +108,6 @@ func TestExamplePluginsReachTheShell(t *testing.T) {
 	}
 }
 
-// TestPluginFolderIsOpenedFromTheDataDirectory keeps the management page's
-// folder action honest: the directory it opens is the one the host scans.
 func TestPluginFolderIsOpenedFromTheDataDirectory(t *testing.T) {
 	dataDir := t.TempDir()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -139,8 +125,6 @@ func TestPluginFolderIsOpenedFromTheDataDirectory(t *testing.T) {
 	}
 }
 
-// TestGalleryIsADevRoute checks that the design-system gallery is reachable in
-// a development build and not the not-found page.
 func TestGalleryIsADevRoute(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/gallery")
@@ -150,8 +134,6 @@ func TestGalleryIsADevRoute(t *testing.T) {
 	}
 }
 
-// TestPluginSettingsRenderOnThePluginsPage checks that a manifest's settings
-// reach the page generator, not just InitRequest.
 func TestPluginSettingsRenderOnThePluginsPage(t *testing.T) {
 	dataDir := t.TempDir()
 	buildExamples(t, dataDir)
@@ -173,8 +155,6 @@ func TestPluginSettingsRenderOnThePluginsPage(t *testing.T) {
 	if !found {
 		t.Fatal("the plugin setting was not declared")
 	}
-	// The plugins page renders this body below its list; render it directly
-	// here because the list loads asynchronously.
 	theme.Enter(a.uiTheme.Resolve(theme.Inputs{Mode: theme.ModeLight}))
 	tt := uitest.New(t, func() { a.pluginSettingsBody() }, 900, 700)
 	if !tt.HasText("Snippets kept") {
@@ -182,9 +162,6 @@ func TestPluginSettingsRenderOnThePluginsPage(t *testing.T) {
 	}
 }
 
-// TestEverySettingsSectionComesFromTheSlot checks that the settings navigation
-// and pages have one source: the settings.page slot. Every section the nav can
-// reach has a contribution, and no section renders from a hardcoded switch.
 func TestEverySettingsSectionComesFromTheSlot(t *testing.T) {
 	a := newTestApp(t)
 	pages := a.slots.Contributions(contract.SlotSettingsPage, a.slotContext())
@@ -210,7 +187,6 @@ func TestEverySettingsSectionComesFromTheSlot(t *testing.T) {
 			t.Errorf("section %s has no settings.page contribution", section)
 		}
 	}
-	// The nav is built from the same contributions, grouped in declared order.
 	var navTotal int
 	for _, group := range a.settingsNavGroups() {
 		navTotal += len(group)
@@ -220,9 +196,6 @@ func TestEverySettingsSectionComesFromTheSlot(t *testing.T) {
 	}
 }
 
-// TestRoutePagesComeFromTheSlot checks the shell's page region: every route the
-// app serves is a route.page contribution, with detail pages matched by a
-// prefix key.
 func TestRoutePagesComeFromTheSlot(t *testing.T) {
 	a := newTestApp(t)
 	keys := map[string]bool{}
@@ -236,8 +209,6 @@ func TestRoutePagesComeFromTheSlot(t *testing.T) {
 	}
 }
 
-// TestSettingsSidebarComesFromTheSlot checks the settings navigation is drawn
-// from the settings.page contributions and the chat sidebar steps aside.
 func TestSettingsSidebarComesFromTheSlot(t *testing.T) {
 	a := newTestApp(t)
 	a.router.Push("/settings/general")

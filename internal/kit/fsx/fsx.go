@@ -1,5 +1,3 @@
-// Package fsx has the file helpers every module needs: creating directories,
-// atomic writes and bounded reads.
 package fsx
 
 import (
@@ -76,8 +74,6 @@ func WriteAtomicFunc(path string, perm fs.FileMode, fn func(w io.Writer) error) 
 	return nil
 }
 
-// ReadBounded reads at most max bytes and reports whether it had to truncate.
-// It never allocates more than max+1 bytes for the content.
 func ReadBounded(r io.Reader, max int64) ([]byte, bool, error) {
 	b, err := io.ReadAll(io.LimitReader(r, max+1))
 	if err != nil {
@@ -109,8 +105,6 @@ func Copy(dst, src string, perm fs.FileMode) (int64, error) {
 	return n, err
 }
 
-// TempName returns a random name with prefix inside dir, without creating it.
-// Callers that write to a fixed location use WriteAtomic instead.
 func TempName(dir, prefix string) string {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {

@@ -12,35 +12,21 @@ type PromptInputProps struct {
 	Value       *ui.Signal[string]
 	Placeholder string
 	A11yName    string
-	// MinHeight is the idle editor height. Zero uses the product's 2.5-line
-	// editor (65 DIP).
-	MinHeight float32
-	// OnKey handles editor keys such as submit.
-	OnKey func(ui.TextKey) bool
-	// Focused, when non-nil, receives the editor's focus state so the owner
-	// can publish the composer.focused context key.
-	Focused *ui.Signal[bool]
-	// Key is the editor's stable key for automation and tests. Optional.
-	Key     string
-	Toolbar func()
+	MinHeight   float32
+	OnKey       func(ui.TextKey) bool
+	Focused     *ui.Signal[bool]
+	Key         string
+	Toolbar     func()
 }
 
-// PromptRadius is the composer card's corner: half the 32 DIP control plus
-// two. The shelf under the card repeats it, so the card's bottom edge stays
-// visible above the strip.
 const PromptRadius float32 = 18
 
-// PromptInput is the composer card from the product's conversation kit: one
-// frame at PromptRadius, a borderless editor, and a 32 DIP submit control. It
-// owns the component-layer metrics that do not belong in the theme.
 func PromptInput(p PromptInputProps) ui.Element {
 	t := theme.T()
 	card := ui.Column().Style(
 		s.Width(s.Fill), s.Radius(PromptRadius), s.Background(t.Color.Bg.Input),
 		s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Fg.Default.Alpha(0.09)),
 	)
-	// The composer floats over the transcript in a conversation, and sits on
-	// the draft page; the soft lift works for both in either appearance.
 	card = elevation(card, t.Elevation.Raised)
 	minHeight := p.MinHeight
 	if minHeight <= 0 {
@@ -80,8 +66,6 @@ type PromptRoundButtonProps struct {
 	OnClick  func()
 }
 
-// PromptRoundButton is the 26 DIP circular control that starts the composer
-// toolbar.
 func PromptRoundButton(p PromptRoundButtonProps) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Group().Style(
@@ -99,19 +83,14 @@ func PromptRoundButton(p PromptRoundButtonProps) ui.Element {
 }
 
 type PromptModeChipProps struct {
-	Icon  icon.Name
-	Label string
-	// Alert inks the chip for irreversible postures such as full access.
+	Icon     icon.Name
+	Label    string
 	Alert    bool
 	A11yName string
 }
 
-// promptChipText is the mode chip's label size, between the label and body
-// text roles.
 const promptChipText float32 = 13
 
-// PromptModeChip is the approval-posture pill. It is a trigger only: the
-// caller attaches the menu, because the options are product copy.
 func PromptModeChip(p PromptModeChipProps) ui.Element {
 	t := theme.T()
 	ink := t.Color.Fg.Muted
@@ -130,14 +109,11 @@ func PromptModeChip(p PromptModeChipProps) ui.Element {
 }
 
 type PromptModelChipProps struct {
-	Name string
-	// Band is the model's reasoning level; empty hides it.
+	Name     string
 	Band     string
 	A11yName string
 }
 
-// PromptModelChip is the composer's model label: the name in Model ink and
-// the reasoning level a step quieter. The caller attaches the picker.
 func PromptModelChip(p PromptModelChipProps) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Style(
@@ -159,8 +135,6 @@ type PromptSendProps struct {
 	OnClick  func()
 }
 
-// PromptSend is the 32 DIP circular submit control: solid accent with an inset
-// top highlight and a one-pixel glow, or the idle accent when disabled.
 func PromptSend(p PromptSendProps) ui.Element {
 	t := theme.T()
 	b := ui.ButtonBase().Style(
@@ -190,9 +164,6 @@ type PromptStopProps struct {
 	OnClick  func()
 }
 
-// PromptStop is the composer's stop control. It takes the submit control's
-// 32 DIP slot while a turn runs, in the quiet secondary face with a solid
-// square, so the same corner that sent the message withdraws it.
 func PromptStop(p PromptStopProps) ui.Element {
 	t := theme.T()
 	face := t.Color.Bg.InputHover
@@ -210,7 +181,6 @@ func PromptStop(p PromptStopProps) ui.Element {
 	return b
 }
 
-// PromptPillProps configures the 26 DIP chips on the composer toolbar.
 type PromptPillProps struct {
 	Label    string
 	Selected bool

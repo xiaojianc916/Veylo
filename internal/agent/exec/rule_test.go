@@ -8,9 +8,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// TestRememberRuleKeepsTheShellDialect checks plan 7.1: an always-allow rule
-// for a shell command is stored with the dialect it was parsed with, so POSIX
-// argv text cannot authorize a PowerShell command.
 func TestRememberRuleKeepsTheShellDialect(t *testing.T) {
 	call := tool.Call{ID: core.NewCallID(), Name: "shell"}
 	rule := ruleFromPlan(call, tool.Plan{

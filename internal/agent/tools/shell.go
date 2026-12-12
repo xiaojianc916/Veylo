@@ -18,20 +18,13 @@ import (
 )
 
 const (
-	// shellMaxInlineBytes is the inline result budget. The executor spills
-	// anything larger to a file the model can page through.
 	shellMaxInlineBytes = 30 << 10
-	// shellCaptureBytes bounds what one shell call keeps in memory. Output
-	// beyond it is dropped with a marker; everything below it reaches the
-	// spiller whole.
 	shellCaptureBytes   = 8 << 20
 	shellDefaultTimeout = 120 * time.Second
 	shellMaxTimeoutMS   = 600_000
 )
 
 type shellTool struct {
-	// ps is the resident PowerShell AST helper; nil falls back to the
-	// conservative tokenizer.
 	ps shellparse.PowerShellParser
 }
 
@@ -151,8 +144,6 @@ func (t shellTool) Run(ctx context.Context, env tool.Env, call tool.Call, plan t
 	return tool.TextResult(text), nil
 }
 
-// timeoutFromArgs reads the model's timeout in milliseconds. Values above the
-// cap are clamped rather than rejected: the intent is clear.
 func timeoutFromArgs(m map[string]any) time.Duration {
 	ms := intArg(m, "timeout", 0)
 	if ms <= 0 {
@@ -164,9 +155,6 @@ func timeoutFromArgs(m map[string]any) time.Duration {
 	return time.Duration(ms) * time.Millisecond
 }
 
-// runInBackground starts a detached process, records it in the shared task
-// registry and returns immediately. The turn may end; the process keeps
-// running and its output file is what TaskOutput reads.
 func runInBackground(env tool.Env, call tool.Call, command, path string, args []string) (tool.Result, error) {
 	if env.Tasks == nil {
 		return tool.ErrorResult("Background commands are not available in this session."), nil
@@ -226,8 +214,6 @@ func runInBackground(env tool.Env, call tool.Call, command, path string, args []
 	return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: text}}, Display: display}, nil
 }
 
-// runCommandFallback is the os/exec path used when the host supplies no
-// process supervisor. It still enforces the timeout and captures both streams.
 func runCommandFallback(ctx context.Context, path string, args []string, dir string, timeout time.Duration) (tool.ShellResult, error) {
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -256,9 +242,6 @@ func runCommandFallback(ctx context.Context, path string, args []string, dir str
 	return res, nil
 }
 
-// shellCommand picks the interpreter. Windows prefers pwsh 7 and falls back to
-// Windows PowerShell 5.1; a posix dialect uses bash when it is installed, which
-// is what a Git Bash workspace expects.
 func shellCommand(dialect shellparse.Dialect, command string) (string, []string) {
 	switch {
 	case dialect == shellparse.PowerShell && runtime.GOOS == "windows":
@@ -277,7 +260,6 @@ func shellCommand(dialect shellparse.Dialect, command string) (string, []string)
 	return path, []string{"-c", command}
 }
 
-// childEnv removes this app's credentials from the child environment.
 func childEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {

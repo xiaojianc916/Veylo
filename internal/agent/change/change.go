@@ -1,8 +1,3 @@
-// Package change records what a tool call is about to do so a turn can be
-// rolled back at the level each tool supports: exact file pre-images, a
-// workspace snapshot in a shadow Git repo, or a report for effects that cannot
-// be undone. The shadow repo uses its own GIT_DIR and never touches the user's
-// .git, so the workspace does not have to be a Git repository.
 package change
 
 import (
@@ -27,21 +22,15 @@ import (
 )
 
 type Options struct {
-	Blobs store.BlobStore
-	// WorkspaceRoot is the root the plans refer to.
-	WorkspaceRoot string
-	ShadowDir     string
-	// MaxFiles degrades snapshot tracking to detection above this count.
-	MaxFiles int
-	// MaxSnapshotTime degrades a workspace whose snapshot takes longer than
-	// this. Zero means 1.5s, the plan's measurement threshold.
+	Blobs           store.BlobStore
+	WorkspaceRoot   string
+	ShadowDir       string
+	MaxFiles        int
 	MaxSnapshotTime time.Duration
 	Clock           interface{ Now() time.Time }
 }
 
-// PreImage is one file before a call.
 type PreImage struct {
-	// Path is relative to the workspace root.
 	Path    string
 	Hash    string
 	Mode    os.FileMode
@@ -60,7 +49,6 @@ type Entry struct {
 
 type Deps struct {
 	Options
-	// Emit records a change.recorded event through the session actor.
 	Emit func(ctx context.Context, session core.SessionID, data core.ChangeRecordedData)
 }
 
@@ -69,7 +57,7 @@ type Tracker struct {
 
 	mu       sync.Mutex
 	entries  map[core.TurnID][]Entry
-	postHash map[string]string // absolute path → hash after our write
+	postHash map[string]string
 	snapped  map[core.TurnID]bool
 	snapRev  map[core.TurnID]string
 	degraded map[core.TurnID]bool
@@ -97,8 +85,6 @@ func (t *Tracker) now() time.Time {
 	return time.Now()
 }
 
-// Before records exactly what the plan claims, never more, so the ledger
-// matches what the tool said it would touch.
 func (t *Tracker) Before(ctx context.Context, session core.SessionID, turn core.TurnID, call tool.Call, plan tool.Plan, env tool.Env) error {
 	switch plan.Tracking.Level {
 	case tool.TrackingExact:
@@ -128,8 +114,6 @@ func (t *Tracker) Before(ctx context.Context, session core.SessionID, turn core.
 		}
 		rev, err := t.snapshotWorkspace(ctx, turn)
 		if err != nil {
-			// Snapshot tracking is best effort: a workspace without git or over
-			// the file limit degrades to detection rather than blocking tools.
 			t.degrade(turn)
 			return nil
 		}
@@ -143,8 +127,6 @@ func (t *Tracker) Before(ctx context.Context, session core.SessionID, turn core.
 	return nil
 }
 
-// After records the post-write hashes, so Restore can detect later user
-// changes instead of overwriting them silently.
 func (t *Tracker) After(ctx context.Context, call tool.Call, plan tool.Plan) error {
 	if plan.Tracking.Level != tool.TrackingExact {
 		return nil
@@ -162,8 +144,6 @@ func (t *Tracker) After(ctx context.Context, call tool.Call, plan tool.Plan) err
 	return nil
 }
 
-// Verify asks the read state whether a file the plan depends on changed while
-// the call waited for approval.
 func (t *Tracker) Verify(ctx context.Context, call tool.Call, plan tool.Plan, env tool.Env) error {
 	if plan.Tracking.Level != tool.TrackingExact || env.ReadStates == nil {
 		return nil
@@ -223,10 +203,8 @@ func (t *Tracker) record(session core.SessionID, e Entry) {
 	}
 }
 
-// Conflict is a file that changed after the agent wrote it.
 type Conflict struct {
-	Path string
-	// CurrentHash differs from the hash the agent left.
+	Path        string
 	CurrentHash string
 	PostHash    string
 }
@@ -236,22 +214,15 @@ type FileRestore struct {
 	Pre  PreImage
 }
 
-// RestorePlan is what a rollback can and cannot do for a turn.
 type RestorePlan struct {
-	Turn core.TurnID
-	// Exact files that can be restored byte-for-byte.
-	Exact []FileRestore
-	// Snapshot is the revision a workspace snapshot can restore to.
-	Snapshot string
-	// Degraded means the workspace was too large to snapshot; only detection
-	// is available.
-	Degraded bool
-	// Conflicts are exact files changed by the user after the agent wrote them.
+	Turn         core.TurnID
+	Exact        []FileRestore
+	Snapshot     string
+	Degraded     bool
 	Conflicts    []Conflict
 	Irreversible []string
 }
 
-// PlanRestore computes a restore plan for a turn without modifying anything.
 func (t *Tracker) PlanRestore(ctx context.Context, turn core.TurnID) (RestorePlan, error) {
 	t.mu.Lock()
 	entries := append([]Entry(nil), t.entries[turn]...)
@@ -323,9 +294,6 @@ type RestoreResult struct {
 	Skipped  []string
 }
 
-// Restore restores a turn's exact pre-images and, when one exists, the
-// workspace snapshot. It restores only paths not listed in keep, leaving the
-// conflict decision to the caller.
 func (t *Tracker) Restore(ctx context.Context, turn core.TurnID, keep map[string]bool) (RestoreResult, error) {
 	plan, err := t.PlanRestore(ctx, turn)
 	if err != nil {
@@ -383,7 +351,6 @@ func (t *Tracker) restoreFile(ctx context.Context, file FileRestore) error {
 	return os.Rename(tmp, abs)
 }
 
-// snapshotWorkspace takes (or returns) this turn's snapshot commit.
 func (t *Tracker) snapshotWorkspace(ctx context.Context, turn core.TurnID) (string, error) {
 	t.mu.Lock()
 	if rev, ok := t.snapshotRev(turn); ok {
@@ -445,8 +412,6 @@ func (t *Tracker) ensureRepo(root string) error {
 	return err
 }
 
-// git runs a command against the shadow repository; ctx may be nil for setup
-// commands.
 func (t *Tracker) git(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{
 		"--git-dir", t.deps.ShadowDir,
@@ -504,8 +469,6 @@ func (t *Tracker) isDegraded(turn core.TurnID) bool {
 	return t.degraded[turn]
 }
 
-// Snapshot revisions are kept outside entries so a turn with several snapshot
-// calls commits only once.
 func (t *Tracker) snapshotRev(turn core.TurnID) (string, bool) {
 	if !t.snapped[turn] {
 		return "", false

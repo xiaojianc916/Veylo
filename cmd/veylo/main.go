@@ -1,8 +1,3 @@
-// Veylo is a native Go application built on MyGo.
-//
-// main only parses the command line and hands control to app.Run; every
-// decision about the data directory, the window, plugins and shutdown lives in
-// the composition root.
 package main
 
 import (
@@ -14,8 +9,6 @@ import (
 	"veylo/internal/app"
 )
 
-// version is injected at build time with
-// -ldflags "-X main.version=1.2.3". The default marks a development build.
 var version = "dev"
 
 func main() {

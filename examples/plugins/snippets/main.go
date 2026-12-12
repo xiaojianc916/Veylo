@@ -1,7 +1,5 @@
 //go:build wasip1
 
-// Package main saves snippets in the plugin's key-value store and lists them in
-// a dock panel, using declarative UI only.
 package main
 
 import (
@@ -102,8 +100,6 @@ func trim(s, prefix string) string {
 	return s
 }
 
-// errText is a tiny error type, so the plugin does not import errors just for
-// one message.
 type errText string
 
 func (e errText) Error() string { return string(e) }

@@ -14,9 +14,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// InteractionDrafts keeps the values the user typed into elicitation cards,
-// keyed by interaction and field. The card is rebuilt as the projection
-// changes, so the signals must outlive it; the model owns one drafts set.
 type InteractionDrafts struct {
 	mu   sync.Mutex
 	text map[core.InteractionID]map[string]*ui.Signal[string]
@@ -52,8 +49,6 @@ func (d *InteractionDrafts) values(id core.InteractionID) map[string]string {
 	return out
 }
 
-// Complete reports whether every required field has a value. Reading the
-// fields' signals, it is meant for a binding such as a submit button.
 func (d *InteractionDrafts) Complete(id core.InteractionID, fields []core.ElicitationField) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -79,9 +74,6 @@ func (d *InteractionDrafts) Clear(id core.InteractionID) {
 	d.mu.Unlock()
 }
 
-// elicitationCard draws an MCP server's request. The fields come from the
-// server's schema (the common subset); the answer goes back as an
-// ElicitationResponse.
 func elicitationCard(in core.Interaction, onRespond func(core.InteractionID, core.Response), drafts *InteractionDrafts) {
 	t := theme.T()
 	var req core.ElicitationRequest

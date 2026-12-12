@@ -23,17 +23,11 @@ import (
 	"veylo/internal/features/models"
 )
 
-// childSpawner implements tool.Spawner for one thread. The interactor is the
-// thread's own, so a child's approvals bubble to the same cards and a headless
-// parent stays headless.
 type childSpawner struct {
 	a        *App
 	interact core.Interactor
 }
 
-// Spawn opens a child session with its own model, tool set and prompt, runs
-// the first turn, and waits for it. Children cannot spawn children: the task
-// tool is removed from the child's frozen tool set.
 func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Child, error) {
 	if s.a.chatTools == nil || s.a.convDB == nil {
 		return nil, fmt.Errorf("the agent runtime is not available")
@@ -49,8 +43,6 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	if !ok {
 		return nil, fmt.Errorf("no subagent named %q", agentName)
 	}
-	// A slot bounds how many children run at once. It is held until the child
-	// settles, then released by childRun.
 	release, err := s.acquireSlot(ctx)
 	if err != nil {
 		return nil, err
@@ -125,8 +117,6 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 		Rewinder:  rewinder,
 		Shell:     procShell{},
 		Tasks:     s.a.agentTasks,
-		// A child's rules are its parent's session rules plus the user and
-		// workspace configuration, never the parent's tool permissions.
 		Rules:     sessionRules{a: s.a, parentSession: string(spec.Parent)},
 		Hooks:     s.a.hooksFor(scope, parentHeadless),
 		Tools:     s.a.chatTools,
@@ -172,8 +162,6 @@ func (s childSpawner) Spawn(ctx context.Context, spec tool.ChildSpec) (tool.Chil
 	return &trackedChild{child: child, a: s.a, parent: spec.Parent}, nil
 }
 
-// acquireSlot reserves one subagent slot for the app, or returns a no-op when
-// no limit is configured. The release is idempotent.
 func (s childSpawner) acquireSlot(ctx context.Context) (func(), error) {
 	if s.a.agentSlots == nil {
 		return func() {}, nil
@@ -187,7 +175,6 @@ func (s childSpawner) acquireSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-// trackedChild emits subagent.finished after a foreground child settles.
 type trackedChild struct {
 	child  *childRun
 	a      *App
@@ -208,10 +195,6 @@ func (t *trackedChild) Wait(ctx context.Context) (tool.Result, error) {
 	return res, err
 }
 
-// background waits for a child outside the parent turn, records the finish and
-// delivers a structured report event. The parent sees it at its next step (or
-// as a standalone report when idle); a headless parent starts a turn to act on
-// it, which is what makes "delegate and continue" work for automation.
 func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName string) {
 	ctx := context.Background()
 	res, err := child.Wait(ctx)
@@ -230,8 +213,6 @@ func (s childSpawner) background(spec tool.ChildSpec, child *childRun, agentName
 		Child: child.Session(), Agent: agentName, Status: status, Report: text,
 		Footer: footer, Usage: child.usage,
 	})
-	// A headless thread has nobody to read the report: start a turn so the
-	// parent can act on it.
 	if s.a.conv == nil || s.a.convDB == nil {
 		return
 	}
@@ -287,9 +268,6 @@ func (a *App) recordSubagentFinished(ctx context.Context, parent, child core.Ses
 	}
 }
 
-// appendParentReport records a background child's report as a typed event, so
-// the timeline can render it as a card and the model receives it as framed
-// evidence rather than a user message.
 func (a *App) appendParentReport(ctx context.Context, parent core.SessionID, report core.SubagentReportData) {
 	if parent == "" || a.conv == nil {
 		return
@@ -327,8 +305,6 @@ func mustJSON(v any) []byte {
 	return raw
 }
 
-// subagentProvider resolves the subagent role, then the model the definition
-// names, then the main role.
 func (a *App) subagentProvider(ctx context.Context, defModel string) (llm.Provider, llm.ModelInfo, error) {
 	if a.models == nil {
 		return nil, llm.ModelInfo{}, fmt.Errorf("models are not available")
@@ -364,16 +340,10 @@ func subagentSystem(def integrations.AgentDefinition) string {
 	return system + "\n\nYou cannot spawn another subagent and you cannot ask the user questions."
 }
 
-// subagentWithSchema appends the structured-report requirement to a child's
-// system prompt. The child's final message is the whole report, so the schema
-// is stated once, with no surrounding prose.
 func subagentWithSchema(system string, schema json.RawMessage) string {
 	return system + "\n\nYour final message must be a single JSON value (no prose around it) matching this JSON Schema:\n" + string(schema)
 }
 
-// toolIDs maps definition tool names to canonical IDs. A name may be the
-// model-facing name (read) or the canonical ID (builtin/fs/read); unknown
-// names are ignored, because a stale definition must not break the session.
 func toolIDs(reg *tool.Registry, names []string) []tool.ID {
 	if reg == nil || len(names) == 0 {
 		return nil
@@ -393,31 +363,22 @@ func toolIDs(reg *tool.Registry, names []string) []tool.ID {
 		}
 	}
 	if len(out) == 0 && len(names) > 0 {
-		// The definition named tools but none resolved. Deny everything
-		// rather than silently granting the full registry.
 		return []tool.ID{"builtin/none/none"}
 	}
 	return out
 }
 
-// childRun waits for one child turn and turns its last assistant message into
-// the tool result the parent model sees.
 type childRun struct {
-	sess   *session.Actor
-	tasks  *tasks.Registry
-	taskID string
-	// release returns the subagent slot; nil when no limit is configured.
+	sess    *session.Actor
+	tasks   *tasks.Registry
+	taskID  string
 	release func()
-	// schema is the optional JSON Schema the report must satisfy.
-	schema json.RawMessage
-	// usage is the child's total token usage, captured when it settles.
-	usage core.TokenUsage
+	schema  json.RawMessage
+	usage   core.TokenUsage
 }
 
 func (c *childRun) Session() core.SessionID { return c.sess.ID() }
 
-// Wait blocks until the child turn ends. Cancelling the parent's context
-// cancels the child and reports why.
 func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
 	defer func() {
 		if c.release != nil {
@@ -454,8 +415,6 @@ func (c *childRun) Wait(ctx context.Context) (tool.Result, error) {
 	}
 }
 
-// finish records the child's report in the shared task registry, so TaskOutput
-// can read a background subagent's result even after its reminder was shown.
 func (c *childRun) finish(status tasks.Status, text string) {
 	if c.tasks == nil || c.taskID == "" {
 		return
@@ -489,8 +448,6 @@ func lastAssistantText(messages []core.Message) string {
 	return ""
 }
 
-// intersectMode keeps the stricter of a child's requested mode and its
-// parent's mode. An empty child mode means the loop's Ask default.
 func intersectMode(child string, parent policy.Mode) string {
 	childMode := policy.ModeAsk
 	if m, err := policy.ParseMode(child); err == nil {

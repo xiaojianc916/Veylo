@@ -90,8 +90,6 @@ func TestFailedTurnKeepsItsReasonInTheProjection(t *testing.T) {
 		t.Fatalf("turn outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
 	}
 
-	// A new turn supersedes the old outcome; a stale banner must not sit
-	// above a running answer.
 	release := make(chan struct{})
 	runner.run = func(ctx context.Context, s *Actor, in TurnInput) (TurnResult, error) {
 		<-release
@@ -200,8 +198,6 @@ func TestSubscriptionCursorDeliversAllEvents(t *testing.T) {
 	sub := a.Subscribe(SubOptions{From: 0})
 	defer sub.Close()
 
-	// Produce several turns without reading, then read: a slow subscriber
-	// lags but never loses events.
 	for i := 0; i < 3; i++ {
 		_ = a.Submit(context.Background(), TurnInput{Text: "t"})
 		waitFor(t, func() bool { return !a.Snapshot().Running })
@@ -328,7 +324,6 @@ func TestRecoveryRepairsInterruptedTurn(t *testing.T) {
 		t.Fatalf("repairs: draft=%v resolved=%v ended=%v recovery=%v", draftKept, resolved, ended, recovery)
 	}
 
-	// Idempotent: opening again adds nothing.
 	before := len(events)
 	second, err := NewActor(ctx, ActorDeps{Log: mem, Drafts: drafts}, sid)
 	if err != nil {
@@ -363,7 +358,6 @@ func TestForkIsIndependent(t *testing.T) {
 	if len(fork.Snapshot().Messages) != 2 {
 		t.Fatalf("fork messages = %d", len(fork.Snapshot().Messages))
 	}
-	// Deleting the original leaves the fork readable.
 	_ = mem.Delete(context.Background(), a.ID())
 	if len(fork.Snapshot().Messages) != 2 {
 		t.Fatal("fork depended on the original log")
@@ -413,7 +407,6 @@ func TestRecoveryAttachesSubagentPartialReport(t *testing.T) {
 	if err := mem.Append(ctx, parent, seed); err != nil {
 		t.Fatal(err)
 	}
-	// The child got as far as one assistant message before the crash.
 	if err := mem.Append(ctx, child, []core.SessionEvent{
 		{Type: core.TypeTurnStarted, Turn: "child-turn"},
 		{Type: core.TypeMessageAssistant, Turn: "child-turn", Payload: must(core.MessageData{Message: core.Message{

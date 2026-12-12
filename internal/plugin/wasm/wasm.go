@@ -1,9 +1,3 @@
-// Package wasm runs plugin modules in a wazero sandbox.
-//
-// Each instance owns its runtime, so a trap, deadline or memory blow-up kills
-// only that plugin; compiled code is cached by module hash. The package knows
-// nothing about permissions: host calls go to Host, which owns policy and the
-// ABI's memory protocol (sdk/api documents it).
 package wasm
 
 import (
@@ -25,47 +19,30 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// Defaults: 256MiB of plugin memory and a 5s call deadline.
 const (
-	DefaultMaxMemoryPages = 4096 // 64KiB pages
+	DefaultMaxMemoryPages = 4096
 	DefaultTimeout        = 5 * time.Second
-	// MaxResult caps what a call may return, so a plugin cannot exhaust host
-	// memory with one handle.
-	MaxResult = 4 << 20
-	// MaxRequest caps what the host passes in.
-	MaxRequest = 1 << 20
+	MaxResult             = 4 << 20
+	MaxRequest            = 1 << 20
 )
 
-// PluginError is an error the plugin reported through the ABI (status 1 or 2).
-// It is a normal tool failure, not a crash: the instance stays usable and the
-// host does not count it toward auto-disable.
 type PluginError struct {
-	// Fn is the ABI function that failed.
-	Fn string
-	// Message is the plugin's own error text.
+	Fn      string
 	Message string
 }
 
-// Error implements error.
 func (e *PluginError) Error() string { return e.Message }
 
 func (e *PluginError) PluginError() bool { return true }
 
-// Host receives every host-function call from a plugin. id is the calling
-// plugin, fn one of sdk.HostFunctions, req the JSON request. The implementation
-// checks the plugin's permissions and returns the JSON result, or an error that
-// the plugin sees as a failed host call.
 type Host interface {
 	Handle(ctx context.Context, id, fn string, req []byte) ([]byte, error)
 }
 
 type Options struct {
-	// CacheDir holds the compiled-code cache; empty disables the disk cache.
-	CacheDir string
-	// MaxMemoryPages caps each instance's linear memory.
+	CacheDir       string
 	MaxMemoryPages uint32
-	// Timeout is the default deadline of one call into a plugin.
-	Timeout time.Duration
+	Timeout        time.Duration
 }
 
 type Runtime struct {
@@ -73,8 +50,6 @@ type Runtime struct {
 	cache wazero.CompilationCache
 }
 
-// New returns a runtime. It creates the cache directory, so a read-only data
-// directory reported by the caller fails here instead of at first activation.
 func New(o Options) (*Runtime, error) {
 	if o.MaxMemoryPages == 0 {
 		o.MaxMemoryPages = DefaultMaxMemoryPages
@@ -103,31 +78,25 @@ func (r *Runtime) Close() error {
 	return r.cache.Close(context.Background())
 }
 
-// Hash is the content address used for cache keys and reload detection.
 func Hash(bin []byte) string {
 	sum := sha256.Sum256(bin)
 	return hex.EncodeToString(sum[:])
 }
 
 type Instance struct {
-	id   string
-	rt   wazero.Runtime
-	mod  api.Module
-	host Host
-	// resultPtr and resultCap describe the plugin's host-result buffer, read
-	// once after initialization.
+	id        string
+	rt        wazero.Runtime
+	mod       api.Module
+	host      Host
 	resultPtr uint32
 	resultCap uint32
-	// timeout is the deadline for one call.
-	timeout time.Duration
-	mu      sync.Mutex
+	timeout   time.Duration
+	mu        sync.Mutex
 	// broken marks an instance whose module was closed by a deadline or a
 	// trap; the host must recreate it before the next call.
 	broken bool
 }
 
-// Instantiate loads bin, wires the host functions to host and runs the
-// module's init. A plugin that fails validation is closed before returning.
 func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host Host) (*Instance, error) {
 	if len(bin) == 0 {
 		return nil, fmt.Errorf("plugin %s: empty wasm module", id)
@@ -162,8 +131,6 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 		return fail(fmt.Errorf("host functions: %w", err))
 	}
 
-	// The runtime's compilation cache makes this a cache hit for a hash it has
-	// seen, including across instances.
 	compiled, err := rt.CompileModule(ctx, bin)
 	if err != nil {
 		return fail(fmt.Errorf("compile: %w", err))
@@ -194,7 +161,6 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 		return fail(fmt.Errorf("plugin ABI is %d; this host implements %d", got, sdk.Version))
 	}
 
-	// The host-result buffer is fixed for the instance's lifetime.
 	hostResult := mod.ExportedFunction(sdk.ExportHostResult)
 	if hostResult == nil {
 		return fail(errors.New("module does not export veylo_host_result"))
@@ -208,8 +174,6 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 		return fail(errors.New("host result buffer is empty"))
 	}
 
-	// veylo_init reports a plugin that registered nothing, which is usually a
-	// main() that a reactor module never runs.
 	if init := mod.ExportedFunction(sdk.ExportInit); init != nil {
 		res, err := init.Call(ctx)
 		if err != nil {
@@ -226,8 +190,6 @@ func (r *Runtime) Instantiate(ctx context.Context, id string, bin []byte, host H
 
 func (i *Instance) ID() string { return i.id }
 
-// Broken reports whether a deadline or trap killed the module. The host
-// recreates the instance instead of calling into a closed module.
 func (i *Instance) Broken() bool {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -241,8 +203,6 @@ func (i *Instance) Close() error {
 	return i.rt.Close(context.Background())
 }
 
-// Invoke calls an ABI function with a JSON request and decodes the JSON result
-// into out; a nil out discards the result. fn is one of sdk.InvokeFunctions.
 func (i *Instance) Invoke(ctx context.Context, fn string, req, out any) error {
 	body, err := i.Call(ctx, fn, req)
 	if err != nil {
@@ -257,8 +217,6 @@ func (i *Instance) Invoke(ctx context.Context, fn string, req, out any) error {
 	return nil
 }
 
-// Call calls an ABI function with a JSON request and returns the raw JSON
-// result.
 func (i *Instance) Call(ctx context.Context, fn string, req any) ([]byte, error) {
 	i.mu.Lock()
 	if i.broken {
@@ -372,8 +330,6 @@ func (i *Instance) readBuffer(ctx context.Context, data api.Function, handle uin
 	return append([]byte(nil), b...), nil
 }
 
-// release frees a handle, ignoring failures: a broken module is reported by
-// the call that broke it.
 func (i *Instance) release(ctx context.Context, free api.Function, handle uint32) {
 	if free == nil || handle == 0 {
 		return
@@ -427,8 +383,6 @@ func (i *Instance) writeHostError(err error) uint64 {
 
 func packStatus(status, n uint32) uint64 { return uint64(status)<<32 | uint64(n) }
 
-// errorText extracts sdk.Error.Error from a JSON body, falling back to the
-// raw text.
 func errorText(body []byte) string {
 	var e sdk.Error
 	if json.Unmarshal(body, &e) == nil && e.Error != "" {

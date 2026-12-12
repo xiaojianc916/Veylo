@@ -11,10 +11,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// TestBuiltinThemesMeetContrast enforces plan 4.3 on every built-in theme, in
-// both appearances and with high contrast on and off: text is at least 4.5:1 on
-// the surfaces it sits on, solid roles carry readable on-solid text, focus rings
-// and subtle text reach 3:1.
 func TestBuiltinThemesMeetContrast(t *testing.T) {
 	reg, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -78,7 +74,6 @@ func hcName(m theme.HCMode) string {
 	return "normal"
 }
 
-// ratio is WCAG 2's contrast ratio between two opaque colors.
 func ratio(a, b style.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {

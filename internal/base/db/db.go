@@ -1,6 +1,3 @@
-// Package db owns the single SQLite database: pragmas, one write connection plus
-// a read pool, per-module migrations, and the backup taken before any migration.
-//
 // WAL with synchronous=FULL is deliberate: events are committed in batches, so
 // durability costs a few commits per second while a crash cannot lose a
 // tool.started event that the recovery rules depend on.
@@ -24,13 +21,10 @@ import (
 )
 
 type Options struct {
-	Path string
-	// BusyTimeout is how long a statement waits for the write lock. Zero means
-	// five seconds.
+	Path        string
 	BusyTimeout time.Duration
 }
 
-// DB is the database handle: one writer, a small read pool.
 type DB struct {
 	path     string
 	write    *sql.DB
@@ -39,8 +33,6 @@ type DB struct {
 	closeMu  sync.Once
 }
 
-// Open opens the database, creating it if needed. The caller is responsible
-// for applying migrations (see Migrate).
 func Open(ctx context.Context, o Options) (*DB, error) {
 	busy := o.BusyTimeout
 	if busy <= 0 {
@@ -67,8 +59,6 @@ func openConn(path string, readPool bool, busy time.Duration, maxConns int) (*sq
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busy.Milliseconds()))
 	q.Add("_pragma", "foreign_keys(1)")
 	if readPool {
-		// The read pool never writes; query_only makes that explicit and lets
-		// SQLite skip the write lock entirely.
 		q.Add("_pragma", "query_only(1)")
 	} else {
 		q.Add("_pragma", "journal_mode(WAL)")
@@ -89,9 +79,6 @@ func openConn(path string, readPool bool, busy time.Duration, maxConns int) (*sq
 	return conn, nil
 }
 
-// OpenReadOnly opens an existing database for reading. A missing file is an
-// error: read-only mode exists for the "newer schema" case, where the data is
-// already there.
 func OpenReadOnly(ctx context.Context, o Options) (*DB, error) {
 	busy := o.BusyTimeout
 	if busy <= 0 {
@@ -119,8 +106,6 @@ func OpenReadOnly(ctx context.Context, o Options) (*DB, error) {
 
 func (d *DB) Path() string { return d.path }
 
-// ReadOnly reports whether the database was opened read-only, which happens
-// when its schema is newer than this build.
 func (d *DB) ReadOnly() bool { return d.readOnly }
 
 // Write returns the write handle. Only the session actor and services may use
@@ -129,8 +114,6 @@ func (d *DB) Write() *sql.DB { return d.write }
 
 func (d *DB) Read() *sql.DB { return d.read }
 
-// Tx runs fn in a write transaction, rolling back on error. On a read-only
-// database it returns errs.ErrReadOnly.
 func (d *DB) Tx(ctx context.Context, fn func(*sql.Tx) error) error {
 	if d.readOnly {
 		return errs.ErrReadOnly
@@ -149,7 +132,6 @@ func (d *DB) Tx(ctx context.Context, fn func(*sql.Tx) error) error {
 	return nil
 }
 
-// Close checkpoints the WAL and closes both handles.
 func (d *DB) Close() error {
 	var first error
 	d.closeMu.Do(func() {
@@ -170,8 +152,6 @@ func (d *DB) Close() error {
 	return first
 }
 
-// Classify maps driver errors onto the shared sentinels so callers can react
-// without importing the driver.
 func Classify(err error) error {
 	if err == nil {
 		return nil
@@ -191,8 +171,6 @@ func Classify(err error) error {
 	return err
 }
 
-// GetMeta reads a value from schema_meta. It returns "" when the key is
-// absent.
 func (d *DB) GetMeta(ctx context.Context, key string) (string, error) {
 	var v string
 	err := d.read.QueryRowContext(ctx, `SELECT value FROM schema_meta WHERE key = ?`, key).Scan(&v)

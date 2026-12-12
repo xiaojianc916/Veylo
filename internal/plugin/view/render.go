@@ -12,26 +12,16 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// Actions receives a rendered tree's interactions. Only activation calls the
-// plugin: typing is recorded in the form and read at the next action.
 type Actions interface {
-	// Click is called when a button, a list row or a link with an action is
-	// activated.
 	Click(node uischema.Node)
 }
 
-// noActions disables every control, for a read-only snapshot.
 type noActions struct{}
 
 func (noActions) Click(uischema.Node) {}
 
-// ReadOnly returns Actions that ignore every click, for a snapshot or a tool
-// card whose controls are not wired to a plugin.
 func ReadOnly() Actions { return noActions{} }
 
-// Render draws a declarative tree with the design system. An unknown node type
-// (which validation already replaced) draws as a warning label; a nil form uses
-// each node's defaults.
 func Render(root uischema.Node, form *Form, act Actions) ui.Element {
 	if form == nil {
 		form = newForm()
@@ -173,8 +163,6 @@ func renderNode(n uischema.Node, form *Form, act Actions) ui.Element {
 	return comp.Text(comp.TextProps{Text: fmt.Sprintf("[%s]", n.Type), Style: t.Text.Caption, Color: t.Color.Fg.Muted})
 }
 
-// labeled wraps a control in its caption and hint. build constructs the control
-// inside the column because mygo attaches children as they are built.
 func labeled(n uischema.Node, build func()) ui.Element {
 	if n.Label == "" && n.Hint == "" {
 		col := ui.Column().Style(s.Gap(tSpace()), s.Align(s.Stretch))
@@ -204,7 +192,6 @@ func labelOf(n uischema.Node) string {
 	return n.Placeholder
 }
 
-// renderTable draws a table as rows of cells; the first row is the header.
 func renderTable(n uischema.Node) ui.Element {
 	t := theme.T()
 	col := ui.Column().Style(s.Gap(t.Space.Px2), s.Align(s.Stretch))
@@ -255,8 +242,6 @@ func badgeTone(level string) comp.Role {
 	return comp.RoleNeutral
 }
 
-// ChangeActions is implemented by a host that wants onChange notifications.
-// The form value has already been updated when it is called.
 type ChangeActions interface {
 	Change(node uischema.Node)
 }

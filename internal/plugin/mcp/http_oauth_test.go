@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// TestHTTPOAuthRefreshesOn401 proves the transport asks the token endpoint for
-// a token, sends it, and retries once with a fresh token when the server
-// refuses it.
 func TestHTTPOAuthRefreshesOn401(t *testing.T) {
 	var tokenCalls int32
 	tokenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -61,8 +58,6 @@ func TestHTTPOAuthRefreshesOn401(t *testing.T) {
 		t.Fatalf("token calls = %d, mcp calls = %d; want 2 and 2", tokenCalls, mcpCalls)
 	}
 
-	// The fresh token is cached: a second message does not hit the token
-	// endpoint again.
 	if err := tr.Send(context.Background(), []byte(`{"jsonrpc":"2.0","id":2,"method":"ping"}`)); err != nil {
 		t.Fatalf("second Send: %v", err)
 	}

@@ -9,7 +9,6 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// TestInvokeTool exercises dispatch on the host, without a wasm runtime.
 func TestInvokeTool(t *testing.T) {
 	OnTool("add", func(ctx Context, args json.RawMessage) (*api.ToolCallResult, error) {
 		var in struct{ A, B int }
@@ -38,8 +37,6 @@ func TestInvokeTool(t *testing.T) {
 	}
 }
 
-// TestInvokeHooksMergesStrictest checks the local precedence: a deny beats an
-// allow even when it was registered first.
 func TestInvokeHooksMergesStrictest(t *testing.T) {
 	OnHook("PreToolUse", func(Context, api.HookRequest) (*api.HookResult, error) {
 		return &api.HookResult{Decision: "deny", Reason: "no"}, nil
@@ -60,8 +57,6 @@ func TestInvokeHooksMergesStrictest(t *testing.T) {
 	}
 }
 
-// TestInvokePanelAction checks that a panel action returns the handler's raw
-// JSON, which is how a panel answers with a replacement tree.
 func TestInvokePanelAction(t *testing.T) {
 	OnPanel("test.panel", func(Context, api.PanelRenderRequest) (*api.PanelResult, error) {
 		return &api.PanelResult{Title: "T", Root: uischema.Node{Type: uischema.Text, Text: "hi"}}, nil

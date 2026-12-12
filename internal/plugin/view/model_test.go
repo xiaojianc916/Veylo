@@ -49,7 +49,6 @@ func (f *fakePanels) PanelAction(_ context.Context, _ string, req sdk.PanelActio
 	return sdk.PanelResult{Root: uischema.Node{Type: uischema.Text, Text: "clicked " + req.Node}}, nil
 }
 
-// inline runs jobs immediately so a test sees the result without waiting.
 func inline(fn func()) { fn() }
 
 func newModel(source view.PanelSource) *view.Model {
@@ -133,7 +132,6 @@ func TestStaleResultIsDropped(t *testing.T) {
 	if len(queued) != 2 {
 		t.Fatalf("queued = %d", len(queued))
 	}
-	// The newest request wins; the older result arrives later and is dropped.
 	queued[1]()
 	if text := m.Snapshot(key).Root.Text; text != "newest" {
 		t.Fatalf("newest result = %q", text)

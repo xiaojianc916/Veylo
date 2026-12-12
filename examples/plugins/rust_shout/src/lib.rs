@@ -1,5 +1,3 @@
-//! A Rust Veylo plugin: one tool that shouts, one command, and a key-value
-//! store round trip, so the PDK's host functions are exercised too.
 
 use veylo_pdk as pdk;
 

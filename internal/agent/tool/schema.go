@@ -10,13 +10,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// ValidateSchema checks args against a JSON Schema subset: type, properties,
-// required, additionalProperties, items, enum, const, numeric and length
-// bounds, and anyOf/oneOf/allOf. It covers what tools declare; unknown
-// keywords are ignored rather than rejected, so a richer schema still runs.
-//
-// A validation failure is returned as a model-visible error: the model is
-// expected to correct its arguments, not the user.
 func ValidateSchema(schema, args json.RawMessage) error {
 	if len(schema) == 0 {
 		return nil
@@ -301,7 +294,6 @@ func normalizeValue(schema map[string]any, v any) bool {
 	return changed
 }
 
-// coerceScalar applies the scalar coercions for one property.
 func coerceScalar(schema map[string]any, raw any) (any, bool) {
 	tname, _ := schema["type"].(string)
 	switch tname {

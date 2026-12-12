@@ -17,8 +17,6 @@ type CommandResult struct {
 	Truncated bool
 }
 
-// ErrUntrusted reports a command in an untrusted folder; the view decides the
-// wording.
 var ErrUntrusted = errs.Newf(errs.ErrDenied, "workspace: folder is not trusted")
 
 // RunCommand runs a command in a trusted workspace. An untrusted folder is
@@ -53,7 +51,6 @@ func (m *Module) RunCommand(ctx context.Context, ws Workspace, command string) (
 	return CommandResult{Output: output, ExitCode: res.ExitCode, Truncated: res.Truncated}, nil
 }
 
-// shellCommand picks the platform shell, mirroring the agent's shell tool.
 func shellCommand(command string) (string, []string) {
 	if runtime.GOOS == "windows" {
 		return "powershell", []string{"-NoProfile", "-NonInteractive", "-Command", command}

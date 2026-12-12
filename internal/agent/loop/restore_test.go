@@ -32,7 +32,6 @@ func TestRestoredReadFilesReattachesDroppedReads(t *testing.T) {
 		!strings.Contains(got, "a.txt") || !strings.Contains(got, "alpha") || !strings.Contains(got, "beta") {
 		t.Fatalf("restore = %q", got)
 	}
-	// A partial read is not restored: its content was never complete.
 	display, _ = json.Marshal(map[string]any{"kind": "read", "path": "a.txt", "partial": true})
 	history[0].Parts[0].Result.Display = display
 	if got := restoredReadFiles(history[:1], root); got != "" {

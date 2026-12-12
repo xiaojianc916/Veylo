@@ -8,8 +8,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// analyzePOSIX parses with a real bash grammar and visits every simple command,
-// including nested ones.
 func analyzePOSIX(script string) Result {
 	parser := syntax.NewParser(syntax.Variant(syntax.LangBash))
 	file, err := parser.Parse(strings.NewReader(script), "cmd")
@@ -51,7 +49,7 @@ func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 	}
 	argv, dynamic, reason := callArgv(call)
 	if len(argv) == 0 && !dynamic {
-		return // a bare variable assignment has no effect to police here
+		return
 	}
 	if reason != "" {
 		r.Dynamic = true
@@ -108,8 +106,6 @@ func analyzeStmt(stmt *syntax.Stmt, r *Result) {
 	})
 }
 
-// callArgv extracts the words of a call; a non-literal word makes the command
-// dynamic and leaves the literal prefix for diagnostics.
 func callArgv(call *syntax.CallExpr) (argv []string, dynamic bool, reason string) {
 	for _, word := range call.Args {
 		lit, ok := wordLiteral(word)
@@ -123,8 +119,6 @@ func callArgv(call *syntax.CallExpr) (argv []string, dynamic bool, reason string
 	return argv, dynamic, reason
 }
 
-// wordLiteral returns the literal text of a word, or false when any part is an
-// expansion.
 func wordLiteral(w *syntax.Word) (string, bool) {
 	if w == nil {
 		return "", false
@@ -171,8 +165,6 @@ func partLiteral(part syntax.WordPart) (string, bool) {
 	return "", false
 }
 
-// sensitiveAssignments reports an environment assignment prefix that changes
-// how a command resolves.
 func sensitiveAssignments(assigns []*syntax.Assign) string {
 	for _, a := range assigns {
 		if a.Name == nil {
@@ -189,7 +181,6 @@ func sensitiveAssignments(assigns []*syntax.Assign) string {
 	return ""
 }
 
-// isInterpreter reports whether argv runs a shell that reads code from stdin.
 func isInterpreter(argv []string) bool {
 	if len(argv) == 0 {
 		return false
@@ -201,9 +192,6 @@ func isInterpreter(argv []string) bool {
 	return false
 }
 
-// unwrap peels known wrappers and -c literals, returning the remaining argv,
-// an inner script to analyze recursively, whether the result is dynamic, and a
-// reason.
 func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
 	for len(argv) > 0 {
 		switch argv[0] {
@@ -223,7 +211,7 @@ func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
 		case "timeout":
 			rest := dropOptions(argv[1:])
 			if len(rest) > 1 {
-				argv = rest[1:] // drop the duration
+				argv = rest[1:]
 			} else {
 				argv = rest
 			}
@@ -233,8 +221,6 @@ func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
 			if len(rest) == 0 {
 				return nil, "", true, "xargs without a command"
 			}
-			// xargs feeds unknown input to the command, so its arguments are
-			// not knowable statically.
 			return rest, "", true, "xargs appends input to the command"
 		case "eval", "source", ".":
 			return nil, "", true, "eval and source run code that is not visible"
@@ -246,7 +232,6 @@ func unwrap(argv []string, dynamic bool) ([]string, string, bool, string) {
 		}
 		break
 	}
-	// A command whose name is not a literal cannot be resolved.
 	return argv, "", dynamic, ""
 }
 

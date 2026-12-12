@@ -8,27 +8,16 @@ import (
 )
 
 type SubOptions struct {
-	// From is the cursor: events with Seq > From are delivered. Zero replays
-	// the whole log.
-	From uint64
-	// LatestOnly skips event replay entirely; Next returns the current
-	// projection and live state once, for indicators that only need "now".
+	From       uint64
 	LatestOnly bool
-	// Internal marks a subscriber the app owns for bookkeeping (usage, recovery
-	// watchers). It receives events but does not keep an idle session alive.
-	Internal bool
+	Internal   bool
 }
 
-// Batch is one delivery: persistent events in order, and the latest merged
-// streaming state when it changed.
 type Batch struct {
 	Events []core.SessionEvent
 	Live   *LiveState
 }
 
-// Subscription is a cursor over the log plus a view of live state. Slow
-// subscribers lag but never lose persistent events, because the cursor reads
-// the log, not a queue.
 type Subscription struct {
 	actor      *Actor
 	cursor     uint64
@@ -57,15 +46,12 @@ func (a *Actor) Subscribe(opts SubOptions) *Subscription {
 	}
 	a.subs[sub] = struct{}{}
 	a.mu.Unlock()
-	// A reader is watching: do not reclaim the actor while it does. An
-	// internal watcher is not a reader.
 	if !sub.internal {
 		a.cancelIdle()
 	}
 	return sub
 }
 
-// signal wakes this subscription without blocking the actor.
 func (s *Subscription) signal() {
 	select {
 	case s.notify <- struct{}{}:
@@ -73,8 +59,6 @@ func (s *Subscription) signal() {
 	}
 }
 
-// Next blocks until there is new persistent state or the context ends; it
-// returns errs.ErrClosed after Close.
 func (s *Subscription) Next(ctx context.Context) (Batch, error) {
 	for {
 		if s.closed {
@@ -99,8 +83,6 @@ func (s *Subscription) Next(ctx context.Context) (Batch, error) {
 	}
 }
 
-// fetch reads from the ring when the cursor is inside it, otherwise from the
-// log; it also returns changed live state and its version.
 func (s *Subscription) fetch(ctx context.Context) ([]core.SessionEvent, *LiveState, uint64) {
 	s.actor.mu.Lock()
 	ring := s.actor.ring

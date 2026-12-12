@@ -16,8 +16,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// loadCustom reads the values that need a text area rather than a generated
-// row.
 func (m *Module) loadCustom(ctx context.Context) {
 	if m.deps.Store == nil {
 		return

@@ -1,11 +1,5 @@
 package workbuddy
 
-// Chat request preparation and response repair. WorkBuddy's chat endpoint is
-// OpenAI-compatible but refuses several shapes an agent client sends: a
-// non-WorkBuddy client's opening lines, tool schemas Kimi's validator rejects,
-// object-form tool_choice, and a first message that isn't system. It also
-// gives every reply the desktop client's ids so usage stays grouped.
-
 import (
 	"bytes"
 	"compress/gzip"
@@ -29,9 +23,6 @@ const (
 	defaultSystem = "You are a helpful assistant."
 )
 
-// flaggedRules returns the opening-line rewrites. They are built per call
-// instead of living in a package variable; regexp compilation is cheap next
-// to a network request.
 func flaggedRules() []struct {
 	re *regexp.Regexp
 	to string
@@ -310,7 +301,6 @@ func answeredBefore(msgs []any, i int) bool {
 	return hasBlock(prev, "tool_use")
 }
 
-// signatureParts is a message's text and a digest of every non-text part.
 func signatureParts(content any) []string {
 	switch c := content.(type) {
 	case string:
@@ -375,7 +365,6 @@ func turnParts(chat map[string]any) []string {
 	return nil
 }
 
-// attend sets WorkBuddy's own conversation, turn and message ids.
 func attend(h http.Header, chat map[string]any, session, scope, salt string) []string {
 	conv := conversationParts(chat, session)
 	turn := turnParts(chat)
@@ -413,8 +402,6 @@ func scopeOf(creds Credentials) string {
 	}()
 }
 
-// validJSONType reports whether a tool-schema type name is one the
-// WorkBuddy validator accepts.
 func validJSONType(name string) bool {
 	switch name {
 	case "string", "number", "integer", "boolean", "object", "array", "null":
@@ -423,8 +410,6 @@ func validJSONType(name string) bool {
 	return false
 }
 
-// The schema walkers use these names; returning fresh slices keeps package
-// state out of the picture.
 func subSchemaSingle() []string {
 	return []string{"items", "additionalItems", "unevaluatedItems", "contains", "not", "if", "then", "else", "propertyNames", "additionalProperties", "unevaluatedProperties"}
 }
@@ -437,8 +422,6 @@ func subSchemaMap() []string {
 	return []string{"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
 }
 
-// validToolName reports whether a model-facing tool name matches the
-// characters WorkBuddy accepts.
 func validToolName(name string) bool {
 	if name == "" {
 		return false
@@ -969,8 +952,6 @@ func safeToolName(name string, taken map[string]bool) string {
 	return n
 }
 
-// fitTools mends names and parameter schemas, and rewrites history calls to
-// the safe names. names maps safe -> original for the response.
 func fitTools(chat map[string]any) (changed bool, names map[string]string) {
 	names = map[string]string{}
 	tools, ok := chat["tools"].([]any)
@@ -1103,7 +1084,6 @@ func normalizeToolChoice(chat map[string]any) bool {
 	return true
 }
 
-// systemOn applies the OpenAI-client spellings WorkBuddy's endpoint accepts.
 func systemOn(chat map[string]any) bool {
 	msgs, ok := chat["messages"].([]any)
 	if !ok || len(msgs) == 0 {
@@ -1146,8 +1126,6 @@ func systemOn(chat map[string]any) bool {
 	return changed
 }
 
-// systemAsUser moves the system prompt into the first user message, for a
-// refusal of its words as an unapproved channel.
 func systemAsUser(chat map[string]any) bool {
 	msgs, ok := chat["messages"].([]any)
 	if !ok {
@@ -1206,8 +1184,6 @@ func systemAsUser(chat map[string]any) bool {
 	return true
 }
 
-// replyAfterTools puts an empty assistant message between tool results and a
-// trailing user message, for WorkBuddy AI's 11153.
 func replyAfterTools(chat map[string]any) bool {
 	msgs, ok := chat["messages"].([]any)
 	if !ok || len(msgs) < 2 {
@@ -1273,8 +1249,8 @@ type preparedChat struct {
 	body   map[string]any
 	raw    []byte
 	names  map[string]string
-	scope  string // extra_fields conversation scope
-	signed int    // signatures hung back on the history
+	scope  string
+	signed int
 }
 
 func withDefaultEffort(chat map[string]any, list []Model) bool {
@@ -1478,8 +1454,6 @@ func tidyLine(line string, names map[string]string, tap *extraTap) string {
 	return "data: " + string(out)
 }
 
-// repaired wraps a successful chat response: SSE lines are mended and tool
-// names restored; a JSON body is rewritten whole.
 func repaired(res *http.Response, names map[string]string, scope string, store *extraStore) *http.Response {
 	tap := store.tap(scope)
 	contentType := res.Header.Get("Content-Type")
@@ -1521,9 +1495,6 @@ func repaired(res *http.Response, names map[string]string, scope string, store *
 		reader := newLineReader(src)
 		for {
 			line, err := reader.next()
-			// Blank lines are SSE event boundaries: dropping them merges every
-			// chunk into one unparseable event downstream, and the turn ends
-			// with an empty answer. Copy every line, changed or not.
 			if line != "" || err == nil {
 				if _, werr := pw.Write([]byte(tidyLine(line, names, tap) + "\n")); werr != nil {
 					src.Close()
@@ -1545,7 +1516,6 @@ func repaired(res *http.Response, names map[string]string, scope string, store *
 	return res
 }
 
-// lineReader splits on \n but keeps arbitrary chunk sizes.
 type lineReader struct {
 	r   io.Reader
 	buf []byte
@@ -1591,7 +1561,7 @@ const (
 type Failure struct {
 	Kind    FailureKind
 	Status  int
-	SignIn  string // expired | kept | renewed | ""
+	SignIn  string
 	ResetAt int64
 	Model   string
 }
@@ -1612,7 +1582,6 @@ func resetOffsetPattern() *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(?:UTC|GMT)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?\b`)
 }
 
-// codesOf collects structured error codes from every shape WorkBuddy uses.
 func codesOf(body []byte) map[int]bool {
 	out := map[int]bool{}
 	var v map[string]any
@@ -1690,8 +1659,6 @@ func modelOfBody(body []byte) string {
 	return s
 }
 
-// classify says whether a response means "this account cannot take the
-// request"; nil means the request itself is at fault and must not rotate.
 func classify(status int, body []byte, model string) *Failure {
 	codes := codesOf(body)
 	signIn := ""

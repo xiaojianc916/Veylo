@@ -1,9 +1,3 @@
-// Package settingsui generates settings pages from the setting registry.
-//
-// A module declares a key, its type, default and page once; the page, the
-// control and the persistence come from here. A page is still a slot
-// (settings.page), so a module can contribute a hand-written page when a
-// schema-driven one would be misleading.
 package settingsui
 
 import (
@@ -23,30 +17,18 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// State is the settings page state the app owns and makes with NewState.
-//
-// The values a control edits are signals: the view runs once, so a half-typed
-// draft or a rejected value updates only what follows it.
 type State struct {
-	// Drafts keeps the text of text, number, list and JSON fields between
-	// edits, keyed by setting.
 	Drafts map[string]*ui.Signal[string]
-	// Bools keeps the switch of a boolean setting, keyed by setting.
-	Bools map[string]*ui.Signal[bool]
-	// Errors keeps the last rejection of a setting's input; "" shows the
-	// control.
+	Bools  map[string]*ui.Signal[bool]
 	Errors map[string]*ui.Signal[string]
 }
 
-// NewState returns the settings page state with its signals made.
 func NewState() *State {
 	s := &State{}
 	s.ensure()
 	return s
 }
 
-// ensure makes the maps of a state built as a literal, so a zero State still
-// draws.
 func (s *State) ensure() {
 	if s.Drafts == nil {
 		s.Drafts = map[string]*ui.Signal[string]{}
@@ -59,7 +41,6 @@ func (s *State) ensure() {
 	}
 }
 
-// draft returns the editable text for key, creating it from initial.
 func (s *State) draft(key, initial string) *ui.Signal[string] {
 	s.ensure()
 	if sig, ok := s.Drafts[key]; ok {
@@ -70,7 +51,6 @@ func (s *State) draft(key, initial string) *ui.Signal[string] {
 	return sig
 }
 
-// boolean returns the switch for key, creating it from initial.
 func (s *State) boolean(key string, initial bool) *ui.Signal[bool] {
 	s.ensure()
 	if sig, ok := s.Bools[key]; ok {
@@ -81,7 +61,6 @@ func (s *State) boolean(key string, initial bool) *ui.Signal[bool] {
 	return sig
 }
 
-// errorOf returns the rejection message for key, "" when the input is valid.
 func (s *State) errorOf(key string) *ui.Signal[string] {
 	s.ensure()
 	if sig, ok := s.Errors[key]; ok {
@@ -93,18 +72,13 @@ func (s *State) errorOf(key string) *ui.Signal[string] {
 }
 
 type Builder struct {
-	Registry *setting.Registry
-	Store    *setting.Store
-	State    *State
-	// Workspace returns the workspace values apply to. Nil means user scope
-	// only.
+	Registry  *setting.Registry
+	Store     *setting.Store
+	State     *State
 	Workspace func() setting.Workspace
-	// OnChanged is called after a value is stored, so the module can apply it
-	// immediately.
 	OnChanged func(key string)
 }
 
-// state returns the builder's state, making a fresh one when the app gave none.
 func (b *Builder) state() *State {
 	if b.State == nil {
 		b.State = NewState()
@@ -113,9 +87,6 @@ func (b *Builder) state() *State {
 	return b.State
 }
 
-// themed runs fn under the theme the page was built with. mygo makes the
-// branches of Show after the page's first run, when the caller's token scope
-// is no longer on the stack.
 func themed(res *theme.Resolved, fn func()) {
 	if res != nil {
 		theme.PushScope(res)
@@ -140,8 +111,6 @@ func (b *Builder) Page(pageID string, title string) ui.Element {
 	return scroll
 }
 
-// Body renders only the generated rows of a page, for pages that draw their
-// own header or preview above them.
 func (b *Builder) Body(pageID string) ui.Element {
 	t := theme.T()
 	b.state()
@@ -150,8 +119,6 @@ func (b *Builder) Body(pageID string) ui.Element {
 	return col
 }
 
-// rows renders the definitions of pageID, grouped by their Group. Each group
-// is one titled card; rows after the first carry the inset divider.
 func (b *Builder) rows(pageID string) {
 	defs := b.Registry.DefinitionsForPage(pageID)
 	var order []string
@@ -219,7 +186,6 @@ func description(def setting.Definition) string {
 	return ""
 }
 
-// control draws the editor for def's kind and stores changes.
 func (b *Builder) control(def setting.Definition, value any) {
 	st := b.state()
 	switch def.Kind {

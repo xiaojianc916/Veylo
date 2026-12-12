@@ -1,9 +1,3 @@
-// Package shell is the window's outer layout: chrome, sidebar, main content
-// card, dock and status bar.
-//
-// It knows nothing about conversations, models or files. Every region that can
-// be extended is a slot, and everything visible in the regions comes from a
-// contribution, so the shell never imports a feature.
 package shell
 
 import (
@@ -30,55 +24,28 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// shellLayoutDuration is the reference's curve for opening, closing and
-// resizing the cards.
 const shellLayoutDuration = 220 * time.Millisecond
 
-// State is the shell state the app owns. It lives on the UI thread; make it
-// with NewState.
-//
-// The fields stay plain values the app reads and writes as before. The
-// exceptions are SidebarWidth and DockWidth, which the layout follows as
-// signals, and Rev, which tells the view that a field changed: a view runs
-// once per mount, so the regions state decides follow Rev.
 type State struct {
-	SidebarOpen bool
-	// SidebarWidth is the sidebar's width in DIPs, followed by its column and
-	// the divider the user drags.
-	SidebarWidth *ui.Signal[float32]
-	// ExpandedGroups remembers which sidebar groups the user expanded, keyed
-	// by group ID; it is shell chrome, not a feature's page state.
+	SidebarOpen    bool
+	SidebarWidth   *ui.Signal[float32]
 	ExpandedGroups map[string]bool
 	DockOpen       bool
-	// DockWanted is the user's intent. DockOpen is the computed visibility, so
-	// a detour through a route without a dock does not forget the intent.
 	DockWanted     bool
 	DockFullscreen bool
-	// DockWidth is the resizable dock width in DIPs, followed by the split.
-	DockWidth *ui.Signal[float32]
-	// DockTabs are the panes the user opened, by contribution ID, in tab
-	// order. An empty list shows the launcher.
-	DockTabs []string
-	// ActiveDockTab is the selected index in DockTabs; -1 means no pane is
-	// open and the launcher shows.
-	ActiveDockTab int
-	// Statusbar shows the bottom strip when true.
-	Statusbar bool
-	// Rev changes whenever a field above changes: the app bumps it through
-	// Refresh (its per-frame invalidate does), and the shell's regions are made
-	// again so they read the new values.
-	Rev *ui.Signal[uint64]
+	DockWidth      *ui.Signal[float32]
+	DockTabs       []string
+	ActiveDockTab  int
+	Statusbar      bool
+	Rev            *ui.Signal[uint64]
 }
 
-// NewState returns the shell state with its signals made.
 func NewState() *State {
 	s := &State{ExpandedGroups: map[string]bool{}}
 	s.ensure()
 	return s
 }
 
-// ensure makes the signals and maps of a state built as a literal, so a zero
-// State still draws.
 func (s *State) ensure() {
 	if s.ExpandedGroups == nil {
 		s.ExpandedGroups = map[string]bool{}
@@ -94,14 +61,11 @@ func (s *State) ensure() {
 	}
 }
 
-// Refresh tells the shell's regions that a field of the state changed. Call it
-// from a handler after writing one; the app's invalidate does too.
 func (s *State) Refresh() {
 	s.ensure()
 	s.Rev.Update(func(n uint64) uint64 { return n + 1 })
 }
 
-// OpenDockTab opens a pane in the dock, or focuses it when it is already open.
 func (s *State) OpenDockTab(id string) {
 	s.ensure()
 	for i, tab := range s.DockTabs {
@@ -116,7 +80,6 @@ func (s *State) OpenDockTab(id string) {
 	s.Refresh()
 }
 
-// closeDockTab removes a pane and keeps its neighbour selected.
 func (s *State) closeDockTab(id string) {
 	s.ensure()
 	for i, tab := range s.DockTabs {
@@ -133,49 +96,30 @@ func (s *State) closeDockTab(id string) {
 }
 
 type Shell struct {
-	Title    string
-	State    *State
-	Router   *route.Router
-	Slots    *slot.Registry
-	Resolver *theme.Resolver
-	Commands *command.Registry
-	Dispatch *dispatch.Dispatcher
-	// Inputs returns the current theme inputs.
-	Inputs func() theme.Inputs
-	// InputsFor is Inputs when the caller needs the frame's context (the
-	// system's dark mode, the desktop preferences). It wins over Inputs.
-	InputsFor func() theme.Inputs
-	// Context returns the values slot expressions read.
-	Context func() slot.Context
-	// ChromeStart builds the controls at the left of the title bar; nil leaves
-	// the title centered between two equal spacers.
-	ChromeStart func()
-	// ChromeEnd builds the window controls at the right of the title bar.
-	ChromeEnd func()
-	// OnDockTabOpen runs when the user opens a pane from the dock's launcher
-	// or add menu, so the app can load that pane's data.
-	OnDockTabOpen func(id string)
-	// DockToggle draws the page's dock open/close control. The shell pins it to
-	// the window's top-right, above the cards, as the reference does.
-	DockToggle func()
-	// DockToggleShown reports whether the page wants that control; nil always
-	// shows it.
+	Title           string
+	State           *State
+	Router          *route.Router
+	Slots           *slot.Registry
+	Resolver        *theme.Resolver
+	Commands        *command.Registry
+	Dispatch        *dispatch.Dispatcher
+	Inputs          func() theme.Inputs
+	InputsFor       func() theme.Inputs
+	Context         func() slot.Context
+	ChromeStart     func()
+	ChromeEnd       func()
+	OnDockTabOpen   func(id string)
+	DockToggle      func()
 	DockToggleShown func() bool
-	// Overlays builds dialogs, popovers and toasts after the shell.
-	Overlays func()
-	// Palette is the command palette state. Nil disables the palette.
-	Palette *icommand.State
+	Overlays        func()
+	Palette         *icommand.State
 
-	footerMore *ui.Signal[bool]
-	dockAdd    *ui.Signal[bool]
-	// dockDragging and sidebarDragging hold a resize in progress, so the
-	// edge follows the pointer without the layout curve lagging behind it.
+	footerMore      *ui.Signal[bool]
+	dockAdd         *ui.Signal[bool]
 	dockDragging    *ui.Signal[bool]
 	sidebarDragging *ui.Signal[bool]
 }
 
-// ensure makes the shell's own open signals, so a Shell built as a literal
-// still shows its menus.
 func (s *Shell) ensure() {
 	if s.footerMore == nil {
 		s.footerMore = ui.NewSignal(false)
@@ -197,14 +141,10 @@ func (s *Shell) View() {
 	}
 	s.State.ensure()
 	s.ensure()
-	// The page follows the router's own signal; Sync only announces the path to
-	// the subscribers once as the shell mounts, so it is not a binding.
 	ui.Untrack(func() struct{} {
 		s.Router.Sync()
 		return struct{}{}
 	})
-	// The theme inputs are read once as the shell mounts; the regions settle
-	// their own scope when they are made again.
 	res := s.Resolver.BeginResolved(ui.Untrack(s.currentInputs))
 	defer theme.Exit()
 	t := res.Tokens
@@ -233,9 +173,6 @@ func (s *Shell) View() {
 			s.Overlays()
 		}
 		if s.Palette != nil && s.Commands != nil {
-			// The palette is always mounted and shows while its Open signal is
-			// true; a choice closes it before the command runs, so a command
-			// that opens a dialog sees a closed palette.
 			command.Palette(s.Commands, s.currentContext(), s.Palette, func(cmd command.Command) {
 				if cmd.Run != nil {
 					_ = cmd.Run(context.Background(), command.Args{})
@@ -245,9 +182,6 @@ func (s *Shell) View() {
 	})
 }
 
-// themed runs fn under the theme resolved from the current inputs. mygo makes
-// the branches of Show, the rows of For and the body of Dynamic after the
-// view's first run, when the caller's token scope is no longer on the stack.
 func (s *Shell) themed(fn func()) {
 	theme.PushScope(s.Resolver.Resolve(s.currentInputs()))
 	defer theme.PopScope()
@@ -273,9 +207,6 @@ func (s *Shell) currentContext() slot.Context {
 	return s.Context()
 }
 
-// gapStart is the main card's inset from the window's start edge: the sidebar
-// carries it while it shows. It reads Rev, so a binding following it reads the
-// state the app changed.
 func (s *Shell) gapStart() float32 {
 	s.State.Rev.Get()
 	if s.State.SidebarOpen {
@@ -284,8 +215,6 @@ func (s *Shell) gapStart() float32 {
 	return OuterGap
 }
 
-// chrome draws the 36 DIP title bar. The app supplies the leading and trailing
-// controls; the title stays centered when neither pushes it.
 func (s *Shell) chrome() {
 	t := theme.T()
 	bar := ui.Row().Style(style.Height(ChromeHeight), style.Align(style.Center), style.Background(t.Color.Bg.Sunken)).DragWindow()
@@ -301,7 +230,7 @@ func (s *Shell) chrome() {
 				}
 			})
 		} else {
-			ui.Row().Style(style.Width(72)) // keeps the title centered next to the controls
+			ui.Row().Style(style.Width(72))
 			comp.Text(comp.TextProps{Text: s.Title, Style: t.Text.Label, Color: t.Color.Fg.Muted}).Style(style.Grow(1))
 			ui.Row().Style(style.Width(72))
 		}
@@ -311,12 +240,6 @@ func (s *Shell) chrome() {
 	})
 }
 
-// sidebarRegion makes the sidebar again as the state changes, so the app can
-// show and hide it by writing SidebarOpen and bumping Rev.
-// sidebarPane is the sidebar's column. Its width follows the open state and
-// the divider, and glides over the layout curve; the content keeps its
-// intended width inside the clip, so closing and opening slide it rather than
-// reflowing its rows every frame.
 func (s *Shell) sidebarPane() {
 	width := func() float32 {
 		s.State.Rev.Get()
@@ -333,8 +256,6 @@ func (s *Shell) sidebarPane() {
 	)
 	pane.Children(func() {
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
-			// The sections follow the route and the thread as Rev changes: a
-			// settings route swaps the thread list for the settings navigation.
 			ui.Dynamic(func() {
 				s.State.Rev.Get()
 				if s.State.SidebarOpen {
@@ -364,8 +285,6 @@ func (s *Shell) sidebar() {
 		shown, overflow := slot.Take(slot.Cardinality{Kind: slot.Overflow, N: SidebarFooterOverflow}, footer)
 		row := ui.Row().Style(style.Width(style.Fill), style.Padding(0, 8, 8, 8), style.Gap(t.Space.Px2), style.Align(style.Center))
 		row.Children(func() {
-			// The footer actions sit at the trailing edge, away from the thread
-			// list above them.
 			ui.Spacer().Style(style.Grow(1))
 			for _, contrib := range shown {
 				if contrib.Render != nil {
@@ -394,8 +313,6 @@ func (s *Shell) sidebar() {
 	})
 }
 
-// dockToggleControl pins the page's dock toggle to the window's top-right
-// corner, over the cards, as the reference's conversation control is.
 func (s *Shell) dockToggleControl() {
 	ui.Box().Style(
 		style.Position(style.Absolute),
@@ -404,9 +321,6 @@ func (s *Shell) dockToggleControl() {
 	).Children(s.DockToggle)
 }
 
-// sidebarSplitter is the edge between the sidebar and the main card: a grab
-// area straddling the boundary, and the reference's grip, a 1.5 DIP line that
-// fades at both ends and appears under the pointer or while dragging.
 func (s *Shell) sidebarSplitter() {
 	t := theme.T()
 	c := ui.Current()
@@ -424,9 +338,6 @@ func (s *Shell) sidebarSplitter() {
 		style.Top(0), style.Bottom(0), style.Width(SidebarSplitterHit),
 		style.Cursor(style.CursorResizeEW), style.ZIndex(2),
 	)
-	// The grip fades in and out over the reference's 0.22s curve, after its
-	// 50ms hover delay, so grazing the edge does not flash it; it is painted
-	// at rest too, so the fade has something to show.
 	box = box.Style(ui.LiveOpacity(splitterReveal(func() bool { return hovered.Get() || dragging.Get() })))
 	box = box.Role(ui.RoleSplitter).Label(locales.WbResizeSidebar())
 	box.OnHover(func(in bool) { hovered.Set(in) })
@@ -443,7 +354,6 @@ func (s *Shell) sidebarSplitter() {
 				return
 			}
 			size := session.fromWidth + ev.Window.X - session.fromX
-			// The edge follows the pointer, not the layout curve.
 			c.DisableAnimations()
 			width.Set(max(SidebarMinWidth, min(SidebarMaxWidth, size)))
 		case ui.PointerRelease, ui.PointerCancel:
@@ -456,8 +366,6 @@ func (s *Shell) sidebarSplitter() {
 	})
 }
 
-// layoutTransition is the reference's curve for a card's width: 0.22s on the
-// same cubic bezier as the rest of the shell.
 func layoutTransition() *ui.Transition {
 	return &ui.Transition{
 		Size:      true,
@@ -465,8 +373,6 @@ func layoutTransition() *ui.Transition {
 	}
 }
 
-// splitterReveal fades a splitter's grip like the reference: the layout curve
-// after the hover delay, and at once for the other motion settings.
 func splitterReveal(active func() bool) *ui.Animated {
 	return ui.AnimateTo(func() float32 {
 		if active() {
@@ -479,9 +385,6 @@ func splitterReveal(active func() bool) *ui.Animated {
 	})
 }
 
-// drawSplitterGrip paints the reference's grip: a 1.5 DIP line centred in the
-// grab area, inset 6% at both ends, with 22% of the foreground mixed into the
-// translucent divider colour.
 func drawSplitterGrip(t *token.Set, p *ui.Painter, r ui.Rect) {
 	const grip float32 = 1.5
 	line := ui.Rect{
@@ -500,10 +403,6 @@ func drawSplitterGrip(t *token.Set, p *ui.Painter, r ui.Rect) {
 	}, grip/2)
 }
 
-// content lays out the main card and the dock as the state says. The branches
-// follow Rev but are made again only when the shape actually changes, so the
-// page in the main card keeps its state while an unrelated invalidate bumps
-// Rev.
 func (s *Shell) content() {
 	ui.Show(func() bool {
 		s.State.Rev.Get()
@@ -515,9 +414,6 @@ func (s *Shell) content() {
 	})
 }
 
-// workspaceContent lays the main card and the dock card side by side. Both are
-// mounted whichever the dock state: opening and closing only moves the dock's
-// width, so the page keeps its state and the cards glide instead of jumping.
 func (s *Shell) workspaceContent() {
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
 		s.mainCard(s.gapStart, s.dockInset)
@@ -525,7 +421,6 @@ func (s *Shell) workspaceContent() {
 	})
 }
 
-// dockInset is the main card's trailing gap: the dock owns it while open.
 func (s *Shell) dockInset() float32 {
 	if s.State.DockOpen {
 		return 0
@@ -533,8 +428,6 @@ func (s *Shell) dockInset() float32 {
 	return OuterGap
 }
 
-// mainCard is the conversation's card: the page fills it, and its inset follows
-// the sidebar and the dock.
 func (s *Shell) mainCard(start func() float32, end func() float32) {
 	t := theme.T()
 	box := ui.Box().Style(style.Grow(1), style.Padding(func() style.Edges {
@@ -546,16 +439,12 @@ func (s *Shell) mainCard(start func() float32, end func() float32) {
 	})
 }
 
-// dockPane is the dock's column. Its width follows the divider and the open
-// state, and glides over the reference's layout curve except while the user
-// drags the edge, where it must stay under the pointer.
 func (s *Shell) dockPane() {
 	width := func() float32 {
 		s.State.Rev.Get()
 		if !s.State.DockOpen {
 			return 0
 		}
-		// The pane holds the reference's gap on both sides of the dock card.
 		return s.State.DockWidth.Get() + 2*OuterGap
 	}
 	pane := ui.Box().Style(
@@ -585,8 +474,6 @@ func (s *Shell) dockPane() {
 	})
 }
 
-// dockSplitter is the dock's leading edge: the same grab area and grip as the
-// sidebar's, dragging the other way.
 func (s *Shell) dockSplitter() {
 	t := theme.T()
 	c := ui.Current()
@@ -620,7 +507,6 @@ func (s *Shell) dockSplitter() {
 				return
 			}
 			size := session.fromWidth - (ev.Window.X - session.fromX)
-			// The edge follows the pointer, not the layout curve.
 			c.DisableAnimations()
 			width.Set(max(DockMinWidth, min(DockMaxWidth, size)))
 		case ui.PointerRelease, ui.PointerCancel:
@@ -633,7 +519,6 @@ func (s *Shell) dockSplitter() {
 	})
 }
 
-// fullscreenContent widens the dock card over the conversation card.
 func (s *Shell) fullscreenContent() {
 	box := ui.Box().Style(style.Grow(1), style.Padding(func() style.Edges {
 		return style.Pad(0, OuterGap, OuterGap, s.gapStart())
@@ -647,8 +532,6 @@ func (s *Shell) dockCard() {
 	card.Children(func() { s.dockRegion() })
 }
 
-// dockRegion makes the dock again as the state changes; the dock keeps the
-// panes the slots offer, which change as plugins come and go.
 func (s *Shell) dockRegion() {
 	ui.Dynamic(func() {
 		s.State.Rev.Get()
@@ -656,9 +539,6 @@ func (s *Shell) dockRegion() {
 	})
 }
 
-// page draws the contribution registered for the current path. An exact key
-// wins; a key ending in "/*" matches its prefix (so a feature can register
-// /chat/* once); "*" is the fallback page.
 func (s *Shell) page() {
 	ui.DynamicOn(func() string {
 		return s.Router.PathTracked()
@@ -697,8 +577,6 @@ func (s *Shell) pageFor(path string) {
 	})
 }
 
-// dock draws the auxiliary dock. The strip lists the panes the user opened, not
-// every pane the slots offer; the launcher and the add menu supply panes.
 func (s *Shell) dock() {
 	panels := s.Slots.Contributions(contract.SlotDockPanel, s.currentContext())
 	byID := make(map[string]slot.Contribution, len(panels))
@@ -724,9 +602,6 @@ func (s *Shell) dock() {
 	})
 }
 
-// syncDockTabs drops tabs whose pane went away (a plugin unloaded) and keeps
-// the selection on a real tab. No tabs mean the launcher. It runs as the dock
-// is made, on the values the state already holds.
 func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
 	kept := s.State.DockTabs[:0]
 	for _, id := range s.State.DockTabs {
@@ -743,12 +618,8 @@ func (s *Shell) syncDockTabs(byID map[string]slot.Contribution) {
 	}
 }
 
-// dockStrip draws the tab strip. Opening a pane is its add control; closing
-// the dock is the page's toggle at the main card's trailing edge.
 func (s *Shell) dockStrip(panels []slot.Contribution, byID map[string]slot.Contribution) {
 	t := theme.T()
-	// The strip leaves the corner to the floating dock toggle: its width plus
-	// the card's radius and a gap. Full screen takes the toggle away with it.
 	right := MainRadius + t.Size.HitTarget + t.Space.Px4
 	if s.State.DockFullscreen {
 		right = MainRadius
@@ -785,8 +656,6 @@ func (s *Shell) dockTab(index int, p slot.Contribution) {
 		style.Hover(style.Background(t.Color.State.Hover)),
 	}
 	if active {
-		// The chosen tab keeps its face under the pointer: hover never hides the
-		// selection.
 		attrs = append(attrs,
 			style.Background(t.Color.State.SelectedInactive),
 			style.Hover(style.Background(t.Color.State.SelectedInactive)),
@@ -805,8 +674,6 @@ func (s *Shell) dockTab(index int, p slot.Contribution) {
 			s.State.ActiveDockTab = index
 			s.State.Refresh()
 		})
-		// The cross appears under the pointer: an idle strip is icons and
-		// titles only.
 		ui.Show(hovered, func() {
 			closeTab := ui.ButtonBase().Style(style.Width(DockTabClose), style.Height(DockTabClose), style.Radius(t.Space.Px4), style.Align(style.Center), style.Justify(style.Center)).Label(locales.WbDockCloseTab())
 			closeTab.Children(func() {
@@ -919,8 +786,6 @@ func (s *Shell) openDockTab(id string) {
 	}
 }
 
-// dockIcon is the pane's icon, with the generic pane glyph as a fallback for a
-// contribution that names none (a plugin, say).
 func dockIcon(p slot.Contribution) icon.Name {
 	name := icon.Name(p.Icon)
 	if icon.SVG(name) == nil {
@@ -929,8 +794,6 @@ func dockIcon(p slot.Contribution) icon.Name {
 	return name
 }
 
-// tabLabel is the contribution's tab title: its ID's last segment when it has
-// no explicit title.
 func tabLabel(c slot.Contribution) string {
 	if c.Title != "" {
 		return c.Title
@@ -941,8 +804,6 @@ func tabLabel(c slot.Contribution) string {
 	return c.ID
 }
 
-// statusbarRegion makes the status bar again as the state changes, so the app
-// can show and hide it by writing Statusbar and bumping Rev.
 func (s *Shell) statusbarRegion() {
 	ui.Dynamic(func() {
 		s.State.Rev.Get()
@@ -1000,8 +861,6 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// SortedDiagnostics returns slot diagnostics in a stable order, for the dev
-// inspector.
 func SortedDiagnostics(r *slot.Registry) []slot.Diagnostic {
 	out := r.Diagnostics()
 	sort.Slice(out, func(i, j int) bool {

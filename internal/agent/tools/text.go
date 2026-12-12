@@ -13,24 +13,15 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
-// Limits mirrored from ZCode's Read contract.
 const (
-	// readMaxFileBytes is the largest whole-file read returned inline. A
-	// larger file must be read by range.
-	readMaxFileBytes = 256 << 10
-	// readMaxOutputTokens is the token budget of one read result.
+	readMaxFileBytes    = 256 << 10
 	readMaxOutputTokens = 25_000
-	// readDefaultMaxLines is the default line window.
 	readDefaultMaxLines = 2000
-	// readMaxOutputBytes is the absolute byte cap of the formatted result.
-	readMaxOutputBytes = 8 << 20
-	// editMaxFileBytes is the largest file Edit accepts.
-	editMaxFileBytes = 1024 << 20
-	// writeMaxFileBytes protects Write from a runaway value.
-	writeMaxFileBytes = 1 << 30
+	readMaxOutputBytes  = 8 << 20
+	editMaxFileBytes    = 1024 << 20
+	writeMaxFileBytes   = 1 << 30
 )
 
-// TextEncoding names a preserved source encoding.
 type TextEncoding string
 
 const (
@@ -41,21 +32,17 @@ const (
 	EncodingGB18030 TextEncoding = "gb18030"
 )
 
-// TextFile is a decoded file plus everything needed to write it back in the
-// same shape.
 type TextFile struct {
 	Text       string
 	Encoding   TextEncoding
-	LineEnding string // "\n" or "\r\n"
+	LineEnding string
 	Size       int64
 	Mode       os.FileMode
-	ModTime    int64 // unix nano, for staleness checks
+	ModTime    int64
 }
 
 var ErrBinaryFile = errors.New("file is binary")
 
-// ReadTextFile reads and decodes a text file. A binary file returns
-// ErrBinaryFile, which callers translate into a model-visible instruction.
 func ReadTextFile(path string) (TextFile, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -82,9 +69,6 @@ func ReadTextFile(path string) (TextFile, error) {
 	}, nil
 }
 
-// decodeText detects the encoding of data and returns UTF-8 text. The detector
-// prefers a BOM, then valid UTF-8, then UTF-16 by NUL pattern, then GB18030.
-// Anything that still looks binary is rejected instead of being shown as mojibake.
 func decodeText(data []byte) (string, TextEncoding, error) {
 	switch {
 	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
@@ -107,8 +91,6 @@ func decodeText(data []byte) (string, TextEncoding, error) {
 		}
 		return string(data), EncodingUTF8, nil
 	}
-	// A UTF-16 file saved without a BOM is common on Windows; the NUL
-	// distribution is a reliable signal before trying a legacy code page.
 	if enc, ok := sniffUTF16(data); ok {
 		return decodeUTF16(data, enc, map[bool]TextEncoding{true: EncodingUTF16LE, false: EncodingUTF16BE}[enc == unicode.LittleEndian])
 	}
@@ -133,7 +115,6 @@ func decodeUTF16(body []byte, endian unicode.Endianness, name TextEncoding) (str
 	return string(decoded), name, nil
 }
 
-// sniffUTF16 guesses endianness from where the zero bytes fall.
 func sniffUTF16(data []byte) (unicode.Endianness, bool) {
 	if len(data) < 4 {
 		return false, false
@@ -159,7 +140,6 @@ func sniffUTF16(data []byte) (unicode.Endianness, bool) {
 	return false, false
 }
 
-// looksBinary reports a NUL or a high share of non-text control bytes.
 func looksBinary(data []byte) bool {
 	if len(data) == 0 {
 		return false
@@ -257,9 +237,6 @@ func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	return os.Rename(name, path)
 }
 
-// splitLines splits on LF after normalizing CRLF; the trailing empty element
-// of a file that ends with a newline is kept, so writing the join back is
-// lossless.
 func splitLines(text string) []string {
 	return strings.Split(toLF(text), "\n")
 }
@@ -312,7 +289,6 @@ func formatSize(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
-// levenshteinDistance is the edit distance used for "did you mean" hints.
 func levenshteinDistance(a, b string) int {
 	ar, br := []rune(a), []rune(b)
 	if len(ar) == 0 {
@@ -371,8 +347,6 @@ func isBlockingDevicePath(path string) bool {
 	return false
 }
 
-// validateReadablePath rejects a binary extension or a device file before any
-// IO, so the model gets a usable instruction instead of a decode failure.
 func validateReadablePath(path string) error {
 	ext := strings.ToLower(filepath.Ext(path))
 	if isBinaryExtension(ext) {
@@ -384,8 +358,6 @@ func validateReadablePath(path string) error {
 	return nil
 }
 
-// suggestSimilarFile finds the nearest name in the same directory for a
-// not-found read or edit.
 func suggestSimilarFile(path string) string {
 	dir := filepath.Dir(path)
 	entries, err := os.ReadDir(dir)
@@ -411,8 +383,6 @@ func suggestSimilarFile(path string) string {
 	return best
 }
 
-// readLineWindow returns lines [offset, offset+limit) from text, one-indexed,
-// plus the total line count.
 func readLineWindow(text string, offset, limit int) (window []string, start, total int) {
 	lines := splitLines(text)
 	total = len(lines)
@@ -436,8 +406,6 @@ func readLineWindow(text string, offset, limit int) (window []string, start, tot
 	return lines[start:min(end, len(lines))], start + 1, total
 }
 
-// numberedLines renders lines in cat -n form. ZCode uses a tab between the
-// number and the text, which is what the model is trained on.
 func numberedLines(lines []string, startLine int) string {
 	var b strings.Builder
 	for i, line := range lines {

@@ -9,13 +9,9 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Native maps a token set onto mygo's ui.Theme so that mygo's own widgets
-// (Markdown, text fields, scroll areas, menus) draw with the same colors and
-// metrics as Veylo's components.
-//
-// It must not call WithPreferences or WithAccent: the resolver has already
-// applied accessibility preferences, and doing it twice would double text
-// scaling and motion removal.
+// Must not call WithPreferences or WithAccent: the resolver has already applied
+// accessibility preferences, and doing it twice would double text scaling and
+// motion removal.
 func Native(s *token.Set) *ui.Theme {
 	t := ui.LightTheme()
 	if s.Appearance == token.Dark {
@@ -59,8 +55,6 @@ func Native(s *token.Set) *ui.Theme {
 
 const defaultFocusRingWidth float32 = 2
 
-// overState composites a translucent state color onto its background so the
-// native theme, which has opaque hover faces, sees the color a user sees.
 func overState(state, bg style.Color) style.Color {
 	if state.A == 255 {
 		return state

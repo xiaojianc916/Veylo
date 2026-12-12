@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// frontmatter is the parsed YAML-ish header of a Markdown definition. It
-// supports the flat keys skills and agents use; nested structures are not
-// needed and are left in the body.
 type frontmatter struct {
 	Values map[string]string
 	Body   string
@@ -42,7 +39,6 @@ func parseFrontmatter(raw string) frontmatter {
 	return out
 }
 
-// list reads a comma-separated or bracketed list.
 func (f frontmatter) list(key string) []string {
 	value := f.Values[key]
 	value = strings.TrimSpace(value)

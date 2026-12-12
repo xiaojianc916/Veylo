@@ -6,11 +6,6 @@ import (
 	"veylo/internal/agent/policy/shellparse"
 )
 
-// TestCoverageMatrix measures plan V8 on a generated 2,000-case corpus: real
-// command forms (flags, paths, pipelines) with known intent. The security
-// invariant is absolute: a write must never be classified read-only. The
-// usability number (read-only commands that need approval anyway) is logged,
-// because it is the approval cost of the conservative whitelist.
 func TestCoverageMatrix(t *testing.T) {
 	type base struct {
 		text     string
@@ -95,10 +90,6 @@ func TestCoverageMatrix(t *testing.T) {
 		dyn(form)
 	}
 
-	// Read-only compounds stay read-only; write and dynamic bases stay
-	// conservative under the same tails.
-	// Every tail is itself on the read-only whitelist, so the recall number
-	// measures the base command, not the tails.
 	tails := []string{
 		"", " && pwd", " && true", " | cat", " ; echo done",
 		" && ls", " && git status", " && cat a.txt", " && wc -l a.txt", " && head -n 1 a.txt",

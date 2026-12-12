@@ -1,10 +1,5 @@
 package app
 
-// Plugin and MCP wiring: the composition root owns the plugin host, the panel
-// snapshots and the MCP manager, and adapts them to the modules that may not
-// import them (the integrations page) and to the agent runtime (tools, hooks,
-// commands).
-
 import (
 	"bytes"
 	"context"
@@ -37,9 +32,6 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// initPlugins creates the plugin host and the MCP manager and declares the
-// plugin settings. It must run after the database and settings registry exist
-// and before the registry freezes.
 func (a *App) initPlugins(database *db.Handle) {
 	a.pluginGrants = grant.New(database.DB, nil)
 	host, err := pluginhost.New(pluginhost.Options{
@@ -82,8 +74,6 @@ func (a *App) initPlugins(database *db.Handle) {
 		a.logger.Warn("plugin settings", "err", err)
 	}
 
-	// MCP servers come from the management store and from plugin manifests;
-	// the manager connects them lazily on first use and reports health.
 	a.mcp = mcp.New(mcp.Options{
 		Tools:     a.chatTools,
 		Logger:    a.logger,
@@ -116,9 +106,6 @@ func (a *App) closePlugins() {
 	}
 }
 
-// registerPluginSettings declares the settings manifests contribute. The
-// values are stored and resolved like any other setting; their page renders
-// with the extension management surface.
 func (a *App) registerPluginSettings() error {
 	if a.plugins == nil || a.settingsReg == nil {
 		return nil
@@ -197,8 +184,6 @@ func (a *App) notify(title, body string) {
 	})
 }
 
-// pluginEmitted logs a plugin-defined event with its payload truncated to
-// 4 KiB. Delivering it to other plugins is the receiver's job, not the app's.
 func (a *App) pluginEmitted(pluginID, name string, payload []byte) {
 	if len(payload) > 4<<10 {
 		payload = payload[:4<<10]
@@ -213,7 +198,6 @@ func (a *App) pluginPanelInvalidated(pluginID, panel string) {
 	a.dispatch(func() { a.invalidate() })
 }
 
-// pluginSource adapts the plugin host to the integrations management surface.
 type pluginSource struct{ a *App }
 
 func (s pluginSource) List() []integrations.Plugin {
@@ -271,7 +255,6 @@ func (s pluginSource) ReloadAll() {
 	}
 }
 
-// mcpStatus adapts the MCP manager to the integrations page.
 type mcpStatus struct{ a *App }
 
 func (s mcpStatus) Status() map[string]integrations.MCPStatus {
@@ -288,17 +271,12 @@ func (s mcpStatus) Status() map[string]integrations.MCPStatus {
 	return out
 }
 
-// wakeMCP starts the lazy MCP servers on first use. The manager is created in
-// lazy mode, so nothing starts at launch; the first chat turn or the MCP
-// management page connects them.
 func (a *App) wakeMCP() {
 	if a.mcp != nil {
 		a.mcp.Wake()
 	}
 }
 
-// syncMCPServers reconciles the manager with the configured servers plus the
-// servers plugins declare.
 func (a *App) syncMCPServers() {
 	if a.mcp == nil {
 		return
@@ -309,7 +287,7 @@ func (a *App) syncMCPServers() {
 		if err == nil {
 			for _, server := range servers {
 				if !server.Consented {
-					continue // configured but not yet accepted: never connect
+					continue
 				}
 				list = append(list, mcp.Config{
 					Name: server.Name, Command: server.Command, Args: server.Args,
@@ -353,8 +331,6 @@ func (a *App) mcpPrompts() []mcp.Prompt {
 	return a.mcp.Prompts()
 }
 
-// dispatchPluginEvents forwards the public agent events of one batch to the
-// plugin host. It runs on the subscription goroutine, never in a frame.
 func (a *App) dispatchPluginEvents(events []core.SessionEvent) {
 	if a.plugins == nil {
 		return
@@ -376,8 +352,6 @@ func publicEvent(name string) bool {
 	return false
 }
 
-// pluginSettingsBody renders the settings plugins declare at the end of the
-// plugins page; a change re-activates the plugins so the new values apply.
 func (a *App) pluginSettingsBody() {
 	if a.settingsReg == nil || a.settingsStore == nil {
 		return
@@ -428,8 +402,6 @@ func (a *App) pluginCommandItems() []command.Item {
 	return out
 }
 
-// runPluginCommand runs one plugin command in the background and reports its
-// output in the chat banner.
 func (a *App) runPluginCommand(id string) {
 	go func() {
 		text, err := a.plugins.RunCommand(context.Background(), strings.TrimPrefix(id, "plugin:"))
@@ -452,8 +424,6 @@ func (a *App) syncPluginPanels() {
 	view.Contribute(a.slots, a.plugins.Panels(), a.pluginView)
 }
 
-// pluginSessions serves the sessions host functions from the conversation
-// module.
 type pluginSessions struct{ a *App }
 
 func (s pluginSessions) List(limit int) ([]sdk.SessionSummary, error) {
@@ -534,8 +504,6 @@ func pluginMessageText(msg core.Message) string {
 	return b.String()
 }
 
-// pluginSecret reads a plugin's own secret namespace. A missing key is not an
-// error: the plugin can prompt for it.
 func (a *App) pluginSecret(pluginID, key string) (string, bool, error) {
 	if a.secrets == nil {
 		return "", false, nil
@@ -550,7 +518,6 @@ func (a *App) pluginSecret(pluginID, key string) (string, bool, error) {
 	return string(value), true, nil
 }
 
-// pluginBlob stores a tool artifact in the CAS and returns its reference.
 func (a *App) pluginBlob(data []byte, name, mime string) (core.ArtifactRef, error) {
 	if a.blobs == nil {
 		return core.ArtifactRef{}, errs.Newf(errs.ErrUnsupported, "no blob store")
@@ -559,14 +526,10 @@ func (a *App) pluginBlob(data []byte, name, mime string) (core.ArtifactRef, erro
 	if err != nil {
 		return core.ArtifactRef{}, err
 	}
-	// Plugin artifacts have no per-session owner; the stable owner keeps GC
-	// from reclaiming bytes a plugin result still references.
 	_ = a.blobs.Ref(context.Background(), ref.Hash, "plugin")
 	return core.ArtifactRef{Hash: ref.Hash, Size: ref.Size, Name: name, MIME: mime}, nil
 }
 
-// workspaceMCPServers reads <workspace>/.veylo/mcp.json. An untrusted folder's
-// file is configuration the user has not reviewed, so it contributes nothing.
 func (a *App) workspaceMCPServers() []mcp.Config {
 	root := a.defaultWorkspace()
 	if root == "" || !a.scopeForRoot(root).Trusted {
@@ -597,9 +560,6 @@ func (a *App) workspaceMCPServers() []mcp.Config {
 	return out
 }
 
-// mcpOAuth builds a remote server's OAuth client, reading the client secret
-// from the credential store. A missing secret is allowed: a public client can
-// use client credentials without one.
 func (a *App) mcpOAuth(server integrations.MCPServer) *mcp.OAuthConfig {
 	if server.OAuthTokenURL == "" {
 		return nil

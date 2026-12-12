@@ -6,10 +6,6 @@ import (
 	"veylo/internal/agent/policy/shellparse"
 )
 
-// TestCommandCorpus is a small corpus of real Agent commands with their
-// expected classification. It guards the read-only and Dynamic boundaries: a
-// command wrongly called read-only is a security bug, and a command wrongly
-// called Dynamic only costs an approval.
 func TestCommandCorpus(t *testing.T) {
 	type want struct {
 		dialect  shellparse.Dialect

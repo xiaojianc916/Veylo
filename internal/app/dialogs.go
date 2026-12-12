@@ -7,8 +7,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// dialogs builds the modal dialogs in the root view so they survive page
-// changes. Each dialog shows while its caller-owned signal is true.
 func (a *App) dialogs() {
 	for _, page := range a.bundled {
 		page.Dialogs()

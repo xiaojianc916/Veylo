@@ -1,6 +1,5 @@
-// Package tools holds the built-in tools. Every tool declares a plan before it
-// runs: effects, structured targets, access keys and tracking level. Tools
-// never check permissions themselves; the executor's policy layer does that.
+// Every tool declares a plan before it runs; none checks permissions itself,
+// because the executor's policy layer decides.
 package tools
 
 import (
@@ -19,24 +18,14 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// Options carries the optional ports a builtin needs. The composition root
-// supplies the resident PowerShell parser; a zero Options keeps the pure
-// tokenizer fallback.
 type Options struct {
-	PowerShell shellparse.PowerShellParser
-	// AllowPrivateHosts permits WebFetch to reach loopback and private
-	// addresses. Production leaves it false; tests that run an httptest
-	// server set it true.
+	PowerShell        shellparse.PowerShellParser
 	AllowPrivateHosts bool
-	// RgBinDir is where the embedded ripgrep binary is installed on first
-	// use. Empty keeps Grep on the Go implementation (tests, platforms
-	// without a vendored build).
-	RgBinDir string
+	RgBinDir          string
 }
 
 func Register(reg *tool.Registry) error { return RegisterWith(reg, Options{}) }
 
-// RegisterWith registers the builtins with the given ports.
 func RegisterWith(reg *tool.Registry, o Options) error {
 	for _, t := range builtins(o) {
 		if err := reg.Add(t); err != nil {
@@ -46,7 +35,6 @@ func RegisterWith(reg *tool.Registry, o Options) error {
 	return nil
 }
 
-// BuiltinsWith returns the builtins configured with the given ports.
 func BuiltinsWith(o Options) []tool.Tool { return builtins(o) }
 
 func builtins(o Options) []tool.Tool {
@@ -59,7 +47,6 @@ func builtins(o Options) []tool.Tool {
 	}
 }
 
-// resolve turns a tool path into an absolute one under the workspace.
 func resolve(env tool.Env, path string) string {
 	if path == "" {
 		return env.WorkspaceRoot
@@ -123,9 +110,6 @@ func pathTarget(path string) tool.Target {
 	return tool.Target{Kind: tool.TargetPath, Value: path}
 }
 
-// refuseArtifact rejects writes to stored evidence. A local:// reference names
-// output the harness produced, not a workspace file, so editing it would either
-// fail or write into the data directory.
 func refuseArtifact(path string) error {
 	if !strings.HasPrefix(path, core.ArtifactScheme) {
 		return nil
@@ -133,9 +117,6 @@ func refuseArtifact(path string) error {
 	return fmt.Errorf("%s is stored tool output: read-only evidence, edit the source file instead", path)
 }
 
-// resolveInput resolves a tool path argument. artifact reports a harness
-// reference (local://N): its backing file is immutable evidence under the data
-// directory, so a read skips the read-state cache and edit refuses it.
 func resolveInput(env tool.Env, path string) (abs string, artifact bool, err error) {
 	if !strings.HasPrefix(path, core.ArtifactScheme) {
 		return resolve(env, path), false, nil
@@ -160,8 +141,6 @@ func readStateOf(env tool.Env) *tool.ReadState {
 	}
 	return nil
 }
-
-// ---------------------------------------------------------------- Read
 
 const readUnchangedStub = "Wasted call — file unchanged since your last Read. Refer to that earlier tool_result instead."
 
@@ -212,8 +191,6 @@ func (readTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	}
 	target := pathTarget(path)
 	if artifact {
-		// Stored output is evidence the harness wrote, not a workspace file: its
-		// reference is a resource, so the workspace-boundary rule does not apply.
 		target = tool.Target{Kind: tool.TargetResource, Value: path}
 	}
 	return tool.Plan{
@@ -266,8 +243,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	}
 
 	state := readStateOf(env)
-	// Stored output has no file identity to compare against and is never an
-	// edit target, so it bypasses the read-state table entirely.
 	if state != nil && !artifact {
 		if entry, ok := state.Entry(abs); ok && entry.Source == "read" && !entry.Partial &&
 			entry.Offset == offset && entry.Limit == limit &&
@@ -302,8 +277,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		return tool.TextResult("<system-reminder>Warning: the file exists but the contents are empty.</system-reminder>"), nil
 	}
 
-	// A whole-file read of an oversized file is answered with the head of the
-	// file plus an explicit notice, which is more useful than an error.
 	notice := ""
 	if !limitGiven && offset == 1 && file.Size > readMaxFileBytes {
 		notice = fmt.Sprintf("[Truncated: PARTIAL view — file is %s; showing the first %d lines. Read a range with offset and limit to see more.]",
@@ -314,8 +287,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		return tool.TextResult(fmt.Sprintf("<system-reminder>Warning: the file exists but is shorter than the provided offset (%d). The file has %d lines.</system-reminder>", offset, total)), nil
 	}
 	formatted := numberedLines(window, start)
-	// Enforce the token budget by shrinking the window rather than returning
-	// an unbounded result. ZCode shrinks to 85% and then 70% of the fit.
 	partial := start+len(window)-1 < total
 	if estimateTokens(formatted) > readMaxOutputTokens {
 		partial = true
@@ -343,8 +314,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	display, _ := json.Marshal(map[string]any{
 		"kind": displayKind(artifact), "path": path, "startLine": start,
 		"endLine": start + len(window) - 1, "totalLines": total,
-		// These fields hydrate read-before-edit on resume. Milliseconds,
-		// not nanoseconds: a JSON number loses precision above 2^53.
 		"hash": rawHash, "size": info.Size(),
 		"mtimeMs": info.ModTime().UnixMilli(), "offset": offset,
 		"limit": limit, "partial": partial,
@@ -352,8 +321,6 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: formatted}}, Display: display}, nil
 }
 
-// displayKind tells the timeline how to label a read: stored evidence is not a
-// workspace file, so a card must not offer to open it as one.
 func displayKind(artifact bool) string {
 	if artifact {
 		return "artifact"
@@ -361,7 +328,6 @@ func displayKind(artifact bool) string {
 	return "read"
 }
 
-// imageMIME maps the image extensions a provider can accept.
 func imageMIME(path string) string {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".png":
@@ -376,8 +342,6 @@ func imageMIME(path string) string {
 	return ""
 }
 
-// readPDF attaches a PDF as a document part. Providers that understand PDFs
-// (Anthropic today) see the pages; others render a text placeholder.
 func readPDF(ctx context.Context, env tool.Env, path, abs string) (tool.Result, error) {
 	info, err := os.Stat(abs)
 	if err != nil {
@@ -410,9 +374,6 @@ func readPDF(ctx context.Context, env tool.Env, path, abs string) (tool.Result, 
 	}}, nil
 }
 
-// readImage stores the file in the blob store and returns an image part. The
-// bytes never enter the event log; the part carries the content hash and the
-// provider adapter loads them through llm.Request.Media.
 func readImage(ctx context.Context, env tool.Env, path, abs, mime string) (tool.Result, error) {
 	info, err := os.Stat(abs)
 	if err != nil {
@@ -444,8 +405,6 @@ func readImage(ctx context.Context, env tool.Env, path, abs, mime string) (tool.
 		{Kind: core.PartImage, BlobHash: ref.Hash, MIME: mime, Name: filepath.Base(abs)},
 	}}, nil
 }
-
-// --------------------------------------------------------------- Write
 
 func writeSchema() json.RawMessage {
 	return json.RawMessage(`{
@@ -527,8 +486,6 @@ func (writeTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pla
 		if err != nil {
 			return tool.ErrorResult(fmt.Sprintf("Cannot read %s before overwriting it: %v", path, err)), nil
 		}
-		// Even when read-state is not wired (tests), preserve the file's
-		// encoding and line endings instead of silently rewriting them.
 		oldText, encoding, lineEnding, mode = file.Text, file.Encoding, file.LineEnding, file.Mode
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return tool.ErrorResult(fmt.Sprintf("Cannot inspect %s: %v", path, err)), nil
@@ -557,10 +514,6 @@ func (writeTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Pla
 	return result, nil
 }
 
-// readStateIssue returns the model-visible reason an edit may not proceed, or
-// "" when the model has a current full view. The two cases are separate on
-// purpose: "read it first" asks for a read, while "modified since" tells the
-// model its context is stale.
 func readStateIssue(state *tool.ReadState, abs string, info os.FileInfo) string {
 	entry, ok := state.Entry(abs)
 	if !ok || entry.Source == "" {
@@ -569,15 +522,9 @@ func readStateIssue(state *tool.ReadState, abs string, info os.FileInfo) string 
 	if entry.Partial {
 		return "File has not been fully read. The earlier read was partial; read the whole file before writing to it."
 	}
-	// Compare mtime at millisecond precision: a Read display persisted for
-	// resume only carries UnixMilli, and the digest below is the authority for
-	// content anyway. Nanosecond equality would reject every hydrated entry on
-	// filesystems whose mtime is not millisecond-aligned.
 	if entry.Size != info.Size() || entry.ModTime.UnixMilli() != info.ModTime().UnixMilli() {
 		return "File has been modified since read, either by the user or by a linter. Read it again before attempting to write it."
 	}
-	// mtime can be preserved by a tool that rewrites a file; the digest is the
-	// authority when it is known.
 	if entry.Hash != "" {
 		if data, err := os.ReadFile(abs); err == nil && tool.HashBytes(data) != entry.Hash {
 			return "File has been modified since read, either by the user or by a linter. Read it again before attempting to write it."
@@ -585,8 +532,6 @@ func readStateIssue(state *tool.ReadState, abs string, info os.FileInfo) string 
 	}
 	return ""
 }
-
-// ---------------------------------------------------------------- Edit
 
 func editSchema() json.RawMessage {
 	return json.RawMessage(`{
@@ -733,8 +678,6 @@ func (editTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan
 	return writeEdited(path, abs, file, content, updated, state, replaceAll)
 }
 
-// writeEdited writes an edited file back in its original encoding and line
-// endings, records the new view, and attaches the diff.
 func writeEdited(path, abs string, file TextFile, oldText, newText string, state *tool.ReadState, replaceAll bool) (tool.Result, error) {
 	data, err := EncodeText(newText, file.Encoding, file.LineEnding)
 	if err != nil {

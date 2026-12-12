@@ -1,7 +1,3 @@
-// Package logx configures structured logging and redaction. Logs rotate by size
-// and pass through a Redactor that replaces credential values and token shapes.
-// The same Redactor covers event payloads and subprocess environments (base/secret,
-// base/proc), so a secret cannot reach a log through another door.
 package logx
 
 import (
@@ -16,25 +12,17 @@ import (
 	"sync"
 )
 
-// Redactor replaces known secret values and token-shaped substrings. It is safe
-// for concurrent use, and Redact is cheap enough for every log line.
 type Redactor struct {
 	mu       sync.RWMutex
 	secrets  []string
 	patterns []*regexp.Regexp
-	// min is the shortest registered secret that will be replaced. Very short
-	// values (say a 3-character token) would mangle unrelated text.
-	min int
+	min      int
 }
 
-// NewRedactor returns an empty redactor with the token-shape patterns installed;
-// they live on the value, not in package state.
 func NewRedactor() *Redactor {
 	return &Redactor{min: 8, patterns: tokenPatterns()}
 }
 
-// tokenPatterns matches credential shapes recognisable without knowing their
-// value.
 func tokenPatterns() []*regexp.Regexp {
 	return []*regexp.Regexp{
 		regexp.MustCompile(`sk-[A-Za-z0-9_-]{12,}`),
@@ -84,29 +72,20 @@ func (r *Redactor) Redact(s string) string {
 }
 
 type Options struct {
-	// Path is the log file. Empty logs to stderr only.
-	Path string
-	// Level is the minimum level. Nil means Info.
-	Level slog.Leveler
-	// MaxBytes is the size at which the current file is rotated. Zero means
-	// 8 MiB.
+	Path     string
+	Level    slog.Leveler
 	MaxBytes int64
-	// Keep is the number of rotated files kept. Zero means 3.
-	Keep int
-	// Stderr mirrors the log to stderr, which helps under `go run`.
-	Stderr bool
-	// Redactor is shared with the rest of the app. Nil creates one.
+	Keep     int
+	Stderr   bool
 	Redactor *Redactor
 }
 
-// Logger is the app's slog logger plus the resources backing it.
 type Logger struct {
 	*slog.Logger
 	Redactor *Redactor
 	closer   io.Closer
 }
 
-// Close flushes and closes the log file, if any.
 func (l *Logger) Close() error {
 	if l.closer == nil {
 		return nil
@@ -197,8 +176,6 @@ func redactAttr(red *Redactor, a slog.Attr) slog.Attr {
 	}
 }
 
-// rotatingWriter appends to one file and rotates by size; writes are serialised
-// so a rotation cannot interleave with a concurrent line.
 type rotatingWriter struct {
 	mu       sync.Mutex
 	path     string

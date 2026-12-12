@@ -1,8 +1,3 @@
-// Package llm is the model layer: the provider interface, normalized stream,
-// retry classification and cross-provider encoding rules. Adapters decode
-// their wire format into one Chunk and keep proprietary data (Anthropic
-// thinking signatures, OpenAI reasoning items) in core.Opaque unchanged, so a
-// conversation can move between models without losing it.
 package llm
 
 import (
@@ -18,7 +13,6 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// Family names a wire protocol.
 type Family = core.Family
 
 type Caps struct {
@@ -30,7 +24,6 @@ type Caps struct {
 	SchemaDialect   string
 }
 
-// Pricing is list price per million tokens.
 type Pricing struct {
 	InputPerMTok  float64
 	OutputPerMTok float64
@@ -60,13 +53,9 @@ type Request struct {
 	Tools       []ToolSchema
 	MaxTokens   int
 	Temperature float64
-	// Reasoning is a provider-specific effort name from Caps.ReasoningLevels.
-	Reasoning string
-	// Cache asks a provider with prompt caching to mark the stable prefix.
-	Cache bool
-	// Media loads an image part's bytes by blob hash. Nil makes image parts
-	// render as a text placeholder.
-	Media func(hash string) ([]byte, error)
+	Reasoning   string
+	Cache       bool
+	Media       func(hash string) ([]byte, error)
 }
 
 type StreamKind uint8
@@ -81,29 +70,21 @@ const (
 
 type CallDelta struct {
 	Index int
-	// ID is the provider's call id, complete on the first delta.
-	ID   string
-	Name string
-	// Args is a fragment of the JSON arguments in order.
-	Args string
+	ID    string
+	Name  string
+	Args  string
 }
 
 type Chunk struct {
-	Kind  StreamKind
-	Text  string
-	Call  *CallDelta
-	Usage *core.TokenUsage
-	// Reason is the provider's stop reason on StreamDone: "length",
-	// "max_tokens", "tool_use", "end_turn", "stop". The loop uses it to
-	// continue an answer that hit the output limit.
+	Kind   StreamKind
+	Text   string
+	Call   *CallDelta
+	Usage  *core.TokenUsage
 	Reason string
-	// Opaque carries provider data decoded from the stream that the caller
-	// must store with the message.
 	Opaque *core.Opaque
 }
 
 type Stream interface {
-	// Recv returns the next chunk or io.EOF at the end.
 	Recv() (Chunk, error)
 	Close() error
 }
@@ -129,11 +110,8 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("%s (HTTP %d)", e.Message, e.Status)
 }
 
-// RetryAfter reports the provider's own requested delay, when it sent one.
 func (e *APIError) RetryAfter() time.Duration { return e.RetryDelay }
 
-// ParseRetryAfter reads the Retry-After header in either of its forms: delay
-// seconds or an HTTP date. Invalid values return zero.
 func ParseRetryAfter(value string, now time.Time) time.Duration {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -153,8 +131,6 @@ func ParseRetryAfter(value string, now time.Time) time.Duration {
 	return 0
 }
 
-// IsContextOverflow reports that the request exceeded the model's window, so
-// the caller can compact and retry once instead of failing the turn.
 func IsContextOverflow(err error) bool {
 	var api *APIError
 	if !errors.As(err, &api) {
@@ -172,9 +148,6 @@ func IsContextOverflow(err error) bool {
 	return false
 }
 
-// Retryable reports whether the error is worth retrying. Network errors and
-// overloaded/rate-limited responses are; authentication and format errors are
-// not.
 func Retryable(err error) bool {
 	if err == nil {
 		return false
@@ -189,7 +162,6 @@ func Retryable(err error) bool {
 
 type longError struct{ error }
 
-// Calls accumulates streaming tool-call fragments into complete calls.
 type Calls struct {
 	order []int
 	byIdx map[int]*core.ToolCall
@@ -216,7 +188,6 @@ func (c *Calls) Add(d CallDelta) {
 	}
 }
 
-// Complete finalizes the calls in stream order.
 func (c *Calls) Complete() []core.ToolCall {
 	out := make([]core.ToolCall, 0, len(c.order))
 	for _, idx := range c.order {
@@ -231,14 +202,10 @@ func (c *Calls) Complete() []core.ToolCall {
 	return out
 }
 
-// RetryPolicy bounds retries. Zero fields take the defaults below.
 type RetryPolicy struct {
-	// MaxAttempts includes the first attempt. Zero means 3.
 	MaxAttempts int
-	// BaseDelay is the first backoff. Zero means 500ms.
-	BaseDelay time.Duration
-	// RetryAfter, when non-zero, overrides the delay for the next retry.
-	RetryAfter time.Duration
+	BaseDelay   time.Duration
+	RetryAfter  time.Duration
 }
 
 // Retry calls fn until it succeeds, the context ends, or the policy stops.
@@ -262,7 +229,6 @@ func Retry(ctx context.Context, p RetryPolicy, fn func(ctx context.Context) erro
 			if p.RetryAfter > 0 {
 				delay = p.RetryAfter
 			}
-			// A provider that says when to come back wins over our backoff.
 			if a, ok := err.(interface{ RetryAfter() time.Duration }); ok {
 				if d := a.RetryAfter(); d > 0 {
 					delay = d

@@ -3,9 +3,6 @@ package view_test
 import (
 	"testing"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/assets"

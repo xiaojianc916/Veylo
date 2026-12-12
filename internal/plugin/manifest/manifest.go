@@ -1,8 +1,5 @@
-// Package manifest parses and validates a plugin package's plugin.json.
-//
-// Parsing never executes plugin code, so a plugin's contributions are known
-// before its wasm module loads: the host can list a plugin without activating
-// it, and a manifest is a reviewable artifact at install time.
+// Parsing never executes plugin code, so a manifest is reviewable at install
+// time and the host can list a plugin without activating it.
 package manifest
 
 import (
@@ -17,10 +14,8 @@ import (
 	"veylo/sdk/api"
 )
 
-// FileName is the manifest's name inside a plugin directory.
 const FileName = "plugin.json"
 
-// Plugin is one parsed manifest plus the paths resolved against its directory.
 type Plugin struct {
 	ID          string        `json:"id"`
 	Name        string        `json:"name"`
@@ -33,23 +28,17 @@ type Plugin struct {
 	Permissions []string      `json:"permissions"`
 	Contributes Contributions `json:"contributes"`
 
-	// Dir is the plugin's directory. It is not part of the manifest.
-	Dir   string           `json:"-"`
-	Perms []api.Permission `json:"-"`
-	// Localized holds the per-language message tables, when the package ships
-	// locales/*.json; Locale is the one Load resolved against.
+	Dir       string                       `json:"-"`
+	Perms     []api.Permission             `json:"-"`
 	Localized map[string]map[string]string `json:"-"`
 	Locale    string                       `json:"-"`
 }
 
-// Engines declares what the plugin needs from the host. The app field carries a
-// version constraint such as ">=2.0"; api is the ABI major version.
 type Engines struct {
 	App string `json:"veylo"`
 	API int    `json:"api"`
 }
 
-// Contributions is everything the host registers without running plugin code.
 type Contributions struct {
 	Tools      []Tool               `json:"tools,omitempty"`
 	Commands   []Command            `json:"commands,omitempty"`
@@ -67,17 +56,14 @@ type Tool struct {
 	Description string   `json:"description"`
 	Effects     []string `json:"effects"`
 	Access      []Access `json:"access,omitempty"`
-	// Schema is a path to a JSON Schema file, relative to the plugin directory.
-	Schema string `json:"schema"`
-	// Concurrent lets the host run calls of this tool in parallel.
-	Concurrent bool `json:"concurrent,omitempty"`
-	Deferred   bool `json:"deferred,omitempty"`
+	Schema      string   `json:"schema"`
+	Concurrent  bool     `json:"concurrent,omitempty"`
+	Deferred    bool     `json:"deferred,omitempty"`
 }
 
-// Access declares one resource the tool touches.
 type Access struct {
 	Key  string `json:"key"`
-	Mode string `json:"mode"` // read or write
+	Mode string `json:"mode"`
 }
 
 type Command struct {
@@ -85,8 +71,6 @@ type Command struct {
 	Title string `json:"title"`
 }
 
-// Slot is one UI contribution. Slots are declared in the manifest so the host
-// can show the panel tab before the plugin is activated.
 type Slot struct {
 	Slot  string `json:"slot"`
 	ID    string `json:"id"`
@@ -96,19 +80,14 @@ type Slot struct {
 	When  string `json:"when,omitempty"`
 }
 
-// Setting is one setting the plugin declares. The host creates and persists it;
-// the plugin reads the values at activation.
 type Setting struct {
-	Type        string   `json:"type"` // string, int, bool, enum
+	Type        string   `json:"type"`
 	Default     any      `json:"default,omitempty"`
 	Title       string   `json:"title,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Values      []string `json:"values,omitempty"`
 }
 
-// MCPServer is an MCP server the plugin declares. The host's MCP supervisor
-// starts it, so a manifest-only plugin can extend the model without shipping
-// wasm.
 type MCPServer struct {
 	Command string            `json:"command,omitempty"`
 	Args    []string          `json:"args,omitempty"`
@@ -116,22 +95,12 @@ type MCPServer struct {
 	URL     string            `json:"url,omitempty"`
 }
 
-// Options are the host's rules for this install. The host fills them from its
-// own version and slot table; the package itself knows neither.
 type Options struct {
-	// SupportedAPI is the ABI version the host implements.
 	SupportedAPI int
-	// AppVersion is the running build, checked against engines.veylo.
-	AppVersion string
-	// PublicSlots lists the slot IDs a plugin may contribute to.
-	PublicSlots []string
-	// ValidateWhen compiles a When expression. The host passes the slot
-	// registry's parser so the manifest gate and the registry agree on the
-	// grammar; when nil, only the character and parenthesis check runs.
+	AppVersion   string
+	PublicSlots  []string
 	ValidateWhen func(string) error
-	// Locale selects the message table for visible strings. Empty falls back
-	// to en, then zh-Hans.
-	Locale string
+	Locale       string
 }
 
 func Load(dir string, o Options) (*Plugin, error) {
@@ -160,7 +129,6 @@ func Load(dir string, o Options) (*Plugin, error) {
 	return p, nil
 }
 
-// Parse decodes a manifest without resolving anything against the disk.
 func Parse(data []byte) (*Plugin, error) {
 	var p Plugin
 	dec := json.NewDecoder(strings.NewReader(string(data)))
@@ -171,9 +139,6 @@ func Parse(data []byte) (*Plugin, error) {
 	return &p, nil
 }
 
-// The patterns are functions rather than package variables: the architecture
-// guard forbids mutable package state, and compiling five small expressions per
-// install is not worth an exception.
 func idPattern() *regexp.Regexp {
 	return regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z0-9][a-z0-9-]*)+$`)
 }
@@ -188,8 +153,6 @@ func mcpPattern() *regexp.Regexp { return regexp.MustCompile(`^[a-z0-9-]{1,24}$`
 
 func versionPattern() *regexp.Regexp { return regexp.MustCompile(`^\d+\.\d+\.\d+$`) }
 
-// Validate checks every field and every contribution. It is the install gate:
-// a manifest that fails here is never registered.
 func (p *Plugin) Validate(o Options) error {
 	var errs []string
 	add := func(format string, args ...any) { errs = append(errs, fmt.Sprintf(format, args...)) }
@@ -413,7 +376,6 @@ func (p *Plugin) hasPerm(perm string) bool {
 	return false
 }
 
-// Allows reports whether the manifest grants perm.
 func (p *Plugin) Allows(perm string) bool {
 	return p.hasPerm(perm)
 }
@@ -462,8 +424,6 @@ func (p *Plugin) ResourcePaths(pattern string) []string {
 	return out
 }
 
-// localize resolves %key% through the package's message tables, falling back to
-// the key; choosing the app's locale is a UI concern.
 func (p *Plugin) localize(text string) string {
 	if len(text) < 2 || !strings.HasPrefix(text, "%") || !strings.HasSuffix(text, "%") {
 		return text
@@ -481,8 +441,6 @@ func (p *Plugin) localize(text string) string {
 	return key
 }
 
-// loadLocales ignores a broken file because the manifest's default text remains
-// usable.
 func loadLocales(dir string) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	matches, _ := filepath.Glob(filepath.Join(dir, "locales", "*.json"))
@@ -504,7 +462,6 @@ func loadLocales(dir string) map[string]map[string]string {
 	return out
 }
 
-// safeJoin joins rel to root, refusing absolute paths and escapes.
 func safeJoin(root, rel string) (string, error) {
 	if filepath.IsAbs(rel) {
 		return "", fmt.Errorf("path %q must be relative", rel)
@@ -538,8 +495,6 @@ func contains(list []string, want string) bool {
 	return false
 }
 
-// CheckWhen does the syntax check possible without importing the slot registry;
-// the host compiles the expression when it registers the contribution.
 func CheckWhen(expr string) error {
 	for _, r := range expr {
 		switch {
@@ -555,9 +510,6 @@ func CheckWhen(expr string) error {
 	return nil
 }
 
-// builtinToolNames are the model-facing names of the builtin tools. A plugin
-// slug may not be one of them, because its tools would shadow or be shadowed by
-// a builtin name.
 func builtinToolNames() map[string]bool {
 	return map[string]bool{
 		"read": true, "write": true, "edit": true, "shell": true, "glob": true,

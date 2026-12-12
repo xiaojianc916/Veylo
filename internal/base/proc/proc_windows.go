@@ -11,17 +11,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// prepare creates a Job Object for the child. TerminateJobObject then kills
-// every process it spawned, including grandchildren detached from the console;
-// KILL_ON_JOB_CLOSE also covers this app crashing while the tool runs.
 func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) (func(), error), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: windows.CREATE_NO_WINDOW | windows.CREATE_NEW_PROCESS_GROUP,
 	}
 	job, jerr := windows.CreateJobObject(nil, nil)
 	if jerr != nil {
-		// Without a job object only the root can be killed. That is the
-		// documented fallback, not a silent success.
 		return func(pid int) error {
 			if pid <= 0 {
 				return nil
@@ -100,7 +95,7 @@ func decodeOutput(b []byte) string {
 	acp := windows.GetACP()
 	n, err := windows.MultiByteToWideChar(acp, 0, &b[0], int32(len(b)), nil, 0)
 	if err != nil || n <= 0 {
-		return string([]rune(string(b))) // lossy, but never empty
+		return string([]rune(string(b)))
 	}
 	buf := make([]uint16, n)
 	if _, err := windows.MultiByteToWideChar(acp, 0, &b[0], int32(len(b)), &buf[0], n); err != nil {

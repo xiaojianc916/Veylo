@@ -11,14 +11,11 @@ import (
 
 type Entry struct {
 	Name string
-	// Path is slash-separated and relative to the workspace root.
 	Path string
 	Dir  bool
 	Size int64
 }
 
-// Entries lists one directory. The path is relative to root; "." is the root.
-// Version-control and dependency folders are hidden from the tree.
 func (m *Module) Entries(ctx context.Context, root, rel string) ([]Entry, error) {
 	abs, err := safeJoin(root, rel)
 	if err != nil {
@@ -72,10 +69,8 @@ type Preview struct {
 	Truncated bool
 }
 
-// PreviewLimit is the most text the preview reads.
 const PreviewLimit = 256 << 10
 
-// PreviewFile reads a file under the workspace root, bounded and binary-safe.
 func (m *Module) PreviewFile(ctx context.Context, root, rel string) (Preview, error) {
 	abs, err := safeJoin(root, rel)
 	if err != nil {

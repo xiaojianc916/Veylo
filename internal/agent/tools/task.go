@@ -34,9 +34,6 @@ func taskSchema() json.RawMessage {
 	}`)
 }
 
-// taskTool spawns a child session. The spawner is supplied by the composition
-// root through the environment, so the agent library never learns how sessions
-// are stored.
 type taskTool struct{}
 
 func (taskTool) Spec() tool.Spec { return taskSpec() }

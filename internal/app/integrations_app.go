@@ -16,8 +16,6 @@ import (
 	"veylo/internal/ui/theme"
 )
 
-// integrationsNewPage draws a management page. It only draws: the page's
-// model is prepared by prepareIntegrationsPage in tick.
 func (a *App) integrationsNewPage(section string) {
 	if !a.renderIntegrationsPage(section) {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -26,7 +24,6 @@ func (a *App) integrationsNewPage(section string) {
 	}
 }
 
-// prepareIntegrationsPage fills the page's model before the frame draws it.
 func (a *App) prepareIntegrationsPage(section string) {
 	if a.integrations == nil || !integrationsview.Handles(section) {
 		return
@@ -52,7 +49,6 @@ func (a *App) prepareIntegrationsPage(section string) {
 	m.OnDismiss = func() { m.Message.Set(""); m.Error.Set("") }
 }
 
-// renderIntegrationsPage draws a page and reports whether this module owns it.
 func (a *App) renderIntegrationsPage(section string) bool {
 	if a.integrations == nil || !integrationsview.Handles(section) {
 		return false
@@ -91,8 +87,6 @@ func (a *App) refreshIntegrations(section string) {
 	a.reloadIntegrations(section)
 }
 
-// reloadIntegrations reads one section off the UI thread and applies it on
-// the next frame.
 func (a *App) reloadIntegrations(section string) {
 	if a.integrations == nil || a.int.Loading[section] {
 		return
@@ -129,8 +123,6 @@ func (a *App) loadIntegrations(section, workspace string) (func(), error) {
 		out := convertSkills(skills)
 		return func() { a.int.View.Skills.Set(out) }, nil
 	case "mcp":
-		// Opening the MCP page is a use: connect the lazy servers so the page
-		// reports real health instead of "not connected".
 		a.wakeMCP()
 		servers, err := a.integrations.ListMCPServers(context.Background())
 		if err != nil {
@@ -300,7 +292,6 @@ func (a *App) saveMCP(form integrationsview.MCPFormValues) {
 	}()
 }
 
-// integError maps an MCP validation code onto the user's language.
 func (a *App) integError(err error) string {
 	var v *integrations.ValidationError
 	if !errors.As(err, &v) {

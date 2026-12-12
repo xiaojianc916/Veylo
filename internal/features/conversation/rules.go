@@ -10,10 +10,6 @@ import (
 	"veylo/internal/kit/id"
 )
 
-// RuleStore persists permission rules over SQLite. The agent's policy package
-// depends on the port; this is the implementation the composition root injects.
-// Scope decides the row's owner: session rows disappear with their thread, user
-// rows live with empty session and workspace, workspace rows name the root.
 type RuleStore struct{ db *db.DB }
 
 func NewRuleStore(d *db.DB) *RuleStore { return &RuleStore{db: d} }
@@ -41,16 +37,13 @@ func (s *RuleStore) Rules(session, workspace string) ([]policy.Rule, error) {
 			return nil, db.Classify(err)
 		}
 		if !decodeAction(action, &r.Action) || !decodeScope(scope, &r.Scope) {
-			continue // an unknown row is not a reason to widen access
+			continue
 		}
 		out = append(out, r)
 	}
 	return out, db.Classify(rows.Err())
 }
 
-// Add stores a rule. The session and workspace arguments come from the caller
-// that observed the decision; a rule's own Scope wins, so a user rule is never
-// tied to one session.
 func (s *RuleStore) Add(session, workspace string, rule policy.Rule) error {
 	if rule.ID == "" {
 		rule.ID = string(id.New())
@@ -73,15 +66,12 @@ func (s *RuleStore) Add(session, workspace string, rule policy.Rule) error {
 	return db.Classify(err)
 }
 
-// Delete removes one rule by ID.
 func (s *RuleStore) Delete(ruleID string) error {
 	_, err := s.db.Write().ExecContext(context.Background(),
 		`DELETE FROM permission_rules WHERE id = ?`, ruleID)
 	return db.Classify(err)
 }
 
-// UserRules lists the rules the user manages, newest first, for the settings
-// page.
 func (s *RuleStore) UserRules() ([]policy.Rule, error) {
 	rows, err := s.db.Read().QueryContext(context.Background(),
 		`SELECT id, text, action, scope, dialect FROM permission_rules
@@ -105,15 +95,11 @@ func (s *RuleStore) UserRules() ([]policy.Rule, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// deleteSessionRules removes the rules a thread remembered. Called when the
-// thread is deleted so session-scoped rows never outlive their conversation.
 func (s *RuleStore) deleteSessionRules(ctx context.Context, tx *sql.Tx, session string) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM permission_rules WHERE session = ?`, session)
 	return err
 }
 
-// copySessionRules gives a fork the source thread's remembered rules. A fork is
-// an independent conversation, so the rows are new and the source is untouched.
 func (s *RuleStore) copySessionRules(ctx context.Context, from, to string) error {
 	rows, err := s.db.Read().QueryContext(ctx,
 		`SELECT text, action, dialect FROM permission_rules WHERE scope = 'session' AND session = ?`, from)
@@ -192,6 +178,4 @@ func decodeScope(s string, sc *policy.Scope) bool {
 	return true
 }
 
-// NormalizeRule trims a rule's text so a pasted line with whitespace still
-// parses; the stored form is what the settings page shows.
 func NormalizeRule(text string) string { return strings.TrimSpace(text) }

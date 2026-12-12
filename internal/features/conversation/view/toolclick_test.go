@@ -20,8 +20,6 @@ func shellCall(command string) (*core.ToolCall, *core.ToolResult) {
 	return c, r
 }
 
-// TestToolRowOpensItsDetail covers a standalone tool row: opening it shows the
-// command and its output in the card.
 func TestToolRowOpensItsDetail(t *testing.T) {
 	c, r := shellCall("echo one")
 	m := view.NewModel()
@@ -48,8 +46,6 @@ func TestToolRowOpensItsDetail(t *testing.T) {
 	}
 }
 
-// TestGroupChildOpensItsDetail covers a row inside an open summary group: the
-// card opens there too, under the group's rule.
 func TestGroupChildOpensItsDetail(t *testing.T) {
 	c1, r1 := shellCall("echo one")
 	c2, r2 := shellCall("echo two")
@@ -89,8 +85,6 @@ func TestGroupChildOpensItsDetail(t *testing.T) {
 	}
 }
 
-// TestToolDetailSurvivesAnEmptyRenderer covers a registered renderer that
-// draws nothing: the native card must still open, never an empty fold.
 func TestToolDetailSurvivesAnEmptyRenderer(t *testing.T) {
 	c, r := shellCall("echo one")
 	m := view.NewModel()
@@ -108,7 +102,6 @@ func TestToolDetailSurvivesAnEmptyRenderer(t *testing.T) {
 		if id != contract.SlotToolRenderer {
 			return nil
 		}
-		// An empty column: the contribution matches but draws nothing.
 		return []ui.Element{ui.Column()}
 	}
 	tt := uitest.New(t, m.Conversation, 900, 700)

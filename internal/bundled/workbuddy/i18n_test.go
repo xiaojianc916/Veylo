@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestCatalogLoads keeps the extension's own catalog valid and complete: every
-// message in the source language exists in the shipping language.
 func TestCatalogLoads(t *testing.T) {
 	catalog, err := newCatalog()
 	if err != nil {

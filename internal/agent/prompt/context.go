@@ -9,30 +9,21 @@ import (
 	"time"
 )
 
-// EnvInfo is the environment block the model sees. It is deliberately plain
-// data: the agent library formats it, and the composition root decides what it
-// can know cheaply (git branch and status often come from the workspace
-// module's cache).
 type EnvInfo struct {
-	Cwd        string
-	Platform   string
-	OSVersion  string
-	Shell      string
-	Model      string
-	IsGit      bool
-	Branch     string
-	MainBranch string
-	GitUser    string
-	// Status is "clean", "dirty" or "" (unknown).
+	Cwd           string
+	Platform      string
+	OSVersion     string
+	Shell         string
+	Model         string
+	IsGit         bool
+	Branch        string
+	MainBranch    string
+	GitUser       string
 	Status        string
 	RecentCommits []string
-	// Desktop is an optional application-supplied context block.
-	Desktop string
+	Desktop       string
 }
 
-// DetectEnvironment fills the facts that need no shell: cwd, platform, shell
-// and whether the folder is a git work tree. Git branch and commits stay empty
-// unless the caller knows them.
 func DetectEnvironment(workspace, model string) EnvInfo {
 	info := EnvInfo{
 		Cwd:      workspace,
@@ -58,7 +49,6 @@ func defaultShell() string {
 	return "bash"
 }
 
-// readGitHead reads the branch from .git/HEAD without running git.
 func readGitHead(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -95,9 +85,6 @@ func (e EnvInfo) Sections() []string {
 	return out
 }
 
-// Dynamic renders the blocks that change while a session runs. They are placed
-// after the history, so a new commit or a dirty tree never invalidates the
-// cached system prompt.
 func (e EnvInfo) Dynamic() []string {
 	var out []string
 	if block := e.gitBlock(); block != "" {
@@ -164,8 +151,6 @@ func (e EnvInfo) gitBlock() string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// ContextManagementBlock explains how the harness treats large outputs and
-// compaction, which keeps the model from re-reading data it cannot get back.
 func ContextManagementBlock() string {
 	return strings.Join([]string{
 		"# Context management",
@@ -175,15 +160,10 @@ func ContextManagementBlock() string {
 	}, "\n")
 }
 
-// DateBlock is the current-date section. It is dynamic: it changes at
-// midnight, so it belongs after the stable prefix.
 func DateBlock(now time.Time) string {
 	return "# Current date\nToday's date is " + now.Format("2006-01-02") + "."
 }
 
-// DefaultSystem is the agent's identity when the host supplies no product
-// prompt. The desktop app passes its own longer prompt; this keeps the library
-// usable on its own and in tests.
 func DefaultSystem() string {
 	return strings.Join([]string{
 		"You are an agent working with the user toward their goals, using your own judgment along the way.",

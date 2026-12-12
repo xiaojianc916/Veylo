@@ -9,7 +9,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// DayStat is one local day's totals.
 type DayStat struct {
 	Day        string
 	Input      int
@@ -20,8 +19,6 @@ type DayStat struct {
 	Cost       float64
 }
 
-// ModelDayStat is one model's tokens on one local day. The usage page's trend
-// chart draws input and output, as the reference does.
 type ModelDayStat struct {
 	Day    string
 	Model  string
@@ -29,23 +26,17 @@ type ModelDayStat struct {
 	Output int
 }
 
-// ThreadDay is one day a thread recorded a turn. The usage page counts a
-// conversation once per window, not once per active day.
 type ThreadDay struct {
 	Thread string
 	Day    string
 }
 
-// Ledger is the raw usage book the page aggregates: days of totals, model
-// totals per day, and the days each thread was active. The window toggle and
-// the heatmap's 26 weeks are derived from it, so one read serves every range.
 type Ledger struct {
 	Daily      []DayStat
 	ModelDays  []ModelDayStat
 	ThreadDays []ThreadDay
 }
 
-// record stores one turn idempotently and updates the cached today total.
 func (m *Module) record(ctx context.Context, r Record) error {
 	if r.Turn == "" {
 		return fmt.Errorf("usage: record has no turn")
@@ -81,10 +72,6 @@ func (m *Module) record(ctx context.Context, r Record) error {
 	return nil
 }
 
-// cost prices one turn with the injected price source. Cache reads and writes
-// are subsets of InputTokens and are not priced separately yet, so they are
-// subtracted before the full input rate is applied; otherwise a cached session
-// would be billed twice for the same prefix.
 func (m *Module) cost(model string, u contract.TokenUsage) float64 {
 	if m.deps.Prices == nil || model == "" {
 		return 0
@@ -101,7 +88,6 @@ func (m *Module) cost(model string, u contract.TokenUsage) float64 {
 		float64(u.OutputTokens)/1e6*pricing.OutputPerMTok
 }
 
-// Today returns the totals since local midnight.
 func (m *Module) Today(ctx context.Context) (contract.TokenUsage, error) {
 	var u contract.TokenUsage
 	now := time.Now()
@@ -116,9 +102,6 @@ func (m *Module) Today(ctx context.Context) (contract.TokenUsage, error) {
 	return u, nil
 }
 
-// Ledger reads the usage book for the last days, days <= 0 meaning the 26
-// weeks the heatmap spans. The three queries are the page's whole read: the
-// overview, the heatmap and the trend all derive from them.
 func (m *Module) Ledger(ctx context.Context, days int) (Ledger, error) {
 	if days <= 0 {
 		days = 182

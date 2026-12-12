@@ -1,9 +1,3 @@
-// Package workspace owns opened folders: their trust state, file tree, file
-// previews, Git status/diff and the non-interactive command runner.
-//
-// Reading is always allowed; running commands requires a trusted workspace,
-// because an untrusted folder may contain configuration that the user has not
-// reviewed. Paths are resolved through symlinks and must stay inside the root.
 package workspace
 
 import (
@@ -66,10 +60,8 @@ func (w Workspace) Info() contract.WorkspaceInfo {
 }
 
 type Deps struct {
-	DB  *db.DB
-	Bus *bus.Bus
-	// Dock renders this module's dock panes. The app owns the view state, so
-	// it supplies the model; the module owns the contributions.
+	DB   *db.DB
+	Bus  *bus.Bus
 	Dock func() *wsview.Model
 }
 
@@ -83,7 +75,6 @@ func (m *Module) Name() string { return "workspace" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Contribute registers the file, review and terminal panes of the dock.
 func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.Dock == nil {
 		return
@@ -106,8 +97,6 @@ func (m *Module) Start(context.Context) error { return nil }
 
 func (m *Module) Stop(context.Context) error { return nil }
 
-// Open canonicalizes root, records it and returns the workspace. Trust is
-// preserved for a known root and defaults to false for a new one.
 func (m *Module) Open(ctx context.Context, root string) (Workspace, error) {
 	abs, err := canonicalRoot(root)
 	if err != nil {
@@ -137,7 +126,6 @@ func (m *Module) Open(ctx context.Context, root string) (Workspace, error) {
 	return w, nil
 }
 
-// List returns opened workspaces, most recent first.
 func (m *Module) List(ctx context.Context) ([]Workspace, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT id, root, name, trusted, is_git, branch, last_opened, created_at
@@ -168,7 +156,6 @@ func (m *Module) Get(ctx context.Context, id contract.WorkspaceID) (Workspace, e
 	return w, nil
 }
 
-// Workspace implements contract.WorkspaceReader.
 func (m *Module) Workspace(ctx context.Context, id contract.WorkspaceID) (contract.WorkspaceInfo, error) {
 	w, err := m.Get(ctx, id)
 	if err != nil {
@@ -177,8 +164,6 @@ func (m *Module) Workspace(ctx context.Context, id contract.WorkspaceID) (contra
 	return w.Info(), nil
 }
 
-// ActiveWorkspace implements contract.WorkspaceReader: the most recently
-// opened folder.
 func (m *Module) ActiveWorkspace(ctx context.Context) (contract.WorkspaceInfo, bool) {
 	list, err := m.List(ctx)
 	if err != nil || len(list) == 0 {
@@ -269,7 +254,6 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// canonicalRoot resolves a folder to an absolute path with symlinks resolved.
 func canonicalRoot(root string) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", errs.Newf(errs.ErrInvalid, "workspace root is empty")
@@ -291,8 +275,6 @@ func canonicalRoot(root string) (string, error) {
 	return filepath.Clean(abs), nil
 }
 
-// safeJoin resolves rel under root, following symlinks when the target exists,
-// and rejects anything that escapes the root.
 func safeJoin(root, rel string) (string, error) {
 	if root == "" {
 		return "", errs.Newf(errs.ErrInvalid, "workspace has no root")
@@ -316,7 +298,6 @@ func safeJoin(root, rel string) (string, error) {
 	return abs, nil
 }
 
-// sortEntries orders directories first, then names.
 func sortEntries(entries []Entry) {
 	sort.Slice(entries, func(i, j int) bool {
 		if entries[i].Dir != entries[j].Dir {

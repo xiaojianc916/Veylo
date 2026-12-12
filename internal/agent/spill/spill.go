@@ -1,10 +1,6 @@
-// Package spill keeps oversized tool output recoverable. A result larger than
-// a tool's inline limit is written whole under the data directory and handed to
-// the model as a reference (`local://3`), not a file path: the model gets a
-// preview, and read (offset/limit) and grep resolve the reference back to the
-// file. Nothing is lost, one call costs at most about 16 KB of context, and the
-// reference survives a path change or a session move because it is an id, not a
-// location.
+// Oversized results are stored under the data directory and handed to the model
+// as a `local://<digits>` reference: one call costs about 16 KB of context, and
+// the reference survives a session move because it is an id, not a location.
 package spill
 
 import (
@@ -19,8 +15,6 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// Preview sizes in bytes. Shell output keeps more of its end because errors
-// and exit codes come last; everything else keeps more of its beginning.
 const (
 	ShellHead   = 4 << 10
 	ShellTail   = 12 << 10
@@ -28,25 +22,18 @@ const (
 	DefaultTail = 4 << 10
 )
 
-// MaxAgeDays is how long saved outputs survive without a new spill in their
-// session.
 const MaxAgeDays = 14
 
-// ArtifactDir is the directory under the spiller root that holds artifacts.
 const ArtifactDir = "artifacts"
 
 // Spiller writes oversized results under Dir. The zero value is not usable;
 // use New. A Spiller must not be copied after first use.
 type Spiller struct {
-	Dir string
-	// once keeps the age-based prune to one pass per executor.
+	Dir  string
 	once sync.Once
-	// mu serializes id allocation so two parallel tool calls cannot claim the
-	// same artifact number.
-	mu sync.Mutex
+	mu   sync.Mutex
 }
 
-// New returns a Spiller rooted at dir (the host's data directory).
 func New(dir string) *Spiller {
 	if strings.TrimSpace(dir) == "" {
 		return nil
@@ -54,26 +41,18 @@ func New(dir string) *Spiller {
 	return &Spiller{Dir: dir}
 }
 
-// Preview is what the model sees in place of the full output.
 type Preview struct {
 	Text       string
 	TotalLines int
 	ShownLines int
 }
 
-// Spilled is a saved result and the pieces the caller needs.
 type Spilled struct {
-	// Preview replaces the result's content.
 	Preview string
-	// Note names the reference and its backing file; the caller keeps it
-	// outside an untrusted-data frame.
-	Note string
-	// Ref is the addressable form, such as local://3.
-	Ref string
+	Note    string
+	Ref     string
 }
 
-// Write saves content for the model to page through. ok is false when the file
-// cannot be written; the caller then truncates instead.
 func (s *Spiller) Write(session core.SessionID, tool, content string) (Spilled, bool) {
 	if s == nil || content == "" {
 		return Spilled{}, false
@@ -92,8 +71,6 @@ func (s *Spiller) Write(session core.SessionID, tool, content string) (Spilled, 
 	return Spilled{Preview: preview.Text, Note: note, Ref: ref}, true
 }
 
-// Put stores body for the session and returns its reference. It is how a
-// compaction method keeps evidence it is about to drop from the context.
 func (s *Spiller) Put(session core.SessionID, body string) (string, bool) {
 	ref, _, ok := s.put(session, body)
 	return ref, ok
@@ -118,8 +95,6 @@ func (s *Spiller) Locate(session core.SessionID, ref string) (string, bool) {
 	return path, true
 }
 
-// ParseRef returns the number in a reference. It accepts the bare form and the
-// file name a model may echo back from a directory listing.
 func ParseRef(ref string) (int, bool) {
 	rest, ok := strings.CutPrefix(strings.TrimSpace(ref), core.ArtifactScheme)
 	if !ok {
@@ -136,9 +111,6 @@ func ParseRef(ref string) (int, bool) {
 	return n, true
 }
 
-// put allocates the session's next artifact number and writes body. Claims use
-// exclusive create, so an id is never issued twice even if a model wrote a file
-// with the same name.
 func (s *Spiller) put(session core.SessionID, body string) (string, string, bool) {
 	if s == nil || s.Dir == "" || body == "" {
 		return "", "", false
@@ -172,8 +144,6 @@ func (s *Spiller) put(session core.SessionID, body string) (string, string, bool
 	return "", "", false
 }
 
-// nextID returns one past the highest artifact number already on disk, so ids
-// only move forward across a restart.
 func nextID(dir string) int {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -194,9 +164,6 @@ func nextID(dir string) int {
 	return maxID + 1
 }
 
-// Render returns the first headMax and last tailMax bytes of s, each cut back
-// to a whole line where there is one, around a marker that says how much was
-// left out. s must be longer than headMax+tailMax.
 func Render(s string, headMax, tailMax int) Preview {
 	if headMax < 0 {
 		headMax = 0
@@ -246,8 +213,6 @@ func newlineUnlessEmpty(s string) string {
 	return "\n"
 }
 
-// safeName turns a session id into a file name component. Empty input becomes
-// fallback.
 func safeName(value, fallback string) string {
 	var b strings.Builder
 	for i := 0; i < len(value) && b.Len() < 96; i++ {
@@ -264,9 +229,6 @@ func safeName(value, fallback string) string {
 	return b.String()
 }
 
-// prune removes sessions whose saved outputs are older than MaxAgeDays. It runs
-// once per Spiller; every failure is ignored, because a locked file on Windows
-// must not break a tool call.
 func (s *Spiller) prune(now time.Time) {
 	root := filepath.Join(s.Dir, ArtifactDir)
 	entries, err := os.ReadDir(root)

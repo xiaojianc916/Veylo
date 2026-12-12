@@ -1,5 +1,3 @@
-// Package app holds Veylo's application state, wires the agent, store and
-// plugin runtime together, and builds the Native UI shell.
 package app
 
 import (
@@ -54,27 +52,20 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// Options configures a new App.
 type Options struct {
-	DataDir string
-	Version string
-	Logger  *slog.Logger
-	// Redactor is shared with the credential store, which registers every
-	// value it serves so logs and events can strip it.
+	DataDir  string
+	Version  string
+	Logger   *slog.Logger
 	Redactor *logx.Redactor
-	// Keychain overrides the credential backend; tests pass a memory backend so
-	// they never touch the real OS keychain.
 	Keychain secret.Backend
 }
 
-// rowAction is a sidebar thread menu choice applied after the list is built.
 type rowAction struct {
 	kind string
 	id   string
 	seq  int64
 }
 
-// App is the whole application state.
 type App struct {
 	opts   Options
 	paths  platform.Paths
@@ -87,63 +78,43 @@ type App struct {
 	shortcuts      map[string]string
 	shortcutDrafts map[string]string
 	uiZoom         float32
-	// pixelScale is how many device pixels one DIP is on the display holding
-	// the window. The theme divides one by it to get the hairline width.
-	pixelScale float32
+	pixelScale     float32
 
-	// modules are the feature modules in construction order; Start runs forward
-	// and Stop reverse, per the module contract.
 	modules      []workbench.Module
 	cmdReg       *wcommand.Registry
 	shuttingDown bool
 
-	conv       *conversation.Module
-	convDB     *db.Handle
-	convBus    *bus.Bus
-	convBroker *chatBroker
-	chatTools  *tool.Registry
-	// agentTasks is shared by every chat and subagent runtime, so a task
-	// started in one can be read or stopped from another through the same
-	// registry the model sees.
-	agentTasks *tasks.Registry
-	// agentSlots bounds how many subagents run at once across the app.
-	agentSlots  chan struct{}
-	shellPS     *shellparse.PowerShellHelper
-	uiTheme     *theme.Resolver
-	uiDispatch  *dispatch.Dispatcher
-	chat        conversation.State
-	chatSession conversation.Session
-	chatSub     *session.Subscription
-	chatCancel  context.CancelFunc
-	chatLive    *session.LiveState
-	// chatFrames is the newest state the subscription has not shown yet. The
-	// dispatcher keeps one posted function per frame, so the function reads
-	// this instead of a batch it captured (see chatFrames).
-	chatFrames chatFrames
-	// chatModelPend defers a model-profile switch until the running turn ends,
-	// so the session is rebuilt at the turn boundary the plan requires.
+	conv          *conversation.Module
+	convDB        *db.Handle
+	convBus       *bus.Bus
+	convBroker    *chatBroker
+	chatTools     *tool.Registry
+	agentTasks    *tasks.Registry
+	agentSlots    chan struct{}
+	shellPS       *shellparse.PowerShellHelper
+	uiTheme       *theme.Resolver
+	uiDispatch    *dispatch.Dispatcher
+	chat          conversation.State
+	chatSession   conversation.Session
+	chatSub       *session.Subscription
+	chatCancel    context.CancelFunc
+	chatLive      *session.LiveState
+	chatFrames    chatFrames
 	chatModelPend bool
-	// modelTrace is the dev inspector's in-memory record of provider calls.
-	modelTrace modelTrace
+	modelTrace    modelTrace
 
-	// The auxiliary dock beside the conversation card.
-	dockAsk      *ui.Signal[string]
-	sideChatView *chatview.SideChat
-	dockURL      *ui.Signal[string]
-	// The 轨迹 panel's toolbar: live search, recorded durations and the
-	// three folds. They outlive the pane so reopening it keeps the view.
-	traceQuery  *ui.Signal[string]
-	traceActual *ui.Signal[bool]
-	traceTurns  *ui.Signal[bool]
-	traceCalls  *ui.Signal[bool]
-	traceSubs   *ui.Signal[bool]
-	// The conversation's view switch and the trajectory inspector: the
-	// selected record (-1 for none), the detail tab, and the thinking fold.
-	traceMode  *ui.Signal[string]
-	traceSel   *ui.Signal[int]
-	traceTab   *ui.Signal[string]
-	traceThink *ui.Signal[bool]
-	// traceScroll keeps the ledger's place when a selection remakes its rows.
+	dockAsk       *ui.Signal[string]
+	sideChatView  *chatview.SideChat
+	dockURL       *ui.Signal[string]
+	traceQuery    *ui.Signal[string]
+	traceActual   *ui.Signal[bool]
+	traceTurns    *ui.Signal[bool]
+	traceCalls    *ui.Signal[bool]
+	traceSubs     *ui.Signal[bool]
+	traceMode     *ui.Signal[string]
+	traceSel      *ui.Signal[int]
+	traceTab      *ui.Signal[string]
+	traceThink    *ui.Signal[bool]
 	traceScroll   *ui.ScrollState
 	dockPage      *mygo.WebView
 	titleMenuOpen *ui.Signal[bool]
@@ -152,8 +123,6 @@ type App struct {
 	models     *models.Module
 	modelState modelsettings.State
 
-	// Appearance values are cached because the shell resolves the theme every
-	// frame and must not read the database there.
 	settingsReg      *setting.Registry
 	settingsStore    *setting.Store
 	pluginSettingsUI *settingsui.Builder
@@ -177,26 +146,20 @@ type App struct {
 	usageMod *usage.Module
 	usage    usage.State
 
-	// pendingChat holds UI updates posted before a window exists (view tests).
-	pendingChatMu sync.Mutex
-	pendingChat   []func()
-	// chatProviderOverride lets tests supply a provider without credentials.
+	pendingChatMu        sync.Mutex
+	pendingChat          []func()
 	chatProviderOverride func() (llm.Provider, llm.ModelInfo, error)
 	bundledModels        profileTracker
 	bundled              []bundledPage
 	bundledMods          []moduleLifecycle
 
-	router *route.Router
-	win    *mygo.Window
-	// routePath mirrors the router for views that react to navigation, and
-	// uiRev changes whenever a page's state must be made anew.
+	router    *route.Router
+	win       *mygo.Window
 	routePath *ui.Signal[string]
 	uiRev     *ui.Signal[uint64]
 	themeRev  *ui.Signal[uint64]
 	uiCtx     *ui.Context
 
-	// Every region is served from the slot registry; the app registers what it
-	// owns and never keeps a parallel list.
 	slots      *slot.Registry
 	shellState *shell.State
 	frame      *shell.Shell
@@ -208,12 +171,8 @@ type App struct {
 	showArchived    *ui.Signal[bool]
 	pendingAction   *rowAction
 
-	searchOpen *ui.Signal[bool]
-	// modelPane is the page the model popover shows: "band" (the effort rail)
-	// or "list" (the model choices).
-	modelPane *ui.Signal[string]
-	// modelEffortIdx is the rail's position: the index of the active model's
-	// effort in its levels.
+	searchOpen     *ui.Signal[bool]
+	modelPane      *ui.Signal[string]
 	modelEffortIdx *ui.Signal[float64]
 
 	homeWorkspace string
@@ -236,7 +195,6 @@ type App struct {
 	closing context.CancelFunc
 }
 
-// New opens the store, seeds plugins and wires the runtime.
 func New(opts Options) (*App, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
@@ -287,9 +245,6 @@ func New(opts Options) (*App, error) {
 	a.routePath = ui.NewSignal(a.router.Path())
 	a.uiRev = ui.NewSignal(uint64(0))
 	a.themeRev = ui.NewSignal(uint64(0))
-	// Navigation remakes the regions that depend on the route (the settings
-	// sidebar, the dock's When conditions): a page that only draws is remade
-	// by the shell's router binding, everything else by this invalidation.
 	a.router.Subscribe(func(path string) {
 		a.routePath.Set(path)
 		a.invalidate()
@@ -326,7 +281,6 @@ func (a *App) ApplyTheme() { a.applyTheme() }
 
 func (a *App) Paths() platform.Paths { return a.paths }
 
-// AttachWindow binds the app to its window and sets the first title.
 func (a *App) AttachWindow(win *mygo.Window) {
 	a.win = win
 	a.refreshPixelScale()
@@ -335,9 +289,7 @@ func (a *App) AttachWindow(win *mygo.Window) {
 	a.uiDispatch = dispatch.New(dispatch.Options{
 		Main:       func(fn func()) { mygo.RunOnMain(fn) },
 		Invalidate: win.Invalidate,
-		// Plan 3.6: a posted function must be an assignment. Dev builds report
-		// one that runs over a millisecond before a frame is rebuilt.
-		Dev: mygo.IsDev(),
+		Dev:        mygo.IsDev(),
 		Warn: func(d time.Duration) {
 			a.logger.Warn("dispatch: slow UI function", "duration", d)
 		},
@@ -345,7 +297,6 @@ func (a *App) AttachWindow(win *mygo.Window) {
 	a.setTitle()
 }
 
-// SetWindowTitle updates the native window title after a language change.
 func (a *App) SetWindowTitle(title string) {
 	if a.win != nil && title != "" {
 		a.win.SetTitle(title)
@@ -434,8 +385,6 @@ func (a *App) applyRename() {
 	}
 }
 
-// ChooseWorkspace opens the folder picker and applies it to the open thread,
-// or to the home page when no thread is open.
 func (a *App) ChooseWorkspace() {
 	if a.win == nil {
 		return
@@ -520,9 +469,6 @@ func relativeTime(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	// CLDR picks the words ("just now", "yesterday") and the plural forms;
-	// the app only chooses the unit. The value is a whole number of units:
-	// 25 hours is "1 day ago", not "1.073 days ago".
 	locale := i18n.Locale()
 	d := time.Since(t)
 	opts := i18n.RelativeTimeOptions{Auto: true}
@@ -571,8 +517,6 @@ func (a *App) invalidate() {
 			a.win.Invalidate()
 		}
 	}
-	// Headless app tests have no window: bump straight away, so the next
-	// Tester frame shows the change.
 	if a.win == nil || a.uiCtx == nil {
 		bump()
 		return
@@ -580,7 +524,6 @@ func (a *App) invalidate() {
 	a.uiCtx.Post(bump)
 }
 
-// dispatch runs fn on the UI thread, coalesced by the frame dispatcher.
 func (a *App) dispatch(fn func()) {
 	if a.uiDispatch != nil {
 		a.uiDispatch.Post(fn)

@@ -14,9 +14,8 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// patchSection is one file operation parsed from an ApplyPatch body.
 type patchSection struct {
-	kind        string // add, delete, update
+	kind        string
 	path        string
 	movePath    string
 	contents    string
@@ -114,8 +113,6 @@ func (applyPatchTool) Run(_ context.Context, env tool.Env, call tool.Call, _ too
 		return tool.ErrorResult("Invalid patch: empty patch."), nil
 	}
 
-	// Verify every section before writing any of them, so a bad hunk in the
-	// third file does not leave the first two half-applied.
 	for i := range sections {
 		if err := inspectPatchSection(env, &sections[i]); err != nil {
 			return tool.ErrorResult(err.Error()), nil
@@ -154,8 +151,6 @@ func (applyPatchTool) Run(_ context.Context, env tool.Env, call tool.Call, _ too
 	}, nil
 }
 
-// parseStructuredPatch parses the patch body. It accepts a heredoc wrapper,
-// because that is how the model sometimes writes the body.
 func parseStructuredPatch(text string) ([]patchSection, error) {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
@@ -226,8 +221,6 @@ func parseStructuredPatch(text string) ([]patchSection, error) {
 	return sections, nil
 }
 
-// stripHeredoc unwraps a body pasted as "cat <<'EOF' ... EOF". RE2 has no
-// backreferences, so the delimiter is matched against the last line directly.
 func stripHeredoc(text string) string {
 	trimmed := strings.TrimSpace(text)
 	lines := strings.Split(trimmed, "\n")
@@ -290,7 +283,6 @@ func isPatchSectionHeader(line string) bool {
 		strings.TrimSpace(line) == patchEndMarker
 }
 
-// inspectPatchSection reads and verifies one section without writing.
 func inspectPatchSection(env tool.Env, section *patchSection) error {
 	abs := resolve(env, section.path)
 	_, err := os.Stat(abs)
@@ -404,9 +396,6 @@ func markPatched(state *tool.ReadState, abs, content string) {
 	}
 }
 
-// derivePatchedContent applies update chunks to file content. Each chunk is
-// located from the previous chunk's end; the comparator ladder tolerates
-// trailing whitespace, indentation and common Unicode punctuation differences.
 func derivePatchedContent(content string, chunks []patchChunk) (string, error) {
 	lines := logicalLines(content)
 	type replacement struct {
@@ -448,7 +437,6 @@ func derivePatchedContent(content string, chunks []patchChunk) (string, error) {
 		replacements = append(replacements, replacement{start: found, oldCount: len(pattern), newLines: replacementLines})
 		lineIndex = found + len(pattern)
 	}
-	// Apply from the end so earlier offsets stay valid.
 	for i := len(replacements) - 1; i >= 0; i-- {
 		r := replacements[i]
 		tail := append([]string(nil), lines[r.start+r.oldCount:]...)
@@ -468,7 +456,6 @@ func logicalLines(content string) []string {
 	return lines
 }
 
-// seekLines finds a pattern from start using the comparator ladder.
 func seekLines(lines, pattern []string, start int, eof bool) int {
 	if len(pattern) == 0 {
 		return -1

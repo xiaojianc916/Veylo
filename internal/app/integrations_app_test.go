@@ -7,9 +7,6 @@ import (
 	"testing"
 	"time"
 
-
-	
-
 	"veylo/internal/ui/uitest"
 
 	"veylo/internal/features/integrations"
@@ -164,7 +161,6 @@ func TestSaveMCPForm(t *testing.T) {
 		server.Env["TOKEN"] != "abc" || server.Env["MODE"] != "test" {
 		t.Fatalf("server = %+v", server)
 	}
-	// A malformed environment line is rejected before touching the database.
 	a.int.View.MCPFormOpen.Set(true)
 	a.saveMCP(integrationsview.MCPFormValues{Name: "bad", Command: "bad", Env: "NO_EQUALS", Enabled: true})
 	if a.int.View.Error.Peek() == "" {

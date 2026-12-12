@@ -15,9 +15,6 @@ import (
 	"veylo/internal/ui/uitest"
 )
 
-// TestBuildTraceRequestDetail checks the inspector's projection: one assistant
-// message carries the request number, its step, the provider's usage and
-// timing, the thought and answer apart, and links to the calls of its request.
 func TestBuildTraceRequestDetail(t *testing.T) {
 	base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	call := core.ToolCall{ID: "c1", Name: "shell", Args: []byte(`{"command":"echo hi"}`)}
@@ -91,8 +88,6 @@ func TestBuildTraceRequestDetail(t *testing.T) {
 	}
 }
 
-// TestTraceRowOpensInspector clicks a ledger row and checks the inspector's
-// 概述 fields and the 请求计时 section appear beside the ledger.
 func TestTraceRowOpensInspector(t *testing.T) {
 	reg, err := theme.NewRegistry(assets.Themes())
 	if err != nil {
@@ -140,7 +135,6 @@ func TestTraceRowOpensInspector(t *testing.T) {
 	}
 }
 
-// traceTestApp makes the trajectory signals a surface binds to.
 func traceTestApp() *App {
 	a := &App{}
 	a.traceQuery = ui.NewSignal("")

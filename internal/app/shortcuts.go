@@ -17,10 +17,6 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// shortcutSpec is one rebindable user action. Default is an accelerator in the
-// same form users type: modifiers joined by +, then one key. Command is the
-// registry entry the binding belongs to, so the palette, the menu and the key
-// handler all reach the same action.
 type shortcutSpec struct {
 	ID      string
 	Command string
@@ -41,7 +37,6 @@ func shortcutSpecs() []shortcutSpec {
 	}
 }
 
-// loadShortcuts reads the user's bindings and fills the defaults.
 func (a *App) loadShortcuts() {
 	a.shortcuts = map[string]string{}
 	for _, spec := range shortcutSpecs() {
@@ -63,8 +58,6 @@ func (a *App) loadShortcuts() {
 	}
 }
 
-// accelerator returns a binding for the native menu, with the default when the
-// user has not changed it.
 func (a *App) accelerator(id, fallback string) string {
 	if accel := a.shortcuts[id]; accel != "" {
 		return accel
@@ -72,8 +65,6 @@ func (a *App) accelerator(id, fallback string) string {
 	return fallback
 }
 
-// shortcut binds one command to its keys; fn runs when they are pressed and
-// no text field has the focus.
 func (a *App) shortcut(id string, fn func()) {
 	c := ui.Current()
 	if c.FocusTakesText() && id != "palette" {
@@ -95,8 +86,6 @@ func (a *App) shortcut(id string, fn func()) {
 	ui.Shortcut(mods, key, fn)
 }
 
-// parseAccelerator reads "CmdOrCtrl+Shift+B" and the punctuation forms users
-// type. It shares the vocabulary of the command palette.
 func parseAccelerator(accel string) (ui.Modifiers, ui.Key, bool) {
 	var mods ui.Modifiers
 	text := strings.TrimSpace(accel)
@@ -139,7 +128,6 @@ func parseAccelerator(accel string) (ui.Modifiers, ui.Key, bool) {
 	return 0, 0, false
 }
 
-// shortcutConflicts reports the bindings used more than once.
 func (a *App) shortcutConflicts() map[string]string {
 	seen := map[string]string{}
 	out := map[string]string{}
@@ -155,8 +143,6 @@ func (a *App) shortcutConflicts() map[string]string {
 	return out
 }
 
-// shortcutsPage is the settings page: one row per command with its binding and
-// a red mark when two commands share one.
 func (a *App) shortcutsPage() {
 	t := theme.T()
 	conflicts := a.shortcutConflicts()
@@ -206,8 +192,6 @@ func (a *App) shortcutsPage() {
 	})
 }
 
-// saveShortcuts persists the binding map; the global key handler reads
-// a.shortcuts, so a change applies on the next frame.
 func (a *App) saveShortcuts() {
 	if a.settingsStore != nil {
 		value := map[string]any{}
@@ -220,8 +204,6 @@ func (a *App) saveShortcuts() {
 	a.invalidate()
 }
 
-// syncCommandKeys pushes the user's bindings into the command registry, so the
-// palette hints, the accelerator table and its conflict list follow a rebind.
 func (a *App) syncCommandKeys() {
 	if a.cmdReg == nil {
 		return
@@ -241,7 +223,6 @@ func (a *App) syncCommandKeys() {
 	}
 }
 
-// registerShortcutPage adds the page to the settings slot.
 func (a *App) registerShortcutPage() {
 	if a.slots == nil {
 		return
@@ -257,8 +238,6 @@ func (a *App) registerShortcutPage() {
 	})
 }
 
-// letterKey maps a letter to mygo's key constant. The constants are platform
-// values, not a contiguous range, so a table is the honest mapping.
 func letterKey(r byte) (ui.Key, bool) {
 	switch r {
 	case 'a':

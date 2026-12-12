@@ -13,8 +13,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// Skill is one prompt skill discovered on disk. Skills are instructions, not
-// executable plugins: the agent sees the catalog and loads a body on demand.
 type Skill struct {
 	Name        string
 	Description string
@@ -25,8 +23,6 @@ type Skill struct {
 	Content     string
 }
 
-// ListSkills discovers user and workspace skills and applies enable state.
-// Later roots override earlier ones, so .veylo wins over legacy folders.
 func (m *Module) ListSkills(ctx context.Context, workspace string) ([]Skill, error) {
 	states, err := m.skillStates(ctx)
 	if err != nil {
@@ -56,7 +52,6 @@ func (m *Module) ListSkills(ctx context.Context, workspace string) ([]Skill, err
 	return out, nil
 }
 
-// SetSkillEnabled stores a skill's enable state by absolute path.
 func (m *Module) SetSkillEnabled(ctx context.Context, path string, enabled bool) error {
 	if strings.TrimSpace(path) == "" {
 		return errs.Newf(errs.ErrInvalid, "skill path is empty")
@@ -69,7 +64,6 @@ func (m *Module) SetSkillEnabled(ctx context.Context, path string, enabled bool)
 	return db.Classify(err)
 }
 
-// Listing renders the catalog block the agent adds to its system prompt.
 func (m *Module) Listing(workspace string) string {
 	skills, err := m.ListSkills(context.Background(), workspace)
 	if err != nil {
@@ -126,7 +120,6 @@ func (m *Module) skillStates(ctx context.Context) (map[string]bool, error) {
 	return out, db.Classify(rows.Err())
 }
 
-// loadSkillRoot reads SKILL.md folders and flat *.md files under root.
 func loadSkillRoot(root, source string) []Skill {
 	entries, err := os.ReadDir(root)
 	if err != nil {

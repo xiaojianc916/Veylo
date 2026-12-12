@@ -12,7 +12,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// shell returns the platform's command interpreter and its argument form.
 func shell(script string) (string, []string) {
 	if runtime.GOOS == "windows" {
 		return "cmd", []string{"/c", script}

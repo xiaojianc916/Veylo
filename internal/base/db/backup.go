@@ -12,9 +12,6 @@ import (
 	"veylo/internal/kit/fsx"
 )
 
-// Backup copies the database to dir as veylo-<time>.db and keeps the newest
-// keep files. VACUUM INTO gives a consistent single-file snapshot without
-// stopping writers for long.
 func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
 	if d.readOnly {
 		return "", fmt.Errorf("db: backup of a read-only database")
@@ -27,8 +24,6 @@ func Backup(ctx context.Context, d *DB, dir string, keep int) (string, error) {
 	}
 	name := "veylo-" + time.Now().UTC().Format("20060102-150405.000000000") + ".db"
 	dst := filepath.Join(dir, name)
-	// VACUUM INTO takes a literal path; doubling single quotes keeps a file
-	// name with a quote from breaking out of the literal.
 	quoted := "'" + strings.ReplaceAll(dst, "'", "''") + "'"
 	if _, err := d.write.ExecContext(ctx, "VACUUM INTO "+quoted); err != nil {
 		return "", fmt.Errorf("db: backup to %s: %w", dst, err)
@@ -71,8 +66,6 @@ func pruneBackups(dir string, keep int) error {
 	return nil
 }
 
-// IntegrityCheck runs PRAGMA integrity_check and returns the rows it reports.
-// A healthy database returns a single "ok".
 func (d *DB) IntegrityCheck(ctx context.Context) ([]string, error) {
 	rows, err := d.read.QueryContext(ctx, "PRAGMA integrity_check")
 	if err != nil {

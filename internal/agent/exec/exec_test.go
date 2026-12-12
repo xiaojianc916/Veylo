@@ -207,8 +207,6 @@ func TestRememberAllowsLaterAsks(t *testing.T) {
 	interactor := &fakeInteractor{respond: func(in core.Interaction) core.Response {
 		var req core.ApprovalRequest
 		_ = json.Unmarshal(in.Payload, &req)
-		// Only the first is answered; the rule it creates should cover the
-		// second.
 		answer, _ := json.Marshal(core.ApprovalResponse{Decisions: []core.ApprovalDecision{
 			{Call: req.Items[0].Call, Allow: true, Remember: true},
 		}})
@@ -275,7 +273,6 @@ func TestDenySkipsApprovalAndRun(t *testing.T) {
 	rec := &recorder{}
 	interactor := &fakeInteractor{}
 	e := exec.New(exec.Deps{Emit: rec.emit, Interactor: interactor})
-	// Plan mode denies workspace writes outright.
 	out := e.Run(context.Background(), baseRequest(set, rec, policy.ModePlan), ids("write"))
 	if len(interactor.requests) != 0 {
 		t.Fatal("denied call asked for approval")

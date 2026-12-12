@@ -10,10 +10,9 @@ import (
 
 type CardProps struct {
 	Padding float32
-	// Sunken draws an inset card instead of a raised one.
-	Sunken bool
-	Build  func()
-	Grow   bool
+	Sunken  bool
+	Build   func()
+	Grow    bool
 }
 
 func Card(p CardProps) ui.Element {
@@ -42,8 +41,7 @@ type ScrollAreaProps struct {
 	Padding float32
 	Build   func()
 	Grow    bool
-	// Track, when non-nil, is the scroll position the caller owns.
-	Track *ui.ScrollState
+	Track   *ui.ScrollState
 }
 
 func ScrollArea(p ScrollAreaProps) ui.Element {
@@ -73,13 +71,12 @@ func ScrollArea(p ScrollAreaProps) ui.Element {
 }
 
 type ListRowProps struct {
-	Title    string
-	Subtitle string
-	Icon     icon.Name
-	Selected bool
-	Disabled bool
-	OnClick  func()
-	// Accessory builds trailing content, such as a badge or a menu button.
+	Title     string
+	Subtitle  string
+	Icon      icon.Name
+	Selected  bool
+	Disabled  bool
+	OnClick   func()
 	Accessory func()
 }
 
@@ -133,8 +130,6 @@ type TabsProps struct {
 	Grow     bool
 }
 
-// Tabs is a horizontal set of exclusive views; changing the tab writes
-// through Selected.
 func Tabs(p TabsProps) ui.Element {
 	t := theme.T()
 	row := ui.Row().Style(s.Gap(t.Space.Px4), s.Align(s.End))

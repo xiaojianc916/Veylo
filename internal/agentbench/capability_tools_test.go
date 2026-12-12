@@ -315,7 +315,6 @@ func searchToolCases() []capabilityCase {
 	}
 }
 
-// shCommand builds a command for the host's default dialect.
 func shCommand(kind string) string {
 	windows := runtime.GOOS == "windows"
 	switch kind {
@@ -397,10 +396,6 @@ func shellToolCases() []capabilityCase {
 				deadline := time.Now().Add(3 * time.Second)
 				for time.Now().Before(deadline) {
 					if task, ok := f.tasks.Get(taskID); ok && task.Done() {
-						// The status may be cancelled or failed: the killed
-						// process's wait goroutine can win the race against
-						// Stop's cancellation record. Either way the task is
-						// terminal and the process tree is gone.
 						return "background task stopped; terminal status " + string(task.Status)
 					}
 					time.Sleep(20 * time.Millisecond)
@@ -417,8 +412,6 @@ func shellToolCases() []capabilityCase {
 				f := newFixture(t, fixtureOptions{})
 				res := f.call("builtin/tools/shell", map[string]any{"command": shCommand("big")})
 				text := resultText(res)
-				// The tool keeps the whole output now: the executor spills it to
-				// a file and gives the model a head/tail preview plus the path.
 				require(t, len(text) >= 40_000, "shell capture lost output: %d", len(text))
 				return fmt.Sprintf("40000-byte output preserved (%d bytes); the executor spills oversized results", len(text))
 			},

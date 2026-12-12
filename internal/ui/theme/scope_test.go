@@ -8,11 +8,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// TestNestedScopeRestoresTheFrame keeps a page's own scope from clearing the
-// frame's. A settings page used to call Enter and Exit around its surface;
-// everything built after it in the same frame, the shell's bottom half
-// included, then drew the neutral fallback set, and the composer turned
-// light inside a dark window on the way back from settings.
 func TestNestedScopeRestoresTheFrame(t *testing.T) {
 	dark := &Resolved{Key: "dark", Tokens: &token.Set{Appearance: token.Dark}}
 	page := &Resolved{Key: "page", Tokens: &token.Set{Appearance: token.Light}}
@@ -31,9 +26,6 @@ func TestNestedScopeRestoresTheFrame(t *testing.T) {
 	}
 }
 
-// TestEnterRestoresTheStack covers a page that begins a scope with Enter, as
-// the bundled pages do: Exit puts back the stack it found rather than
-// leaving the frame with none.
 func TestEnterRestoresTheStack(t *testing.T) {
 	dark := &Resolved{Key: "dark", Tokens: &token.Set{Appearance: token.Dark}}
 	page := &Resolved{Key: "page", Tokens: &token.Set{Appearance: token.Light}}
@@ -50,10 +42,6 @@ func TestEnterRestoresTheStack(t *testing.T) {
 	Exit()
 }
 
-// TestLaterRegionsKeepTheFrameTheme is the white-card regression: mygo builds
-// a Dynamic's body again after the view run, when no scope is on the stack, so
-// a region rebuilt that way used to get the neutral light set and painted
-// white cards inside a dark window.
 func TestLaterRegionsKeepTheFrameTheme(t *testing.T) {
 	dark := &Resolved{Key: "dark", Tokens: &token.Set{Appearance: token.Dark}}
 	rev := ui.NewSignal(0)
@@ -68,7 +56,6 @@ func TestLaterRegionsKeepTheFrameTheme(t *testing.T) {
 	tt.Frame()
 	Exit()
 
-	// The region runs again with no Enter/Exit around the run.
 	rev.Set(1)
 	tt.Frame()
 

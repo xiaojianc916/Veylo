@@ -1,7 +1,3 @@
-// Package pattern composes components into the repeated shapes of the
-// interface: settings pages, form fields, panel headers, empty states, code
-// and diff views. Patterns carry no domain concepts; a message card belongs to
-// the conversation feature, not here.
 package pattern
 
 import (
@@ -47,32 +43,21 @@ func FormField(p FormFieldProps) ui.Element {
 	return col
 }
 
-// The settings page geometry. Every settings surface uses these values: one
-// centered column, one page title, one card per group of rows. A page that
-// builds its own frame drifts from the rest, so features call SettingsPage.
 const (
-	// SettingsPageWidth is the settings column's width, padding included.
 	SettingsPageWidth         float32 = 720
 	SettingsPagePaddingTop    float32 = 28
 	SettingsPagePaddingX      float32 = 32
 	SettingsPagePaddingBottom float32 = 56
-	// SettingsRowPaddingX is a row's horizontal inset, and how far the divider
-	// between rows is inset from the card edge.
-	SettingsRowPaddingX float32 = 14
-	SettingsRowPaddingY float32 = 11
+	SettingsRowPaddingX       float32 = 14
+	SettingsRowPaddingY       float32 = 11
 )
 
 type SettingsPageProps struct {
-	// Title is the page title: one per settings section.
-	Title string
-	// Action builds trailing controls beside the title.
+	Title  string
 	Action func()
-	// Body draws the sections. Each group is a SettingsSection.
-	Body func()
+	Body   func()
 }
 
-// SettingsPage is the frame of every settings page: a scrolling, centered 720
-// DIP column holding the title and the sections below.
 func SettingsPage(p SettingsPageProps) ui.Element {
 	t := theme.T()
 	scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill))
@@ -95,9 +80,6 @@ func SettingsPage(p SettingsPageProps) ui.Element {
 	return scroll
 }
 
-// SettingsCard is the surface a settings section draws its rows on. Custom
-// content that is not one plain row, such as a preview or an account block,
-// uses it so it sits on the same surface as the rows around it.
 func SettingsCard(build func()) ui.Element {
 	t := theme.T()
 	card := ui.Column().Style(s.Background(t.Color.Bg.Surface), s.Radius(t.Radius.Card), s.BorderWidth(t.Border.Hairline), s.BorderColor(t.Color.Border.Card), s.Overflow(s.Clip))
@@ -107,11 +89,6 @@ func SettingsCard(build func()) ui.Element {
 	return card
 }
 
-// SettingsDivider is the inset rule between rows of one card.
-//
-// It is a row with a horizontal inset on both sides, not FillWidth plus a
-// margin: filling the card's width first makes the right margin fall outside
-// the card.
 func SettingsDivider() ui.Element {
 	t := theme.T()
 	return ui.Row().Style(s.Height(t.Border.Hairline), s.Width(s.Fill), s.Padding(0, SettingsRowPaddingX)).Children(func() {
@@ -122,13 +99,10 @@ func SettingsDivider() ui.Element {
 type SettingsSectionProps struct {
 	Title       string
 	Description string
-	// Action builds a header control, aligned with the row controls.
-	Action func()
-	Build  func()
+	Action      func()
+	Build       func()
 }
 
-// SettingsSection is a titled group of settings rows: a small muted label, an
-// optional header action, and a card holding the rows.
 func SettingsSection(p SettingsSectionProps) ui.Element {
 	t := theme.T()
 	section := ui.Column().Style(s.Gap(t.Space.Px8))
@@ -159,18 +133,12 @@ func SettingsSection(p SettingsSectionProps) ui.Element {
 type SettingsRowProps struct {
 	Title       string
 	Description string
-	// Detail builds extra lines under the description: badges, chips, meta.
-	Detail  func()
-	Control func()
-	// Danger tints the title.
-	Danger bool
-	// Divider draws the inset rule above this row. The second and later rows
-	// of a section set it.
-	Divider bool
+	Detail      func()
+	Control     func()
+	Danger      bool
+	Divider     bool
 }
 
-// SettingsRow is one setting: title and description on the left, controls on
-// the right. It is meant to be built inside a SettingsSection surface.
 func SettingsRow(p SettingsRowProps) ui.Element {
 	t := theme.T()
 	col := ui.Column().Style(s.Width(s.Fill))
@@ -205,8 +173,7 @@ func SettingsRow(p SettingsRowProps) ui.Element {
 type SearchBarProps struct {
 	Value       *ui.Signal[string]
 	Placeholder string
-	// OnClear, when non-nil, shows a clear button while Value is not empty.
-	OnClear func()
+	OnClear     func()
 }
 
 func SearchBar(p SearchBarProps) ui.Element {
@@ -229,8 +196,7 @@ func SearchBar(p SearchBarProps) ui.Element {
 type PanelHeaderProps struct {
 	Title    string
 	Subtitle string
-	// Actions builds trailing buttons. Use Toolbar to overflow them.
-	Actions func()
+	Actions  func()
 }
 
 func PanelHeader(p PanelHeaderProps) ui.Element {
@@ -250,8 +216,6 @@ func PanelHeader(p PanelHeaderProps) ui.Element {
 	return row
 }
 
-// ToolbarItem is one action in a Toolbar. Callers put the least important
-// actions last; those past Max move into the overflow menu.
 type ToolbarItem struct {
 	Icon     icon.Name
 	Label    string
@@ -261,14 +225,9 @@ type ToolbarItem struct {
 }
 
 type ToolbarProps struct {
-	// Build draws the buttons directly, for a toolbar whose contents are not a
-	// simple action list.
-	Build func()
-	// Items and Max give the pattern the actions it can measure. Max <= 0 shows
-	// every item.
-	Items []ToolbarItem
-	Max   int
-	// MoreLabel names the overflow button.
+	Build     func()
+	Items     []ToolbarItem
+	Max       int
 	MoreLabel string
 }
 
@@ -343,9 +302,6 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// SettingsBlock is a card of custom content: a preview, an account block or a
-// list of cards. It uses the same surface, padding and gap as a settings row,
-// so custom content lines up with the plain rows beside it.
 func SettingsBlock(build func()) ui.Element {
 	t := theme.T()
 	return SettingsCard(func() {

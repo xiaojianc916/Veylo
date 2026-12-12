@@ -81,10 +81,6 @@ func TestStopDropsPendingWork(t *testing.T) {
 	}
 }
 
-// TestPostDuringDrainIsNotLost covers the lost wakeup: a post made while the
-// frame's functions run sees a drain already scheduled and arranges nothing,
-// so without a reschedule it waits for the next unrelated post. A stream's
-// last update (the one that ends the running state) could stall that way.
 func TestPostDuringDrainIsNotLost(t *testing.T) {
 	var values []string
 	var pending []func()
@@ -108,8 +104,6 @@ func TestPostDuringDrainIsNotLost(t *testing.T) {
 	if len(pending) != 2 {
 		t.Fatalf("a post during the drain scheduled no frame (%d pending)", len(pending))
 	}
-	// The next frame is due now; the deferred drain is a drain of the queue,
-	// which still holds the keyed function.
 	clk.Advance(2 * time.Millisecond)
 	pending[1]()
 	d.Stop()

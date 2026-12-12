@@ -10,9 +10,6 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// elicitationFields turns an elicitation's requestedSchema into the fields the
-// interaction card can draw. Only string, number, integer, boolean and enum
-// properties are typed; anything else is shown as text.
 func elicitationFields(schema json.RawMessage) []core.ElicitationField {
 	if len(schema) == 0 {
 		return nil
@@ -67,9 +64,6 @@ func elicitationFields(schema json.RawMessage) []core.ElicitationField {
 	return out
 }
 
-// askElicitation asks the user through the session's interactor and returns the
-// protocol answer. Without an interactor the answer is a decline, which is the
-// headless policy: a server never blocks an automation.
 func askElicitation(ctx context.Context, interact core.Interactor, server string, params json.RawMessage) (json.RawMessage, error) {
 	if interact == nil {
 		return json.RawMessage(`{"action":"decline"}`), nil
@@ -109,8 +103,6 @@ func askElicitation(ctx context.Context, interact core.Interactor, server string
 	return json.Marshal(out)
 }
 
-// coerceValue restores the schema's type: the card collects text, but a number
-// or a boolean must go back as one.
 func coerceValue(fields []core.ElicitationField, name, value string) any {
 	for _, field := range fields {
 		if field.Name != name {

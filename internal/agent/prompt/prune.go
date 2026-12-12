@@ -7,34 +7,22 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// Prune defaults. The window is generous on purpose: pruning is a cache
-// decision as much as a token decision, so it only touches context the provider
-// is unlikely to be serving from cache anyway.
 const (
-	// PruneKeepTokens protects this much of the newest context.
 	PruneKeepTokens = 40_000
 	// PruneMinTokens never blanks a result smaller than this. The placeholder
 	// costs about a dozen tokens, so blanking a short result would grow the
 	// context and churn the prompt cache for nothing.
-	PruneMinTokens = 50
-	// PruneMaxSuffixTokens skips a candidate whose trailing context is larger
-	// than this: rewriting it invalidates a prefix the provider has already
-	// cached, which can cost more than the blanked result saved.
+	PruneMinTokens       = 50
 	PruneMaxSuffixTokens = 8_000
 )
 
-// PruneOptions says what old tool evidence to leave alone.
 type PruneOptions struct {
-	KeepTokens int
-	MinTokens  int
-	// MaxSuffixTokens disables itself at zero.
+	KeepTokens      int
+	MinTokens       int
 	MaxSuffixTokens int
-	// ProtectPaths are read targets whose result is never blanked, such as the
-	// file an active plan refers to.
-	ProtectPaths []string
+	ProtectPaths    []string
 }
 
-// PruneResult is the pruned history plus what changed, for compact.micro.
 type PruneResult struct {
 	Messages    []core.Message
 	Blanked     int
@@ -71,9 +59,6 @@ func Prune(messages []core.Message, opts PruneOptions) PruneResult {
 		sizes[i] = Estimate(messages[i : i+1])
 		suffix[i] = suffix[i+1] + sizes[i]
 	}
-	// protectedFrom is the first message of the recent window: a result there
-	// stays verbatim unless something superseded it. The newest message is always
-	// in the window, even when it alone exceeds the budget.
 	protectedFrom := 0
 	for acc, i := 0, len(messages)-1; i >= 0; i-- {
 		acc += sizes[i]
@@ -84,8 +69,6 @@ func Prune(messages []core.Message, opts PruneOptions) PruneResult {
 	}
 	protected := protectedSet(opts.ProtectPaths)
 
-	// A read is superseded when a later non-error read of the same target is
-	// already in context.
 	lastRead := map[string]int{}
 	for mi, m := range messages {
 		for _, part := range m.Parts {
@@ -106,7 +89,6 @@ func Prune(messages []core.Message, opts PruneOptions) PruneResult {
 				continue
 			}
 			result := part.Result
-			// An error is usually what the model must not forget.
 			if result.IsError {
 				continue
 			}
@@ -117,14 +99,10 @@ func Prune(messages []core.Message, opts PruneOptions) PruneResult {
 			pos := [2]int{mi, pi}
 			switch {
 			case info.name == "read" && info.path != "" && lastRead[info.path] > mi:
-				// Correctness, not size: the newer read of the same file is
-				// already in context, so the older one is pure duplication.
 				blanked[pos] = supersededNotice
 				out.Superseded++
 				continue
 			case result.Useless:
-				// The tool said this taught nothing, so the protect window does
-				// not apply; only a notice that costs more than the result does.
 				if estimateText(resultText(result)) <= estimateText(uselessNotice) {
 					continue
 				}
@@ -135,7 +113,6 @@ func Prune(messages []core.Message, opts PruneOptions) PruneResult {
 			if mi >= protectedFrom {
 				continue
 			}
-			// Old evidence: only worth rewriting when the cache cost is small.
 			if opts.MaxSuffixTokens > 0 && suffix[mi+1] > opts.MaxSuffixTokens {
 				continue
 			}
@@ -181,7 +158,6 @@ func omittedNotice(name, text string, parts int) string {
 	return fmt.Sprintf("[old tool output omitted: %s (%d bytes, %d parts)]", name, len(text), parts)
 }
 
-// callInfo is what pruning needs to know about the call behind a result.
 type callInfo struct {
 	name string
 	path string
@@ -230,13 +206,10 @@ func protectedSet(paths []string) map[string]bool {
 	return out
 }
 
-// estimateText is the text-only token estimate pruning uses for its floor and
-// its savings count.
 func estimateText(text string) int {
 	return Estimate([]core.Message{{Role: core.RoleTool, Parts: []core.Part{{Kind: core.PartText, Text: text}}}})
 }
 
-// estimateResult is the size of a result as the model pays for it.
 func estimateResult(result *core.ToolResult) int {
 	if result == nil {
 		return 0

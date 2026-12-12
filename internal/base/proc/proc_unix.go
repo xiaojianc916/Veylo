@@ -8,8 +8,6 @@ import (
 	"syscall"
 )
 
-// prepare puts the child in its own process group so the whole tree can be
-// signalled at once: shells, pipelines and their background jobs inherit it.
 func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) (func(), error), err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	return func(pid int) error {
@@ -20,7 +18,6 @@ func prepare(cmd *exec.Cmd) (kill func(pid int) error, afterStart func(pid int) 
 	}, nil, nil
 }
 
-// decodeOutput replaces invalid UTF-8 sequences; POSIX tools write bytes.
 func decodeOutput(b []byte) string {
 	return strings.ToValidUTF8(string(b), "\uFFFD")
 }

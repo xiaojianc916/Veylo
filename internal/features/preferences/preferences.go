@@ -1,7 +1,3 @@
-// Package preferences is the settings feature: it declares the keys this build
-// supports, generates their pages with workbench/settingsui, and draws the
-// custom parts (about, the agent and memory editors). Values live in
-// base/setting; the keys here are the source of truth for the settings pages.
 package preferences
 
 import (
@@ -30,9 +26,7 @@ const (
 	KeyFollowAccent = "appearance.follow_accent"
 	KeyZoom         = "appearance.zoom"
 
-	KeyWorkspace = "general.default_workspace"
-	// KeyDefaultMode is the posture a new conversation starts with. It is
-	// written by the composer's mode menu and read when the home page opens.
+	KeyWorkspace     = "general.default_workspace"
 	KeyDefaultMode   = "general.default_mode"
 	KeyConfirmDelete = "general.confirm_delete"
 	KeyNotifyDone    = "notifications.on_complete"
@@ -55,13 +49,9 @@ const (
 	KeyComputerUse     = "capabilities.computer_use"
 	KeyBrowserControl  = "capabilities.browser_control"
 
-	// KeyHiddenModels is written by the models page's switches, not by a
-	// generated settings row; it never belongs to a preferences page.
 	KeyHiddenModels = "models.hidden"
 )
 
-// The persona enums store stable IDs, not copy: the agent prompt is written in
-// English and the labels are localized separately.
 const (
 	ToneDefault  = "default"
 	ToneConcise  = "concise"
@@ -87,14 +77,11 @@ const (
 type PageInfo struct {
 	ID    string
 	Title string
-	// Icon, Group and Rank place the page in the settings navigation; the page
-	// slot's owner draws them.
 	Icon  string
 	Group string
 	Rank  int
 }
 
-// Pages returns the pages this module renders, in display order.
 func Pages() []PageInfo {
 	return []PageInfo{
 		{ID: PageGeneral, Title: locales.PrefPageGeneralTitle(),
@@ -126,14 +113,12 @@ func Handles(page string) bool {
 }
 
 type Deps struct {
-	Registry *setting.Registry
-	Store    *setting.Store
-	Themes   *theme.Resolver
-	Version  string
-	DataDir  string
-	// Workspace supplies workspace overrides; nil means user scope only.
+	Registry  *setting.Registry
+	Store     *setting.Store
+	Themes    *theme.Resolver
+	Version   string
+	DataDir   string
 	Workspace func() setting.Workspace
-	// OnChanged runs after a value is stored, so the app can apply it.
 	OnChanged func(key string)
 }
 
@@ -141,14 +126,11 @@ type Module struct {
 	deps    Deps
 	builder *settingsui.Builder
 
-	// systemPrompt and memoryNotes are the text areas' caller-owned values;
-	// the pages bind them, so typing needs no rebuild.
 	systemPrompt    *ui.Signal[string]
 	memoryNotes     *ui.Signal[string]
 	pageMessageText string
 }
 
-// New returns the module. Call Register before the registry freezes.
 func New(deps Deps) *Module {
 	return &Module{
 		deps:         deps,
@@ -159,10 +141,8 @@ func New(deps Deps) *Module {
 
 func (m *Module) Name() string { return "preferences" }
 
-// Migrations is empty: base/setting owns the settings tables.
 func (m *Module) Migrations() []db.Migration { return nil }
 
-// Register declares this build's keys. It must run before Registry.Freeze.
 func (m *Module) Register() error {
 	defs := []setting.Definition{
 		{
@@ -405,8 +385,6 @@ func (m *Module) aboutPage(info PageInfo) ui.Element {
 	})
 }
 
-// pageFrame is pattern.SettingsPage so every preference page measures like the
-// bundled pages.
 func (m *Module) pageFrame(info PageInfo, body func()) ui.Element {
 	return pattern.SettingsPage(pattern.SettingsPageProps{
 		Title: info.Title,
@@ -421,7 +399,6 @@ func orDefault(value, fallback string) string {
 	return value
 }
 
-// Appearance returns the theme mode, contrast mode and accent preference.
 func (m *Module) Appearance(ctx context.Context) (mode, contrast string, followAccent bool, err error) {
 	ws := setting.Workspace{}
 	if m.deps.Workspace != nil {
@@ -442,8 +419,6 @@ func (m *Module) Appearance(ctx context.Context) (mode, contrast string, followA
 	return mode, contrast, followAccent, nil
 }
 
-// themeOptions lists the installed theme IDs for the picker. The built-in one
-// is always present because the resolver falls back to it.
 func themeOptions(resolver *theme.Resolver) []string {
 	out := []string{theme.DefaultThemeID}
 	if resolver == nil {

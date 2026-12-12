@@ -9,14 +9,8 @@ import (
 	"veylo/internal/agent/llm"
 )
 
-// modelTraceCap bounds the in-memory request log; the inspector is a dev tool,
-// not a durable record.
 const modelTraceCap = 100
 
-// modelRequest is one provider stream call, summarized for the dev inspector.
-// The prompt and completion text are deliberately absent: the inspector shows
-// timings, counts, usage and failures, while the session event stream already
-// persists the model-visible messages.
 type modelRequest struct {
 	At        time.Time
 	Model     string
@@ -31,8 +25,6 @@ type modelRequest struct {
 	Err       string
 }
 
-// modelTrace keeps the newest request summaries. The session goroutine appends
-// and the UI thread snapshots, so it has its own lock.
 type modelTrace struct {
 	mu   sync.Mutex
 	last []modelRequest
@@ -53,7 +45,6 @@ func (t *modelTrace) snapshot() []modelRequest {
 	return append([]modelRequest(nil), t.last...)
 }
 
-// tracedProvider records every Stream call. It is transparent to the runtime.
 type tracedProvider struct {
 	inner llm.Provider
 	trace *modelTrace
@@ -80,7 +71,6 @@ func (p tracedProvider) Stream(ctx context.Context, req llm.Request) (llm.Stream
 	return &tracedStream{inner: stream, trace: p.trace, rec: rec}, nil
 }
 
-// tracedStream counts chunks and records the outcome once.
 type tracedStream struct {
 	inner llm.Stream
 	trace *modelTrace
@@ -105,8 +95,6 @@ func (s *tracedStream) Recv() (llm.Chunk, error) {
 }
 
 func (s *tracedStream) Close() error {
-	// Closing before EOF is a cancellation; record it so a truncated request
-	// is visible instead of looking like a hung call.
 	s.finish(false, "closed")
 	return s.inner.Close()
 }

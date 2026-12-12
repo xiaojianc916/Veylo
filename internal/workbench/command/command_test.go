@@ -97,8 +97,6 @@ func TestFreeze(t *testing.T) {
 	}
 }
 
-// TestSetKeysRebindingAfterFreeze checks plan 7.2: a user's rebinding reaches
-// the registry after its contributions froze, and the conflict list follows.
 func TestSetKeysRebindingAfterFreeze(t *testing.T) {
 	r := command.New()
 	_ = r.Add(command.Command{ID: "app.new", Title: "New", Keys: []string{"CmdOrCtrl+N"}})

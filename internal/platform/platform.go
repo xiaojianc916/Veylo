@@ -1,4 +1,3 @@
-// Package platform locates the app's private data and sets up logging.
 package platform
 
 import (
@@ -9,8 +8,6 @@ import (
 	"path/filepath"
 )
 
-// DataDir returns Veylo's private data directory. Set VEYLO_DATA_DIR
-// to isolate a development or test instance.
 func DataDir() (string, error) {
 	if dir := os.Getenv("VEYLO_DATA_DIR"); dir != "" {
 		abs, err := filepath.Abs(dir)
@@ -40,8 +37,6 @@ type Paths struct {
 	Database  string
 	Plugins   string
 	Artifacts string
-	// Bin holds executables the app installs itself from embedded copies, such
-	// as the bundled ripgrep build the Grep tool runs.
 	Bin       string
 	LogFile   string
 	WindowKey string
@@ -59,8 +54,6 @@ func PathsFor(dir string) Paths {
 	}
 }
 
-// NewLogger writes to stderr and to the log file at path; the returned func
-// closes the file.
 func NewLogger(path string) (*slog.Logger, func(), error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {

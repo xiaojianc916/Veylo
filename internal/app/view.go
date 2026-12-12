@@ -19,12 +19,7 @@ import (
 	"veylo/internal/workbench/shell"
 )
 
-// view is the window's root: the shell draws the frame and every region comes
-// from a slot. The app only drains queued UI work before the frame and applies
-// deferred navigation after it.
 func (a *App) view() {
-	// The user's interface zoom scales every frame; text scale is a separate
-	// token transform, as plan 4.4 requires.
 	c := ui.Current()
 	a.uiCtx = c
 	if a.uiZoom > 0 {
@@ -36,8 +31,6 @@ func (a *App) view() {
 	ui.Watch(func() uint64 { return a.uiRev.Get() }, func(_, _ uint64) {
 		a.tick()
 	})
-	// Appearance and language changes remake the shell's token scope, so the
-	// whole frame is remade when they change.
 	ui.Dynamic(func() {
 		a.themeRev.Get()
 		if a.frame != nil {
@@ -46,8 +39,6 @@ func (a *App) view() {
 	})
 }
 
-// tick runs the app's pre-frame work: queued UI updates, route preparation,
-// the shell's computed visibility and pending row actions.
 func (a *App) tick() {
 	a.drainPendingChat()
 	a.prepareRoute()
@@ -57,9 +48,6 @@ func (a *App) tick() {
 		a.shellState.DockWanted = a.shellState.DockOpen
 	}
 	a.applyPending()
-	// The app writes the shell's plain fields directly (sidebar, dock, status
-	// bar); one bump after the writes makes the shell's regions read them
-	// again, so a handler needs no per-field refresh.
 	if a.shellState != nil {
 		a.shellState.Refresh()
 	}
@@ -88,8 +76,6 @@ func (a *App) prepareRoute() {
 	case path == "/settings/usage":
 		a.prepareUsagePage()
 	case strings.HasPrefix(path, "/settings/"):
-		// The management pages also live under settings; their callbacks must
-		// be wired before the settings route draws them.
 		section := strings.TrimPrefix(path, "/settings/")
 		section = strings.Split(section, "/")[0]
 		a.prepareIntegrationsPage(section)
@@ -101,8 +87,6 @@ func (a *App) prepareRoute() {
 	}
 }
 
-// windowControls draws minimize, maximize and close at the right of the title
-// bar. The shell owns the bar; the app supplies the controls.
 func (a *App) windowControls() {
 	a.windowButton("minimize", locales.WbMinimize(), false, func() {
 		if a.win != nil {
@@ -142,7 +126,6 @@ func (a *App) windowButton(iconName, label string, closeButton bool, onClick fun
 	b.Children(func() {
 		icon := ui.Icon(iconset.SVG(iconset.Name(iconName))).Style(s.FontSize(12), s.TextColor(ink))
 		if closeButton {
-			// The close control's glyph turns white on the platform close red.
 			icon = icon.Style(s.GroupHover(s.TextColor(s.Hex("#ffffff"))))
 		}
 		_ = icon
@@ -213,10 +196,6 @@ func (a *App) sideChatModel() *chatview.SideChat {
 	return m
 }
 
-// syncSidebarSelection follows navigation that came from somewhere else (the
-// menu, the palette, a new thread, a nav row) by moving the list's selection to
-// the row the route names. A click on the list leaves the route alone for the
-// frame, so its own choice survives. It writes, so tick calls it, not the view.
 func (a *App) syncSidebarSelection(path string, entries []chatview.SidebarEntry) {
 	if a.sidebarRoute == path {
 		return

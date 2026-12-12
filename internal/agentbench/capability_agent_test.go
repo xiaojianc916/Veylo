@@ -23,7 +23,6 @@ import (
 	"veylo/internal/agent/tool"
 )
 
-// planFor builds the minimal plan a policy decision needs.
 func planFor(effects tool.Effects, targets ...tool.Target) tool.Plan {
 	return tool.Plan{Effects: effects, Targets: targets}
 }
@@ -410,7 +409,6 @@ func permissionCases() []capabilityCase {
 	}
 }
 
-// slash makes a Windows path safe inside JSON without changing its meaning.
 func slash(path string) string {
 	return strings.ReplaceAll(path, `\`, `\\`)
 }
@@ -846,8 +844,6 @@ func hookCases() []capabilityCase {
 	}
 }
 
-// deniedResultText concatenates the tool-result text a request carried, for
-// assertions about what the model was told.
 func deniedResultText(req llm.Request) string {
 	var b strings.Builder
 	for _, m := range req.Messages {

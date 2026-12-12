@@ -91,7 +91,7 @@ func TestResponsesStreamAndEncoding(t *testing.T) {
 		t.Fatalf("reasoning = %v", body["reasoning"])
 	}
 	input, _ := body["input"].([]any)
-	if len(input) != 5 { // user, reasoning replay, assistant text, call, result
+	if len(input) != 5 {
 		t.Fatalf("input length = %d: %v", len(input), input)
 	}
 	types := map[string]bool{}

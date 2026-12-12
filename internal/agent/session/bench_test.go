@@ -11,8 +11,6 @@ import (
 	agentstore "veylo/internal/agent/store"
 )
 
-// BenchmarkSessionOpen replays a log into a new actor. V6 asks for the open
-// cost on a large session; this is the harness, not a recorded result.
 func BenchmarkSessionOpen(b *testing.B) {
 	log := agentstore.NewMemory()
 	sid := core.NewSessionID()
@@ -45,7 +43,6 @@ func BenchmarkSessionOpen(b *testing.B) {
 	}
 }
 
-// BenchmarkEventAppend measures one durable append through the actor.
 func BenchmarkEventAppend(b *testing.B) {
 	log := agentstore.NewMemory()
 	actor, err := NewActor(context.Background(), ActorDeps{Log: log}, core.NewSessionID())

@@ -13,9 +13,6 @@ import (
 	"veylo/internal/contract"
 )
 
-// watchTurnEvents publishes a TurnFinished for every turn that ends on a
-// session. It subscribes at the current head, so a replayed log does not emit
-// duplicates; usage backfills history through UsageEvents instead.
 func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 	if m.deps.Bus == nil {
 		return
@@ -49,9 +46,6 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 					}
 					bus.Publish(m.deps.Bus, turnFinished(id, string(event.Turn), data.Status, data.Model, data.Usage, event.At))
 				case core.TypeModelUsage:
-					// A side call (compaction, a title request) is billed in the
-					// same ledger; its synthetic turn key keeps it from colliding
-					// with a real turn.
 					var data core.ModelUsageData
 					if json.Unmarshal(event.Payload, &data) != nil || data.Usage == (core.TokenUsage{}) {
 						continue
@@ -63,8 +57,6 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 	}()
 }
 
-// UsageEvents returns every finished turn from the event log, for the usage
-// module's backfill. It is the only place usage data leaves this module.
 func (m *Module) UsageEvents(ctx context.Context) ([]contract.TurnFinished, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT session, turn, seq, at, type, payload FROM session_events
@@ -100,14 +92,10 @@ func (m *Module) UsageEvents(ctx context.Context) ([]contract.TurnFinished, erro
 	return out, db.Classify(rows.Err())
 }
 
-// sideTurn is the synthetic turn key a model.usage record is stored under. It
-// shares the (thread, turn) key space without colliding with a real turn.
 func sideTurn(seq uint64) string {
 	return "side:" + strconv.FormatUint(seq, 10)
 }
 
-// turnFinished converts either ledger event into the contract the usage module
-// consumes.
 func turnFinished(thread contract.ThreadID, turn, status, model string, usage core.TokenUsage, at time.Time) contract.TurnFinished {
 	return contract.TurnFinished{
 		Thread: thread, Turn: turn, Status: contract.TurnStatus(status),

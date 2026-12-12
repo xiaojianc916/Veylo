@@ -22,23 +22,12 @@ import (
 	"veylo/internal/agent/tools"
 )
 
-// Crash injection: kill a child process at every append boundary.
-//
-// The agent runs in a child process that is killed after every event append.
-// The parent then reopens the same log and asserts the three invariants from
-// the plan: every tool call has a result, no call ever starts twice, and no
-// turn is left without turn.ended.
-
 const (
 	crashEnv = "VEYLO_CRASH_TEST"
 	crashAt  = "VEYLO_CRASH_AT"
 	crashDir = "VEYLO_CRASH_DIR"
 )
 
-// fileLog is a crash-safe event log: one JSON line per event, appended and
-// fsynced before Append returns. It is the persistent seam the child and the
-// parent share; the real app uses SQLite with synchronous=FULL for the same
-// guarantee.
 type fileLog struct {
 	path string
 	mu   sync.Mutex
@@ -137,7 +126,6 @@ func readFileLog(path string, session core.SessionID) ([]core.SessionEvent, erro
 		}
 		var e core.SessionEvent
 		if err := json.Unmarshal(line, &e); err != nil {
-			// A kill can leave a torn last line; everything before it is valid.
 			continue
 		}
 		if e.Session == session || session == "" {
@@ -147,9 +135,6 @@ func readFileLog(path string, session core.SessionID) ([]core.SessionEvent, erro
 	return out, scan.Err()
 }
 
-// crashLog kills the process after the Nth append, once the events are on
-// disk. A kill "before" event N is the same as a kill after event N-1, so
-// walking 1..N covers every boundary.
 type crashLog struct {
 	inner *fileLog
 	at    int
@@ -179,9 +164,6 @@ func (c *crashLog) Delete(ctx context.Context, session core.SessionID) error {
 	return c.inner.Delete(ctx, session)
 }
 
-// countingLog records how many append batches were made, so the parent knows
-// the range of kill points before it starts killing. A batch is atomic in the
-// real database, so it is the meaningful crash boundary.
 type countingLog struct {
 	inner *fileLog
 	n     int
@@ -209,8 +191,6 @@ func (c *countingLog) Delete(ctx context.Context, session core.SessionID) error 
 
 func (c *countingLog) Count() int { return c.n }
 
-// TestCrashChild is the subprocess body. It only runs when the parent sets the
-// environment variable, so a normal `go test` skips it.
 func TestCrashChild(t *testing.T) {
 	if os.Getenv(crashEnv) != "1" {
 		t.Skip("crash-injection child")
@@ -223,8 +203,6 @@ func TestCrashChild(t *testing.T) {
 	runTurnWithLog(t, dir, &crashLog{inner: &fileLog{path: filepath.Join(dir, "events.jsonl")}, at: at})
 }
 
-// TestCrashInjection kills a real child process at every append boundary and
-// verifies recovery invariants after reopening.
 func TestCrashInjection(t *testing.T) {
 	if os.Getenv(crashEnv) == "1" {
 		t.Skip("child process")
@@ -233,7 +211,6 @@ func TestCrashInjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// First run to completion to learn how many events one turn appends.
 	dir := t.TempDir()
 	countLog := &countingLog{inner: &fileLog{path: filepath.Join(dir, "events.jsonl")}}
 	runTurnWithLog(t, dir, countLog)
@@ -257,8 +234,6 @@ func TestCrashInjection(t *testing.T) {
 	}
 }
 
-// runTurnWithLog runs one write-tool turn against the given directory. The
-// runtime is the same for the child and the reference run.
 func runTurnWithLog(t *testing.T, dir string, log store.EventLog) int {
 	t.Helper()
 	provider := &fakeProvider{scripts: [][]llm.Chunk{
@@ -303,7 +278,6 @@ func runTurnWithLog(t *testing.T, dir string, log store.EventLog) int {
 	return 0
 }
 
-// verifyRecovery reopens the crashed session and checks the invariants.
 func verifyRecovery(t *testing.T, dir string, at int) {
 	t.Helper()
 	log := &fileLog{path: filepath.Join(dir, "events.jsonl")}
@@ -368,8 +342,6 @@ func verifyRecovery(t *testing.T, dir string, at int) {
 			t.Errorf("kill %d: call %s has %d finished events", at, call, finished[call])
 		}
 	}
-	// Every tool call in History must have a result after recovery. Repair
-	// guarantees it; this assertion proves the recovery path ran.
 	for _, m := range sess.Snapshot().History {
 		for _, p := range m.Parts {
 			if p.Kind == core.PartToolCall && p.Call != nil {

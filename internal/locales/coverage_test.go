@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// TestCatalogsAreComplete fails CI when the shipping language lacks a message
-// or its placeholders; mygo's own check only warns.
 func TestCatalogsAreComplete(t *testing.T) {
 	en := readCatalog(t, "en.json")
 	zh := readCatalog(t, "zh-Hans.json")
@@ -72,7 +70,6 @@ func readCatalog(t *testing.T, name string) map[string]string {
 	return out
 }
 
-// placeholderPattern matches {name} placeholders in a message.
 var placeholderPattern = regexp.MustCompile(`\{([a-zA-Z0-9_]+)\}`)
 
 func placeholders(message string) string {

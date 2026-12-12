@@ -8,7 +8,6 @@ import (
 	"veylo/sdk/api"
 )
 
-// Context is what activation learned about the running plugin.
 type Context struct {
 	ID        string         `json:"id"`
 	Version   string         `json:"version"`
@@ -20,28 +19,20 @@ type Context struct {
 
 type ToolHandler func(ctx Context, args json.RawMessage) (*api.ToolCallResult, error)
 
-// ToolPlanHandler declares a call's side effects before it runs.
 type ToolPlanHandler func(ctx Context, args json.RawMessage) (*api.ToolPlanResult, error)
 
 type CommandHandler func(ctx Context) (*api.CommandRunResult, error)
 
 type PanelHandler func(ctx Context, req api.PanelRenderRequest) (*api.PanelResult, error)
 
-// PanelActionHandler answers a click inside a panel. It returns the raw JSON
-// result; most panels return another PanelResult, but the host does not
-// require it.
 type PanelActionHandler func(ctx Context, req api.PanelActionRequest) ([]byte, error)
 
 type HookHandler func(ctx Context, req api.HookRequest) (*api.HookResult, error)
 
 type EventHandler func(ctx Context, req api.EventRequest) error
 
-// Reg is the value a registration call returns, so a plugin can register from
-// package-level variable initialization: var _ = pdk.OnTool(...).
 type Reg struct{ fn string }
 
-// registry holds every handler. A plugin is single-threaded in wasm, but the
-// host-side tests call Invoke from Go, so the map is guarded.
 var registry = struct {
 	mu       sync.RWMutex
 	ctx      Context
@@ -61,8 +52,6 @@ var registry = struct {
 	events: map[string][]EventHandler{},
 }
 
-// OnActivate registers the activation handler, called once with the plugin's
-// context before any other function.
 func OnActivate(fn func(Context) error) *Reg {
 	registry.mu.Lock()
 	registry.active = fn
@@ -70,8 +59,6 @@ func OnActivate(fn func(Context) error) *Reg {
 	return &Reg{fn: api.FnActivate}
 }
 
-// OnDeactivate registers the deactivation handler, called when the plugin is
-// disabled or the app exits.
 func OnDeactivate(fn func(Context) error) *Reg {
 	registry.mu.Lock()
 	registry.deactive = fn
@@ -86,8 +73,6 @@ func OnTool(name string, fn ToolHandler) *Reg {
 	return &Reg{fn: api.FnToolCall}
 }
 
-// OnToolPlan registers an optional plan handler for a tool. Without one the
-// host uses the effects the manifest declares.
 func OnToolPlan(name string, fn ToolPlanHandler) *Reg {
 	registry.mu.Lock()
 	registry.plans[name] = fn
@@ -116,7 +101,6 @@ func OnPanelAction(id string, fn PanelActionHandler) *Reg {
 	return &Reg{fn: api.FnPanelAction}
 }
 
-// OnHook subscribes to a lifecycle event. Handlers run in registration order.
 func OnHook(event string, fn HookHandler) *Reg {
 	registry.mu.Lock()
 	registry.hooks[event] = append(registry.hooks[event], fn)
@@ -131,8 +115,6 @@ func OnEvent(name string, fn EventHandler) *Reg {
 	return &Reg{fn: api.FnEvent}
 }
 
-// registered reports whether any handler exists, which a wasm plugin must have
-// to be useful.
 func registered() bool {
 	registry.mu.RLock()
 	defer registry.mu.RUnlock()
@@ -141,17 +123,12 @@ func registered() bool {
 		len(registry.hooks) > 0 || len(registry.events) > 0
 }
 
-// snapshot returns what one invoke needs, without holding the lock while
-// plugin code runs.
 func snapshot() Context {
 	registry.mu.RLock()
 	defer registry.mu.RUnlock()
 	return registry.ctx
 }
 
-// Invoke runs one ABI function with a raw JSON request and returns the raw
-// JSON result. The host calls it through veylo_invoke; host-side tests call it
-// directly to exercise handlers without a wasm runtime.
 func Invoke(fn string, in []byte) ([]byte, error) {
 	switch fn {
 	case api.FnActivate:
@@ -209,8 +186,6 @@ func Invoke(fn string, in []byte) ([]byte, error) {
 		handler, ok := registry.plans[req.Name]
 		registry.mu.RUnlock()
 		if !ok {
-			// No plan handler is not an error: the manifest's effects are the
-			// plan. The host treats an empty body as "use the manifest".
 			return []byte("{}"), nil
 		}
 		res, err := handler(snapshot(), req.Args)
@@ -299,8 +274,6 @@ func Invoke(fn string, in []byte) ([]byte, error) {
 	return nil, fmt.Errorf("unknown function %q", fn)
 }
 
-// mergeHook keeps the strictest decision and the last rewrite/context, the
-// same precedence the host applies across hook sources.
 func mergeHook(a, b api.HookResult) api.HookResult {
 	rank := func(d string) int {
 		switch d {

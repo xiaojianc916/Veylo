@@ -1,5 +1,3 @@
-// Package settings renders the model profiles and role mapping pages. It is
-// part of features/models so the pages use the module's own types.
 package settings
 
 import (
@@ -19,8 +17,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// Form is the profile editor. The signals live as long as the Model, so the
-// fields keep what the user typed while the page mounts and unmounts.
 type Form struct {
 	ID            string
 	Name          *ui.Signal[string]
@@ -31,12 +27,9 @@ type Form struct {
 	ContextWindow *ui.Signal[string]
 	MaxOutput     *ui.Signal[string]
 	Temperature   *ui.Signal[string]
-	// SchemaDialect is empty for the provider's default or "conservative" for
-	// models that accept only the common function-calling subset.
 	SchemaDialect *ui.Signal[string]
 }
 
-// FormValues is a plain snapshot of the editor.
 type FormValues struct {
 	ID            string
 	Name          string
@@ -50,7 +43,6 @@ type FormValues struct {
 	SchemaDialect string
 }
 
-// NewForm returns a Form with its signals made.
 func NewForm() *Form {
 	f := &Form{}
 	f.ensure()
@@ -87,7 +79,6 @@ func (f *Form) ensure() {
 	}
 }
 
-// SetValues loads the editor from a snapshot.
 func (f *Form) SetValues(v FormValues) {
 	f.ensure()
 	f.ID = v.ID
@@ -102,7 +93,6 @@ func (f *Form) SetValues(v FormValues) {
 	f.SchemaDialect.Set(v.SchemaDialect)
 }
 
-// Values returns the editor's current contents.
 func (f *Form) Values() FormValues {
 	f.ensure()
 	return FormValues{
@@ -124,13 +114,7 @@ type Model struct {
 	ActiveID *ui.Signal[string]
 	Roles    *ui.Signal[map[models.Role]string]
 
-	// Hidden is the set of profile IDs the composer's picker leaves out; the
-	// page's switches write it and the composer reads it, so both sides share
-	// one list.
-	Hidden *ui.Signal[[]string]
-	// Query, ShowAll and OpenProvider are the page's own view state: the model
-	// search, whether the list is expanded past the first rows, and the one
-	// provider whose panel is open.
+	Hidden       *ui.Signal[[]string]
 	Query        *ui.Signal[string]
 	ShowAll      *ui.Signal[bool]
 	OpenProvider *ui.Signal[string]
@@ -153,7 +137,6 @@ type Model struct {
 	OnAddToProvider func(provider string)
 }
 
-// NewModel returns a Model with its signals made.
 func NewModel() *Model {
 	m := &Model{Form: NewForm()}
 	m.ensure()
@@ -209,12 +192,8 @@ func (m *Model) Page(section string) {
 	}
 }
 
-// collapsedModels is how many configured models the card lists before the
-// "show all" link appears, as the reference page does.
 const collapsedModels = 8
 
-// providersPage follows the reference's models page: the configured models as
-// one searchable card of switches, then the providers those models belong to.
 func (m *Model) providersPage() {
 	t := theme.T()
 	m.page(locales.ModelTitle(), nil, func() {
@@ -228,9 +207,6 @@ func (m *Model) providersPage() {
 	})
 }
 
-// configuredModels is the searchable list of every profile. The toolbar and
-// the card are made once; only the rows and the link below follow the query,
-// the switches and the profiles, so typing never remakes the field.
 func (m *Model) configuredModels() {
 	t := theme.T()
 	ui.Column().Style(s.Gap(t.Space.Px8)).Children(func() {
@@ -268,8 +244,6 @@ func (m *Model) modelToolbar() {
 	})
 }
 
-// modelList is the card's rows: the model's name and context on the left, and
-// the switch that keeps it in or out of the composer's picker on the right.
 func (m *Model) modelList() {
 	t := theme.T()
 	profiles := m.Profiles.Get()
@@ -310,8 +284,6 @@ func (m *Model) modelRow(profile models.Profile, visible bool) {
 				Style: t.Text.Micro, Color: t.Color.Fg.Muted,
 			}).Style(s.MaxLines(1))
 		})
-		// The switch writes the hidden list through the caller; the row's own
-		// signal is what the track follows this frame.
 		on := ui.NewSignal(visible)
 		comp.Switch(comp.SwitchProps{On: on, A11yName: locales.ModelShowInPicker(profile.Name)})
 		first := true
@@ -348,8 +320,6 @@ func (m *Model) showAllLink() {
 	link.OnClick(func() { m.ShowAll.Set(!showAll) })
 }
 
-// providerWorkspace is the providers card: one row per vendor, opening on the
-// one whose models the user is looking at.
 func (m *Model) providerWorkspace() {
 	t := theme.T()
 	profiles := m.Profiles.Get()
@@ -430,8 +400,6 @@ func (m *Model) providerItem(prov providerGroup, activeID string, open bool) {
 	}
 }
 
-// providerPanel lists the provider's models with the actions that used to sit
-// on every row of the flat list.
 func (m *Model) providerPanel(prov providerGroup, activeID string) {
 	t := theme.T()
 	cardRule(t)
@@ -496,8 +464,6 @@ func (m *Model) providerModelRow(providerName, activeID string, profile models.P
 	})
 }
 
-// sectionHeader is a settings section's small label with an optional trailing
-// control. The trailing inset matches a card row's control column.
 func sectionHeader(label string, action func()) {
 	t := theme.T()
 	ui.Row().Style(
@@ -512,8 +478,6 @@ func sectionHeader(label string, action func()) {
 	})
 }
 
-// cardRule is the hairline between a provider and the one above it: it spans
-// the whole card, unlike the inset rules between a card's rows.
 func cardRule(t *token.Set) {
 	ui.Box().Style(s.Height(t.Border.Hairline), s.Width(s.Fill), s.Background(t.Color.Border.Divider))
 }
@@ -523,9 +487,6 @@ type providerGroup struct {
 	Profiles []models.Profile
 }
 
-// ProviderOf returns the vendor a profile belongs to: the prefix before its
-// "Provider · Model" separator, or the endpoint's host when the name carries
-// no prefix. The app uses it to prefill a new model for the right provider.
 func ProviderOf(profile models.Profile) string {
 	if i := strings.Index(profile.Name, " · "); i > 0 {
 		if prefix := strings.TrimSpace(profile.Name[:i]); prefix != "" {
@@ -554,7 +515,6 @@ func providerGroups(profiles []models.Profile) []providerGroup {
 	return out
 }
 
-// modelName hides the provider prefix inside that provider's own panel.
 func modelName(providerName, name string) string {
 	trimmed := strings.TrimSpace(name)
 	if rest := strings.TrimSpace(strings.TrimPrefix(trimmed, providerName+" · ")); rest != "" {
@@ -587,7 +547,6 @@ func hiddenIDs(ids []string) map[string]bool {
 	return out
 }
 
-// formatCount groups thousands, as the reference's model rows show them.
 func formatCount(n int) string {
 	out := strconv.Itoa(n)
 	if n < 1000 {
@@ -735,9 +694,6 @@ func (m *Model) page(title string, action func(), body func()) {
 		Title:  title,
 		Action: action,
 		Body: func() {
-			// The banners are a dynamic region: they follow the message and the
-			// error, so a second save replaces the text instead of being read
-			// once at mount.
 			ui.Dynamic(func() {
 				if msg := m.Message.Get(); msg != "" {
 					pattern.Banner(pattern.BannerProps{Title: locales.ModelSaved(), Text: msg, Tone: comp.RoleSuccess, OnDismiss: m.OnDismiss})
@@ -751,7 +707,6 @@ func (m *Model) page(title string, action func(), body func()) {
 	})
 }
 
-// ParseForm converts text fields, returning a profile and any validation error.
 func ParseForm(form FormValues) (models.Profile, error) {
 	contextWindow, err := strconv.Atoi(form.ContextWindow)
 	if err != nil || contextWindow <= 0 {

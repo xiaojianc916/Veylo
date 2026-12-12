@@ -11,8 +11,6 @@ import (
 	"veylo/internal/ui/token"
 )
 
-// File is one theme as written on disk. Built-in and third-party themes use
-// exactly this format.
 type File struct {
 	Schema       int                    `json:"schema"`
 	ID           string                 `json:"id"`
@@ -24,22 +22,16 @@ type File struct {
 	builtin bool
 }
 
-// VariantFile is one appearance variant: two seed colors plus explicit
-// overrides keyed by semantic token path.
 type VariantFile struct {
-	Seed      SeedFile `json:"seed"`
-	Overrides          // colors, syntax, diff, terminal (promoted fields)
+	Seed SeedFile `json:"seed"`
+	Overrides
 }
 
-// SeedFile is the two colors a scale is derived from.
 type SeedFile struct {
 	Neutral string `json:"neutral"`
 	Accent  string `json:"accent"`
 }
 
-// Overrides are explicit token values. Keys are validated against the semantic
-// whitelist; an unknown key rejects the theme, because it is almost always a
-// typo that would otherwise be silently ignored.
 type Overrides struct {
 	Colors   map[string]string `json:"colors,omitempty"`
 	Syntax   map[string]string `json:"syntax,omitempty"`
@@ -47,15 +39,11 @@ type Overrides struct {
 	Terminal map[string]string `json:"terminal,omitempty"`
 }
 
-// Fonts names the two families a theme may set. Everything else about type
-// (sizes, weights, spacing) is product design, not theme material.
 type Fonts struct {
 	UI   string `json:"ui,omitempty"`
 	Code string `json:"code,omitempty"`
 }
 
-// validThemeID reports whether id is a lowercase, dot-separated identifier
-// owners can use as a file name and a settings value.
 func validThemeID(id string) bool {
 	if id == "" || len(id) > 64 {
 		return false
@@ -63,9 +51,6 @@ func validThemeID(id string) bool {
 	return regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`).MatchString(id)
 }
 
-// Parse decodes and validates a theme file. Structural errors reject the whole
-// theme: a half-loaded theme would show a mix of the intended look and
-// defaults, which is worse than falling back to a built-in.
 func Parse(data []byte) (*File, error) {
 	var f File
 	if err := jsonx.UnmarshalStrict(data, &f); err != nil {
@@ -166,8 +151,6 @@ func (o Overrides) validate(id, where string) error {
 	return nil
 }
 
-// parseColor parses #rgb, #rgba, #rrggbb or #rrggbbaa. It returns an error
-// instead of panicking, unlike ui.Hex.
 func parseColor(s string) (style.Color, error) {
 	s = strings.TrimSpace(s)
 	if len(s) != 4 && len(s) != 5 && len(s) != 7 && len(s) != 9 {
@@ -184,6 +167,3 @@ func parseColor(s string) (style.Color, error) {
 	}
 	return style.Hex(s), nil
 }
-
-// overrideKeys returns a sorted list of every overrideable token path, for
-// diagnostics and for the theme authoring docs.

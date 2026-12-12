@@ -1,7 +1,3 @@
-// Package conversation owns threads and the persistent session log. It is the
-// only feature that writes session_events; the agent reaches the log through
-// the store.EventLog port. Thread metadata lives in an ordinary table because
-// replaying the agent does not need it.
 package conversation
 
 import (
@@ -44,25 +40,17 @@ func Migrations() []db.Migration {
 }
 
 type Deps struct {
-	DB  *db.DB
-	Bus *bus.Bus
-	// Blobs, when set, drops this session's blob references on delete so GC can
-	// reclaim its artifacts and pre-images.
+	DB    *db.DB
+	Bus   *bus.Bus
 	Blobs interface {
 		UnrefOwner(ctx context.Context, owner string) error
 	}
-	// Open is wired by the composition root to the agent runtime.
-	Open SessionOpener
-	// Time is the clock; nil uses the wall clock.
-	Time func() time.Time
-	// Sidebar and SideChat supply models for this module's shell regions; the
-	// app owns the view state, the module owns the contributions and their When
-	// conditions.
+	Open     SessionOpener
+	Time     func() time.Time
 	Sidebar  func() *convview.Sidebar
 	SideChat func() *convview.SideChat
 }
 
-// Session is the part of a session actor the service uses.
 type Session interface {
 	Append(ctx context.Context, events ...core.SessionEvent) error
 	Submit(ctx context.Context, in session.TurnInput) error
@@ -70,19 +58,12 @@ type Session interface {
 	Seq() uint64
 	Cancel(reason string)
 	Snapshot() session.Projection
-	// Recent returns the newest events for the dev inspector and audit view.
 	Recent(limit int) []core.SessionEvent
-	// Respond answers an interaction, including one that expired across a
-	// restart (the answer starts a new turn).
 	Respond(ctx context.Context, id core.InteractionID, resp core.Response) error
-	// Rewind restores the files a turn changed; PlanRestore previews it.
 	Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error)
 	PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error)
-	// ID names the session, which is also its thread id.
 	ID() core.SessionID
-	// Fork copies the path through atSeq into a new, independent session.
 	Fork(ctx context.Context, atSeq uint64) (*session.Actor, error)
-	// ForkTurn copies the path through the turn that userMsg opened.
 	ForkTurn(ctx context.Context, userMsg string) (*session.Actor, error)
 	Close()
 }
@@ -111,7 +92,6 @@ func (m *Module) Name() string { return "conversation" }
 
 func (m *Module) Migrations() []db.Migration { return Migrations() }
 
-// Contribute registers the conversation's sidebar section and side-chat pane.
 func (m *Module) Contribute(r *workbench.Registry) {
 	if m.deps.Sidebar != nil {
 		_ = r.Add(workbench.Contribution{
@@ -135,8 +115,6 @@ func (m *Module) Contribute(r *workbench.Registry) {
 	}
 }
 
-// Start marks threads that were running when the process died. The real
-// repair happens when the session actor opens them.
 func (m *Module) Start(ctx context.Context) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE threads SET run_state = 'interrupted' WHERE run_state = 'running'`)
@@ -195,8 +173,6 @@ func (m *Module) StartThread(ctx context.Context, spec contract.StartSpec) (cont
 	return id, nil
 }
 
-// Submit sends a user message to a thread, starting a turn. Submit while a turn
-// runs queues a follow-up in the actor.
 func (m *Module) Submit(ctx context.Context, id contract.ThreadID, text string) error {
 	if _, err := m.Thread(ctx, id); err != nil {
 		return err
@@ -236,7 +212,6 @@ func (m *Module) AppendEvent(ctx context.Context, id contract.ThreadID, events .
 	return sess.Append(ctx, events...)
 }
 
-// Recent reads the newest events of an open thread.
 func (m *Module) Recent(ctx context.Context, id contract.ThreadID, limit int) ([]core.SessionEvent, error) {
 	sess, err := m.open(ctx, id)
 	if err != nil {
@@ -245,8 +220,6 @@ func (m *Module) Recent(ctx context.Context, id contract.ThreadID, limit int) ([
 	return sess.Recent(limit), nil
 }
 
-// Respond routes an answer to its session, including a re-answer of an expired
-// question.
 func (m *Module) Respond(ctx context.Context, id contract.ThreadID, interaction core.InteractionID, resp core.Response) error {
 	sess, err := m.open(ctx, id)
 	if err != nil {
@@ -255,8 +228,6 @@ func (m *Module) Respond(ctx context.Context, id contract.ThreadID, interaction 
 	return sess.Respond(ctx, interaction, resp)
 }
 
-// PlanRestore previews rolling back a turn: exact files, best-effort snapshot,
-// conflicts and irreversible effects. It changes nothing.
 func (m *Module) PlanRestore(ctx context.Context, id contract.ThreadID, turn core.TurnID) (session.RestorePlan, error) {
 	sess, err := m.open(ctx, id)
 	if err != nil {
@@ -265,7 +236,6 @@ func (m *Module) PlanRestore(ctx context.Context, id contract.ThreadID, turn cor
 	return sess.PlanRestore(ctx, turn)
 }
 
-// Rewind restores a turn's files and records change.restored.
 func (m *Module) Rewind(ctx context.Context, id contract.ThreadID, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error) {
 	sess, err := m.open(ctx, id)
 	if err != nil {
@@ -274,8 +244,6 @@ func (m *Module) Rewind(ctx context.Context, id contract.ThreadID, turn core.Tur
 	return sess.Rewind(ctx, turn, keep)
 }
 
-// CloseSession drops a cached session and closes it, so the next Open picks up
-// a new model configuration. The event log keeps the conversation.
 func (m *Module) CloseSession(id contract.ThreadID) {
 	m.mu.Lock()
 	sess, ok := m.sessions[id]
@@ -301,8 +269,6 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 			m.touchOpened(ctx, id)
 			return sess, nil
 		}
-		// An idle-closed actor is a cache miss: drop it and reopen from the
-		// snapshot and the log tail.
 		delete(m.sessions, id)
 	}
 	m.mu.Unlock()
@@ -321,9 +287,6 @@ func (m *Module) open(ctx context.Context, id contract.ThreadID) (Session, error
 	return sess, nil
 }
 
-// touchOpened records when the user last opened a thread. It is best effort:
-// a failed timestamp must never block opening a conversation, and the WHERE
-// clause keeps repeated opens within the same few seconds from writing.
 func (m *Module) touchOpened(ctx context.Context, id contract.ThreadID) {
 	now := m.deps.Time().Unix()
 	_, _ = m.deps.DB.Write().ExecContext(ctx,
@@ -331,8 +294,6 @@ func (m *Module) touchOpened(ctx context.Context, id contract.ThreadID) {
 		now, string(id), now-5)
 }
 
-// SetThreadMode switches a thread's permission posture. The next turn reads
-// the stored mode, so an in-flight turn keeps the posture it started with.
 func (m *Module) SetThreadMode(ctx context.Context, id contract.ThreadID, mode contract.Mode) error {
 	if !mode.Valid() {
 		return errs.Newf(errs.ErrInvalid, "unknown mode %q", mode)
@@ -343,8 +304,6 @@ func (m *Module) SetThreadMode(ctx context.Context, id contract.ThreadID, mode c
 	return db.Classify(err)
 }
 
-// SetRunState records whether the thread has a turn in flight; the session's
-// turn-event subscription calls it.
 func (m *Module) SetRunState(ctx context.Context, id contract.ThreadID, state string) error {
 	_, err := m.deps.DB.Write().ExecContext(ctx,
 		`UPDATE threads SET run_state = ?, updated_at = ? WHERE id = ?`,

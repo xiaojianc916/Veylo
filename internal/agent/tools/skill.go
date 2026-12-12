@@ -29,8 +29,6 @@ func skillSchema() json.RawMessage {
 	}`)
 }
 
-// skillTool expands one catalog entry into its full instructions: the prompt
-// carries only names and descriptions, and the body is fetched on demand.
 type skillTool struct{}
 
 func (skillTool) Spec() tool.Spec { return skillSpec() }

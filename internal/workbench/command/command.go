@@ -1,9 +1,3 @@
-// Package command is the single registry of user actions.
-//
-// The menu bar, the shortcuts, the palette, automation and plugins all name the
-// same commands; a menu item projects a command rather than reimplementing it.
-// Each command carries a When expression and accelerators, and the registry
-// reports conflicts instead of letting one binding silently win.
 package command
 
 import (
@@ -19,25 +13,19 @@ import (
 )
 
 type Command struct {
-	// ID is globally unique: <owner>.<name>, such as conversation.new.
-	ID    string
-	Title string
-	// Detail and Keywords feed the palette's second line and search.
+	ID       string
+	Title    string
 	Detail   string
 	Keywords string
 	Category string
 	Icon     icon.Name
-	// When is the same expression language slots use.
-	When string
-	// Keys are the accelerators, as "CmdOrCtrl+N" or "F2".
-	Keys []string
-	// Run runs on the UI thread and must not block.
-	Run func(ctx context.Context, args Args) error
+	When     string
+	Keys     []string
+	Run      func(ctx context.Context, args Args) error
 
 	when func(slot.Context) bool
 }
 
-// Args carries optional arguments, such as a thread ID from a plugin.
 type Args struct {
 	Values map[string]string
 }
@@ -59,7 +47,7 @@ type Registry struct {
 	mu        sync.RWMutex
 	byID      map[string]*Command
 	order     []string
-	keys      map[string]string // accelerator (platform normalized) → command ID
+	keys      map[string]string
 	conflicts []KeyConflict
 	frozen    bool
 }
@@ -68,8 +56,6 @@ func New() *Registry {
 	return &Registry{byID: map[string]*Command{}, keys: map[string]string{}}
 }
 
-// Add registers a command. Duplicate IDs and accelerators are errors; the
-// conflict is recorded for the settings page.
 func (r *Registry) Add(c Command) error {
 	if c.ID == "" || c.Title == "" {
 		return fmt.Errorf("command: ID and Title are required")
@@ -105,8 +91,6 @@ func (r *Registry) Add(c Command) error {
 	return nil
 }
 
-// Freeze makes the registry read-only. Plugin commands are added before the
-// freeze, when the plugin is enabled.
 func (r *Registry) Freeze() {
 	r.mu.Lock()
 	r.frozen = true
@@ -123,7 +107,6 @@ func (r *Registry) Lookup(id string) (Command, bool) {
 	return *c, true
 }
 
-// Available returns the commands enabled in ctx, in registration order.
 func (r *Registry) Available(ctx slot.Context) []Command {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -141,7 +124,6 @@ func (r *Registry) Available(ctx slot.Context) []Command {
 	return out
 }
 
-// ForAccelerator returns the command bound to an accelerator on this platform.
 func (r *Registry) ForAccelerator(accel string) (Command, bool) {
 	r.mu.RLock()
 	id, ok := r.keys[normalize(runtime.GOOS, accel)]
@@ -163,9 +145,6 @@ func (r *Registry) Invoke(ctx context.Context, id string, args Args) error {
 	return c.Run(ctx, args)
 }
 
-// SetKeys replaces a command's accelerators. It is allowed after Freeze
-// because rebinding is a user setting, not a contribution; the binding and
-// conflict tables are recomputed for every command.
 func (r *Registry) SetKeys(id string, keys []string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -178,8 +157,6 @@ func (r *Registry) SetKeys(id string, keys []string) error {
 	return nil
 }
 
-// recomputeLocked rebuilds the accelerator and conflict tables; the caller
-// holds the write lock.
 func (r *Registry) recomputeLocked() {
 	r.keys = map[string]string{}
 	r.conflicts = nil
@@ -199,7 +176,6 @@ func (r *Registry) recomputeLocked() {
 	}
 }
 
-// Conflicts returns accelerator conflicts, sorted by accelerator.
 func (r *Registry) Conflicts() []KeyConflict {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -208,7 +184,6 @@ func (r *Registry) Conflicts() []KeyConflict {
 	return out
 }
 
-// Bindings returns every bound accelerator, for the native menu.
 func (r *Registry) Bindings() map[string]string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -219,9 +194,6 @@ func (r *Registry) Bindings() map[string]string {
 	return out
 }
 
-// normalize canonicalizes an accelerator for a platform: CmdOrCtrl becomes Cmd
-// on macOS and Ctrl elsewhere, Mod is the same, and the parts are sorted so
-// Ctrl+Shift+P and Shift+Ctrl+P collide.
 func normalize(goos, accel string) string {
 	accel = strings.TrimSpace(accel)
 	if accel == "" {

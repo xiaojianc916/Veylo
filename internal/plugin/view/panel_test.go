@@ -10,8 +10,6 @@ import (
 	sdk "veylo/sdk/api"
 )
 
-// TestContributeRegistersAndReconcilesPanels checks the plugin view owns the
-// dock contributions: a panel becomes one, and a removed plugin's pane goes.
 func TestContributeRegistersAndReconcilesPanels(t *testing.T) {
 	reg := slot.New()
 	if err := reg.Declare(contract.SlotDockPanel, slot.Spec{}); err != nil {
@@ -30,7 +28,6 @@ func TestContributeRegistersAndReconcilesPanels(t *testing.T) {
 	if got[0].ID != "plugin.acme.github.prs" || got[0].Source != slot.Plugin || got[0].Title != "Pull requests" {
 		t.Fatalf("contribution = %+v", got[0])
 	}
-	// A plugin whose panes are gone is removed, including its old source.
 	view.Contribute(reg, nil, model)
 	if left := reg.Contributions(contract.SlotDockPanel, slot.Context{}); len(left) != 0 {
 		t.Fatalf("stale contributions = %+v", left)

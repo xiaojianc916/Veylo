@@ -11,8 +11,6 @@ import (
 	"veylo/internal/kit/id"
 )
 
-// ValidationError is a refused MCP server definition. The code is stable; the
-// management view owns the wording.
 type ValidationError struct {
 	Code ValidationCode
 	Arg  string
@@ -23,33 +21,21 @@ func (e *ValidationError) Error() string { return "mcp: " + string(e.Code) }
 type ValidationCode string
 
 const (
-	// ErrServerName means the name failed the [a-z0-9-]{1,24} rule.
-	ErrServerName ValidationCode = "server_name"
-	// ErrServerCommand means a stdio server has no command.
+	ErrServerName    ValidationCode = "server_name"
 	ErrServerCommand ValidationCode = "server_command"
-	// ErrEnvName means an environment variable name is not a valid identifier.
-	ErrEnvName ValidationCode = "env_name"
+	ErrEnvName       ValidationCode = "env_name"
 )
 
-// MCPServer is one configured Model Context Protocol server. The management
-// surface edits the configuration; the runtime owns the connection.
 type MCPServer struct {
-	ID      string
-	Name    string
-	Command string
-	Args    []string
-	Env     map[string]string
-	// URL names a Streamable HTTP endpoint; Command is empty then.
-	URL     string
-	Enabled bool
-	// Trusted lets the server's annotations narrow its effects. Until the user
-	// trusts it they are ignored.
-	Trusted bool
-	// Consented records that the user accepted the server's first connection.
-	// A saved but unconsented server is visible and editable, never connected.
-	Consented bool
-	// OAuth configures a remote server's token endpoint. The client secret is
-	// written to the credential store and only its reference is stored here.
+	ID             string
+	Name           string
+	Command        string
+	Args           []string
+	Env            map[string]string
+	URL            string
+	Enabled        bool
+	Trusted        bool
+	Consented      bool
 	OAuthTokenURL  string
 	OAuthClientID  string
 	OAuthScopes    []string
@@ -60,7 +46,6 @@ type MCPServer struct {
 	UpdatedAt         time.Time
 }
 
-// ListMCPServers returns every configured server sorted by name.
 func (m *Module) ListMCPServers(ctx context.Context) ([]MCPServer, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
 		`SELECT id, name, command, args, env, url, trusted, consented, oauth_token_url, oauth_client_id, oauth_scopes, oauth_secret_ref, enabled, created_at, updated_at
@@ -91,9 +76,6 @@ func (m *Module) GetMCPServer(ctx context.Context, serverID string) (MCPServer, 
 	return server, nil
 }
 
-// SaveMCPServer creates or updates a server and notifies the runtime. The
-// OAuth client secret, when supplied, goes to the credential store and only its
-// reference stays in the row.
 func (m *Module) SaveMCPServer(ctx context.Context, server MCPServer) (MCPServer, error) {
 	if err := validateMCP(server); err != nil {
 		return MCPServer{}, err
@@ -233,7 +215,6 @@ func validateMCP(server MCPServer) error {
 	return nil
 }
 
-// validServerName enforces the naming rule that keeps tool prefixes stable.
 func validServerName(name string) bool {
 	if len(name) < 1 || len(name) > 24 {
 		return false
@@ -293,8 +274,6 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// SetMCPTrusted records whether a server's annotations may narrow effects. The
-// runtime re-reads the configuration through the same notification path.
 func (m *Module) SetMCPTrusted(ctx context.Context, serverID string, trusted bool) error {
 	server, err := m.GetMCPServer(ctx, serverID)
 	if err != nil {
@@ -309,8 +288,6 @@ func (m *Module) SetMCPTrusted(ctx context.Context, serverID string, trusted boo
 	return nil
 }
 
-// SetMCPConsent records the first-connection consent. Until it is set, the
-// server is configured and visible but never connects.
 func (m *Module) SetMCPConsent(ctx context.Context, serverID string, consented bool) error {
 	server, err := m.GetMCPServer(ctx, serverID)
 	if err != nil {

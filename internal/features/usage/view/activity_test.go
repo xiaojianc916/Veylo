@@ -45,10 +45,8 @@ func TestLevelOf(t *testing.T) {
 	}
 }
 
-// TestSpreadWeeks checks the calendar is whole weeks ending on this week's
-// Saturday: 182 days, oldest first, with days after today left at zero.
 func TestSpreadWeeks(t *testing.T) {
-	now := time.Date(2026, 12, 9, 15, 0, 0, 0, time.Local) // a Wednesday
+	now := time.Date(2026, 12, 9, 15, 0, 0, 0, time.Local)
 	days := spreadWeeks(map[string]int{"2026-12-09": 5}, now, heatmapWeeks)
 	if len(days) != heatmapDays {
 		t.Fatalf("len = %d", len(days))
@@ -76,9 +74,6 @@ func TestStreakOf(t *testing.T) {
 	}
 }
 
-// TestAnalyzeWindow pins the readings' arithmetic: the Token figure and the
-// heatmap count cache tokens, the trend's model series do not, and the window
-// keeps older days out.
 func TestAnalyzeWindow(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.Local)
 	data := PageData{

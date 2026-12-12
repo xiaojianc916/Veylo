@@ -7,8 +7,6 @@ import (
 	"veylo/internal/agent/core"
 )
 
-// TestProjectionReducer is the table for the pure reducer: given a log, the
-// transcript, model history, pending interactions and tool status after it.
 func TestProjectionReducer(t *testing.T) {
 	user := core.Message{ID: "u1", Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "hello"}}}
 	reply := core.Message{

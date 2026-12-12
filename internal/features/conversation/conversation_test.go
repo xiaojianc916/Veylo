@@ -91,7 +91,6 @@ func TestSnapshotsAndDrafts(t *testing.T) {
 	}
 }
 
-// fakeSession records appends and submits.
 type fakeSession struct {
 	appended []core.SessionEvent
 	submits  []session.TurnInput
@@ -300,9 +299,6 @@ func TestThreadKeepsModeAndHeadless(t *testing.T) {
 	}
 }
 
-// TestModelUsageReachesTheLedger covers the side-call ledger: a compaction is a
-// real model call, and its usage must land in the usage module without pretending
-// a turn happened.
 func TestModelUsageReachesTheLedger(t *testing.T) {
 	h := openDB(t)
 	ctx := context.Background()

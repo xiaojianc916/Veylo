@@ -6,39 +6,28 @@ import (
 	"time"
 )
 
-// InteractionKind is what the agent needs from a human.
 type InteractionKind string
 
 const (
-	// InteractionApproval approves one or more tool calls. Approvals are
-	// batched into one interaction per step.
-	InteractionApproval InteractionKind = "approval"
-	// InteractionQuestion is ask_user: the user answers a structured question.
-	InteractionQuestion InteractionKind = "question"
-	// InteractionPlanReview is submit_plan: the user approves a plan.
-	InteractionPlanReview InteractionKind = "plan_review"
-	// InteractionElicitation is an MCP server asking for input.
+	InteractionApproval    InteractionKind = "approval"
+	InteractionQuestion    InteractionKind = "question"
+	InteractionPlanReview  InteractionKind = "plan_review"
 	InteractionElicitation InteractionKind = "elicitation"
 )
 
-// Interaction is a request for a human decision.
 type Interaction struct {
-	ID      InteractionID
-	Kind    InteractionKind
-	Session SessionID
-	// Turn relates the request to the turn that waits for it.
-	Turn    TurnID
-	Payload json.RawMessage
-	// Deadline is optional; headless strategies use it to fail fast.
+	ID       InteractionID
+	Kind     InteractionKind
+	Session  SessionID
+	Turn     TurnID
+	Payload  json.RawMessage
 	Deadline time.Time
 	Expired  bool
 }
 
-// ApprovalItem is one call inside a batched approval.
 type ApprovalItem struct {
-	Call CallID
-	Name string
-	// Title and Preview are what the approval card shows.
+	Call    CallID
+	Name    string
 	Title   string
 	Preview json.RawMessage
 	Effects string
@@ -48,20 +37,15 @@ type ApprovalRequest struct {
 	Items []ApprovalItem
 }
 
-// QuestionRequest is the payload of InteractionQuestion: the ask_user tool.
 type QuestionRequest struct {
 	Question string
-	// Options are the suggested answers; an empty list leaves free text to the
-	// UI.
-	Options []string
+	Options  []string
 }
 
 type QuestionResponse struct {
 	Answer string
 }
 
-// PlanReviewRequest is the payload of InteractionPlanReview: the submit_plan
-// tool hands its plan to the user before writing anything.
 type PlanReviewRequest struct {
 	Plan string
 }
@@ -71,9 +55,6 @@ type PlanReviewResponse struct {
 	Feedback string
 }
 
-// ElicitationRequest is the payload of InteractionElicitation: an MCP server
-// asks for input while one of its tool calls waits. The fields are the common
-// subset of an elicitation schema the card can draw.
 type ElicitationRequest struct {
 	Server  string             `json:"server"`
 	Message string             `json:"message"`
@@ -84,48 +65,37 @@ type ElicitationField struct {
 	Name     string   `json:"name"`
 	Title    string   `json:"title,omitempty"`
 	Hint     string   `json:"hint,omitempty"`
-	Kind     string   `json:"kind,omitempty"` // string, number, boolean, enum
+	Kind     string   `json:"kind,omitempty"`
 	Required bool     `json:"required,omitempty"`
 	Options  []string `json:"options,omitempty"`
 	Default  string   `json:"default,omitempty"`
 }
 
-// ElicitationResponse is the answer to an elicitation. Action is accept,
-// decline or cancel; Content carries the accepted field values.
 type ElicitationResponse struct {
 	Action  string            `json:"action"`
 	Content map[string]string `json:"content,omitempty"`
 }
 
 type ApprovalDecision struct {
-	Call CallID
-	// Allow is the answer; Remember generates a rule for future calls.
+	Call     CallID
 	Allow    bool
 	Remember bool
 }
 
 type ApprovalResponse struct {
 	Decisions []ApprovalDecision
-	// StopAfter denies the rest of the batch and ends the turn after this
-	// step.
 	StopAfter bool
 }
 
 type Response struct {
-	// Answered is false when the user refused or the request expired.
 	Answered bool
 	Data     json.RawMessage
 }
 
-// Interactor asks a human. Implementations block until the user answers, the
-// context is cancelled, or the deadline passes. The UI posts a card; headless
-// automation uses a policy that denies, and the agent never knows which.
 type Interactor interface {
 	Request(ctx context.Context, in Interaction) (Response, error)
 }
 
-// HeadlessInteractor denies everything, for automation and tests that must not
-// block on a human.
 type HeadlessInteractor struct{}
 
 func (HeadlessInteractor) Request(ctx context.Context, in Interaction) (Response, error) {

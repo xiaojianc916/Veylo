@@ -1,7 +1,3 @@
-// Package view turns plugin contributions into widgets. It is the one package
-// that knows both the plugin host and the design system (plan §6.2): it draws a
-// declarative sdk/uischema tree with tokens and components, and keeps panels as
-// snapshots so plugin code never runs in a frame (plan §4.9).
 package view
 
 import (
@@ -16,49 +12,30 @@ import (
 	"veylo/sdk/uischema"
 )
 
-// SlowRender is when a panel starts showing its progress bar. The old tree
-// stays readable underneath while the plugin works.
 const SlowRender = 300 * time.Millisecond
 
-// ChangeDebounce coalesces typing before an onChange call reaches the plugin.
 const ChangeDebounce = 150 * time.Millisecond
 
-// MaxFailures pauses a panel after that many consecutive failures, so a broken
-// plugin stops re-rendering on every frame.
 const MaxFailures = 3
 
-// PanelDeadline bounds one render or action. The plan's default is five
-// seconds; a plugin that has not answered by then shows an error and a retry.
 const PanelDeadline = 5 * time.Second
 
-// PanelSource renders plugin panels. host.Host implements it; tests fake it so
-// the snapshot rules can be checked without a wasm runtime.
 type PanelSource interface {
 	RenderPanel(ctx context.Context, pluginID, panel string, form map[string]string) (sdk.PanelResult, error)
 	PanelAction(ctx context.Context, pluginID string, req sdk.PanelActionRequest) (sdk.PanelResult, error)
 }
 
 type Options struct {
-	// Host is the plugin host panels render through.
-	Host PanelSource
-	// Post runs fn on the UI thread. Nil runs it inline, which is what tests do.
-	Post func(fn func())
-	// Run starts a background job. Nil runs it on a new goroutine; tests run it
-	// inline so results are visible when Action returns.
-	Run func(fn func())
-	// Now is the clock used for the slow-render threshold.
-	Now func() time.Time
-	// OnChanged runs after the model changed something a frame should redraw,
-	// such as an action being dispatched or a paused panel retried.
+	Host      PanelSource
+	Post      func(fn func())
+	Run       func(fn func())
+	Now       func() time.Time
 	OnChanged func()
 }
 
-// Form holds the values the user typed into a panel, keyed by node ID. The
-// host owns them: typing never calls the plugin, only an action does.
-//
-// The signals are what the widgets edit, on the UI thread. The values map is
-// the snapshot a plugin call reads from another goroutine, kept in step by the
-// controls' OnChange handlers and by SetText and SetChecked.
+// Typing never calls the plugin, only an action does. The signals are what the
+// widgets edit on the UI thread; the values map is the snapshot a plugin call
+// reads from another goroutine.
 type Form struct {
 	mu       sync.Mutex
 	text     map[string]*ui.Signal[string]
@@ -66,7 +43,6 @@ type Form struct {
 	snapshot map[string]string
 }
 
-// NewForm returns an empty form.
 func NewForm() *Form {
 	return &Form{
 		text:     map[string]*ui.Signal[string]{},
@@ -77,8 +53,6 @@ func NewForm() *Form {
 
 func newForm() *Form { return NewForm() }
 
-// Text returns the signal behind a text node, created from the node's default
-// the first time, or from a value set before it was made.
 func (f *Form) Text(n uischema.Node) *ui.Signal[string] {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -95,8 +69,6 @@ func (f *Form) Text(n uischema.Node) *ui.Signal[string] {
 	return sig
 }
 
-// Checked returns the signal behind a checkbox, created from the node's
-// default the first time.
 func (f *Form) Checked(n uischema.Node) *ui.Signal[bool] {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -114,7 +86,6 @@ func (f *Form) Checked(n uischema.Node) *ui.Signal[bool] {
 	return sig
 }
 
-// SetText records a text value from code, as a plugin default or a test.
 func (f *Form) SetText(n uischema.Node, value string) {
 	f.Text(n).Set(value)
 	f.mu.Lock()
@@ -122,7 +93,6 @@ func (f *Form) SetText(n uischema.Node, value string) {
 	f.mu.Unlock()
 }
 
-// SetChecked records a checkbox value from code.
 func (f *Form) SetChecked(n uischema.Node, checked bool) {
 	f.Checked(n).Set(checked)
 	f.mu.Lock()
@@ -130,8 +100,6 @@ func (f *Form) SetChecked(n uischema.Node, checked bool) {
 	f.mu.Unlock()
 }
 
-// syncText copies a text signal's value into the plugin-facing snapshot after
-// the user typed. It runs on the UI thread, from the control's OnChange.
 func (f *Form) syncText(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -140,7 +108,6 @@ func (f *Form) syncText(id string) {
 	}
 }
 
-// syncCheck copies a checkbox signal's value into the snapshot.
 func (f *Form) syncCheck(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -149,7 +116,6 @@ func (f *Form) syncCheck(id string) {
 	}
 }
 
-// setValue records a value for a node, updating its widget if it has one.
 func (f *Form) setValue(id, value string) {
 	f.mu.Lock()
 	f.snapshot[id] = value
@@ -184,38 +150,28 @@ type Panel struct {
 	Root     uischema.Node
 	Form     *Form
 
-	loaded  bool
-	loading bool
-	since   time.Time
-	err     string
-	// notice is a non-fatal validation or truncation report; it survives a
-	// successful render so the user sees that the tree was cut down.
-	notice   string
-	failures int
-	paused   bool
-	// lastInvalidate and pendingInvalidate rate-limit panel_invalidate to ten
-	// renders a second per panel, coalescing the rest.
+	loaded            bool
+	loading           bool
+	since             time.Time
+	err               string
+	notice            string
+	failures          int
+	paused            bool
 	lastInvalidate    time.Time
 	pendingInvalidate bool
-	// changeTimers debounces onChange per node; pendingNode remembers the
-	// latest change to run when an in-flight render finishes.
-	changeTimers  map[string]*time.Timer
-	pendingChange *uischema.Node
-	// generation drops a result that arrived after a newer request.
-	generation int
+	changeTimers      map[string]*time.Timer
+	pendingChange     *uischema.Node
+	generation        int
 }
 
-// Snapshot is the immutable part of a panel a frame reads.
 type Snapshot struct {
 	Title   string
 	Root    uischema.Node
 	Loading bool
-	// Slow is true once loading has passed the progress threshold.
-	Slow   bool
-	Err    string
-	Notice string
-	// Paused is set after repeated failures; the panel shows a retry control.
-	Paused bool
+	Slow    bool
+	Err     string
+	Notice  string
+	Paused  bool
 }
 
 type Model struct {
@@ -225,8 +181,6 @@ type Model struct {
 	now      func() time.Time
 	onChange func()
 
-	// revision wakes the panels' dynamic bodies: it changes whenever a
-	// snapshot does, so a panel redraws without the window rebuilding its view.
 	revision *ui.Signal[int]
 
 	mu     sync.Mutex
@@ -257,8 +211,6 @@ func (m *Model) changed() {
 	}
 }
 
-// revise wakes the panels reading the model, on the UI thread: a call may set
-// a panel's snapshot from the plugin host's goroutine.
 func (m *Model) revise() {
 	m.post(m.bumpRevision)
 }
@@ -267,10 +219,8 @@ func (m *Model) bumpRevision() {
 	m.revision.Update(func(n int) int { return n + 1 })
 }
 
-// Key names a panel: <plugin>/<panel>.
 func Key(pluginID, panelID string) string { return pluginID + "/" + panelID }
 
-// Open registers a panel and starts its first render.
 func (m *Model) Open(pluginID, panelID string) *Panel {
 	key := Key(pluginID, panelID)
 	m.mu.Lock()
@@ -293,7 +243,6 @@ func (m *Model) Panel(key string) (*Panel, bool) {
 	return p, ok
 }
 
-// Snapshot returns what a frame draws. It never calls the plugin.
 func (m *Model) Snapshot(key string) Snapshot {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -401,8 +350,6 @@ func (m *Model) Retry(key string) {
 	m.Reload(key)
 }
 
-// Invalidate is the panel_invalidate host function's target: the plugin asked
-// for a re-render, which is coalesced with any render already in flight.
 func (m *Model) Invalidate(pluginID, panelID string) {
 	key := Key(pluginID, panelID)
 	m.mu.Lock()
@@ -422,8 +369,6 @@ func (m *Model) Invalidate(pluginID, panelID string) {
 		}
 	}
 	if inFlight {
-		// The in-flight result is newer than what the plugin just changed;
-		// remember one trailing render instead of queueing every call.
 		m.mu.Lock()
 		p.pendingInvalidate = true
 		m.mu.Unlock()
@@ -435,7 +380,6 @@ func (m *Model) Invalidate(pluginID, panelID string) {
 	m.Reload(key)
 }
 
-// SetForm records a typed value without calling the plugin.
 func (m *Model) SetForm(key, nodeID, value string) {
 	m.mu.Lock()
 	p, ok := m.panels[key]

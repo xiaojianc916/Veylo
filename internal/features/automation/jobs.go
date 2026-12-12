@@ -11,7 +11,6 @@ import (
 	"veylo/internal/kit/errs"
 )
 
-// RunNow starts a job immediately and records the run.
 func (m *Module) RunNow(ctx context.Context, id string) (contract.ThreadID, error) {
 	job, err := m.Get(ctx, id)
 	if err != nil {
@@ -20,7 +19,6 @@ func (m *Module) RunNow(ctx context.Context, id string) (contract.ThreadID, erro
 	return m.run(ctx, job)
 }
 
-// Tick runs every due job once.
 func (m *Module) Tick(ctx context.Context) error {
 	list, err := m.List(ctx)
 	if err != nil {

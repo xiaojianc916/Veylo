@@ -19,19 +19,14 @@ type SideChatLine struct {
 	Text string
 }
 
-// SideChat is the conversation's pane of the auxiliary dock: a short read of
-// the open thread's last exchanges and a composer that posts into the same
-// thread.
 type SideChat struct {
-	Lines   *ui.Signal[[]SideChatLine]
-	Draft   *ui.Signal[string]
-	Running *ui.Signal[bool]
-	OnSend  func(text string)
-	// OnAttach chooses a workspace for the thread; nil hides the control.
+	Lines    *ui.Signal[[]SideChatLine]
+	Draft    *ui.Signal[string]
+	Running  *ui.Signal[bool]
+	OnSend   func(text string)
 	OnAttach func()
 }
 
-// NewSideChat returns the pane's state with its signals made.
 func NewSideChat() *SideChat {
 	return &SideChat{
 		Lines:   ui.NewSignalFunc([]SideChatLine(nil), nil),

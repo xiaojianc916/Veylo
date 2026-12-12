@@ -1,5 +1,3 @@
-// Package view renders the usage page and the status bar badge. It draws the
-// data the page's signal carries, so a frame never queries the database.
 package view
 
 import (
@@ -21,8 +19,6 @@ import (
 
 const defaultSpan = 7
 
-// Day is one local day's totals. Cache reads and writes count toward the
-// Token reading and the heatmap, but not toward the trend's per-model line.
 type Day struct {
 	Day        string
 	Input      int
@@ -32,7 +28,6 @@ type Day struct {
 	Calls      int
 }
 
-// ModelDay is one model's input and output tokens on one local day.
 type ModelDay struct {
 	Day    string
 	Model  string
@@ -40,34 +35,24 @@ type ModelDay struct {
 	Output int
 }
 
-// ThreadDay is one day a thread recorded a turn. The page counts a
-// conversation once per window, not once per active day.
 type ThreadDay struct {
 	Thread string
 	Day    string
 }
 
 type PageData struct {
-	// Ready turns the readings that have no meaningful zero — tokens and
-	// messages — into placeholders until the ledger arrives.
 	Ready      bool
 	Daily      []Day
 	ModelDays  []ModelDay
 	ThreadDays []ThreadDay
 }
 
-// Page is the usage page. Data and Span are the app-owned signals: the loader
-// builds a PageData off the UI thread and sets it there, and the segmented
-// control writes the window. The page only draws.
 type Page struct {
-	Data *ui.Signal[PageData]
-	// Span is the window in days, 7 or 30.
-	Span *ui.Signal[int]
-	// Hover is the trend chart's column under the pointer, -1 for none.
+	Data  *ui.Signal[PageData]
+	Span  *ui.Signal[int]
 	Hover *ui.Signal[int]
 }
 
-// NewPage returns the page with its signals made.
 func NewPage(data PageData) *Page {
 	return &Page{
 		Data:  ui.NewSignalFunc(data, nil),
@@ -76,8 +61,6 @@ func NewPage(data PageData) *Page {
 	}
 }
 
-// ensure makes the signals a zero Page lacks, so a struct literal works as
-// well as NewPage.
 func (p *Page) ensure() {
 	if p.Data == nil {
 		p.Data = ui.NewSignalFunc(PageData{}, nil)
@@ -90,8 +73,6 @@ func (p *Page) ensure() {
 	}
 }
 
-// View uses the settings page frame so the usage page lines up with the rest
-// of settings.
 func (p *Page) View() {
 	p.ensure()
 	pattern.SettingsPage(pattern.SettingsPageProps{
@@ -100,8 +81,6 @@ func (p *Page) View() {
 	})
 }
 
-// Body renders the groups without the page frame, so the settings usage
-// section can embed them in its own column.
 func (p *Page) Body() {
 	p.ensure()
 	ui.Dynamic(func() {
@@ -118,8 +97,6 @@ func (p *Page) body(data PageData, span int) {
 	})
 }
 
-// group is one titled settings card: the small muted header, an optional
-// control at its end, and the card under it.
 func group(title string, action func(), build func()) {
 	t := theme.T()
 	ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
@@ -169,9 +146,6 @@ func (p *Page) overview(activity overview, span int) {
 	})
 }
 
-// metric is one cell of the overview grid: its label and its reading, with the
-// hairlines that separate the three columns and the two rows. The lines live
-// inside the cell, inset as the card's dividers are.
 func (p *Page) metric(index int, m metric) {
 	t := theme.T()
 	cell := ui.Column().Style(
@@ -213,8 +187,6 @@ func (p *Page) metric(index int, m metric) {
 	})
 }
 
-// segmented is the overview's window control: a pill track and one pill per
-// option, the chosen option raised on the card face.
 func (p *Page) segmented(span int) {
 	t := theme.T()
 	track, thumb := segmentedFaces(t)
@@ -257,10 +229,6 @@ func (p *Page) segmentedOption(span, days int, label string, thumb s.Color) {
 	})
 }
 
-// ruleColor is the chart ink on a usage card. The reference's dark charts draw
-// their dividers as white at 16% — the card divider's own ink — which on the
-// card's #232323 face reads as #464646, a step lighter than the surface. The
-// settings rows' dividers are a separate, flat #353535.
 func ruleColor(t *token.Set) s.Color {
 	if t.Appearance == token.Dark {
 		return s.RGBA(255, 255, 255, 0.16).Over(t.Color.Bg.Surface)
@@ -268,9 +236,6 @@ func ruleColor(t *token.Set) s.Color {
 	return t.Color.Border.Divider
 }
 
-// tooltipFaces are the reference's bubbles: light inverts the interface
-// (dark surface, light ink), while dark steps below the card to a recessed
-// near-black with the interface's foreground on it.
 func tooltipFaces(t *token.Set) (surface, ink s.Color) {
 	if t.Appearance == token.Dark {
 		return s.Hex("#121212"), t.Color.Fg.Default
@@ -278,9 +243,6 @@ func tooltipFaces(t *token.Set) (surface, ink s.Color) {
 	return t.Color.Fg.Default, t.Color.Bg.Canvas
 }
 
-// segmentedFaces returns the track and thumb of the segmented control. The
-// reference raises both a step on the settings background in dark mode, so the
-// selected option reads as a card face rather than the track's own gray.
 func segmentedFaces(t *token.Set) (track, thumb s.Color) {
 	if t.Appearance == token.Dark {
 		return s.Hex("#2e2e2e"), s.Hex("#424242")
@@ -288,8 +250,6 @@ func segmentedFaces(t *token.Set) (track, thumb s.Color) {
 	return t.Color.Bg.Surface.Mix(t.Color.Border.Divider, 0.30), t.Color.Bg.Surface
 }
 
-// StatusBadge is the status bar's today total. Tokens is the app-owned signal:
-// the usage module publishes each recorded turn to it.
 type StatusBadge struct {
 	Tokens  *ui.Signal[contract.TokenUsage]
 	OnClick func()
@@ -319,8 +279,6 @@ func (b *StatusBadge) View() ui.Element {
 	return badge
 }
 
-// badgeLabel reads the total in a binding, so the accessible name and the text
-// follow it.
 func badgeLabel(usage contract.TokenUsage) string {
 	return locales.UsageTodayBadge(formatTokens(usage.InputTokens + usage.OutputTokens))
 }

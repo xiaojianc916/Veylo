@@ -22,14 +22,11 @@ import (
 	"veylo/internal/workbench/slot"
 )
 
-// auditCategory is one filter chip on the audit page.
 type auditCategory struct {
 	Key   string
 	Label string
 }
 
-// auditCategories is the chip set; a function so no package-level mutable
-// table exists.
 func auditCategories() []auditCategory {
 	return []auditCategory{
 		{Key: "all", Label: locales.WbAuditAll()},
@@ -39,8 +36,6 @@ func auditCategories() []auditCategory {
 	}
 }
 
-// auditMatch reports whether an event belongs to a category. "all" keeps the
-// decision, interaction and change facts the page is for.
 func auditMatch(e core.SessionEvent, category string) bool {
 	switch category {
 	case "decisions":
@@ -58,10 +53,6 @@ func auditMatch(e core.SessionEvent, category string) bool {
 	return false
 }
 
-// auditPage lists the durable decisions of the open conversation: every
-// tool.decided with its mode, source and reason, plus interactions and their
-// resolutions. It reads the session's ring, so it shows recent history without
-// a second query path, and the chips filter it by fact category.
 func (a *App) auditPage() {
 	events := a.recentEvents(500)
 	filter := a.auditFilter
@@ -125,8 +116,6 @@ func auditRow(e core.SessionEvent) {
 	})
 }
 
-// recentEvents reads the open thread's newest events without blocking the UI
-// for long: it is a ring copy, guarded by the actor's lock.
 func (a *App) recentEvents(limit int) []core.SessionEvent {
 	if a.chatSession == nil || a.chat.Thread == "" || a.conv == nil {
 		return nil
@@ -146,9 +135,6 @@ func truncateJSON(raw json.RawMessage, n int) string {
 	return text[:n] + "…"
 }
 
-// ExportDiagnostics writes a redacted snapshot of the build, settings and the
-// open conversation's recent events next to the database, and reveals it. It is
-// the "export diagnostics package" of plan 7.3 without a zip dependency.
 func (a *App) ExportDiagnostics() {
 	payload := map[string]any{
 		"version":   a.opts.Version,
@@ -179,8 +165,6 @@ func (a *App) ExportDiagnostics() {
 	a.invalidate()
 }
 
-// registerDebugPanels adds the audit page. The trajectory view is no longer a
-// dock panel: it is the conversation's second view, beside the transcript.
 func (a *App) registerDebugPanels() {
 	if a.slots == nil {
 		return

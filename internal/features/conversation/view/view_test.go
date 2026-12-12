@@ -70,8 +70,6 @@ func TestConversationRendersMessagesToolsAndLive(t *testing.T) {
 	m.Live.Set(&session.LiveState{Text: "streaming tail"})
 	m.Busy.Set(false)
 	tt := uitest.New(t, m.Conversation, 900, 700)
-	// ZCode folds the process of a finished turn behind its work-status line:
-	// the answer stays out, the tool and thought rows do not.
 	for _, want := range []string{"Test thread", "hello there", "已处理", "all done"} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
@@ -124,9 +122,6 @@ func TestInteractionCardAnswers(t *testing.T) {
 	}
 }
 
-// TestTimelineScrollsFromEitherGutter is the layout contract behind the
-// timeline: the scroll container spans the whole card, so a wheel in either
-// side gutter moves the transcript, not only in the centered reading column.
 func TestTimelineScrollsFromEitherGutter(t *testing.T) {
 	m := view.NewModel()
 	var msgs []core.Message
@@ -252,9 +247,6 @@ func TestNoticeBannerIsNonFatal(t *testing.T) {
 	}
 }
 
-// TestRunningTurnAnnouncesItselfBeforeText checks a turn that has not streamed
-// anything yet is visible: without the row the transcript looks unchanged while
-// retries back off, which reads as a dropped message.
 func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("T")
@@ -265,19 +257,13 @@ func TestRunningTurnAnnouncesItselfBeforeText(t *testing.T) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	m.Live.Set(&session.LiveState{Text: "partial"})
-	// The list lays out what changed one frame after the signal does.
 	tt.Frame()
 	tt.Frame()
-	// ZCode keeps the running indicator to the end of the turn, beside the
-	// text still streaming.
 	if !tt.HasText("工作中") || !tt.HasText("partial") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
 
-// TestElicitationCardAcceptsDefaults checks an MCP server's request becomes a
-// card: the message and its fields render, and submitting sends the values back
-// as an ElicitationResponse.
 func TestElicitationCardAcceptsDefaults(t *testing.T) {
 	payload, _ := json.Marshal(core.ElicitationRequest{
 		Server: "fake", Message: "Which name?",
@@ -306,8 +292,6 @@ func TestElicitationCardAcceptsDefaults(t *testing.T) {
 	}
 }
 
-// TestElicitationCardRequiresRequiredFields checks submit stays disabled until
-// a required field has a value.
 func TestElicitationCardRequiresRequiredFields(t *testing.T) {
 	payload, _ := json.Marshal(core.ElicitationRequest{
 		Message: "Which name?",
@@ -327,9 +311,6 @@ func TestElicitationCardRequiresRequiredFields(t *testing.T) {
 	}
 }
 
-// TestComposerStopTakesTheSendSlot keeps the stop control in the composer's
-// submit corner: the idle composer shows send, a running turn shows stop in
-// that same slot, and the header carries no stop of its own.
 func TestComposerStopTakesTheSendSlot(t *testing.T) {
 	build := func(busy bool) (view.Model, *ui.Tester, *int) {
 		m := view.NewModel()
@@ -354,7 +335,6 @@ func TestComposerStopTakesTheSendSlot(t *testing.T) {
 	if !running.HasText("停止") || running.HasText("发送") {
 		t.Fatalf("running texts = %q", running.Texts())
 	}
-	// The composer is the card's bottom dock; the header is its top strip.
 	at, ok := running.Find("停止")
 	if !ok || at.Y < 500 {
 		t.Fatalf("stop control at %+v (found %v), want it in the composer", at, ok)
@@ -366,7 +346,6 @@ func TestComposerStopTakesTheSendSlot(t *testing.T) {
 	if *stopped != 1 {
 		t.Fatalf("OnStop calls = %d, want 1", *stopped)
 	}
-	// A stopped turn falls back to the submit control.
 	m.Busy.Set(false)
 	running.Frame()
 	if !running.HasText("发送") || running.HasText("停止") {
@@ -374,9 +353,6 @@ func TestComposerStopTakesTheSendSlot(t *testing.T) {
 	}
 }
 
-// TestComposerEnterSends checks the editor's key contract: a bare Enter sends
-// the draft and clears it, while the Shift and Ctrl forms keep the editor's
-// newline so a message can still be built up over lines.
 func TestComposerEnterSends(t *testing.T) {
 	var sent []string
 	m := view.NewModel()
@@ -413,8 +389,6 @@ func TestComposerEnterSends(t *testing.T) {
 	}
 }
 
-// TestComposerEnterTakesSuggestion keeps Enter from sending a half-typed slash
-// command: while the popup lists candidates it takes the first one instead.
 func TestComposerEnterTakesSuggestion(t *testing.T) {
 	var sent []string
 	ran := 0
@@ -478,7 +452,6 @@ func TestComposerModelSelectorPages(t *testing.T) {
 	if !tt.HasText("GLM-5.2") {
 		t.Fatalf("list texts = %q", tt.Texts())
 	}
-	// The list replaces the effort page; the rail must not stay above it.
 	if rail, ok := tt.AccessByRole(ui.RoleSlider, "推理档位"); ok {
 		t.Fatalf("effort rail still shown on the list page: %+v", rail.Bounds)
 	}
@@ -493,8 +466,6 @@ func TestComposerModelSelectorPages(t *testing.T) {
 		t.Fatal("escape on the rail did not close the card")
 	}
 
-	// The rail is a discrete slider: a click at its far end picks the last
-	// level.
 	if err := tt.Click("选择模型"); err != nil {
 		t.Fatalf("reopen chip: %v", err)
 	}
@@ -509,7 +480,6 @@ func TestComposerModelSelectorPages(t *testing.T) {
 		t.Fatalf("rail pick: effort=%q idx=%v", effort, m.ModelEffortIdx.Get())
 	}
 
-	// A model row chooses and closes the card.
 	head, ok = tt.AccessByRole(ui.RoleButton, "DeepSeek-V4.1-Flash")
 	if !ok {
 		t.Fatalf("no head button: %+v", tt.AccessAll())
@@ -525,10 +495,6 @@ func TestComposerModelSelectorPages(t *testing.T) {
 	}
 }
 
-// TestLiveTextDeduplicatesCommittedText covers the duplicated paragraphs a
-// stream showed: LiveState accumulates the turn's text across steps, so once a
-// step was committed the live block repeated it under the transcript. The live
-// row must show only what is not already a message.
 func TestLiveTextDeduplicatesCommittedText(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("T")
@@ -552,8 +518,6 @@ func TestLiveTextDeduplicatesCommittedText(t *testing.T) {
 	}
 }
 
-// TestLiveRowFollowsStreamingTokens checks the live row keeps following its
-// source: each update must show the new text without the row being rebuilt.
 func TestLiveRowFollowsStreamingTokens(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("T")
@@ -576,9 +540,6 @@ func TestLiveRowFollowsStreamingTokens(t *testing.T) {
 	}
 }
 
-// TestToolStatusClearsWhenTurnEnds covers a row left saying 执行中 after the
-// answer finished: the status text binds to the busy state, so it must follow
-// it even when the row itself stays mounted.
 func TestToolStatusClearsWhenTurnEnds(t *testing.T) {
 	call := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: json.RawMessage(`{"file_path":"a"}`)}
 	m := view.NewModel()
@@ -602,9 +563,6 @@ func TestToolStatusClearsWhenTurnEnds(t *testing.T) {
 	}
 }
 
-// TestStreamingKeepsTheViewAtTheEnd checks growing live text keeps following
-// its end; a stream that leaves the view behind shows only the first lines of
-// the answer while the model is still writing.
 func TestStreamingKeepsTheViewAtTheEnd(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("T")
@@ -635,9 +593,6 @@ func TestStreamingKeepsTheViewAtTheEnd(t *testing.T) {
 	}
 }
 
-// TestConsecutiveWorkGroupsUnderOneLine covers ZCode's summary group: two or
-// more consecutive tool rows fold under one line that counts what they did,
-// and the rows come back when the line is opened.
 func TestConsecutiveWorkGroupsUnderOneLine(t *testing.T) {
 	call := func(command string) *core.ToolCall {
 		return &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
@@ -685,9 +640,6 @@ func TestConsecutiveWorkGroupsUnderOneLine(t *testing.T) {
 	}
 }
 
-// TestRunningTurnCountsItsSeconds covers ZCode's running indicator: the work
-// in progress shows "工作中" with the seconds the turn has run, and the count
-// follows the clock.
 func TestRunningTurnCountsItsSeconds(t *testing.T) {
 	m := view.NewModel()
 	m.Title.Set("T")
@@ -710,8 +662,6 @@ func TestRunningTurnCountsItsSeconds(t *testing.T) {
 	}
 }
 
-// TestFinishedTurnWritesItsWorkedDuration covers the work-status line's
-// wording: a finished turn with timestamps says how long it ran.
 func TestFinishedTurnWritesItsWorkedDuration(t *testing.T) {
 	start := time.Now().Add(-95 * time.Second)
 	m := view.NewModel()
@@ -727,15 +677,11 @@ func TestFinishedTurnWritesItsWorkedDuration(t *testing.T) {
 	}
 }
 
-// strconvQuote formats a string as a JSON string value.
 func strconvQuote(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
 
-// TestTimelineTurnStackMatchesZCode locks ZCode's turn stack: 40 DIP header,
-// pt-14 above the user bubble, a 47 DIP bubble, gap-5 to the work-status
-// line, pb-2 plus its hairline, gap-5 to the answer, and the 24 DIP gutters.
 func TestTimelineTurnStackMatchesZCode(t *testing.T) {
 	at := time.Unix(1_000_000, 0)
 	m := view.NewModel()
@@ -766,9 +712,6 @@ func TestTimelineTurnStackMatchesZCode(t *testing.T) {
 	}
 }
 
-// TestSummaryGroupAlignsRowsWithStatistics covers the group's left rule:
-// ZCode's rule is drawn without taking layout space, so the rows inside start
-// on the same x as the statistics that head the group.
 func TestSummaryGroupAlignsRowsWithStatistics(t *testing.T) {
 	call := func(command string) *core.ToolCall {
 		return &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
@@ -808,9 +751,6 @@ func TestSummaryGroupAlignsRowsWithStatistics(t *testing.T) {
 	if !ok {
 		t.Fatalf("grouped row missing: %q", tt.Texts())
 	}
-	// The group's trigger starts at the column edge, its statistics text 16+8
-	// DIP in (the icon and the gap). The rows start on that same x because the
-	// rule takes no space: 24 + 8 + 1 + 15 = 48.
 	if stats.X != 24 {
 		t.Fatalf("group trigger at %.1f, want the column edge 24", stats.X)
 	}
@@ -819,9 +759,6 @@ func TestSummaryGroupAlignsRowsWithStatistics(t *testing.T) {
 	}
 }
 
-// TestTurnsStandZCodeApart covers the stack between two turns: the finished
-// turn's pb-5 adds to the next turn's pt-14, so their rows stand 76 DIP apart
-// (the user bubble 234+76 below the previous answer's line).
 func TestTurnsStandZCodeApart(t *testing.T) {
 	at := time.Unix(1_000_000, 0)
 	m := view.NewModel()
@@ -848,20 +785,14 @@ func TestTurnsStandZCodeApart(t *testing.T) {
 	if !ok {
 		t.Fatalf("first answer missing: %q", tt.Texts())
 	}
-	// 163 + 21 + 8 + 1 + 20 = the first answer at 213.
 	if first.Y != 163 || firstAnswer.Y != 213 {
 		t.Fatalf("first turn at y %.1f/%.1f, want 163/213", first.Y, firstAnswer.Y)
 	}
-	// 213 + 21 (the answer) + 4 (its action row's gap) + 28 (the row) +
-	// 20 (pb-5) + 56 (pt-14) + 47 (bubble) + 20.
 	if second.Y != 409 {
 		t.Fatalf("second work status at y %.1f, want 409", second.Y)
 	}
 }
 
-// TestTurnNavigatorShowsAndShiftsTheTranscript covers ZCode's turn rail: two
-// questions and a wide enough transcript put a 24 DIP rail at the left, and
-// the transcript keeps 12 DIP clear of it.
 func TestTurnNavigatorShowsAndShiftsTheTranscript(t *testing.T) {
 	at := time.Unix(1_000_000, 0)
 	m := view.NewModel()
@@ -887,15 +818,11 @@ func TestTurnNavigatorShowsAndShiftsTheTranscript(t *testing.T) {
 	if !ok {
 		t.Fatalf("no work status: %q", tt.Texts())
 	}
-	// The list starts 12 DIP in and pads 24: 12 + 24.
 	if status.X != 36 {
 		t.Fatalf("transcript at x %.1f, want 36 beside the rail", status.X)
 	}
 }
 
-// TestTurnNavigatorRidgeAndJump covers the rail's pointer ridge and its jump:
-// hovering an entry raises it to 2.6× the 12 DIP tick, and a click scrolls the
-// transcript to that question.
 func TestTurnNavigatorRidgeAndJump(t *testing.T) {
 	at := time.Unix(1_000_000, 0)
 	var msgs []core.Message
@@ -933,8 +860,6 @@ func TestTurnNavigatorRidgeAndJump(t *testing.T) {
 	if m.NavHover.Peek() != 2 {
 		t.Fatalf("pointer did not raise entry 3: hover = %d", m.NavHover.Peek())
 	}
-	// ZCode scales the peak to 2.6 but caps the transform at 2, so the 12 DIP
-	// tick shows 24 DIP, filling the rail's width.
 	img := tt.Image()
 	dist := func(d int) int {
 		if d < 0 {
@@ -969,9 +894,6 @@ func TestTurnNavigatorRidgeAndJump(t *testing.T) {
 	}
 }
 
-// TestLongToolTargetKeepsTheKindWordWhole covers the kind word beside a long
-// command: ZCode's label never shrinks or wraps, so a 300 character command
-// truncates and "已执行" stays on one 21 DIP line.
 func TestLongToolTargetKeepsTheKindWordWhole(t *testing.T) {
 	command := strings.Repeat("Get-ChildItem -Recurse -File -Force | Where-Object { $_.Name -match 'x' } ", 4)
 	call := &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":` + strconvQuote(command) + `}`)}
@@ -993,15 +915,11 @@ func TestLongToolTargetKeepsTheKindWordWhole(t *testing.T) {
 	if !ok {
 		t.Fatalf("kind label missing: %q", tt.Texts())
 	}
-	// The trigger spans the row; its 21 DIP height is the label's one line.
 	if label.H != 21 {
 		t.Fatalf("kind label row %+v, want one 21 DIP line", label)
 	}
 }
 
-// TestFoldedAnswerKeepsEveryParagraph covers the fold's cut: an answer written
-// as several Markdown blocks is one answer part, and folding the process must
-// leave all of it visible, not only its last paragraph.
 func TestFoldedAnswerKeepsEveryParagraph(t *testing.T) {
 	call := &core.ToolCall{ID: core.NewCallID(), Name: "shell", Args: json.RawMessage(`{"command":"git ls-files"}`)}
 	m := view.NewModel()
@@ -1022,17 +940,14 @@ func TestFoldedAnswerKeepsEveryParagraph(t *testing.T) {
 	if tt.HasText("git ls-files") {
 		t.Fatalf("the work did not fold: %q", tt.Texts())
 	}
-	// The last answer part is whole: all three of its paragraphs stay out.
 	for _, want := range []string{"the answer one", "the answer two", "the answer three"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q after folding in %q", want, tt.Texts())
 		}
 	}
-	// The earlier text before the tool is history, folded with it.
 	if tt.HasText("first paragraph") {
 		t.Fatalf("the earlier text did not fold: %q", tt.Texts())
 	}
-	// Opening the process brings the earlier text back.
 	if err := tt.Click("已处理"); err != nil {
 		t.Fatalf("open the process: %v", err)
 	}

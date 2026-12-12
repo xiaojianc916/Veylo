@@ -5,9 +5,6 @@ import (
 	"fmt"
 )
 
-// DiffHunk is the structured diff stored in tool display data. It mirrors the
-// shape the timeline renderer will use: unified hunks with three lines of
-// context, line numbers and prefixed lines.
 type DiffHunk struct {
 	OldStart int      `json:"oldStart"`
 	OldLines int      `json:"oldLines"`
@@ -17,26 +14,19 @@ type DiffHunk struct {
 }
 
 type DiffDocument struct {
-	Kind  string     `json:"kind"`
-	Path  string     `json:"path"`
-	Hunks []DiffHunk `json:"hunks"`
-	// Additions and Deletions let the UI show a summary without walking the
-	// hunks.
-	Additions int `json:"additions"`
-	Deletions int `json:"deletions"`
-	// Truncated marks a diff too large to embed; the edit still succeeds.
-	Truncated bool `json:"truncated,omitempty"`
+	Kind      string     `json:"kind"`
+	Path      string     `json:"path"`
+	Hunks     []DiffHunk `json:"hunks"`
+	Additions int        `json:"additions"`
+	Deletions int        `json:"deletions"`
+	Truncated bool       `json:"truncated,omitempty"`
 }
 
-// diffConstants bound the work a single edit may spend on its display data.
 const (
 	diffContextLines = 3
 	diffMaxHunks     = 400
 	diffMaxLines     = 8000
-	// diffMaxOps bounds the Myers search. The trace table is O(ops²), so a
-	// large rewrite degrades to a coarse replacement instead of allocating
-	// hundreds of megabytes for a display-only diff.
-	diffMaxOps = 800
+	diffMaxOps       = 800
 )
 
 // createDiff computes line hunks between two texts. It returns nil when the
@@ -91,8 +81,6 @@ func diffOps(a, b []string) []diffOp {
 	}
 	max := n + m
 	if max > diffMaxOps {
-		// Degrade to a coarse replacement rather than spending seconds on a
-		// huge file. The tool result still tells the model what changed.
 		return append(deletes(a), inserts(b)...)
 	}
 	offset := max
@@ -100,7 +88,6 @@ func diffOps(a, b []string) []diffOp {
 	for i := range v {
 		v[i] = 0
 	}
-	// trace[d] is v after round d-1; it is what backtracking needs.
 	trace := make([][]int, 0, max+1)
 	var finalD int
 	found := false
@@ -169,7 +156,6 @@ func backtrack(trace [][]int, a, b []string, d, offset int) []diffOp {
 		x--
 		ops = append(ops, diffOp{kind: opDelete, line: a[x]})
 	}
-	// Backtracking produced the script in reverse order.
 	for i, j := 0, len(ops)-1; i < j; i, j = i+1, j-1 {
 		ops[i], ops[j] = ops[j], ops[i]
 	}
@@ -192,7 +178,6 @@ func deletes(lines []string) []diffOp {
 	return out
 }
 
-// hunksFromOps groups changed ops with surrounding equality context.
 func hunksFromOps(ops []diffOp, context int) []DiffHunk {
 	var changed []int
 	for i, op := range ops {
@@ -203,7 +188,6 @@ func hunksFromOps(ops []diffOp, context int) []DiffHunk {
 	if len(changed) == 0 {
 		return nil
 	}
-	// Group changed indices whose gaps are within twice the context.
 	type span struct{ lo, hi int }
 	var spans []span
 	cur := span{lo: changed[0], hi: changed[0]}
@@ -227,7 +211,6 @@ func hunksFromOps(ops []diffOp, context int) []DiffHunk {
 		}
 		lo := max(0, sp.lo-context)
 		hi := min(len(ops), sp.hi+context+1)
-		// Advance counters over the skipped region.
 		for pos < lo {
 			switch ops[pos].kind {
 			case opEqual:
@@ -299,7 +282,6 @@ func diffDisplay(path, oldText, newText string) json.RawMessage {
 	return raw
 }
 
-// diffSummary is the one-line count shown in the model-visible result.
 func diffSummary(hunks []DiffHunk) string {
 	added, removed := 0, 0
 	for _, hunk := range hunks {

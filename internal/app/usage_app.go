@@ -9,10 +9,8 @@ import (
 	"veylo/internal/ui/pattern"
 )
 
-// modelPrices implements usage.PriceSource over the model profiles.
 type modelPrices struct{ a *App }
 
-// usageDays is the ledger the usage page reads: the heatmap's 26 whole weeks.
 const usageDays = 182
 
 func (p modelPrices) Price(model string) (contract.Pricing, bool) {
@@ -31,12 +29,10 @@ func (p modelPrices) Price(model string) (contract.Pricing, bool) {
 	return contract.Pricing{}, false
 }
 
-// usageChanged is called by the usage module after a new turn is recorded.
 func (a *App) usageChanged() {
 	a.uiPost(a.refreshUsageNew)
 }
 
-// refreshUsageNew reloads the usage ledger without blocking the UI.
 func (a *App) refreshUsageNew() {
 	if a.usageMod == nil || a.usage.Loading {
 		return
@@ -74,9 +70,6 @@ func (a *App) refreshUsageNew() {
 	}()
 }
 
-// prepareUsagePage loads the ledger the first time the page opens. It writes,
-// so tick calls it through prepareRoute, never a view body; the page only
-// draws.
 func (a *App) prepareUsagePage() {
 	if a.usageMod == nil || a.usage.Loading || a.usage.Loaded {
 		return
@@ -84,7 +77,6 @@ func (a *App) prepareUsagePage() {
 	a.refreshUsageNew()
 }
 
-// usageSettingsPage renders usage inside the settings frame.
 func (a *App) usageSettingsPage() {
 	if a.usageMod == nil {
 		return

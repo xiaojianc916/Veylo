@@ -9,31 +9,22 @@ import (
 	"github.com/egoist/mygo/i18n"
 )
 
-// The page's arithmetic: a ledger of days spread over a calendar, and the
-// same rows summed over the window the segmented control picks. It knows no
-// widgets, so the page and the tests can reason about the numbers alone.
-
 const (
 	heatmapWeeks = 26
 	heatmapDays  = heatmapWeeks * 7
 )
 
-// activityDay is one calendar day and the amount it carried. The caller
-// decides what the amount is: the heatmap feeds it tokens, the trend feeds it
-// input and output.
 type activityDay struct {
 	date  string
 	count int
 }
 
-// modelSeries is one model's line across the window, in tokens.
 type modelSeries struct {
 	model string
 	label string
 	days  []activityDay
 }
 
-// overview is everything the page draws from one ledger and one window.
 type overview struct {
 	ready      bool
 	tokens     int
@@ -46,9 +37,6 @@ type overview struct {
 	heat       []activityDay
 }
 
-// analyze sums the ledger for the window and spreads the heatmap's whole
-// weeks. The trend totals input and output only; the heatmap and the Token
-// reading count every token the book records, cache included.
 func analyze(data PageData, span int, now time.Time) overview {
 	var out overview
 	out.ready = data.Ready
@@ -126,14 +114,11 @@ func analyze(data PageData, span int, now time.Time) overview {
 	return out
 }
 
-// dayKey is the local calendar key the usage table stores.
 func dayKey(at time.Time) string {
 	year, month, day := at.Date()
 	return fmt.Sprintf("%04d-%02d-%02d", year, int(month), day)
 }
 
-// dateOf reads a day key as local midnight. A plain date parsed as UTC would
-// land on the day before west of UTC.
 func dateOf(key string) time.Time {
 	at, err := time.ParseInLocation("2006-01-02", key, time.Local)
 	if err != nil {
@@ -142,15 +127,11 @@ func dateOf(key string) time.Time {
 	return at
 }
 
-// shiftDays adds days through the Date constructor, so a 23-hour day across
-// daylight saving still moves exactly one calendar day.
 func shiftDays(from time.Time, delta int) time.Time {
 	year, month, day := from.Date()
 	return time.Date(year, month, day+delta, 0, 0, 0, 0, from.Location())
 }
 
-// spread fills the window with the days that have no row as zero, oldest
-// first, so both charts keep one point per calendar day.
 func spread(amounts map[string]int, now time.Time, span int) []activityDay {
 	days := make([]activityDay, 0, span)
 	for index := span - 1; index >= 0; index-- {
@@ -160,8 +141,6 @@ func spread(amounts map[string]int, now time.Time, span int) []activityDay {
 	return days
 }
 
-// spreadWeeks fills whole weeks ending on the Saturday of this week, oldest
-// first: one column is one week whatever today is. Days still ahead are zero.
 func spreadWeeks(amounts map[string]int, now time.Time, weeks int) []activityDay {
 	end := shiftDays(now, 6-int(now.Weekday()))
 	days := make([]activityDay, 0, weeks*7)
@@ -172,8 +151,6 @@ func spreadWeeks(amounts map[string]int, now time.Time, weeks int) []activityDay
 	return days
 }
 
-// busiestOf is the most any day carried, the heatmap's top level and the
-// trend's vertical scale.
 func busiestOf(days []activityDay) int {
 	busiest := 0
 	for _, day := range days {
@@ -184,8 +161,6 @@ func busiestOf(days []activityDay) int {
 	return busiest
 }
 
-// levelOf buckets a day into the heatmap's five levels. A day with no tokens
-// is level 0, and any day with some tokens is at least level 1.
 func levelOf(count, busiest int) int {
 	if count <= 0 || busiest <= 0 {
 		return 0
@@ -200,9 +175,6 @@ func levelOf(count, busiest int) int {
 	return level
 }
 
-// streakOf counts the consecutive active days ending today, or ending
-// yesterday while today has no activity: a morning with no messages yet does
-// not erase what was built before it.
 func streakOf(active map[string]bool, now time.Time) int {
 	offset := 0
 	if !active[dayKey(now)] {
@@ -215,19 +187,14 @@ func streakOf(active map[string]bool, now time.Time) int {
 	return length
 }
 
-// formatHeatDate writes the tooltip's date: the month spelled out and the day,
-// as the reference's Intl formatter does.
 func formatHeatDate(key string) string {
 	return i18n.FormatDate(i18n.Locale(), dateOf(key), i18n.DateOptions{Skeleton: "MMMMd"})
 }
 
-// formatAxisDate writes the trend's short date, month and day in numbers.
 func formatAxisDate(key string) string {
 	return i18n.FormatDate(i18n.Locale(), dateOf(key), i18n.DateOptions{Skeleton: "Md"})
 }
 
-// formatTokens writes a token count as the reference does: plain below a
-// thousand, one decimal and K below a million, two decimals and M above.
 func formatTokens(n int) string {
 	switch {
 	case n < 1_000:

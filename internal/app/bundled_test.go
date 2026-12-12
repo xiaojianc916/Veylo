@@ -41,7 +41,6 @@ func TestRegisterBundledModels(t *testing.T) {
 		t.Fatalf("registration changed the active profile: %s -> %s", active, a.modelState.ActiveID)
 	}
 
-	// A second start updates the same rows instead of adding a duplicate set.
 	next := "http://127.0.0.1:5001/p/other/v1"
 	if err := a.registerBundledModels(next, []workbuddy.Model{{ID: "glm-5.3", Name: "GLM-5.3"}}); err != nil {
 		t.Fatal(err)

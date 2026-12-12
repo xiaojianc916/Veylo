@@ -46,8 +46,6 @@ func (r *Registry) Get(id ID) (Tool, bool) {
 	return t, ok
 }
 
-// Remove unregisters a tool. The plugin host calls it when a plugin is
-// disabled or unloaded, so the next turn's frozen set no longer contains it.
 func (r *Registry) Remove(id ID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -63,7 +61,6 @@ func (r *Registry) Remove(id ID) {
 	}
 }
 
-// All returns every tool, in registration order.
 func (r *Registry) All() []Tool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -88,16 +85,12 @@ type Entry struct {
 	Spec      Spec
 }
 
-// ToolSet is the frozen set of tools for one turn: canonical IDs and
-// model-facing names, stable for the whole turn and recorded in turn.started.
 type ToolSet struct {
 	Entries []Entry
 	digest  string
 	byModel map[string]Entry
 }
 
-// Resolve builds a ToolSet from the registry, apply allow/deny globs on
-// canonical IDs (deny wins), and assign conflict-free model names.
 func Resolve(r *Registry, allow, deny []ID) *ToolSet {
 	tools := r.All()
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Spec().ID < tools[j].Spec().ID })
@@ -117,8 +110,6 @@ func Resolve(r *Registry, allow, deny []ID) *ToolSet {
 	return NewToolSet(entries)
 }
 
-// NewToolSet freezes an already named entry list. The runtime uses it after
-// filtering out tools whose schema the model cannot express.
 func NewToolSet(entries []Entry) *ToolSet {
 	set := &ToolSet{Entries: entries, byModel: map[string]Entry{}}
 	for _, e := range entries {
@@ -132,7 +123,6 @@ func NewToolSet(entries []Entry) *ToolSet {
 	return set
 }
 
-// allowed applies the allow and deny lists; deny always wins.
 func allowed(id ID, allow, deny []ID) bool {
 	for _, pattern := range deny {
 		if matchGlob(string(pattern), string(id)) {
@@ -150,9 +140,6 @@ func allowed(id ID, allow, deny []ID) bool {
 	return false
 }
 
-// assignNames resolves conflicts: a builtin keeps its name, and every
-// non-builtin in a conflict gets a hash suffix, on both sides, so the result
-// never depends on registration order.
 func assignNames(entries []Entry) {
 	builtins := map[string]bool{}
 	for _, e := range entries {
@@ -170,15 +157,13 @@ func assignNames(entries []Entry) {
 		}
 		for _, i := range idxs {
 			if strings.HasPrefix(string(entries[i].Canonical), "builtin/") {
-				continue // a builtin never yields its name
+				continue
 			}
 			entries[i].Model = capName(entries[i].Model+"_"+hashSuffix(entries[i].Canonical, 6), entries[i].Canonical)
 		}
 	}
 }
 
-// Digest identifies the set for turn.started. Turns record only the digest
-// when it has not changed.
 func (t *ToolSet) Digest() string { return t.digest }
 
 func (t *ToolSet) Lookup(model string) (Entry, bool) {
@@ -194,7 +179,6 @@ func (t *ToolSet) Models() []string {
 	return out
 }
 
-// Search matches deferred tools by model name, canonical ID and description.
 func (t *ToolSet) Search(query string, limit int) []DeferredTool {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if limit <= 0 {

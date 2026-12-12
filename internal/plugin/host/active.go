@@ -19,9 +19,6 @@ type job struct {
 	done chan error
 }
 
-// worker serializes every call into one plugin instance. Only this goroutine
-// touches the instance: it is created lazily and recreated after a trap or a
-// deadline.
 type worker struct {
 	host *Host
 	id   string
@@ -45,9 +42,6 @@ func newWorker(h *Host, id string) *worker {
 	return w
 }
 
-// submit queues a job and waits for it. A full channel blocks the caller, which
-// is the intended backpressure: the agent waits, the UI never does (it submits
-// panels asynchronously through plugin/view).
 func (w *worker) submit(ctx context.Context, prio Priority, run func(context.Context, *wasm.Instance) error) error {
 	j := &job{ctx: ctx, run: run, done: make(chan error, 1)}
 	var ch chan *job
@@ -125,8 +119,6 @@ func (w *worker) run(j *job) {
 	if err := j.run(j.ctx, inst); err != nil {
 		var pluginErr *wasm.PluginError
 		if !errors.As(err, &pluginErr) {
-			// A trap or a deadline leaves the module unusable; drop it so the
-			// next job reactivates, and escalate to the host.
 			w.dropInstance()
 			w.host.recordFailure(w.id, err)
 		}
@@ -152,8 +144,6 @@ func (w *worker) instance(ctx context.Context) (*wasm.Instance, error) {
 	return inst, nil
 }
 
-// activate loads the module and runs the plugin's activation with its identity,
-// data directory and settings.
 func (w *worker) activate(ctx context.Context) (*wasm.Instance, error) {
 	h := w.host
 	e, ok := h.lookup(w.id)
@@ -273,8 +263,6 @@ func (h *Host) invoke(ctx context.Context, id string, prio Priority, fn string, 
 	})
 }
 
-// recordFailure counts a crash; three in a row disable the plugin, so a broken
-// plugin goes quiet instead of breaking every turn.
 func (h *Host) recordFailure(id string, err error) {
 	h.mu.Lock()
 	e, ok := h.plugins[id]
@@ -331,18 +319,14 @@ func (h *Host) workspace() string {
 	return h.deps.Workspace()
 }
 
-// pluginDataDir is <data>/plugin-data/<id>.
 func (h *Host) pluginDataDir(id string) string {
 	return filepath.Join(h.opts.DataDir, "plugin-data", sanitizeID(id))
 }
 
-// sanitizeID keeps a plugin ID usable as one directory name.
 func sanitizeID(id string) string {
 	return strings.ReplaceAll(id, "/", "_")
 }
 
-// RunCommand runs a plugin command with the tool priority: a command is a user
-// action the UI is waiting on.
 func (h *Host) RunCommand(ctx context.Context, id string) (string, error) {
 	pluginID, ok := splitCommandID(h, id)
 	if !ok {
@@ -383,10 +367,6 @@ func (h *Host) PanelAction(ctx context.Context, pluginID string, req sdk.PanelAc
 	return res, err
 }
 
-// DispatchEvent forwards a public agent event to every active plugin. It never
-// blocks the publisher: the job goes to the background mailbox. A full mailbox
-// evicts its oldest event and the next delivered event carries the count, so a
-// plugin can re-query instead of silently missing the change.
 func (h *Host) DispatchEvent(name string, payload json.RawMessage) {
 	h.mu.RLock()
 	ids := make([]string, 0, len(h.plugins))
@@ -423,7 +403,6 @@ func (h *Host) DispatchEvent(name string, payload json.RawMessage) {
 		case w.low <- j:
 			delivered = true
 		default:
-			// Drop the oldest queued event to make room for the newest.
 			select {
 			case <-w.low:
 				evicted = true

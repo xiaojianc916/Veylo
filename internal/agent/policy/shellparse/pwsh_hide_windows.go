@@ -7,10 +7,11 @@ import (
 	"syscall"
 )
 
-// hideWindow keeps the resident parser from flashing a console window.
+const createNoWindow = 0x08000000
+
 func hideWindow(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
-	cmd.SysProcAttr.CreationFlags |= 0x08000000 // CREATE_NO_WINDOW
+	cmd.SysProcAttr.CreationFlags |= createNoWindow
 }

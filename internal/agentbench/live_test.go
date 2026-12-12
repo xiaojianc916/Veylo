@@ -13,19 +13,6 @@ import (
 	"veylo/internal/agent/llm/openai"
 )
 
-// TestLiveCapabilities runs the same harness against a real
-// OpenAI-compatible endpoint. It is opt-in so the default result stays
-// reproducible:
-//
-//	VEYLO_BENCH_LIVE=1 \
-//	VEYLO_BENCH_BASE_URL=https://api.openai.com/v1 \
-//	VEYLO_BENCH_API_KEY=sk-... \
-//	VEYLO_BENCH_MODEL=gpt-4o-mini \
-//	go test ./internal/agentbench -run '^TestLiveCapabilities$' -v -count=1
-//
-// The tests are task-shaped, not exact-output-shaped: a pass means the model
-// finished the task through the agent's tools, not that it phrased it
-// identically.
 func TestLiveCapabilities(t *testing.T) {
 	if os.Getenv("VEYLO_BENCH_LIVE") != "1" {
 		t.Skip("set VEYLO_BENCH_LIVE=1 with credentials to run the live model pass")

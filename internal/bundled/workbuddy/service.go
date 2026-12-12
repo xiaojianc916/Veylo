@@ -1,10 +1,5 @@
 package workbuddy
 
-// Service owns the accounts, the rest/affinity bookkeeping, the local proxy
-// and model registration. Accounts answer one after another, failures rest an
-// account for a while, and the catalogue is written back into the model list
-// so WorkBuddy models can be selected like any other.
-
 import (
 	"context"
 	"errors"
@@ -37,18 +32,14 @@ const (
 	usedSpent = 98
 )
 
-// beijingZone is the product's reporting timezone (UTC+8, no DST).
 func beijingZone() *time.Location { return time.FixedZone("CST", 8*3600) }
 
 type Deps struct {
-	DB     *db.DB
-	Logger *slog.Logger
-	Now    func() int64
-	// EmitChanged is called after any change the settings page should see.
-	EmitChanged func()
-	EmitLogin   func(LoginEvent)
-	// RegisterModels writes the proxy's models into the model list; RemoveModels
-	// takes them out again when the proxy is disabled. Both may be nil in tests.
+	DB             *db.DB
+	Logger         *slog.Logger
+	Now            func() int64
+	EmitChanged    func()
+	EmitLogin      func(LoginEvent)
 	RegisterModels func(baseURL string, models []Model) error
 	RemoveModels   func() error
 }
@@ -797,7 +788,6 @@ func (s *Service) stopServer(removeProvider bool) {
 	s.mu.Unlock()
 }
 
-// ensureProvider writes the running proxy into the model list.
 func (s *Service) ensureProvider() error {
 	s.mu.Lock()
 	chat := append([]Model(nil), s.modelsCache...)
@@ -830,7 +820,6 @@ func (s *Service) ensureProvider() error {
 	return nil
 }
 
-// Sync reconciles the proxy and the model list with the current state.
 func (s *Service) Sync() error {
 	s.syncMu.Lock()
 	err := s.syncOnce()
@@ -878,8 +867,6 @@ func (s *Service) syncOnce() error {
 	return nil
 }
 
-// StartBrowserLogin begins a browser sign-in. accountID is the account to
-// replace, or "" for a new one.
 func (s *Service) StartBrowserLogin(accountID string) (string, string, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	signIn, err := s.client.StartSignIn(ctx)
@@ -927,9 +914,6 @@ func (s *Service) StartBrowserLogin(accountID string) (string, string, string, e
 	return loginID, signIn.URL, signIn.Instructions, nil
 }
 
-// CancelLogin abandons a browser sign-in. The attempt stays in the map until
-// its waiter sees the flag, so a callback that already returned cannot create
-// an account after the user cancelled.
 func (s *Service) CancelLogin(loginID string) {
 	s.mu.Lock()
 	attempt := s.logins[loginID]
@@ -1073,8 +1057,6 @@ func (s *Service) SetAutoCheckin(on bool) (Snapshot, error) {
 	return s.Snapshot(), nil
 }
 
-// RepairProvider removes and re-registers the models, and re-reads the
-// account's catalogue.
 func (s *Service) RepairProvider() (Snapshot, error) {
 	s.stopServer(true)
 	s.mu.Lock()
@@ -1086,7 +1068,6 @@ func (s *Service) RepairProvider() (Snapshot, error) {
 	return s.Snapshot(), err
 }
 
-// RefreshUsage reads credits for one account, or every account when id is "".
 func (s *Service) RefreshUsage(id string) (Snapshot, error) {
 	s.mu.Lock()
 	var records []Account
@@ -1279,7 +1260,6 @@ func boolSetting(on bool) string {
 
 func (s *Service) String() string { return PluginID }
 
-// ProfileIDs returns the model profile IDs the proxy registered last time.
 func (s *Service) ProfileIDs() []string { return s.repo.profileIDs() }
 
 func (s *Service) SetProfileIDs(ids []string) { s.repo.setProfileIDs(ids) }

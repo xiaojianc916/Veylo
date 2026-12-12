@@ -5,18 +5,10 @@ import (
 	"fmt"
 )
 
-// Schema dialects. A provider declares the subset it accepts in
-// Caps.SchemaDialect; tools whose schema cannot be expressed are removed from
-// that model's tool set instead of being sent in a shape the provider rejects.
 const (
-	// DialectDefault passes the schema through.
-	DialectDefault = ""
-	// DialectOpenAI and DialectAnthropic accept the JSON Schema subset the
-	// adapters already send.
-	DialectOpenAI    = "openai"
-	DialectAnthropic = "anthropic"
-	// DialectConservative accepts only the common function-calling subset and
-	// rejects everything else.
+	DialectDefault      = ""
+	DialectOpenAI       = "openai"
+	DialectAnthropic    = "anthropic"
 	DialectConservative = "conservative"
 )
 
@@ -37,9 +29,6 @@ func (e *SchemaError) Error() string {
 	return fmt.Sprintf("schema %s: %s", at, e.Reason)
 }
 
-// ConvertSchema returns the schema in the dialect's shape. Unknown dialects
-// pass through, so adding a provider does not silently drop its tools; the
-// conservative dialect validates and rewrites.
 func ConvertSchema(dialect string, raw json.RawMessage) (json.RawMessage, error) {
 	switch dialect {
 	case DialectDefault, DialectOpenAI, DialectAnthropic:
@@ -70,8 +59,6 @@ func conservativeKeyword(key string) bool {
 	return false
 }
 
-// conservativeAnnotation reports whether a keyword is annotation only, so
-// dropping it cannot change validation.
 func conservativeAnnotation(key string) bool {
 	switch key {
 	case "title", "default", "examples", "$schema", "$id", "$comment",
@@ -179,7 +166,7 @@ func conservativeObject(in map[string]any, path string) (map[string]any, error) 
 				}
 			}
 			out[key] = list
-		default: // numeric and length bounds
+		default:
 			if _, ok := value.(float64); !ok {
 				return nil, &SchemaError{Path: path + "." + key, Reason: "must be a number"}
 			}

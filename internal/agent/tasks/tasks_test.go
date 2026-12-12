@@ -33,7 +33,6 @@ func TestRegistryLifecycle(t *testing.T) {
 	if !ok || final.Status != tasks.StatusCancelled || final.EndedAt.IsZero() {
 		t.Fatalf("stopped task = %+v", final)
 	}
-	// A late wait-goroutine result must not overwrite the user's cancellation.
 	reg.Finish(task.ID, tasks.StatusFailed, 1, os.ErrDeadlineExceeded)
 	final, _ = reg.Get(task.ID)
 	if final.Status != tasks.StatusCancelled {

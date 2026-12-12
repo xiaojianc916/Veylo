@@ -2,9 +2,6 @@ package agentbench
 
 import "testing"
 
-// TestCapabilities runs the whole deterministic matrix. Every category is
-// independent; a failure is recorded and the suite continues so one report
-// shows the complete picture.
 func TestCapabilities(t *testing.T) {
 	cases := make([]capabilityCase, 0, 96)
 	cases = append(cases, streamCases()...)
@@ -23,9 +20,6 @@ func TestCapabilities(t *testing.T) {
 	runCapabilities(t, cases)
 }
 
-// validateMatrix keeps the report honest: every case belongs to a declared
-// category and has a unique ID, so the score cannot silently lose or double a
-// case.
 func validateMatrix(t *testing.T, cases []capabilityCase) {
 	t.Helper()
 	known := map[string]bool{}

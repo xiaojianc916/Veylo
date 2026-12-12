@@ -20,8 +20,7 @@ import (
 )
 
 type scriptedProvider struct {
-	calls int
-	// scripts is consumed in order; the last one repeats.
+	calls   int
 	scripts []func() llm.Stream
 	last    llm.Request
 }
@@ -203,7 +202,6 @@ func TestEmptyReplyFailsTurn(t *testing.T) {
 		t.Fatalf("turn outcome = %q / %q", snap.TurnStatus, snap.TurnReason)
 	}
 	if len(snap.Messages) != 2 {
-		// The user turn and the one nudge reminder; no assistant reply.
 		t.Fatalf("messages = %+v", snap.Messages)
 	}
 	for _, m := range snap.Messages {
@@ -401,7 +399,6 @@ func TestEnvironmentAndDateReachThePrompt(t *testing.T) {
 			t.Fatalf("system missing %q:\n%s", want, system)
 		}
 	}
-	// Git state is volatile and must stay out of the cached prefix.
 	for _, volatile := range []string{"Current branch: main", "Status: (clean)"} {
 		if strings.Contains(system, volatile) {
 			t.Fatalf("system prefix contains volatile %q:\n%s", volatile, system)
@@ -464,16 +461,11 @@ func TestManualCompactWritesBoundary(t *testing.T) {
 	if len(snap.History) == 0 || !strings.Contains(snap.History[0].Parts[0].Text, "intent: test") {
 		t.Fatalf("history does not start with the summary: %+v", snap.History)
 	}
-	// The boundary is the last summarized message, not the head: the newest
-	// message must stay in the model's context.
 	if len(snap.History) < 2 {
 		t.Fatalf("compaction dropped the kept messages: %+v", snap.History)
 	}
 }
 
-// TestStepSettlesLiveText checks the live tail is emptied once a step's message
-// is durable: the tool that follows must not run while the live block still
-// holds the text just committed, or the transcript shows that text twice.
 func TestStepSettlesLiveText(t *testing.T) {
 	liveAtTool := "<tool did not run>"
 	var a *session.Actor

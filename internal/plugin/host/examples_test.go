@@ -50,7 +50,6 @@ func TestExamplePluginsRun(t *testing.T) {
 	}
 	t.Cleanup(func() { h.Close() })
 
-	// Approve what every example asks for; notes asks for nothing.
 	list := h.List()
 	if len(list) != 4 {
 		t.Fatalf("discovered %d plugins: %+v", len(list), list)
@@ -83,7 +82,6 @@ func TestExamplePluginsRun(t *testing.T) {
 		t.Fatalf("command = %q", text)
 	}
 
-	// snippets: a tool fills the store its panel reads.
 	save, ok := registry.Get(ToolID("example.snippets", "save_snippet"))
 	if !ok {
 		t.Fatalf("snippet tool missing: %v", registry.IDs())
@@ -105,7 +103,6 @@ func TestExamplePluginsRun(t *testing.T) {
 		t.Fatalf("panel tree = %s", rendered)
 	}
 
-	// rust: the same ABI works from another language's PDK.
 	shout, ok := registry.Get(ToolID("example.rust", "shout"))
 	if !ok {
 		t.Fatalf("rust tool missing: %v", registry.IDs())
@@ -127,8 +124,6 @@ func TestExamplePluginsRun(t *testing.T) {
 		t.Fatalf("rust command = %q", text)
 	}
 
-	// notes: a manifest-only plugin contributes settings and a skill without
-	// any wasm.
 	notes, ok := h.Plugin("example.notes")
 	if !ok || !notes.Enabled {
 		t.Fatalf("notes plugin = %+v ok=%v", notes, ok)

@@ -11,9 +11,6 @@ import (
 	"veylo/internal/agent/policy/shellparse"
 )
 
-// TestPowerShellHelper exercises the real resident parser once, then reuses it
-// for every shape. It skips when PowerShell is not installed; that is exactly
-// the fallback path's situation.
 func TestPowerShellHelper(t *testing.T) {
 	pwsh, err := exec.LookPath("pwsh")
 	if err != nil {
@@ -59,7 +56,6 @@ func TestPowerShellHelper(t *testing.T) {
 		t.Fatalf("redirection = %+v", tree.Commands)
 	}
 
-	// Anything the AST cannot resolve is Dynamic.
 	for _, script := range []string{
 		`& $cmd x`,
 		`Get-Content $path`,
@@ -76,9 +72,6 @@ func TestPowerShellHelper(t *testing.T) {
 		}
 	}
 
-	// Common shapes classify as the approval card should explain them. `&&`
-	// needs pwsh 7; without it the parser returns errors and the analyzer
-	// falls back, which the next test covers.
 	if pwsh != "" {
 		cases := []struct {
 			script   string
@@ -109,9 +102,6 @@ func TestPowerShellHelper(t *testing.T) {
 	}
 }
 
-// TestAnalyzeContextFallsBack checks that a missing or failing parser uses the
-// conservative tokenizer, and that a tree from the parser is classified with
-// the same read-only rules.
 func TestAnalyzeContextFallsBack(t *testing.T) {
 	failing := failingParser{}
 	fellBack := shellparse.AnalyzeContext(context.Background(), shellparse.PowerShell,
@@ -142,8 +132,6 @@ func TestAnalyzeContextFallsBack(t *testing.T) {
 	}
 }
 
-// TestPowerShellSyntaxErrorFallsBack checks a script PowerShell cannot parse
-// (5.1 has no &&) degrades instead of guessing.
 func TestPowerShellSyntaxErrorFallsBack(t *testing.T) {
 	if _, err := exec.LookPath("pwsh"); err != nil {
 		t.Skip("pwsh 7 is required to parse &&")
@@ -152,7 +140,7 @@ func TestPowerShellSyntaxErrorFallsBack(t *testing.T) {
 	defer helper.Close()
 	tree, err := helper.ParsePowerShell(context.Background(), `Get-ChildItem && Remove-Item x`)
 	if err == nil && len(tree.Errors) == 0 {
-		return // pwsh 7 parsed it; the classification test covers this shape
+		return
 	}
 	result := shellparse.AnalyzeContext(context.Background(), shellparse.PowerShell,
 		`Get-ChildItem && Remove-Item x`, helper)

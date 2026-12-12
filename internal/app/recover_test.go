@@ -68,7 +68,6 @@ func TestRecoverChildrenRepairsInterruptedSubagents(t *testing.T) {
 		t.Fatalf("finished events = %d, parent events = %v", finished, eventTypes(parentEvents))
 	}
 
-	// A second startup does not repeat the repair.
 	a.recoverChildren(ctx)
 	parentEvents, _ = log.Read(ctx, parent, 0, 0)
 	finished = 0
