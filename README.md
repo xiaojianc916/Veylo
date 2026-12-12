@@ -56,4 +56,20 @@ go test ./... -count=1
 go run ./scripts/archcheck -strict
 ```
 
+窗口级界面自动化由 MyGo 的 automation 插件驱动：`e2e` 构建标签链接插件，`MYGO_AUTOMATION`
+指定套接字，正式构建不含该插件。`go run ./scripts/automation` 完成构建与启动，并在标准错误上
+输出套接字路径与连接命令。
+
+```bash
+go install github.com/egoist/mygo/plugins/automation/cmd/mygo-automation  # 与 go.mod 的 MyGo 同版本
+go run ./scripts/automation            # 启动可自动化实例，数据目录 .mygo/automation/data
+mygo-automation open --socket <启动时打印的套接字路径>
+mygo-automation snapshot -i
+```
+
+`go install` 的产物默认落在 `$(go env GOPATH)/bin`，该目录需在 PATH 中；升级 MyGo 后需重新安装，
+客户端版本用 `mygo-automation version` 核对。
+
+`go test -tags e2e ./e2e` 用同一套接口跑窗口端到端测试，需要设置 `VEYLO_E2E=1`。
+
 CI 还会检查文案目录是否与源码一致、文案是否配对、SDK 与示例插件能否构建。
