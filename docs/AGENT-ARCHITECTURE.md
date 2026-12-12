@@ -40,6 +40,8 @@ UI 交互都通过端口注入。
 | `llm/anthropic` | Messages API、thinking、prompt cache |
 | `prompt` | 系统提示、环境/git/日期/上下文管理分区、历史修复、micro/summary 压缩 |
 | `change` | 预映像、影子仓库快照、回滚验证 |
+| `spill` | 证据寻址：超限输出存为 `<data>/artifacts/<session>/<n>.log`，给出 `local://<n>`；
+read/grep 按引用读，edit/apply_patch 拒绝写入 |
 | `mcp`（`internal/plugin/mcp`） | MCP stdio/HTTP 客户端、管理器、工具注册 |
 | `runtime_facade.go` | `Runtime.Open`：组装 actor、loop、executor、工具集与恢复 |
 
@@ -55,7 +57,7 @@ session.Actor
   ├─ turn.started（默认模型、工具集 digest、模型名→canonical 映射）
   ├─ loop.Engine.RunTurn
   │    ├─ 环境/git/日期/静态源 → prompt.Assemble
-  │    ├─ 预算检查 → microcompact 或 summary compact
+  │    ├─ 预算检查 → prune（就地抹除）或 summary compact
   │    ├─ llm.Provider.Stream（重试只发生在首个事件之前）
   │    ├─ 流式 text/reasoning/tool-call → 完整 assistant message
   │    ├─ 无工具调用：
@@ -81,6 +83,7 @@ session.Actor
 - Tool：decided / started / finished / activated（tool_search 激活的工具）
 - Interaction：requested / resolved
 - Compact：micro / boundary
+- Model：usage（压缩、标题等侧调用单独记账，不混进 turn usage）
 - Change：recorded / restored
 - Subagent：spawned / finished / report（后台子代理的结构化报告）
 - Recovery：applied
@@ -140,7 +143,8 @@ allowlist（子代理）
   → ask：批量审批卡；remember 落规则；拒绝/取消补齐
   → 带超时执行
   → PostToolUse / PostToolUseFailure hooks（先于裁剪，能看到完整输出）
-  → 超限输出 spill 到 `<data>/tool-output/<session>/<call>.txt`（head/tail 预览 + 路径）
+  → 超限输出存为 `<data>/artifacts/<session>/<n>.log`，结果里给 `local://<n>` 引用
+    （head/tail 预览 + 引用；read/grep 按引用翻页，edit 拒绝写入）
     或裁剪、artifact、读状态
   → tool.finished（每个 call 恰好一次；Tainted 标记不可信输出）
 ```
@@ -231,8 +235,14 @@ provider 的协议不变量。
   估算；没有锚点（例如刚压缩过）才回退全文估算。图片/文件固定按 1600 token 计。
   压缩点 = `min(配置比例 × 窗口, 85% × (窗口 - 输出预留))`，输出预留至少 8k、最多
   窗口的 1/4。
-- **microcompact**：在压缩点的 70% 处把旧的成功工具结果替换为
-  `[old tool output omitted: name (N bytes, M parts)]`；错误结果不压缩。
+- **prune（原 microcompact）**：在压缩点的 70% 处就地抹除旧的成功工具结果，
+  占位符是 `[old tool output omitted: name (N bytes, M parts)]`。三道闸门决定
+  能不能抹：结果本身 < 50 token 不抹（占位符比原文长）；`skill` 结果、`skill://`
+  与受保护路径不抹；候选之后的上下文超过 8k token 不抹（改写会触发前缀 cache
+  重建，省下的 token 不够付 cache miss）。错误结果永不抹。
+  两类**免费**抹除：同一路径被更新的完整 read 取代的旧 read（`[read superseded …]`，
+  正确性收益），以及工具自己标了 `Useless` 的结果（`[Uneventful result elided]`）。
+  `compact.micro` 记录 calls / superseded / useless / saved_tokens。
 - **summary compact**：按 token 预算保留最近约 20k 的完整消息（至少最后一个 model
   turn），摘要载荷携带：
   - `user_messages`：用户原话（最新 8 条，单条 4KB 截断）；
@@ -309,9 +319,12 @@ provider 的协议不变量。
 9. 媒体只存 blob 引用，不把字节写进事件日志。
 10. edit/write 对未读或已变化的文件拒绝执行。
 11. 会话前缀字节稳定：易变事实（git、日期）只在历史之后的动态块。
-12. 工具输出不静默丢失：超限结果 spill 到可 read/grep 的文件，单次 inline 有上限。
+12. 工具输出不静默丢失：超限结果存为可 `local://` 寻址的 artifact，read/grep 能翻页，
+    单次 inline 有上限；引用跨重启有效，且只在本会话内可解析。
 13. 不可信输出只作为证据：prompt 里的 `<untrusted-data>` frame，存储与 UI 保留原文。
 14. 压缩边界精确落在最后一条被摘要的消息上；保留段仍留在 History。
+15. 压缩切点不拆 tool 单元：一个 call 与它的结果永远落在同一侧。
+16. 削掉的上下文可寻回：prune 只改模型看到的历史，事件日志保留原文。
 
 ---
 

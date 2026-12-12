@@ -46,6 +46,12 @@ const (
 	TypeSubagentReport SessionEventType = "subagent.report"
 
 	TypeRecoveryApplied SessionEventType = "recovery.applied"
+
+	// TypeModelUsage records a model call that is not part of the conversation:
+	// compaction, title generation, a side request. It carries usage and cost
+	// without adding a message or a turn, so the usage page can bill them
+	// without the transcript pretending a turn happened.
+	TypeModelUsage SessionEventType = "model.usage"
 )
 
 // SessionEvent is one persistent entry. Sequence is assigned by the session
@@ -169,6 +175,9 @@ type ToolFinishedData struct {
 	Note string `json:"note,omitempty"`
 	// Tainted marks a result whose content is untrusted evidence.
 	Tainted bool `json:"tainted,omitempty"`
+	// Useless marks a successful result that taught nothing, so pruning may
+	// elide it before the recent window ends.
+	Useless bool `json:"useless,omitempty"`
 }
 
 // ExecutedFlag says whether a call could have had a side effect.
@@ -234,10 +243,30 @@ type CompactBoundaryData struct {
 	ReplacedTokens int `json:"replaced_tokens,omitempty"`
 	// Mode is "cached" or "condensed": how the summary was requested.
 	Mode string `json:"mode,omitempty"`
+	// TokensAfter is the estimated size of the context the boundary left, so a
+	// reader can tell whether a compaction actually made headroom.
+	TokensAfter int `json:"tokens_after,omitempty"`
+}
+
+// ModelUsageData is one side call's cost. Purpose names what the call was for
+// ("compaction:cached", "title"), so a reader can group it without a turn or a
+// transcript message. Error is set when the call failed after being billed.
+type ModelUsageData struct {
+	Purpose    string     `json:"purpose"`
+	Model      string     `json:"model,omitempty"`
+	Usage      TokenUsage `json:"usage,omitempty"`
+	StopReason string     `json:"stop_reason,omitempty"`
+	DurationMs int64      `json:"duration_ms,omitempty"`
+	Error      string     `json:"error,omitempty"`
 }
 
 type CompactMicroData struct {
 	Calls int `json:"calls"`
+	// Superseded and Useless are the subsets blanked because a later read
+	// replaced them or the tool marked them empty; both cost no model call.
+	Superseded  int `json:"superseded,omitempty"`
+	Useless     int `json:"useless,omitempty"`
+	SavedTokens int `json:"saved_tokens,omitempty"`
 }
 
 // ToolsActivatedData names the canonical tools a search made available.

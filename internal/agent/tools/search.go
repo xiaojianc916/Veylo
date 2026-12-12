@@ -65,10 +65,17 @@ func (globTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 		return tool.Plan{}, errs.Newf(errs.ErrInvalid, "pattern is required")
 	}
 	root := aliasString(m, "path")
+	abs, artifact, err := resolveInput(env, root)
+	if err != nil {
+		return tool.Plan{}, err
+	}
+	if artifact {
+		return tool.Plan{}, errs.Newf(errs.ErrInvalid, "glob searches a directory; %s is a stored file. Use grep to search it.", root)
+	}
 	return tool.Plan{
 		Effects:  tool.EffectRead,
 		Targets:  []tool.Target{pathTarget(root)},
-		Access:   []tool.Access{fsAccess(resolve(env, root), tool.AccessRead)},
+		Access:   []tool.Access{fsAccess(abs, tool.AccessRead)},
 		Tracking: tool.Tracking{Level: tool.TrackingNone},
 	}, nil
 }
@@ -76,6 +83,14 @@ func (globTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 type globMatch struct {
 	rel   string
 	mtime time.Time
+}
+
+// uselessText is a result that only says nothing matched. Pruning may elide it
+// ahead of the recent window: it spent context and taught the model nothing.
+func uselessText(text string) tool.Result {
+	res := tool.TextResult(text)
+	res.Useless = true
+	return res
 }
 
 func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
@@ -116,7 +131,7 @@ func (globTool) Run(_ context.Context, env tool.Env, call tool.Call, _ tool.Plan
 		truncated = true
 	}
 	if len(matches) == 0 {
-		return tool.TextResult("No files found"), nil
+		return uselessText("No files found"), nil
 	}
 	lines := make([]string, 0, len(matches)+1)
 	for _, match := range matches {
@@ -181,10 +196,19 @@ func (grepTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 		return tool.Plan{}, errs.Newf(errs.ErrInvalid, "pattern is required")
 	}
 	root := aliasString(m, "path")
+	abs, artifact, err := resolveInput(env, root)
+	if err != nil {
+		return tool.Plan{}, err
+	}
+	target := pathTarget(root)
+	if artifact {
+		// A stored artifact is harness evidence, not a workspace path.
+		target = tool.Target{Kind: tool.TargetResource, Value: root}
+	}
 	return tool.Plan{
 		Effects:  tool.EffectRead,
-		Targets:  []tool.Target{pathTarget(root)},
-		Access:   []tool.Access{fsAccess(resolve(env, root), tool.AccessRead)},
+		Targets:  []tool.Target{target},
+		Access:   []tool.Access{fsAccess(abs, tool.AccessRead)},
 		Tracking: tool.Tracking{Level: tool.TrackingNone},
 	}, nil
 }
@@ -226,7 +250,10 @@ func decodeGrepQuery(env tool.Env, args json.RawMessage) (*grepQuery, string) {
 	if mode != "content" && mode != "files_with_matches" && mode != "count" {
 		return nil, "output_mode must be content, files_with_matches or count"
 	}
-	base := resolve(env, aliasString(m, "path"))
+	base, _, err := resolveInput(env, aliasString(m, "path"))
+	if err != nil {
+		return nil, err.Error()
+	}
 	info, err := os.Stat(base)
 	if err != nil {
 		return nil, fmt.Sprintf("Cannot search %s: %v", base, err)
@@ -376,7 +403,7 @@ func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (re
 	if werr != nil && !scanHit {
 		var exit *exec.ExitError
 		if errors.As(werr, &exit) && exit.ExitCode() == 1 {
-			return tool.TextResult("No matches."), true, nil
+			return uselessText("No matches."), true, nil
 		}
 		msg := strings.TrimSpace(stderr.String())
 		if strings.Contains(msg, "regex parse error") {
@@ -392,19 +419,19 @@ func runRipgrep(ctx context.Context, env tool.Env, q *grepQuery, bin string) (re
 	case "files_with_matches":
 		lines := applyWindow(paths, q.offset, q.limit)
 		if len(lines) == 0 {
-			return tool.TextResult("No matches."), true, nil
+			return uselessText("No matches."), true, nil
 		}
 		return tool.TextResult(strings.Join(lines, "\n")), true, nil
 	case "count":
 		lines := applyWindow(counts, q.offset, q.limit)
 		if len(lines) == 0 {
-			return tool.TextResult("No matches."), true, nil
+			return uselessText("No matches."), true, nil
 		}
 		return tool.TextResult(strings.Join(lines, "\n")), true, nil
 	}
 	out := applyWindow(renderRgContent(files, q), q.offset, q.limit)
 	if len(out) == 0 {
-		return tool.TextResult("No matches."), true, nil
+		return uselessText("No matches."), true, nil
 	}
 	return tool.TextResult(strings.Join(out, "\n")), true, nil
 }
@@ -764,7 +791,7 @@ func runGoGrep(env tool.Env, q *grepQuery) (tool.Result, error) {
 		}
 		rels = applyWindow(rels, q.offset, q.limit)
 		if len(rels) == 0 {
-			return tool.TextResult("No matches."), nil
+			return uselessText("No matches."), nil
 		}
 		return tool.TextResult(strings.Join(rels, "\n")), nil
 	case "count":
@@ -774,7 +801,7 @@ func runGoGrep(env tool.Env, q *grepQuery) (tool.Result, error) {
 		}
 		lines = applyWindow(lines, q.offset, q.limit)
 		if len(lines) == 0 {
-			return tool.TextResult("No matches."), nil
+			return uselessText("No matches."), nil
 		}
 		return tool.TextResult(strings.Join(lines, "\n")), nil
 	}
@@ -804,7 +831,7 @@ func runGoGrep(env tool.Env, q *grepQuery) (tool.Result, error) {
 	}
 	out = applyWindow(out, q.offset, q.limit)
 	if len(out) == 0 {
-		return tool.TextResult("No matches."), nil
+		return uselessText("No matches."), nil
 	}
 	return tool.TextResult(strings.Join(out, "\n")), nil
 }

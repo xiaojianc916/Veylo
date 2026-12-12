@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -289,5 +290,62 @@ func TestThreadKeepsModeAndHeadless(t *testing.T) {
 	}
 	if len(fake.submits) != 1 || fake.submits[0].Mode != string(contract.ModeAutoEdit) {
 		t.Fatalf("submits = %+v", fake.submits)
+	}
+}
+
+// TestModelUsageReachesTheLedger covers the side-call ledger: a compaction is a
+// real model call, and its usage must land in the usage module without pretending
+// a turn happened.
+func TestModelUsageReachesTheLedger(t *testing.T) {
+	h := openDB(t)
+	ctx := context.Background()
+	sid := core.NewSessionID()
+	actor, err := session.NewActor(ctx, session.ActorDeps{Log: conversation.NewEventLog(h.DB)}, sid)
+	if err != nil {
+		t.Fatalf("NewActor: %v", err)
+	}
+	b := bus.New()
+	defer b.Close()
+	m := conversation.New(conversation.Deps{
+		DB: h.DB, Bus: b,
+		Open: func(context.Context, core.SessionID) (conversation.Session, error) { return actor, nil },
+	})
+	if _, err := m.Session(ctx, contract.ThreadID(sid)); err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	sub := bus.Subscribe[contract.TurnFinished](b, bus.Policy[contract.TurnFinished]{Buffer: 4})
+	defer sub.Close()
+	if err := actor.Append(ctx, core.SessionEvent{
+		Type: core.TypeModelUsage,
+		Payload: mustJSON(core.ModelUsageData{
+			Purpose: "compaction:cached", Model: "compact-model",
+			Usage: core.TokenUsage{InputTokens: 900, OutputTokens: 40},
+		}),
+	}); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	select {
+	case ev := <-sub.Events():
+		if !strings.HasPrefix(ev.Turn, "side:") {
+			t.Fatalf("turn key = %q, want a side key", ev.Turn)
+		}
+		if ev.Usage.InputTokens != 900 || ev.Model != "compact-model" {
+			t.Fatalf("event = %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("model.usage was not published")
+	}
+	events, err := m.UsageEvents(ctx)
+	if err != nil {
+		t.Fatalf("UsageEvents: %v", err)
+	}
+	found := false
+	for _, ev := range events {
+		if ev.Usage.InputTokens == 900 && strings.HasPrefix(ev.Turn, "side:") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("backfill missed the side call: %+v", events)
 	}
 }

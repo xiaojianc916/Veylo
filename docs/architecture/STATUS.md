@@ -170,6 +170,14 @@ stops after four identical failures; the turn-1 tool surface is tiered; and
 background subagent reports are typed events with footer, usage and an optional
 `output_schema`. `docs/AGENT-PARITY.md` records the P-I checklist.
 
+A 2026-12-12 pass took the transferable half of `can1357/oh-my-pi` for M1 and left the
+event vocabulary alone: oversized tool output is stored as `local://<n>` and resolved
+by read/grep (edit refuses it), compaction cuts only at whole tool units, the size-based
+microcompaction is now `prompt.Prune` (token floor, protected tools, a cache-suffix
+guard, superseded reads and tool-declared `Useless` results), and side model calls
+(compaction) journal `model.usage` instead of disappearing from the usage page.
+`docs/AGENT-PARITY.md` records the P-J checklist; M2 (session tree) is next.
+
 ## Locales (plan §3.11)
 
 `mygo.json` declares `internal/locales` with `en` as the source; `en.json` and

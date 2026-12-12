@@ -456,20 +456,21 @@ func (a *App) openChatSession(ctx context.Context, id core.SessionID) (conversat
 // session's own system prompt and tools so the provider's cached prefix is
 // reused; condensed mode carries a transcript that already fits the window.
 // It runs on the turn's goroutine, never on the UI thread.
-func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (string, error) {
+func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (string, core.TokenUsage, error) {
+	var usage core.TokenUsage
 	if a.models == nil {
-		return "", fmt.Errorf("models are not available")
+		return "", usage, fmt.Errorf("models are not available")
 	}
 	profile, err := a.models.Resolve(ctx, models.RoleCompact)
 	if err != nil {
 		profile, err = a.models.Resolve(ctx, models.RoleMain)
 	}
 	if err != nil {
-		return "", err
+		return "", usage, err
 	}
 	provider, info, err := a.models.Provider(ctx, profile.ID)
 	if err != nil {
-		return "", err
+		return "", usage, err
 	}
 	maxTokens := info.MaxOutput
 	if maxTokens <= 0 || maxTokens > 8192 {
@@ -484,7 +485,7 @@ func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (
 	}
 	stream, err := provider.Stream(ctx, request)
 	if err != nil {
-		return "", err
+		return "", usage, err
 	}
 	defer stream.Close()
 	var summary strings.Builder
@@ -494,13 +495,19 @@ func (a *App) summarizeHistory(ctx context.Context, req prompt.CompactRequest) (
 			break
 		}
 		if err != nil {
-			return "", err
+			return "", usage, err
 		}
-		if chunk.Kind == llm.StreamText {
+		switch chunk.Kind {
+		case llm.StreamText:
 			summary.WriteString(chunk.Text)
+		case llm.StreamUsage:
+			// A compaction is billed like any other call; the ledger records it.
+			if chunk.Usage != nil {
+				usage = *chunk.Usage
+			}
 		}
 	}
-	return prompt.CleanSummary(summary.String()), nil
+	return prompt.CleanSummary(summary.String()), usage, nil
 }
 
 // compactToolSchemas converts the session's tool definitions for the summary

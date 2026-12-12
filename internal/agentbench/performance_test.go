@@ -320,7 +320,7 @@ func BenchmarkEstimate1000Messages(b *testing.B) {
 	}
 }
 
-func BenchmarkMicrocompact500(b *testing.B) {
+func BenchmarkPrune500(b *testing.B) {
 	messages := make([]core.Message, 0, 500)
 	for i := 0; i < 500; i++ {
 		call := core.NewCallID()
@@ -334,9 +334,9 @@ func BenchmarkMicrocompact500(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		out, changed := prompt.Microcompact(messages, 8)
-		if changed == 0 || len(out) != len(messages) {
-			b.Fatalf("changed=%d len=%d", changed, len(out))
+		pruned := prompt.Prune(messages, prompt.PruneOptions{})
+		if pruned.Blanked == 0 || len(pruned.Messages) != len(messages) {
+			b.Fatalf("blanked=%d len=%d", pruned.Blanked, len(pruned.Messages))
 		}
 	}
 }

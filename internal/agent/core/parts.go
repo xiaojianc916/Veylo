@@ -56,6 +56,12 @@ const (
 	FamilyOpenAIResponses Family = "openai-responses"
 )
 
+// ArtifactScheme prefixes a reference to evidence the harness stored for a
+// session, such as tool output too large to inline. A reference is an id, not
+// a location: read and grep resolve it through the artifact port, so a stored
+// result stays addressable across a restart or a moved data directory.
+const ArtifactScheme = "local://"
+
 type Part struct {
 	Kind   PartKind
 	Text   string
@@ -95,6 +101,11 @@ type ToolResult struct {
 	// Tainted marks output that came from a file, command, the web, an MCP
 	// server, a plugin or a subagent: it is evidence, never instructions.
 	Tainted bool
+	// Useless marks a successful result the tool knows taught nothing: a search
+	// with no matches, a wait whose window elapsed with only silence. Pruning
+	// may elide it early, because keeping it costs context and tells the model
+	// nothing. It is never set on an error.
+	Useless bool
 }
 
 type Message struct {

@@ -137,6 +137,33 @@ func pathTarget(path string) tool.Target {
 	return tool.Target{Kind: tool.TargetPath, Value: path}
 }
 
+// refuseArtifact rejects writes to stored evidence. A local:// reference names
+// output the harness produced, not a workspace file, so editing it would either
+// fail or write into the data directory.
+func refuseArtifact(path string) error {
+	if !strings.HasPrefix(path, core.ArtifactScheme) {
+		return nil
+	}
+	return fmt.Errorf("%s is stored tool output: read-only evidence, edit the source file instead", path)
+}
+
+// resolveInput resolves a tool path argument. artifact reports a harness
+// reference (local://N): its backing file is immutable evidence under the data
+// directory, so a read skips the read-state cache and edit refuses it.
+func resolveInput(env tool.Env, path string) (abs string, artifact bool, err error) {
+	if !strings.HasPrefix(path, core.ArtifactScheme) {
+		return resolve(env, path), false, nil
+	}
+	if env.Artifacts == nil {
+		return "", true, fmt.Errorf("unknown artifact %s: this session has no artifact store", path)
+	}
+	abs, ok := env.Artifacts.Locate(env.Session, path)
+	if !ok {
+		return "", true, fmt.Errorf("unknown artifact %s: it was not stored for this session, or it has expired; read the tool result that named it again", path)
+	}
+	return abs, true, nil
+}
+
 func fsAccess(path string, mode tool.AccessMode) tool.Access {
 	return tool.Access{Key: "fs:" + filepath.ToSlash(filepath.Clean(path)), Mode: mode}
 }
@@ -157,7 +184,7 @@ func readSchema() json.RawMessage {
 		"type":"object",
 		"anyOf":[{"required":["file_path"]},{"required":["path"]}],
 		"properties":{
-			"file_path":{"type":"string","description":"The absolute path to the file to read"},
+			"file_path":{"type":"string","description":"The absolute path to the file to read, or a local://N reference to output the harness stored for this session"},
 			"path":{"type":"string","description":"Alias for file_path"},
 			"offset":{"type":"integer","minimum":0,"description":"The line number to start reading from. Only provide if the file is too large to read at once."},
 			"limit":{"type":"integer","minimum":1,"description":"The number of lines to read. Only provide if the file is too large to read at once."}
@@ -171,6 +198,7 @@ func readToolSpec() tool.Spec {
 		Description: "Reads a file from the local filesystem.\n\n" +
 			"- `file_path` must be an absolute path.\n" +
 			"- Reads up to 2000 lines by default.\n" +
+			"- A `local://N` path reads output the harness stored for this session, so a truncated result stays available without re-running the command.\n" +
 			"- When you already know which part of the file you need, only read that part. This can be important for larger files.\n" +
 			"- Results are returned using cat -n format, with line numbers starting at 1.\n" +
 			"- Reading a directory, a missing file, or an empty file returns an error or system reminder rather than content.\n" +
@@ -193,10 +221,20 @@ func (readTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
 	}
+	abs, artifact, err := resolveInput(env, path)
+	if err != nil {
+		return tool.Plan{}, err
+	}
+	target := pathTarget(path)
+	if artifact {
+		// Stored output is evidence the harness wrote, not a workspace file: its
+		// reference is a resource, so the workspace-boundary rule does not apply.
+		target = tool.Target{Kind: tool.TargetResource, Value: path}
+	}
 	return tool.Plan{
 		Effects:  tool.EffectRead,
-		Targets:  []tool.Target{pathTarget(path)},
-		Access:   []tool.Access{fsAccess(resolve(env, path), tool.AccessRead)},
+		Targets:  []tool.Target{target},
+		Access:   []tool.Access{fsAccess(abs, tool.AccessRead)},
 		Tracking: tool.Tracking{Level: tool.TrackingNone},
 	}, nil
 }
@@ -204,7 +242,10 @@ func (readTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Plan) (tool.Result, error) {
 	m, _ := decodeArgs(call.Args)
 	path := aliasString(m, "file_path", "path")
-	abs := resolve(env, path)
+	abs, artifact, err := resolveInput(env, path)
+	if err != nil {
+		return tool.ErrorResult(err.Error()), nil
+	}
 	if mime := imageMIME(abs); mime != "" {
 		return readImage(ctx, env, path, abs, mime)
 	}
@@ -240,7 +281,9 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	}
 
 	state := readStateOf(env)
-	if state != nil {
+	// Stored output has no file identity to compare against and is never an
+	// edit target, so it bypasses the read-state table entirely.
+	if state != nil && !artifact {
 		if entry, ok := state.Entry(abs); ok && entry.Source == "read" && !entry.Partial &&
 			entry.Offset == offset && entry.Limit == limit &&
 			entry.Size == info.Size() && entry.ModTime.UnixNano() == info.ModTime().UnixNano() {
@@ -259,11 +302,13 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		return tool.ErrorResult(fmt.Sprintf("Cannot read %s: %v", path, err)), nil
 	}
 	rawHash := ""
-	if raw, err := os.ReadFile(abs); err == nil {
-		rawHash = tool.HashBytes(raw)
+	if !artifact {
+		if raw, err := os.ReadFile(abs); err == nil {
+			rawHash = tool.HashBytes(raw)
+		}
 	}
 	if file.Size == 0 {
-		if state != nil {
+		if state != nil && !artifact {
 			state.Remember(abs, tool.ReadEntry{
 				Hash: rawHash, Offset: offset, Limit: limit, Size: 0,
 				ModTime: info.ModTime(), Source: "read", Mode: file.Mode,
@@ -303,7 +348,7 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 	if notice != "" {
 		formatted = "<system-reminder>" + notice + "</system-reminder>\n" + formatted
 	}
-	if state != nil {
+	if state != nil && !artifact {
 		state.Remember(abs, tool.ReadEntry{
 			Content: splitJoin(window), Hash: rawHash,
 			Offset: offset, Limit: limit, Size: info.Size(), ModTime: info.ModTime(),
@@ -311,7 +356,7 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		})
 	}
 	display, _ := json.Marshal(map[string]any{
-		"kind": "read", "path": path, "startLine": start,
+		"kind": displayKind(artifact), "path": path, "startLine": start,
 		"endLine": start + len(window) - 1, "totalLines": total,
 		// These fields hydrate read-before-edit on resume. Milliseconds,
 		// not nanoseconds: a JSON number loses precision above 2^53.
@@ -320,6 +365,15 @@ func (readTool) Run(ctx context.Context, env tool.Env, call tool.Call, _ tool.Pl
 		"limit": limit, "partial": partial,
 	})
 	return tool.Result{Content: []core.Part{{Kind: core.PartText, Text: formatted}}, Display: display}, nil
+}
+
+// displayKind tells the timeline how to label a read: stored evidence is not a
+// workspace file, so a card must not offer to open it as one.
+func displayKind(artifact bool) string {
+	if artifact {
+		return "artifact"
+	}
+	return "read"
 }
 
 func splitJoin(lines []string) string { return strings.Join(lines, "\n") }
@@ -444,6 +498,9 @@ func (writeTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (to
 	path := aliasString(m, "file_path", "path")
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
+	}
+	if err := refuseArtifact(path); err != nil {
+		return tool.Plan{}, err
 	}
 	content := stringArg(m, "content")
 	if len(content) > writeMaxFileBytes {
@@ -592,6 +649,9 @@ func (editTool) Plan(_ context.Context, env tool.Env, args json.RawMessage) (too
 	path := aliasString(m, "file_path", "path")
 	if path == "" {
 		return tool.Plan{}, errors.New("file_path is required")
+	}
+	if err := refuseArtifact(path); err != nil {
+		return tool.Plan{}, err
 	}
 	oldText := aliasString(m, "old_string", "oldText")
 	newText := aliasString(m, "new_string", "newText")

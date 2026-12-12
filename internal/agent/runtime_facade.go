@@ -136,10 +136,19 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		registry = tool.NewRegistry()
 	}
 	set := r.filterTools(tool.Resolve(registry, r.cfg.AllowTools, r.cfg.DenyTools))
+	// One spiller serves both directions: the executor writes oversized results
+	// into it, and read/grep resolve the references it hands out.
+	spiller := spill.New(r.cfg.OutputDir)
+	// Keep the port nil when no data directory was configured: a typed nil in an
+	// interface would answer "unknown artifact" instead of "no store".
+	var artifacts tool.Artifacts
+	if spiller != nil {
+		artifacts = spiller
+	}
 	wiring := exec.Deps{
 		Hooks: r.deps.Hooks, Interactor: r.deps.Interact, Rules: r.deps.Rules,
 		Changes: r.deps.Changes, Blobs: r.deps.Blobs,
-		Spill: spill.New(r.cfg.OutputDir),
+		Spill: spiller,
 		Emit: func(ctx context.Context, events []core.SessionEvent) error {
 			if holder.actor == nil {
 				return nil
@@ -163,6 +172,7 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		SkillLoader: r.deps.Skills,
 		MemoryDir:   r.deps.MemoryDir,
 		Blobs:       r.deps.Blobs,
+		Artifacts:   artifacts,
 		Tasks:       r.deps.Tasks,
 		// One read-state table per open session: it is what lets a write
 		// notice that the file changed while the call waited for approval.

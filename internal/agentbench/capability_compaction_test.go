@@ -48,7 +48,8 @@ func compactionCases() []capabilityCase {
 					for _, p := range m.Parts {
 						if p.Result != nil {
 							for _, inner := range p.Result.Content {
-								if strings.Contains(inner.Text, "[old tool output omitted:") {
+								if strings.Contains(inner.Text, "[old tool output omitted:") ||
+									strings.Contains(inner.Text, "read superseded by a later read") {
 									omitted++
 								}
 							}
@@ -68,8 +69,8 @@ func compactionCases() []capabilityCase {
 				model.ContextWindow = 15000
 				h := newAgentHarness(t, agentOptions{
 					model: model,
-					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
-						return "BENCH-SUMMARY: earlier tool work", nil
+					summarize: func(context.Context, prompt.CompactRequest) (string, core.TokenUsage, error) {
+						return "BENCH-SUMMARY: earlier tool work", core.TokenUsage{}, nil
 					},
 					seed: func(_ string, log *store.Memory, id core.SessionID) {
 						seedConversation(t, log, id, 20, 3000)
@@ -97,8 +98,8 @@ func compactionCases() []capabilityCase {
 			Title: "手动压缩 API", Weight: 1,
 			Run: func(t *testing.T) string {
 				h := newAgentHarness(t, agentOptions{
-					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
-						return "MANUAL-SUMMARY", nil
+					summarize: func(context.Context, prompt.CompactRequest) (string, core.TokenUsage, error) {
+						return "MANUAL-SUMMARY", core.TokenUsage{}, nil
 					},
 					seed: func(_ string, log *store.Memory, id core.SessionID) {
 						seedConversation(t, log, id, 20, 500)
@@ -117,38 +118,41 @@ func compactionCases() []capabilityCase {
 		},
 		{
 			ID: "compaction.errors-preserved", Category: "compaction", Ref: RefZCode,
-			Title: "microcompact 保留错误结果", Weight: 2,
+			Title: "prune 保留错误结果", Weight: 2,
 			Run: func(t *testing.T) string {
 				okCall, errCall := core.NewCallID(), core.NewCallID()
 				messages := []core.Message{
+					{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "run both"}}},
 					{Role: core.RoleAssistant, Parts: []core.Part{
 						{Kind: core.PartToolCall, Call: &core.ToolCall{ID: okCall, Name: "read"}},
+					}},
+					{Role: core.RoleTool, Parts: []core.Part{
+						{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: okCall, Content: []core.Part{{Kind: core.PartText, Text: strings.Repeat("ok ", 500)}}}},
+					}},
+					{Role: core.RoleAssistant, Parts: []core.Part{
 						{Kind: core.PartToolCall, Call: &core.ToolCall{ID: errCall, Name: "read"}},
 					}},
 					{Role: core.RoleTool, Parts: []core.Part{
-						{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: okCall, Content: []core.Part{{Kind: core.PartText, Text: strings.Repeat("ok", 100)}}}},
 						{Kind: core.PartToolResult, Result: &core.ToolResult{CallID: errCall, IsError: true, Content: []core.Part{{Kind: core.PartText, Text: "FATAL-DETAIL"}}}},
 					}},
+					{Role: core.RoleUser, Parts: []core.Part{{Kind: core.PartText, Text: "next"}}},
 				}
-				out, changed := prompt.Microcompact(messages, 0)
-				requireEq(t, changed, 1)
+				pruned := prompt.Prune(messages, prompt.PruneOptions{KeepTokens: 1, MaxSuffixTokens: 0})
+				requireEq(t, pruned.Blanked, 1)
 				var okText, errText string
-				for _, p := range out[1].Parts {
-					if p.Result == nil {
-						continue
+				for _, p := range pruned.Messages[2].Parts {
+					if p.Result != nil {
+						okText = p.Result.Content[0].Text
 					}
-					for _, inner := range p.Result.Content {
-						if p.Result.CallID == okCall {
-							okText = inner.Text
-						}
-						if p.Result.CallID == errCall {
-							errText = inner.Text
-						}
+				}
+				for _, p := range pruned.Messages[4].Parts {
+					if p.Result != nil {
+						errText = p.Result.Content[0].Text
 					}
 				}
 				requireContains(t, okText, "[old tool output omitted:")
 				requireContains(t, errText, "FATAL-DETAIL")
-				return "successful result compacted, failed result kept verbatim"
+				return "successful result pruned, failed result kept verbatim"
 			},
 		},
 		{
@@ -162,8 +166,8 @@ func compactionCases() []capabilityCase {
 				const marker = "RESTORED-FILE-MARKER-8f2a"
 				h := newAgentHarness(t, agentOptions{
 					model: model,
-					summarize: func(context.Context, prompt.CompactRequest) (string, error) {
-						return "SUMMARY", nil
+					summarize: func(context.Context, prompt.CompactRequest) (string, core.TokenUsage, error) {
+						return "SUMMARY", core.TokenUsage{}, nil
 					},
 					seed: func(root string, log *store.Memory, id core.SessionID) {
 						seedReadHistory(t, root, log, id, marker, 20)

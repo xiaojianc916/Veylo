@@ -31,6 +31,22 @@ func result(id core.CallID, text string) core.Message {
 	return core.Message{Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartToolResult, Result: &r}}}
 }
 
+func readCall(path string) core.Message {
+	args, _ := json.Marshal(map[string]string{"file_path": path})
+	c := core.ToolCall{ID: core.NewCallID(), Name: "read", Args: args}
+	return core.Message{Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartToolCall, Call: &c}}}
+}
+
+func errorResult(id core.CallID, text string) core.Message {
+	r := core.ToolResult{CallID: id, Content: []core.Part{{Kind: core.PartText, Text: text}}, IsError: true}
+	return core.Message{Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartToolResult, Result: &r}}}
+}
+
+func uselessResult(id core.CallID, text string) core.Message {
+	r := core.ToolResult{CallID: id, Content: []core.Part{{Kind: core.PartText, Text: text}}, Useless: true}
+	return core.Message{Role: core.RoleAssistant, Parts: []core.Part{{Kind: core.PartToolResult, Result: &r}}}
+}
+
 func TestAssemblyOrderAndToolSorting(t *testing.T) {
 	p := prompt.Assemble(prompt.Input{
 		System: "identity",
@@ -111,33 +127,80 @@ func TestDecideAtUsesConfiguredThresholds(t *testing.T) {
 	}
 }
 
-func TestMicrocompactKeepsRecentResults(t *testing.T) {
-	call1 := call("a")
-	call2 := call("b")
-	call3 := call("c")
+func TestPruneBlanksOldEvidence(t *testing.T) {
+	big := strings.Repeat("evidence line\n", 400)
+	c1 := call("read")
+	c2 := call("read")
+	c3 := call("read")
 	msgs := []core.Message{
 		user("go"),
-		call1, result(call1.Parts[0].Call.ID, "one"),
-		call2, result(call2.Parts[0].Call.ID, "two"),
-		call3, result(call3.Parts[0].Call.ID, "three"),
+		c1, result(c1.Parts[0].Call.ID, big),
+		c2, result(c2.Parts[0].Call.ID, big),
+		c3, result(c3.Parts[0].Call.ID, big),
 	}
-	out, changed := prompt.Microcompact(msgs, 1)
-	if changed != 2 {
-		t.Fatalf("changed = %d", changed)
+	pr := prompt.Prune(msgs, prompt.PruneOptions{KeepTokens: 1, MaxSuffixTokens: 0})
+	if pr.Blanked != 2 {
+		t.Fatalf("blanked = %d, want the two old results", pr.Blanked)
 	}
-	all := flatten(out)
+	if pr.SavedTokens <= 0 {
+		t.Fatalf("saved = %d", pr.SavedTokens)
+	}
+	all := flatten(pr.Messages)
 	if !strings.Contains(all, "old tool output omitted") {
 		t.Fatal("old result not replaced")
 	}
-	if !strings.Contains(all, "three") {
-		t.Fatal("recent result was removed")
+	// The newest result is the protected window and stays whole.
+	if got := strings.Count(all, "evidence line"); got != 400 {
+		t.Fatalf("kept %d lines, want the last result's 400", got)
 	}
-	if strings.Contains(all, "one") || strings.Contains(all, "two") {
-		t.Fatalf("old content kept: %s", all)
+	// Pruning is a projection: the stored history is untouched.
+	if got := strings.Count(flatten(msgs), "evidence line"); got != 1200 {
+		t.Fatalf("input mutated: %d lines", got)
 	}
-	// The originals are untouched.
-	if !strings.Contains(flatten(msgs), "one") {
-		t.Fatal("Microcompact mutated its input")
+}
+
+func TestPruneNeverBlanksProtectedOrTinyEvidence(t *testing.T) {
+	big := strings.Repeat("evidence line\n", 400)
+	errCall := call("shell")
+	skillCall := call("skill")
+	tinyCall := call("read")
+	msgs := []core.Message{
+		user("go"),
+		errCall, errorResult(errCall.Parts[0].Call.ID, "boom: command failed"),
+		skillCall, result(skillCall.Parts[0].Call.ID, big),
+		tinyCall, result(tinyCall.Parts[0].Call.ID, "ok"),
+	}
+	pr := prompt.Prune(msgs, prompt.PruneOptions{KeepTokens: 1, MaxSuffixTokens: 0})
+	if pr.Blanked != 0 {
+		t.Fatalf("blanked %d", pr.Blanked)
+	}
+	all := flatten(pr.Messages)
+	if !strings.Contains(all, "boom: command failed") || !strings.Contains(all, "ok") {
+		t.Fatalf("evidence lost: %s", all)
+	}
+}
+
+func TestPruneSupersedesReadsAndElidesUseless(t *testing.T) {
+	big := strings.Repeat("evidence line\n", 400)
+	first := readCall("a.txt")
+	second := readCall("a.txt")
+	wait := call("task_output")
+	msgs := []core.Message{
+		user("go"),
+		first, result(first.Parts[0].Call.ID, big),
+		second, result(second.Parts[0].Call.ID, big),
+		wait, uselessResult(wait.Parts[0].Call.ID, big),
+	}
+	pr := prompt.Prune(msgs, prompt.PruneOptions{KeepTokens: 400_000, MaxSuffixTokens: 0})
+	if pr.Superseded != 1 || pr.Useless != 1 {
+		t.Fatalf("superseded = %d, useless = %d", pr.Superseded, pr.Useless)
+	}
+	all := flatten(pr.Messages)
+	if !strings.Contains(all, "read superseded by a later read") {
+		t.Fatal("superseded read not elided")
+	}
+	if !strings.Contains(all, "Uneventful result elided") {
+		t.Fatal("useless result not elided")
 	}
 }
 
@@ -150,7 +213,7 @@ func TestCompactKeepsRecentAndSummary(t *testing.T) {
 	}
 	summary, err := prompt.Compact(context.Background(), msgs, prompt.CompactOptions{
 		KeepTokens: 1, Seqs: seqs, System: "system", Tools: []prompt.ToolDef{{Name: "read"}},
-	}, func(ctx context.Context, req prompt.CompactRequest) (string, error) {
+	}, func(ctx context.Context, req prompt.CompactRequest) (string, core.TokenUsage, error) {
 		if req.Mode != prompt.CompactCached {
 			t.Errorf("mode = %v", req.Mode)
 		}
@@ -160,7 +223,7 @@ func TestCompactKeepsRecentAndSummary(t *testing.T) {
 		if req.System != "system" || len(req.Tools) != 1 {
 			t.Errorf("cached request lost the session prefix: %+v", req)
 		}
-		return "earlier work", nil
+		return "earlier work", core.TokenUsage{}, nil
 	})
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -183,9 +246,9 @@ func TestCompactWithoutSummarizerCosts(t *testing.T) {
 	msgs := []core.Message{user("a"), user("b")}
 	summary, err := prompt.Compact(context.Background(), msgs, prompt.CompactOptions{
 		KeepTokens: 100000, Seqs: []uint64{1, 2},
-	}, func(context.Context, prompt.CompactRequest) (string, error) {
+	}, func(context.Context, prompt.CompactRequest) (string, core.TokenUsage, error) {
 		t.Fatal("summarizer called when nothing would be dropped")
-		return "", nil
+		return "", core.TokenUsage{}, nil
 	})
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -209,8 +272,8 @@ func TestCompactCarriesUsersAndFiles(t *testing.T) {
 	}
 	summary, err := prompt.Compact(context.Background(), msgs, prompt.CompactOptions{
 		KeepTokens: 1, Seqs: []uint64{1, 2, 3, 4}, Root: "/work",
-	}, func(_ context.Context, req prompt.CompactRequest) (string, error) {
-		return "done", nil
+	}, func(_ context.Context, req prompt.CompactRequest) (string, core.TokenUsage, error) {
+		return "done", core.TokenUsage{}, nil
 	})
 	if err != nil {
 		t.Fatalf("Compact: %v", err)
@@ -237,14 +300,14 @@ func TestCompactFallsBackToCondensed(t *testing.T) {
 	seqs := []uint64{1, 2}
 	summary, err := prompt.Compact(context.Background(), msgs, prompt.CompactOptions{
 		KeepTokens: 1, Seqs: seqs, Window: 1000,
-	}, func(_ context.Context, req prompt.CompactRequest) (string, error) {
+	}, func(_ context.Context, req prompt.CompactRequest) (string, core.TokenUsage, error) {
 		if req.Mode != prompt.CompactCondensed {
 			t.Fatalf("mode = %v, want condensed", req.Mode)
 		}
 		if req.Transcript == "" || req.Budget <= 0 {
 			t.Fatalf("condensed request has no transcript: %+v", req)
 		}
-		return "condensed", nil
+		return "condensed", core.TokenUsage{}, nil
 	})
 	if err != nil {
 		t.Fatalf("Compact: %v", err)

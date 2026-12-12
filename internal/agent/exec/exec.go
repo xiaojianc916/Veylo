@@ -543,6 +543,8 @@ func (e *Executor) settle(ctx context.Context, req Request, p *prepared) Outcome
 	payload := core.ToolFinishedData{
 		Call: p.call.ID, Name: p.call.Name, Status: out.Status, Executed: out.Executed,
 		Display: result.Display, Note: result.Note, Tainted: tainted,
+		// An error always wins: a failed search is evidence, not noise.
+		Useless: result.Useless && !result.IsError,
 	}
 	// Denials are results too: the model must learn why the call did not run,
 	// or prompt.Repair will synthesize a vague "No result was recorded" and the
@@ -576,9 +578,9 @@ func (e *Executor) trim(ctx context.Context, session core.SessionID, call tool.C
 		}
 	}
 	if e.deps.Spill != nil {
-		if spilled, ok := e.deps.Spill.Write(string(session), string(call.ID), call.Name, text); ok {
+		if spilled, ok := e.deps.Spill.Write(session, call.Name, text); ok {
 			result.Content = append([]core.Part{{Kind: core.PartText, Text: spilled.Preview}}, nonText...)
-			// The note names the file; prompt assembly places it after the
+			// The note names the reference; prompt assembly places it after the
 			// result, outside any untrusted-data frame.
 			result.Note = spilled.Note
 			return result

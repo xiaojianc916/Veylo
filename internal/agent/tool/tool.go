@@ -192,6 +192,10 @@ type Result struct {
 	Display   json.RawMessage
 	Artifacts []core.ArtifactRef
 	IsError   bool
+	// Useless marks a successful result that taught nothing (a search with no
+	// matches, a wait that saw no progress). Compaction may elide it early; it
+	// is never set together with IsError.
+	Useless bool
 	// Note is harness-owned text shown to the model after the result (for
 	// example, where an oversized output was saved). It is not part of the
 	// tool's content, so it stays outside an untrusted-data frame.
@@ -269,6 +273,11 @@ type Env struct {
 	// attachment) so the event log keeps a reference, not the bytes. Nil
 	// disables media results.
 	Blobs store.BlobStore
+	// Artifacts resolves a local:// reference to the file that backs it. Read
+	// and grep use it, so the model pages through stored output by reference
+	// instead of by a path that may not exist next session. Nil makes a
+	// reference unreadable.
+	Artifacts Artifacts
 	// Tasks is the registry for background shell commands and subagents.
 	// Bash, TaskOutput and TaskStop share it, so a task started in one tool
 	// can be inspected or stopped through another.
@@ -306,6 +315,14 @@ type DeferredTool struct {
 // ToolSearch is implemented by the resolved tool set.
 type ToolSearch interface {
 	Search(query string, limit int) []DeferredTool
+}
+
+// Artifacts resolves a reference the harness wrote for this session (an
+// oversized tool result, or evidence a compaction method moved out of the
+// context) to the file that backs it. A nil port makes references unreadable:
+// the model then only sees the inline preview, never a dangling path.
+type Artifacts interface {
+	Locate(session core.SessionID, ref string) (path string, ok bool)
 }
 
 // Tool is what every source implements: builtin, plugin, MCP and the task

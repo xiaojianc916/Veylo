@@ -151,6 +151,21 @@ internal/agent
 | I7 | tiered 工具面（web/skill/memory/MCP/插件默认 deferred）+ `tools.activated` | `TestFilterToolsTiersTheSurface`、`TestToolsActivatedIsRecorded` |
 | I8 | 子代理报告事件、footer/usage、`output_schema`、4 并发上限 | projection/recover/spawn 用例 |
 
+### P-J 证据寻址与压缩经济学（对照 oh-my-pi，M1）— 完成
+
+只取 OMP 的经营手段，不换 ZCode 的事件词汇：证据可寻址、压缩先花"零 token"、
+削掉的东西永远能找回。
+
+| # | 交付 | 验收 |
+| --- | --- | --- |
+| J1 | artifact 寻址：超限输出存为 `<data>/artifacts/<session>/<n>.log` 并给出 `local://<n>`，结果不再暴露绝对路径；id 跨重启只增不减、并发独占领取 | `spill.TestWriteSavesWholeOutputAndNamesIt`、`TestIDsMoveForwardAcrossRestarts`、`TestConcurrentPutsGetDistinctIDs` |
+| J2 | read/grep 解析 `local://`（目标写作 `TargetResource`，不触发"工作区之外"审批）；edit/apply_patch 明确拒绝；引用只在本会话内可解析 | `tools.TestReadAndGrepStoredArtifact`、`TestArtifactRefsAreSessionScoped` |
+| J3 | 压缩切点不拆 tool 单元：call 与它的结果永远同侧，`Repair` 不再需要删孤儿结果 | `prompt.TestNormalizeCutKeepsToolUnits`、`TestCompactNeverSplitsAToolExchange` |
+| J4 | `Prune` 替代按条数的 microcompact：50 token 保底、`skill` 与受保护路径、8k 后缀 cache 闸门、superseded read、工具声明的 `Useless` 结果 | `prompt.TestPruneBlanksOldEvidence`、`TestPruneNeverBlanksProtectedOrTinyEvidence`、`TestPruneSupersedesReadsAndElidesUseless` |
+| J5 | 账本：`compact.boundary.tokens_after`、`compact.micro.saved_tokens`、`model.usage` 侧调用事件；conversation 把它以 `side:<seq>` 键并入用量记录，压缩成本不再丢失 | agentbench `compaction.*`、`loop.TestManualCompactWritesBoundary` |
+
+非目标（本轮不做，见 M2/M3/M4）：会话树、hashline 编辑锚点、按目标授信、子代理复活。
+
 ## 4. 进度日志
 
 ### 2026-12-09

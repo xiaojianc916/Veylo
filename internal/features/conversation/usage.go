@@ -3,6 +3,7 @@ package conversation
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"veylo/internal/agent/core"
@@ -40,21 +41,23 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 				return
 			}
 			for _, event := range batch.Events {
-				if event.Type != core.TypeTurnEnded {
-					continue
+				switch event.Type {
+				case core.TypeTurnEnded:
+					var data core.TurnEndedData
+					if json.Unmarshal(event.Payload, &data) != nil {
+						continue
+					}
+					bus.Publish(m.deps.Bus, turnFinished(id, string(event.Turn), data.Status, data.Model, data.Usage, event.At))
+				case core.TypeModelUsage:
+					// A side call (compaction, a title request) is billed in the
+					// same ledger; its synthetic turn key keeps it from colliding
+					// with a real turn.
+					var data core.ModelUsageData
+					if json.Unmarshal(event.Payload, &data) != nil || data.Usage == (core.TokenUsage{}) {
+						continue
+					}
+					bus.Publish(m.deps.Bus, turnFinished(id, sideTurn(event.Seq), "usage", data.Model, data.Usage, event.At))
 				}
-				var data core.TurnEndedData
-				if json.Unmarshal(event.Payload, &data) != nil {
-					continue
-				}
-				usage := contract.TokenUsage{
-					InputTokens: data.Usage.InputTokens, OutputTokens: data.Usage.OutputTokens,
-					CacheReadTokens: data.Usage.CacheReadTokens, CacheWriteTokens: data.Usage.CacheWriteTokens,
-				}
-				bus.Publish(m.deps.Bus, contract.TurnFinished{
-					Thread: id, Turn: string(event.Turn), Status: contract.TurnStatus(data.Status),
-					Usage: usage, Model: data.Model, At: event.At,
-				})
 			}
 		}
 	}()
@@ -64,32 +67,54 @@ func (m *Module) watchTurnEvents(id contract.ThreadID, sess Session) {
 // module's backfill. It is the only place usage data leaves this module.
 func (m *Module) UsageEvents(ctx context.Context) ([]contract.TurnFinished, error) {
 	rows, err := m.deps.DB.Read().QueryContext(ctx,
-		`SELECT session, turn, at, payload FROM session_events
-		 WHERE type = ? ORDER BY at`, string(core.TypeTurnEnded))
+		`SELECT session, turn, seq, at, type, payload FROM session_events
+		 WHERE type IN (?, ?) ORDER BY at, seq`,
+		string(core.TypeTurnEnded), string(core.TypeModelUsage))
 	if err != nil {
 		return nil, db.Classify(err)
 	}
 	defer rows.Close()
 	var out []contract.TurnFinished
 	for rows.Next() {
-		var sessionID, turn, at, payload string
-		if err := rows.Scan(&sessionID, &turn, &at, &payload); err != nil {
+		var sessionID, turn, eventType, at, payload string
+		var seq uint64
+		if err := rows.Scan(&sessionID, &turn, &seq, &at, &eventType, &payload); err != nil {
 			return nil, db.Classify(err)
 		}
-		var data core.TurnEndedData
-		if json.Unmarshal([]byte(payload), &data) != nil {
-			continue
-		}
 		ts, _ := time.Parse(time.RFC3339Nano, at)
-		out = append(out, contract.TurnFinished{
-			Thread: contract.ThreadID(sessionID), Turn: turn,
-			Status: contract.TurnStatus(data.Status),
-			Usage: contract.TokenUsage{
-				InputTokens: data.Usage.InputTokens, OutputTokens: data.Usage.OutputTokens,
-				CacheReadTokens: data.Usage.CacheReadTokens, CacheWriteTokens: data.Usage.CacheWriteTokens,
-			},
-			Model: data.Model, At: ts,
-		})
+		switch core.SessionEventType(eventType) {
+		case core.TypeTurnEnded:
+			var data core.TurnEndedData
+			if json.Unmarshal([]byte(payload), &data) != nil {
+				continue
+			}
+			out = append(out, turnFinished(contract.ThreadID(sessionID), turn, data.Status, data.Model, data.Usage, ts))
+		case core.TypeModelUsage:
+			var data core.ModelUsageData
+			if json.Unmarshal([]byte(payload), &data) != nil || data.Usage == (core.TokenUsage{}) {
+				continue
+			}
+			out = append(out, turnFinished(contract.ThreadID(sessionID), sideTurn(seq), "usage", data.Model, data.Usage, ts))
+		}
 	}
 	return out, db.Classify(rows.Err())
+}
+
+// sideTurn is the synthetic turn key a model.usage record is stored under. It
+// shares the (thread, turn) key space without colliding with a real turn.
+func sideTurn(seq uint64) string {
+	return "side:" + strconv.FormatUint(seq, 10)
+}
+
+// turnFinished converts either ledger event into the contract the usage module
+// consumes.
+func turnFinished(thread contract.ThreadID, turn, status, model string, usage core.TokenUsage, at time.Time) contract.TurnFinished {
+	return contract.TurnFinished{
+		Thread: thread, Turn: turn, Status: contract.TurnStatus(status),
+		Usage: contract.TokenUsage{
+			InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+			CacheReadTokens: usage.CacheReadTokens, CacheWriteTokens: usage.CacheWriteTokens,
+		},
+		Model: model, At: at,
+	}
 }

@@ -6,7 +6,6 @@ package prompt
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"sort"
 	"strings"
@@ -301,62 +300,6 @@ func DecideAt(used, budget int, micro, summary float64) Action {
 		return ActionMicro
 	}
 	return ActionNone
-}
-
-// Microcompact replaces the text of old tool results with a placeholder. It
-// keeps the last keepResults results intact and returns how many it changed
-// for the caller to record as compact.micro.
-func Microcompact(messages []core.Message, keepResults int) ([]core.Message, int) {
-	if keepResults < 0 {
-		keepResults = 0
-	}
-	out := make([]core.Message, len(messages))
-	copy(out, messages)
-	// Errors stay: a failure is usually what the model must not forget.
-	names := map[core.CallID]string{}
-	for _, m := range out {
-		for _, p := range m.Parts {
-			if p.Kind == core.PartToolCall && p.Call != nil {
-				names[p.Call.ID] = p.Call.Name
-			}
-		}
-	}
-	var partIndexes [][2]int
-	for mi, m := range out {
-		for pi, p := range m.Parts {
-			if p.Kind == core.PartToolResult && p.Result != nil && !p.Result.IsError {
-				partIndexes = append(partIndexes, [2]int{mi, pi})
-			}
-		}
-	}
-	if len(partIndexes) <= keepResults {
-		return out, 0
-	}
-	cut := len(partIndexes) - keepResults
-	changed := 0
-	for _, idx := range partIndexes[:cut] {
-		mi, pi := idx[0], idx[1]
-		part := out[mi].Parts[pi]
-		if part.Result == nil {
-			continue
-		}
-		name := names[part.Result.CallID]
-		if name == "" {
-			name = "tool"
-		}
-		bytes := 0
-		for _, content := range part.Result.Content {
-			bytes += len(content.Text)
-		}
-		summary := fmt.Sprintf("[old tool output omitted: %s (%d bytes, %d parts)]", name, bytes, len(part.Result.Content))
-		cp := *part.Result
-		cp.Content = []core.Part{{Kind: core.PartText, Text: summary}}
-		parts := append([]core.Part(nil), out[mi].Parts...)
-		parts[pi] = core.Part{Kind: core.PartToolResult, Result: &cp}
-		out[mi] = cloneWithParts(out[mi], parts)
-		changed++
-	}
-	return out, changed
 }
 
 // annotateResults appends a tool result's harness note where the model reads

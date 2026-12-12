@@ -87,6 +87,9 @@ func (applyPatchTool) Plan(_ context.Context, env tool.Env, args json.RawMessage
 	}
 	plan := tool.Plan{Effects: tool.EffectWrite}
 	for _, section := range sections {
+		if err := refuseArtifact(section.path); err != nil {
+			return tool.Plan{}, err
+		}
 		plan.Targets = append(plan.Targets, pathTarget(section.path))
 		plan.Access = append(plan.Access, fsAccess(resolve(env, section.path), tool.AccessWrite))
 		plan.Tracking.Paths = append(plan.Tracking.Paths, section.path)

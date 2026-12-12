@@ -68,6 +68,10 @@ type Deps struct {
 	MemoryDir string
 	// Blobs stores media a tool returns, so the event log keeps a reference.
 	Blobs store.BlobStore
+	// Artifacts resolves a local:// reference to the file that backs stored
+	// tool output. The same store the executor spills into serves reads, so a
+	// truncated result stays pageable. Nil makes references unreadable.
+	Artifacts tool.Artifacts
 	// Tasks is the registry background shell commands and subagents share with
 	// TaskOutput and TaskStop. Nil disables background execution.
 	Tasks *tasks.Registry
@@ -90,9 +94,9 @@ type Deps struct {
 	// Subagent marks a delegated child: when its step budget runs out it gets
 	// one last step without tools to write its report.
 	Subagent bool
-	// KeepResults is how many recent tool results microcompaction leaves
-	// intact.
-	KeepResults int
+	// PruneKeepTokens is how much of the newest context pruning leaves
+	// verbatim. Zero uses prompt.PruneKeepTokens.
+	PruneKeepTokens int
 	// KeepTokens overrides how much recent context a summary compaction keeps
 	// verbatim. Zero derives it from the window and the estimate.
 	KeepTokens int
@@ -110,8 +114,8 @@ func New(deps Deps) *Engine {
 	if deps.MaxSteps <= 0 {
 		deps.MaxSteps = 100
 	}
-	if deps.KeepResults <= 0 {
-		deps.KeepResults = 8
+	if deps.PruneKeepTokens <= 0 {
+		deps.PruneKeepTokens = prompt.PruneKeepTokens
 	}
 	return &Engine{deps: deps}
 }
@@ -416,6 +420,7 @@ func (e *Engine) RunTurn(ctx context.Context, s *session.Actor, in session.TurnI
 				Tools:         toolSet,
 				Shell:         e.deps.Shell,
 				Blobs:         e.deps.Blobs,
+				Artifacts:     e.deps.Artifacts,
 				Tasks:         e.deps.Tasks,
 				Todos:         func() []core.TodoItem { return s.Snapshot().Todos },
 				CurrentMode:   func() string { return modes.Get().String() },
@@ -692,13 +697,20 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 	}
 	switch action {
 	case prompt.ActionMicro:
-		out, changed := prompt.Microcompact(history, e.deps.KeepResults)
-		if changed > 0 {
+		pruned := prompt.Prune(history, prompt.PruneOptions{
+			KeepTokens:      e.deps.PruneKeepTokens,
+			MinTokens:       prompt.PruneMinTokens,
+			MaxSuffixTokens: prompt.PruneMaxSuffixTokens,
+		})
+		if pruned.Blanked > 0 {
 			_ = s.Append(ctx, core.SessionEvent{
 				Type: core.TypeCompactMicro, Turn: turn, Step: step,
-				Payload: must(core.CompactMicroData{Calls: changed}),
+				Payload: must(core.CompactMicroData{
+					Calls: pruned.Blanked, Superseded: pruned.Superseded,
+					Useless: pruned.Useless, SavedTokens: pruned.SavedTokens,
+				}),
 			})
-			return out
+			return pruned.Messages
 		}
 	case prompt.ActionSummary:
 		if e.deps.Summarize == nil {
@@ -725,7 +737,9 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 				opts.Focus = res.Context
 			}
 		}
+		started := e.now()
 		summary, err := prompt.Compact(ctx, history, opts, e.deps.Summarize)
+		e.recordModelUsage(ctx, s, turn, step, "compaction:"+summary.Mode.String(), summary.Usage, started, err)
 		if err != nil {
 			e.logf("compaction failed: %v", err)
 			return history
@@ -741,6 +755,7 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 			Payload: must(core.CompactBoundaryData{
 				UptoSeq: summary.UptoSeq, Summary: summary.Text, Carry: summary.Carry,
 				ReplacedTokens: summary.ReplacedTokens, Mode: summary.Mode.String(),
+				TokensAfter: prompt.Estimate(summary.Messages),
 			}),
 		}); err != nil {
 			e.logf("compaction boundary: %v", err)
@@ -763,6 +778,25 @@ func (e *Engine) compactIfNeeded(ctx context.Context, s *session.Actor, history 
 		return history
 	}
 	return history
+}
+
+// recordModelUsage journals a side model call so its cost is visible without a
+// turn or a transcript message. A call that neither reported usage nor failed is
+// not worth an event.
+func (e *Engine) recordModelUsage(ctx context.Context, s *session.Actor, turn core.TurnID, step int, purpose string, usage core.TokenUsage, started time.Time, err error) {
+	if usage == (core.TokenUsage{}) && err == nil {
+		return
+	}
+	data := core.ModelUsageData{Purpose: purpose, Model: e.deps.Model.ID, Usage: usage}
+	if !started.IsZero() {
+		data.DurationMs = e.now().Sub(started).Milliseconds()
+	}
+	if err != nil {
+		data.Error = err.Error()
+	}
+	_ = s.Append(ctx, core.SessionEvent{
+		Type: core.TypeModelUsage, Turn: turn, Step: step, Payload: must(data),
+	})
 }
 
 // compactionReserve is the output room kept free when the compaction point is

@@ -367,7 +367,7 @@ func TestOutputBudgetSpillsToReadableFile(t *testing.T) {
 	dir := t.TempDir()
 	e := exec.New(exec.Deps{Spill: spill.New(filepath.Join(dir, "data")), MaxOutputBytes: 1000})
 	out := e.Run(context.Background(), baseRequest(set, &recorder{}, policy.ModeAuto), ids("shell"))
-	if out[0].Result.Note == "" || !strings.Contains(out[0].Result.Note, "full output is saved at") {
+	if out[0].Result.Note == "" || !strings.Contains(out[0].Result.Note, "local://0") {
 		t.Fatalf("note = %q", out[0].Result.Note)
 	}
 	if len(out[0].Result.Artifacts) != 0 {
@@ -376,7 +376,7 @@ func TestOutputBudgetSpillsToReadableFile(t *testing.T) {
 	if len(resultText(out[0].Result)) >= len(big) {
 		t.Fatal("preview was not shortened")
 	}
-	files, err := filepath.Glob(filepath.Join(dir, "data", "tool-output", "*", "*.txt"))
+	files, err := filepath.Glob(filepath.Join(dir, "data", "artifacts", "*", "*.log"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("spilled files = %v, %v", files, err)
 	}

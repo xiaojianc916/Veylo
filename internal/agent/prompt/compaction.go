@@ -45,9 +45,11 @@ type CompactRequest struct {
 	Budget      int
 }
 
-// SummarizeFunc turns a CompactRequest into a summary. The loop supplies it; a
-// nil function disables summary compaction.
-type SummarizeFunc func(ctx context.Context, req CompactRequest) (string, error)
+// SummarizeFunc turns a CompactRequest into a summary. It also reports the
+// request's usage: a compaction is a real model call, and the ledger records it
+// separately from the turn it belongs to. The loop supplies it; a nil function
+// disables summary compaction.
+type SummarizeFunc func(ctx context.Context, req CompactRequest) (text string, usage core.TokenUsage, err error)
 
 // CompactOptions are the inputs a compaction needs beyond the messages.
 type CompactOptions struct {
@@ -86,6 +88,9 @@ type Summary struct {
 	Mode    CompactMode
 	// ReplacedTokens is the estimated input the summary replaced.
 	ReplacedTokens int
+	// Usage is what the summarizer request cost. A failed compaction reports the
+	// usage of the attempt that got furthest.
+	Usage core.TokenUsage
 }
 
 const (
@@ -138,6 +143,10 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 	if last := lastAssistant(messages); last >= 0 && cut > last {
 		cut = last
 	}
+	// A cut inside a tool exchange would leave a call on one side and its result
+	// on the other; Repair then deletes the orphan, so evidence neither the
+	// summary nor the kept suffix saw disappears.
+	cut = normalizeCut(messages, cut)
 	if cut <= 0 || cut >= len(messages) {
 		return Summary{}, nil
 	}
@@ -153,9 +162,11 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 		modes = []CompactMode{CompactCondensed}
 	}
 	var lastErr error
+	var lastUsage core.TokenUsage
 	for _, mode := range modes {
 		req := buildCompactRequest(mode, messages, cut, opts, carry)
-		text, err := summarize(ctx, req)
+		text, usage, err := summarize(ctx, req)
+		lastUsage = usage
 		if err != nil {
 			lastErr = err
 			continue
@@ -168,12 +179,14 @@ func Compact(ctx context.Context, messages []core.Message, opts CompactOptions, 
 		return Summary{
 			Text: text, Messages: append([]core.Message{core.CompactionMessage(text, carry)}, Repair(messages[cut:])...),
 			UptoSeq: opts.Seqs[cut-1], Carry: carry, Mode: mode, ReplacedTokens: replaced,
+			Usage: usage,
 		}, nil
 	}
 	if lastErr == nil {
 		lastErr = errors.New("compaction failed")
 	}
-	return Summary{}, lastErr
+	// A failed attempt still cost tokens; the ledger records it.
+	return Summary{Usage: lastUsage}, lastErr
 }
 
 // chooseCut returns the index of the first message kept verbatim: walking back
@@ -198,6 +211,48 @@ func lastAssistant(messages []core.Message) int {
 		}
 	}
 	return -1
+}
+
+// normalizeCut moves a cut point off a tool exchange. Splitting a call from its
+// result is never acceptable: the summarized request would carry a call with no
+// answer, and the kept suffix would start with a result whose call it cannot
+// see, which Repair deletes. Moving back keeps the whole exchange in the kept
+// suffix; if there is nothing before it to summarize, moving forward keeps the
+// whole exchange in the summarized prefix instead.
+func normalizeCut(messages []core.Message, cut int) int {
+	if cut <= 0 || cut >= len(messages) {
+		return cut
+	}
+	startsAtResult := cut
+	for cut > 0 && isToolResultMessage(messages[cut]) {
+		cut--
+	}
+	if cut > 0 {
+		return cut
+	}
+	for cut = startsAtResult; cut < len(messages) && isToolResultMessage(messages[cut]); cut++ {
+	}
+	return cut
+}
+
+// isToolResultMessage reports a message that carries tool output without the
+// call that produced it: a dedicated result message, or a result part standing
+// alone. A message that carries its own call and result is a complete unit, so
+// a cut before it is safe.
+func isToolResultMessage(m core.Message) bool {
+	if m.Role == core.RoleTool {
+		return true
+	}
+	hasResult, hasCall := false, false
+	for _, part := range m.Parts {
+		switch part.Kind {
+		case core.PartToolResult:
+			hasResult = true
+		case core.PartToolCall:
+			hasCall = true
+		}
+	}
+	return hasResult && !hasCall
 }
 
 func buildCompactRequest(mode CompactMode, messages []core.Message, cut int, opts CompactOptions, carry core.CompactCarry) CompactRequest {

@@ -442,10 +442,10 @@ func TestPlanModeReminderReachesTheModel(t *testing.T) {
 func TestManualCompactWritesBoundary(t *testing.T) {
 	provider := &scriptedProvider{scripts: []func() llm.Stream{textStream("ok")}}
 	actor, _ := setupTurnWith(t, provider, nil, "auto", func(deps *loop.Deps) {
-		deps.KeepResults = 1
+		deps.PruneKeepTokens = 1
 		deps.KeepTokens = 1
-		deps.Summarize = func(context.Context, prompt.CompactRequest) (string, error) {
-			return "<summary>intent: test\nnext: continue</summary>", nil
+		deps.Summarize = func(context.Context, prompt.CompactRequest) (string, core.TokenUsage, error) {
+			return "<summary>intent: test\nnext: continue</summary>", core.TokenUsage{}, nil
 		}
 	})
 	for i := 0; i < 3; i++ {

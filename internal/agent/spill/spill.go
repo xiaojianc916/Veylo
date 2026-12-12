@@ -1,18 +1,22 @@
 // Package spill keeps oversized tool output recoverable. A result larger than
-// a tool's inline limit is written whole under the data directory, and the
-// model gets a preview instead: the beginning and the end, cut at line
-// boundaries, plus a note naming the file. Nothing is lost, and one call costs
-// at most about 16 KB of context; read (offset/limit) and grep can page
-// through the rest.
+// a tool's inline limit is written whole under the data directory and handed to
+// the model as a reference (`local://3`), not a file path: the model gets a
+// preview, and read (offset/limit) and grep resolve the reference back to the
+// file. Nothing is lost, one call costs at most about 16 KB of context, and the
+// reference survives a path change or a session move because it is an id, not a
+// location.
 package spill
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"veylo/internal/agent/core"
 )
 
 // Preview sizes in bytes. Shell output keeps more of its end because errors
@@ -28,12 +32,18 @@ const (
 // session.
 const MaxAgeDays = 14
 
+// ArtifactDir is the directory under the spiller root that holds artifacts.
+const ArtifactDir = "artifacts"
+
 // Spiller writes oversized results under Dir. The zero value is not usable;
 // use New. A Spiller must not be copied after first use.
 type Spiller struct {
 	Dir string
 	// once keeps the age-based prune to one pass per executor.
 	once sync.Once
+	// mu serializes id allocation so two parallel tool calls cannot claim the
+	// same artifact number.
+	mu sync.Mutex
 }
 
 // New returns a Spiller rooted at dir (the host's data directory).
@@ -51,28 +61,25 @@ type Preview struct {
 	ShownLines int
 }
 
-// Spilled is a saved result and the two pieces the caller needs.
+// Spilled is a saved result and the pieces the caller needs.
 type Spilled struct {
 	// Preview replaces the result's content.
 	Preview string
-	// Note names the file; the caller keeps it outside an untrusted-data frame.
+	// Note names the reference and its backing file; the caller keeps it
+	// outside an untrusted-data frame.
 	Note string
+	// Ref is the addressable form, such as local://3.
+	Ref string
 }
 
 // Write saves content for the model to page through. ok is false when the file
 // cannot be written; the caller then truncates instead.
-func (s *Spiller) Write(session, callID, tool, content string) (Spilled, bool) {
-	if s == nil || s.Dir == "" || content == "" {
+func (s *Spiller) Write(session core.SessionID, tool, content string) (Spilled, bool) {
+	if s == nil || content == "" {
 		return Spilled{}, false
 	}
-	s.once.Do(func() { s.prune(time.Now()) })
-	dir := filepath.Join(s.Dir, "tool-output", safeName(session, "none"))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return Spilled{}, false
-	}
-	name := safeName(callID, "output")
-	path := filepath.Join(dir, name+".txt")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	ref, path, ok := s.put(session, content)
+	if !ok {
 		return Spilled{}, false
 	}
 	head, tail := DefaultHead, DefaultTail
@@ -80,9 +87,111 @@ func (s *Spiller) Write(session, callID, tool, content string) (Spilled, bool) {
 		head, tail = ShellHead, ShellTail
 	}
 	preview := Render(content, head, tail)
-	note := fmt.Sprintf("[harness] The output above is %d bytes (%d lines), too long to show whole: only its beginning and end are shown. The full output is saved at %s; page through it with read (offset/limit) or search it with grep (path).",
-		len(content), preview.TotalLines, path)
-	return Spilled{Preview: preview.Text, Note: note}, true
+	note := fmt.Sprintf("[harness] The output above is %d bytes (%d lines), too long to show whole: only its beginning and end are shown. Read the rest with read file_path=%q (offset/limit) or search it with grep path=%q; the stored file is %s.",
+		len(content), preview.TotalLines, ref, ref, path)
+	return Spilled{Preview: preview.Text, Note: note, Ref: ref}, true
+}
+
+// Put stores body for the session and returns its reference. It is how a
+// compaction method keeps evidence it is about to drop from the context.
+func (s *Spiller) Put(session core.SessionID, body string) (string, bool) {
+	ref, _, ok := s.put(session, body)
+	return ref, ok
+}
+
+// Locate resolves a reference written by Put to the file that backs it. A
+// reference is only ever `local://<digits>`, so a model-written path cannot
+// escape the session's artifact directory.
+func (s *Spiller) Locate(session core.SessionID, ref string) (string, bool) {
+	if s == nil || s.Dir == "" {
+		return "", false
+	}
+	n, ok := ParseRef(ref)
+	if !ok {
+		return "", false
+	}
+	path := filepath.Join(s.Dir, ArtifactDir, safeName(string(session), "none"), strconv.Itoa(n)+".log")
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return "", false
+	}
+	return path, true
+}
+
+// ParseRef returns the number in a reference. It accepts the bare form and the
+// file name a model may echo back from a directory listing.
+func ParseRef(ref string) (int, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(ref), core.ArtifactScheme)
+	if !ok {
+		return 0, false
+	}
+	rest = strings.TrimSuffix(rest, ".log")
+	if rest == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(rest)
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+// put allocates the session's next artifact number and writes body. Claims use
+// exclusive create, so an id is never issued twice even if a model wrote a file
+// with the same name.
+func (s *Spiller) put(session core.SessionID, body string) (string, string, bool) {
+	if s == nil || s.Dir == "" || body == "" {
+		return "", "", false
+	}
+	s.once.Do(func() { s.prune(time.Now()) })
+	dir := filepath.Join(s.Dir, ArtifactDir, safeName(string(session), "none"))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", "", false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := nextID(dir)
+	for attempt := 0; attempt < 100; attempt++ {
+		path := filepath.Join(dir, strconv.Itoa(n)+".log")
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			if os.IsExist(err) {
+				n++
+				continue
+			}
+			return "", "", false
+		}
+		_, writeErr := f.WriteString(body)
+		closeErr := f.Close()
+		if writeErr != nil || closeErr != nil {
+			_ = os.Remove(path)
+			return "", "", false
+		}
+		return core.ArtifactScheme + strconv.Itoa(n), path, true
+	}
+	return "", "", false
+}
+
+// nextID returns one past the highest artifact number already on disk, so ids
+// only move forward across a restart.
+func nextID(dir string) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	maxID := -1
+	for _, entry := range entries {
+		name := strings.TrimSuffix(entry.Name(), ".log")
+		if name == entry.Name() {
+			continue
+		}
+		n, err := strconv.Atoi(name)
+		if err != nil || n <= maxID {
+			continue
+		}
+		maxID = n
+	}
+	return maxID + 1
 }
 
 // Render returns the first headMax and last tailMax bytes of s, each cut back
@@ -137,8 +246,8 @@ func newlineUnlessEmpty(s string) string {
 	return "\n"
 }
 
-// safeName turns a session or call id into a file name component. Empty input
-// becomes fallback.
+// safeName turns a session id into a file name component. Empty input becomes
+// fallback.
 func safeName(value, fallback string) string {
 	var b strings.Builder
 	for i := 0; i < len(value) && b.Len() < 96; i++ {
@@ -159,7 +268,7 @@ func safeName(value, fallback string) string {
 // once per Spiller; every failure is ignored, because a locked file on Windows
 // must not break a tool call.
 func (s *Spiller) prune(now time.Time) {
-	root := filepath.Join(s.Dir, "tool-output")
+	root := filepath.Join(s.Dir, ArtifactDir)
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return

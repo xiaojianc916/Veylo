@@ -134,6 +134,7 @@ func (p *projState) reduce(e core.SessionEvent) {
 					Display: data.Display,
 					Note:    data.Note,
 					Tainted: data.Tainted,
+					Useless: data.Useless && data.Status != "error",
 				}
 				p.results[data.Call] = res
 			}
