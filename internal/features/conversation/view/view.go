@@ -1759,6 +1759,9 @@ type block struct {
 	reply    bool
 	latest   bool
 	copyText string
+	// forkID names the user message that opened the turn, so the fork action
+	// knows which turn it branches from.
+	forkID string
 }
 
 // toolSummary is the summary ZCode shows for a tool call: the status word it
@@ -1965,6 +1968,9 @@ type turnView struct {
 	// reply holds the assistant text parts, which the copy button writes out
 	// whole as ZCode does.
 	reply []string
+	// userID is the user message that opened the turn; the fork action names
+	// this turn by it.
+	userID string
 }
 
 // duration is how long the turn ran, or zero when the transcript has no
@@ -2045,7 +2051,7 @@ func (m *Model) turnsFrom(msgs []core.Message) []turnView {
 	for index, msg := range msgs {
 		switch msg.Role {
 		case core.RoleUser:
-			turns = append(turns, turnView{key: turnKey(msg, index), start: msg.CreatedAt})
+			turns = append(turns, turnView{key: turnKey(msg, index), start: msg.CreatedAt, userID: msg.ID})
 			cur = len(turns) - 1
 			for _, part := range msg.Parts {
 				if part.Kind == core.PartText && trimSpace(part.Text) != "" {
@@ -2198,6 +2204,7 @@ func (m *Model) emitTurn(t *turnView, running, last, after bool, out *[]block) {
 				continue
 			}
 			b.reply = true
+			b.forkID = t.userID
 			b.latest = last
 			b.copyText = t.replyText()
 			break
@@ -2560,8 +2567,8 @@ func (m *Model) replyActions(b block) {
 			})
 		})
 		var fork func()
-		if m.OnForkReply != nil {
-			fork = func() { m.OnForkReply(b.turn) }
+		if m.OnForkReply != nil && b.forkID != "" {
+			fork = func() { m.OnForkReply(b.forkID) }
 		}
 		replyButton(icon.Fork, locales.ConvReplyFork(), fork == nil, fork)
 	})

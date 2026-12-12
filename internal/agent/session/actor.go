@@ -697,6 +697,43 @@ func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (co
 	}
 }
 
+// BranchBefore moves the leaf to the entry before the turn that userMsg opened
+// and returns that message's text, so the caller can put it back in the
+// composer. It is the timeline's "continue from here": the branch that was
+// abandoned stays in the log.
+func (a *Actor) BranchBefore(ctx context.Context, userMsg string, opts NavigateOptions) (string, error) {
+	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
+	if err != nil {
+		return "", err
+	}
+	path := pathTo(events, leafOf(events, 0))
+	var seq uint64
+	var turn core.TurnID
+	var text string
+	for _, e := range path {
+		if e.Type != core.TypeMessageUser {
+			continue
+		}
+		var data core.MessageData
+		if json.Unmarshal(e.Payload, &data) != nil || string(data.Message.ID) != userMsg {
+			continue
+		}
+		seq, turn, text = e.Seq, e.Turn, messageText(data.Message)
+		break
+	}
+	if seq == 0 {
+		return "", errs.Newf(errs.ErrNotFound, "no turn starts with message %q", userMsg)
+	}
+	to := turnStartParent(path, turn)
+	if to == 0 {
+		return text, errs.Newf(errs.ErrInvalid, "this is the first turn; there is nothing before it")
+	}
+	if err := a.Navigate(ctx, to, opts); err != nil {
+		return "", err
+	}
+	return text, nil
+}
+
 // NavigateOptions says where a leaf move goes and why.
 type NavigateOptions struct {
 	// Reason is recorded with the move, for the tree view and diagnostics.
@@ -730,32 +767,32 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) e
 		return nil
 	}
 
-	// The summary is generated before the move: a failure cancels the navigation
-	// instead of leaving the branch abandoned without an account of itself.
+	// The summary is bookkeeping for the branch that continues, not a condition
+	// of the move: a summarizer that is slow, unconfigured or out of quota must
+	// not make "continue from here" fail. A failure is recorded with the usage
+	// event and the move goes on without it.
 	var summary string
 	var usage core.TokenUsage
+	var summaryErr error
 	if opts.Summarize && a.deps.BranchSummary != nil {
 		events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 		if err != nil {
 			return err
 		}
-		summary, usage, err = a.deps.BranchSummary(ctx, abandonedMessages(events, from, to))
-		if err != nil {
-			return err
-		}
+		summary, usage, summaryErr = a.deps.BranchSummary(ctx, abandonedMessages(events, from, to))
 	}
 
+	// Replay the target path first: the marker below commits the move, and a
+	// reader that sees the marker must already see the new path.
+	if err := a.rebuild(ctx, to); err != nil {
+		return err
+	}
 	if err := a.Append(ctx, core.SessionEvent{
 		Type:    core.TypeBranchMoved,
 		Payload: must(core.BranchMovedData{From: from, To: to, Reason: opts.Reason}),
 	}); err != nil {
 		return err
 	}
-	// The marker itself chained onto From; from here on the session continues
-	// from the target.
-	a.mu.Lock()
-	a.leaf = to
-	a.mu.Unlock()
 	if strings.TrimSpace(summary) != "" {
 		// Parented to the target, so it is part of the new branch and the next
 		// append chains onto it.
@@ -766,18 +803,19 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) e
 			return err
 		}
 	}
-	if usage != (core.TokenUsage{}) {
-		_ = a.Append(ctx, core.SessionEvent{
-			Type:    core.TypeModelUsage,
-			Payload: must(core.ModelUsageData{Purpose: "branch-summary", Usage: usage}),
-		})
+	if usage != (core.TokenUsage{}) || summaryErr != nil {
+		data := core.ModelUsageData{Purpose: "branch-summary", Usage: usage}
+		if summaryErr != nil {
+			data.Error = summaryErr.Error()
+		}
+		_ = a.Append(ctx, core.SessionEvent{Type: core.TypeModelUsage, Payload: must(data)})
 	}
-	return a.rebuild(ctx)
+	return nil
 }
 
-// rebuild replays the active path of the whole log into a fresh reducer. It only
-// runs when the leaf moves; appends after that are incremental again.
-func (a *Actor) rebuild(ctx context.Context) error {
+// rebuild replays the path that ends at leaf into a fresh reducer. It only runs
+// when the leaf moves; appends after that are incremental again.
+func (a *Actor) rebuild(ctx context.Context, leaf uint64) error {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
 		return err
@@ -787,12 +825,14 @@ func (a *Actor) rebuild(ctx context.Context) error {
 		head = events[n-1].Seq
 	}
 	p := newProjState()
-	for _, e := range pathTo(events, leafOf(events, 0)) {
+	for _, e := range pathTo(events, leaf) {
 		p.reduce(e)
 	}
+	// A leaf behind the log head leaves the projection behind it; the next append
+	// still has to continue past every assigned sequence.
 	a.mu.Lock()
 	a.proj = p
-	a.leaf = p.leaf
+	a.leaf = leaf
 	if head > a.seq {
 		a.seq = head
 	}

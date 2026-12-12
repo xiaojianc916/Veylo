@@ -93,17 +93,11 @@ func (p *projState) reduce(e core.SessionEvent) {
 	if e.Seq > p.lastSeq {
 		p.lastSeq = e.Seq
 	}
-	// Every entry continues the path it was appended on; a branch move points
-	// the leaf somewhere else without touching history. The leaf only moves
-	// forward here because parallel tool calls can apply out of sequence.
-	switch e.Type {
-	case core.TypeBranchMoved:
-		var data core.BranchMovedData
-		if json.Unmarshal(e.Payload, &data) == nil && data.To > 0 {
-			p.leaf = data.To
-		}
-		return
-	}
+	// Every entry continues the path it was appended on, and the leaf is the
+	// newest entry. A branch move is recorded on the branch it moved to, so it
+	// is an audit entry there, not a pointer change: the path is what decides
+	// where the session continues. The leaf only moves forward here because
+	// parallel tool calls can apply out of sequence.
 	if e.Seq > p.leaf {
 		p.leaf = e.Seq
 	}

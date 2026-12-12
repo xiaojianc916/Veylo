@@ -126,6 +126,9 @@ func (f *fakeSession) PlanRestore(_ context.Context, _ core.TurnID) (session.Res
 func (f *fakeSession) Navigate(_ context.Context, _ uint64, _ session.NavigateOptions) error {
 	return nil
 }
+func (f *fakeSession) BranchBefore(_ context.Context, _ string, _ session.NavigateOptions) (string, error) {
+	return "", nil
+}
 
 func TestModuleStartsThreadAndSubmits(t *testing.T) {
 	h := openDB(t)

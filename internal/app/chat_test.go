@@ -653,3 +653,60 @@ func TestHomeKeepsAFailedSendVisible(t *testing.T) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
+
+// TestForkingFromATurnContinuesBeforeIt drives the timeline's fork action: the
+// second turn's question goes back to the composer and the thread continues from
+// the entry before that turn. No model call is required for the summary; the
+// test app has no credential, and a failed summary must not block the move.
+func TestForkingFromATurnContinuesBeforeIt(t *testing.T) {
+	a := newTestApp(t)
+	provider := &chatProvider{replies: []string{"first answer", "second answer"}}
+	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
+		return provider, llm.ModelInfo{ID: "fake", ContextWindow: 100000, MaxOutput: 2048}, nil
+	}
+	a.router.Push("/chat")
+
+	a.sendChat("first question")
+	waitIdle(t, a, 2)
+	a.sendChat("second question")
+	waitIdle(t, a, 4)
+
+	msgs := a.chat.View.Projection.Peek().Messages
+	if len(msgs) != 4 {
+		t.Fatalf("messages before the fork = %d", len(msgs))
+	}
+	second := msgs[2].ID
+
+	a.branchFromTurn(second)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		if len(a.chat.View.Projection.Peek().Messages) == 2 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := len(a.chat.View.Projection.Peek().Messages); got != 2 {
+		t.Fatalf("messages after the fork = %d, want the first turn (err=%q thread=%q running=%v)",
+			got, a.chat.Err, a.chat.View.Thread, a.chat.View.Projection.Peek().Running)
+	}
+	if got := a.chat.View.Draft.Peek(); got != "second question" {
+		t.Fatalf("draft = %q", got)
+	}
+}
+
+// waitIdle drains posted work until the transcript holds want messages and the
+// turn has settled.
+func waitIdle(t *testing.T, a *App, want int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		a.drainPendingChat()
+		p := a.chat.View.Projection.Peek()
+		if len(p.Messages) >= want && !p.Running {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("transcript did not settle at %d messages: %+v", want, a.chat.View.Projection.Peek())
+}

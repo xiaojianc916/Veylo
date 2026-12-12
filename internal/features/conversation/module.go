@@ -81,6 +81,9 @@ type Session interface {
 	// Navigate continues the session from an earlier entry, leaving the branch
 	// that was abandoned in the log.
 	Navigate(ctx context.Context, to uint64, opts session.NavigateOptions) error
+	// BranchBefore continues from the entry before the turn that userMsg opened
+	// and returns the message's text, for the composer.
+	BranchBefore(ctx context.Context, userMsg string, opts session.NavigateOptions) (string, error)
 	Close()
 }
 

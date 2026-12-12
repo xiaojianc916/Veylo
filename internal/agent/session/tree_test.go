@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"veylo/internal/agent/core"
 	agentstore "veylo/internal/agent/store"
@@ -24,6 +25,24 @@ func appendMessage(t *testing.T, a *Actor, role core.Role, text string) uint64 {
 		t.Fatalf("append %q: %v", text, err)
 	}
 	return a.Seq()
+}
+
+// appendUserTurn writes turn.started then the user message, the way the actor
+// opens a turn, and returns the message id.
+func appendUserTurn(t *testing.T, a *Actor, text string) string {
+	t.Helper()
+	turn := core.NewTurnID()
+	msg := core.Message{Role: core.RoleUser, ID: string(core.NewCallID()),
+		Parts: []core.Part{{Kind: core.PartText, Text: text}}}
+	if err := a.Append(context.Background(),
+		core.SessionEvent{Type: core.TypeTurnStarted, Turn: turn,
+			Payload: must(core.TurnStartedData{Model: "m", Mode: "auto"})},
+		core.SessionEvent{Type: core.TypeMessageUser, Turn: turn,
+			Payload: must(core.MessageData{Message: msg})},
+	); err != nil {
+		t.Fatalf("append turn: %v", err)
+	}
+	return msg.ID
 }
 
 func messageTexts(p Projection) []string {
@@ -318,22 +337,87 @@ func TestNavigateSummarizesTheAbandonedBranch(t *testing.T) {
 	}
 }
 
-// TestNavigateSummaryFailureKeepsTheBranch makes the summarizer a hard
-// precondition: a failed summary leaves the leaf where it was.
-func TestNavigateSummaryFailureKeepsTheBranch(t *testing.T) {
+// TestNavigateSummaryFailureStillMoves: the summary is bookkeeping for the new
+// branch, so a summarizer that fails must not make the move fail. The failed
+// call lands in the usage ledger instead.
+func TestNavigateSummaryFailureStillMoves(t *testing.T) {
 	ctx := context.Background()
-	actor, _ := newTestActor(t, ActorDeps{
+	actor, mem := newTestActor(t, ActorDeps{
 		BranchSummary: func(context.Context, []core.Message) (string, core.TokenUsage, error) {
-			return "", core.TokenUsage{}, context.DeadlineExceeded
+			return "", core.TokenUsage{InputTokens: 40}, context.DeadlineExceeded
 		},
 	})
 	first := appendMessage(t, actor, core.RoleUser, "one")
 	appendMessage(t, actor, core.RoleAssistant, "answer one")
 
-	if err := actor.Navigate(ctx, first, NavigateOptions{Summarize: true}); err == nil {
-		t.Fatal("Navigate succeeded without a summary")
+	if err := actor.Navigate(ctx, first, NavigateOptions{Summarize: true}); err != nil {
+		t.Fatalf("Navigate: %v", err)
 	}
-	if got := messageTexts(actor.Snapshot()); len(got) != 2 {
-		t.Fatalf("messages = %v, want both", got)
+	if got := messageTexts(actor.Snapshot()); len(got) != 1 {
+		t.Fatalf("messages = %v, want only the target", got)
+	}
+	events, _ := mem.Read(ctx, actor.ID(), 0, 0)
+	found := false
+	for _, e := range events {
+		if e.Type != core.TypeModelUsage {
+			continue
+		}
+		var data core.ModelUsageData
+		if json.Unmarshal(e.Payload, &data) == nil && data.Purpose == "branch-summary" && data.Error != "" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the failed summary was not recorded")
+	}
+}
+
+// TestBranchBeforeMovesToTheTurnStart covers the timeline entry: the leaf goes to
+// the entry before the asks turn, and the question comes back for the composer.
+func TestBranchBeforeMovesToTheTurnStart(t *testing.T) {
+	ctx := context.Background()
+	actor, _ := newTestActor(t, ActorDeps{})
+	appendMessage(t, actor, core.RoleUser, "first question")
+	appendMessage(t, actor, core.RoleAssistant, "first answer")
+	second := appendUserTurn(t, actor, "second question")
+	appendMessage(t, actor, core.RoleAssistant, "second answer")
+
+	text, err := actor.BranchBefore(ctx, second, NavigateOptions{})
+	if err != nil {
+		t.Fatalf("BranchBefore: %v", err)
+	}
+	if text != "second question" {
+		t.Fatalf("text = %q", text)
+	}
+	got := messageTexts(actor.Snapshot())
+	if len(got) != 2 || got[1] != "first answer" {
+		t.Fatalf("messages = %v", got)
+	}
+	// The first turn has nothing before it.
+	if _, err := actor.BranchBefore(ctx, actor.Snapshot().Messages[0].ID, NavigateOptions{}); err == nil {
+		t.Fatal("branching before the first turn succeeded")
+	}
+}
+
+// TestNavigateWakesSubscribers: a reader already caught up must see a leaf move
+// as a batch, or the timeline keeps showing the abandoned branch.
+func TestNavigateWakesSubscribers(t *testing.T) {
+	actor, _ := newTestActor(t, ActorDeps{})
+	first := appendMessage(t, actor, core.RoleUser, "one")
+	appendMessage(t, actor, core.RoleAssistant, "answer one")
+
+	sub := actor.Subscribe(SubOptions{From: actor.Seq()})
+	defer sub.Close()
+	if err := actor.Navigate(context.Background(), first, NavigateOptions{}); err != nil {
+		t.Fatalf("Navigate: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	batch, err := sub.Next(ctx)
+	if err != nil {
+		t.Fatalf("Next: %v", err)
+	}
+	if len(batch.Events) == 0 || batch.Events[0].Type != core.TypeBranchMoved {
+		t.Fatalf("batch = %+v", batch.Events)
 	}
 }

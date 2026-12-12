@@ -1,8 +1,6 @@
 package session
 
 import (
-	"encoding/json"
-
 	"veylo/internal/agent/core"
 )
 
@@ -59,21 +57,12 @@ func bridge(index map[uint64]int, parent, current uint64) uint64 {
 	return parent
 }
 
-// leafOf returns the leaf after replaying entries: every entry becomes the leaf
-// except a branch move, which points at its target.
+// leafOf returns the leaf after replaying entries: the newest one.
 func leafOf(events []core.SessionEvent, from uint64) uint64 {
-	leaf := from
-	for _, e := range events {
-		if e.Type == core.TypeBranchMoved {
-			var data core.BranchMovedData
-			if json.Unmarshal(e.Payload, &data) == nil && data.To > 0 {
-				leaf = data.To
-				continue
-			}
-		}
-		leaf = e.Seq
+	if n := len(events); n > 0 {
+		return events[n-1].Seq
 	}
-	return leaf
+	return from
 }
 
 // hasBranchMove reports whether any entry moves the leaf, so a purely linear
@@ -100,4 +89,30 @@ func abandonedMessages(events []core.SessionEvent, from, to uint64) []core.Messa
 		p.reduce(e)
 	}
 	return p.snapshot().Messages
+}
+
+// turnStartParent is the entry before the turn's first entry on the path: where
+// a branch that re-asks the turn's question has to continue from.
+func turnStartParent(path []core.SessionEvent, turn core.TurnID) uint64 {
+	for i, e := range path {
+		if e.Turn != turn {
+			continue
+		}
+		if i == 0 {
+			return 0
+		}
+		return path[i-1].Seq
+	}
+	return 0
+}
+
+// messageText is a message's text, for restoring a prompt into the composer.
+func messageText(m core.Message) string {
+	var b []byte
+	for _, part := range m.Parts {
+		if part.Kind == core.PartText {
+			b = append(b, part.Text...)
+		}
+	}
+	return string(b)
 }
