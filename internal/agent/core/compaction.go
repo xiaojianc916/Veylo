@@ -45,3 +45,24 @@ func CompactionMessage(summary string, carry CompactCarry) Message {
 		Parts: []Part{{Kind: PartText, Text: RenderCompaction(summary, carry)}},
 	}
 }
+
+// RenderBranchSummary is what a branch move leaves behind: the abandoned
+// branch's account of what it tried, attached where the new branch continues.
+// It is evidence about work already done, not an instruction.
+func RenderBranchSummary(summary string) string {
+	var b strings.Builder
+	b.WriteString("<abandoned-branch>\n")
+	b.WriteString("A different branch of this conversation was abandoned at this point. What it did, kept because it may still matter:\n")
+	b.WriteString(strings.TrimSpace(summary))
+	b.WriteString("\n</abandoned-branch>")
+	return b.String()
+}
+
+// BranchSummaryMessage wraps an abandoned branch's summary for the model and the
+// timeline.
+func BranchSummaryMessage(summary string) Message {
+	return Message{
+		Role:  RoleSystem,
+		Parts: []Part{{Kind: PartText, Text: RenderBranchSummary(summary)}},
+	}
+}

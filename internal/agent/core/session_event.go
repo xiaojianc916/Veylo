@@ -47,6 +47,11 @@ const (
 
 	TypeRecoveryApplied SessionEventType = "recovery.applied"
 
+	// TypeBranchSummary is attached at the navigation target: the abandoned
+	// branch's account of what it tried, so the branch that continues does not
+	// repeat it.
+	TypeBranchSummary SessionEventType = "branch.summary"
+
 	// TypeBranchMoved moves the session's leaf without rewriting history: the
 	// abandoned branch stays in the log, and everything appended afterwards
 	// continues from the target. The payload names both ends, so a reader can
@@ -78,6 +83,19 @@ type SessionEvent struct {
 	Step    int              `json:"step,omitempty"`
 	At      time.Time        `json:"at"`
 	Payload json.RawMessage  `json:"payload,omitempty"`
+}
+
+// Chain numbers events from one and links each to the one before it. A fork and
+// a test fixture both need a linear journal; live appends get the same shape
+// from the actor, which reserves the numbers itself.
+func Chain(events []SessionEvent) []SessionEvent {
+	out := make([]SessionEvent, len(events))
+	for i, e := range events {
+		e.Seq = uint64(i + 1)
+		e.Parent = uint64(i)
+		out[i] = e
+	}
+	return out
 }
 
 // DecodeEventPayload decodes a payload into T; an empty payload yields the
@@ -256,6 +274,14 @@ type CompactBoundaryData struct {
 	// TokensAfter is the estimated size of the context the boundary left, so a
 	// reader can tell whether a compaction actually made headroom.
 	TokensAfter int `json:"tokens_after,omitempty"`
+}
+
+// BranchSummaryData is the summary written when a leaf move abandons a branch.
+// From and To are the leaves on either side of the move.
+type BranchSummaryData struct {
+	From    uint64 `json:"from"`
+	To      uint64 `json:"to"`
+	Summary string `json:"summary"`
 }
 
 // BranchMovedData is a leaf move: the session stops continuing from From and

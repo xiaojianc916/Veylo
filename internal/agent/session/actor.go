@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -68,6 +69,10 @@ type ActorDeps struct {
 	// records the mapping when the digest changed, so a new or removed tool is
 	// visible in history without writing it every turn.
 	ToolMap func() (digest string, tools map[string]string)
+	// BranchSummary accounts for the branch a leaf move leaves behind, so the
+	// branch that continues knows what was already tried. Nil skips the summary;
+	// an error cancels the move.
+	BranchSummary func(ctx context.Context, abandoned []core.Message) (string, core.TokenUsage, error)
 }
 
 // RestorePlan is what a rollback can do for a turn, without changing anything.
@@ -692,12 +697,21 @@ func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (co
 	}
 }
 
+// NavigateOptions says where a leaf move goes and why.
+type NavigateOptions struct {
+	// Reason is recorded with the move, for the tree view and diagnostics.
+	Reason string
+	// Summarize asks the configured summarizer to account for the abandoned
+	// branch. It costs a model call, so it is off unless the caller asks.
+	Summarize bool
+}
+
 // Navigate moves the leaf to an earlier entry, so the next turn continues from
 // there instead of from the newest one. History is not rewritten: the abandoned
 // branch stays in the log and stays readable, it simply is not on the active
 // path any more. It refuses while a turn is running, because moving the leaf
 // mid-turn would let an in-flight tool call land on an abandoned branch.
-func (a *Actor) Navigate(ctx context.Context, to uint64, reason string) error {
+func (a *Actor) Navigate(ctx context.Context, to uint64, opts NavigateOptions) error {
 	a.mu.Lock()
 	if a.closed {
 		a.mu.Unlock()
@@ -715,9 +729,25 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, reason string) error {
 	if to == from {
 		return nil
 	}
+
+	// The summary is generated before the move: a failure cancels the navigation
+	// instead of leaving the branch abandoned without an account of itself.
+	var summary string
+	var usage core.TokenUsage
+	if opts.Summarize && a.deps.BranchSummary != nil {
+		events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
+		if err != nil {
+			return err
+		}
+		summary, usage, err = a.deps.BranchSummary(ctx, abandonedMessages(events, from, to))
+		if err != nil {
+			return err
+		}
+	}
+
 	if err := a.Append(ctx, core.SessionEvent{
 		Type:    core.TypeBranchMoved,
-		Payload: must(core.BranchMovedData{From: from, To: to, Reason: reason}),
+		Payload: must(core.BranchMovedData{From: from, To: to, Reason: opts.Reason}),
 	}); err != nil {
 		return err
 	}
@@ -726,6 +756,22 @@ func (a *Actor) Navigate(ctx context.Context, to uint64, reason string) error {
 	a.mu.Lock()
 	a.leaf = to
 	a.mu.Unlock()
+	if strings.TrimSpace(summary) != "" {
+		// Parented to the target, so it is part of the new branch and the next
+		// append chains onto it.
+		if err := a.Append(ctx, core.SessionEvent{
+			Type:    core.TypeBranchSummary,
+			Payload: must(core.BranchSummaryData{From: from, To: to, Summary: summary}),
+		}); err != nil {
+			return err
+		}
+	}
+	if usage != (core.TokenUsage{}) {
+		_ = a.Append(ctx, core.SessionEvent{
+			Type:    core.TypeModelUsage,
+			Payload: must(core.ModelUsageData{Purpose: "branch-summary", Usage: usage}),
+		})
+	}
 	return a.rebuild(ctx)
 }
 
@@ -780,25 +826,20 @@ func (a *Actor) Fork(ctx context.Context, atSeq uint64) (*Actor, error) {
 		return nil, errs.Newf(errs.ErrNotFound, "no entry %d in this session", atSeq)
 	}
 	newID := core.NewSessionID()
-	copyEvents := make([]core.SessionEvent, 0, len(path))
+	copyEvents := make([]core.SessionEvent, 0, len(path)+1)
 	for _, e := range path {
-		// A branch move carries no content; the copied path is linear, and a
-		// parent of zero means exactly "the entry before it".
+		// A branch move carries no content; the copied path is linear.
 		if e.Type == core.TypeBranchMoved {
 			continue
 		}
 		e.Session = newID
-		e.Seq = 0
-		e.Parent = 0
 		copyEvents = append(copyEvents, e)
 	}
-	if err := a.deps.Log.Append(ctx, newID, copyEvents); err != nil {
-		return nil, err
-	}
-	forked := must(core.SessionForkedData{From: a.id, AtSeq: atSeq})
-	if err := a.deps.Log.Append(ctx, newID, []core.SessionEvent{{
-		Session: newID, Type: core.TypeSessionForked, At: a.deps.Clock.Now(), Payload: forked,
-	}}); err != nil {
+	copyEvents = append(copyEvents, core.SessionEvent{
+		Session: newID, Type: core.TypeSessionForked, At: a.deps.Clock.Now(),
+		Payload: must(core.SessionForkedData{From: a.id, AtSeq: atSeq}),
+	})
+	if err := a.deps.Log.Append(ctx, newID, core.Chain(copyEvents)); err != nil {
 		return nil, err
 	}
 	return NewActor(ctx, a.deps, newID)

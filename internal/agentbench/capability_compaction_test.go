@@ -236,7 +236,7 @@ func seedReadHistory(t *testing.T, root string, log *store.Memory, id core.Sessi
 		)
 	}
 	events = append(events, core.SessionEvent{Type: core.TypeTurnEnded, Turn: turn, Payload: rawJSON(core.TurnEndedData{Status: "completed"})})
-	if err := log.Append(context.Background(), id, events); err != nil {
+	if err := log.Append(context.Background(), id, core.Chain(events)); err != nil {
 		failCase("%v", err)
 	}
 }

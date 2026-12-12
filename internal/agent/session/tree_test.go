@@ -49,7 +49,7 @@ func TestNavigateSplitsTheTranscript(t *testing.T) {
 	first := appendMessage(t, actor, core.RoleUser, "one")
 	appendMessage(t, actor, core.RoleAssistant, "answer one")
 
-	if err := actor.Navigate(ctx, first, "try another way"); err != nil {
+	if err := actor.Navigate(ctx, first, NavigateOptions{Reason: "try another way"}); err != nil {
 		t.Fatalf("Navigate: %v", err)
 	}
 	appendMessage(t, actor, core.RoleAssistant, "answer two")
@@ -95,7 +95,7 @@ func TestReopenKeepsTheBranch(t *testing.T) {
 	}
 	user := appendMessage(t, first, core.RoleUser, "one")
 	appendMessage(t, first, core.RoleAssistant, "abandoned")
-	if err := first.Navigate(ctx, user, ""); err != nil {
+	if err := first.Navigate(ctx, user, NavigateOptions{}); err != nil {
 		t.Fatalf("Navigate: %v", err)
 	}
 	appendMessage(t, first, core.RoleAssistant, "kept")
@@ -133,7 +133,7 @@ func TestForkCopiesTheActiveBranch(t *testing.T) {
 	ctx := context.Background()
 	user := appendMessage(t, actor, core.RoleUser, "one")
 	appendMessage(t, actor, core.RoleAssistant, "abandoned")
-	if err := actor.Navigate(ctx, user, ""); err != nil {
+	if err := actor.Navigate(ctx, user, NavigateOptions{}); err != nil {
 		t.Fatalf("Navigate: %v", err)
 	}
 	head := appendMessage(t, actor, core.RoleAssistant, "branch head")
@@ -149,22 +149,24 @@ func TestForkCopiesTheActiveBranch(t *testing.T) {
 	}
 }
 
-// TestLinearLogWithoutParentsReadsAsOneChain locks the envelope rule: parent
-// zero means the entry before it, so a log written before branches existed is
-// still one conversation.
-func TestLinearLogWithoutParentsReadsAsOneChain(t *testing.T) {
+// TestChainedLogReadsAsOneChain covers a fixture (or a fork) that writes its
+// whole journal at once: core.Chain numbers it and links it, and the session
+// opens as one conversation.
+func TestChainedLogReadsAsOneChain(t *testing.T) {
 	ctx := context.Background()
 	mem := agentstore.NewMemory()
 	id := core.NewSessionID()
+	var events []core.SessionEvent
 	for _, text := range []string{"one", "two", "three"} {
 		role, typ := core.RoleUser, core.TypeMessageUser
 		if text != "one" {
 			role, typ = core.RoleAssistant, core.TypeMessageAssistant
 		}
 		msg := core.Message{Role: role, ID: string(core.NewCallID()), Parts: []core.Part{{Kind: core.PartText, Text: text}}}
-		if err := mem.Append(ctx, id, []core.SessionEvent{{Type: typ, Payload: must(core.MessageData{Message: msg})}}); err != nil {
-			t.Fatalf("append: %v", err)
-		}
+		events = append(events, core.SessionEvent{Type: typ, Payload: must(core.MessageData{Message: msg})})
+	}
+	if err := mem.Append(ctx, id, core.Chain(events)); err != nil {
+		t.Fatalf("append: %v", err)
 	}
 	actor, err := NewActor(ctx, ActorDeps{Log: mem}, id)
 	if err != nil {
@@ -198,8 +200,8 @@ func TestPathToFollowsParents(t *testing.T) {
 	if got := leafOf(events, 0); got != 5 {
 		t.Fatalf("leaf = %d, want 5", got)
 	}
-	// A four-entry linear log reads as one chain.
-	linear := []core.SessionEvent{{Seq: 1}, {Seq: 2}, {Seq: 3}, {Seq: 4}}
+	// A chain built for a fixture or a fork reads as one path.
+	linear := core.Chain([]core.SessionEvent{{}, {}, {}, {}})
 	if got := pathTo(linear, 4); len(got) != 4 {
 		t.Fatalf("linear path = %d entries", len(got))
 	}
@@ -275,5 +277,63 @@ func TestConcurrentAppendsKeepTheChain(t *testing.T) {
 	defer reopened.Close()
 	if reopened.Seq() != head {
 		t.Fatalf("reopened at %d, want %d", reopened.Seq(), head)
+	}
+}
+
+// TestNavigateSummarizesTheAbandonedBranch covers summary-on-move: the branch
+// that continues gets an account of what the other one tried, and a summarizer
+// failure cancels the move instead of abandoning a branch silently.
+func TestNavigateSummarizesTheAbandonedBranch(t *testing.T) {
+	ctx := context.Background()
+	var got []core.Message
+	actor, _ := newTestActor(t, ActorDeps{
+		BranchSummary: func(_ context.Context, abandoned []core.Message) (string, core.TokenUsage, error) {
+			got = abandoned
+			return "tried the migration; it failed on a locked file", core.TokenUsage{InputTokens: 90}, nil
+		},
+	})
+	first := appendMessage(t, actor, core.RoleUser, "one")
+	appendMessage(t, actor, core.RoleAssistant, "answer one")
+
+	if err := actor.Navigate(ctx, first, NavigateOptions{Summarize: true}); err != nil {
+		t.Fatalf("Navigate: %v", err)
+	}
+	if len(got) != 1 || textOf(got[0]) != "answer one" {
+		t.Fatalf("abandoned = %v", got)
+	}
+	var summary string
+	for _, m := range actor.Snapshot().Messages {
+		if text := textOf(m); strings.Contains(text, "<abandoned-branch>") {
+			summary = text
+		}
+	}
+	if !strings.Contains(summary, "locked file") {
+		t.Fatalf("summary missing from the new branch: %q", summary)
+	}
+	// The next turn continues after the summary, not before it.
+	appendMessage(t, actor, core.RoleAssistant, "answer two")
+	msgs := messageTexts(actor.Snapshot())
+	if len(msgs) != 3 || msgs[2] != "answer two" {
+		t.Fatalf("messages = %v", msgs)
+	}
+}
+
+// TestNavigateSummaryFailureKeepsTheBranch makes the summarizer a hard
+// precondition: a failed summary leaves the leaf where it was.
+func TestNavigateSummaryFailureKeepsTheBranch(t *testing.T) {
+	ctx := context.Background()
+	actor, _ := newTestActor(t, ActorDeps{
+		BranchSummary: func(context.Context, []core.Message) (string, core.TokenUsage, error) {
+			return "", core.TokenUsage{}, context.DeadlineExceeded
+		},
+	})
+	first := appendMessage(t, actor, core.RoleUser, "one")
+	appendMessage(t, actor, core.RoleAssistant, "answer one")
+
+	if err := actor.Navigate(ctx, first, NavigateOptions{Summarize: true}); err == nil {
+		t.Fatal("Navigate succeeded without a summary")
+	}
+	if got := messageTexts(actor.Snapshot()); len(got) != 2 {
+		t.Fatalf("messages = %v, want both", got)
 	}
 }

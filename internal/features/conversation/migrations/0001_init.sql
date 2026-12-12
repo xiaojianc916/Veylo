@@ -20,6 +20,9 @@ CREATE INDEX IF NOT EXISTS threads_workspace ON threads(workspace, updated_at DE
 CREATE TABLE IF NOT EXISTS session_events (
 	session TEXT NOT NULL,
 	seq     INTEGER NOT NULL,
+	-- parent is the entry this one continues from; 0 is the session root. The
+	-- log is an append-only tree, and the active path is the one from the leaf.
+	parent  INTEGER NOT NULL DEFAULT 0,
 	type    TEXT NOT NULL,
 	turn    TEXT NOT NULL DEFAULT '',
 	step    INTEGER NOT NULL DEFAULT 0,

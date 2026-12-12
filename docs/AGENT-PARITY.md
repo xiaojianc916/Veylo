@@ -173,14 +173,16 @@ internal/agent
 
 | # | 交付 | 验收 |
 | --- | --- | --- |
-| K1 | 事件信封加 `Parent`；`Parent == 0` 表示文件里的前一条，旧日志零迁移地读成一条链 | `session.TestLinearLogWithoutParentsReadsAsOneChain`、`TestPathToFollowsParents` |
+| K1 | 事件信封加 `Parent`（0 = 根）；fork 与 fixture 用 `core.Chain` 一次性编号串链 | `session.TestChainedLogReadsAsOneChain`、`TestPathToFollowsParents` |
 | K2 | Actor 追加时把首条接到叶子、其余串成链；`Projection.Leaf` 暴露当前位置 | `TestNavigateSplitsTheTranscript` |
 | K3 | `Navigate(to)` 只追加一条 `branch.moved` 并重放活动路径，历史不删 | 同上（被放弃的分支仍在日志里） |
 | K4 | 打开会话：快照只在 `leaf == seq` 时可用，否则整条日志重放；恢复只看活动路径 | `TestReopenKeepsTheBranch` |
 | K5 | `Fork(at)` 复制以 `at` 结尾的路径（而不是文件前缀），复制后父子按 0 规则重建 | `TestForkCopiesTheActiveBranch` |
-| K6 | `session_events` 增加 `parent` 列（迁移 0005），投影版本升到 6 | 迁移 + 快照导入导出 |
+| K6 | `session_events` 的 `parent` 列直接写进基础 schema，投影版本升到 6 | 建表语句 + 快照导入导出 |
+| K7 | 移动时可让 summarizer 概括被放弃的分支，写成 `branch.summary` 挂在目标之后；摘要失败则取消移动；用量记 `model.usage{branch-summary}` | `TestNavigateSummarizesTheAbandonedBranch`、`TestNavigateSummaryFailureKeepsTheBranch` |
 
-非目标（第二步）：`/tree` UI、分支摘要（LLM）、rewind 与导航的统一入口。
+非目标（下一步）：时间线 UI 入口。`conv.message.action` 目前只声明、不渲染
+（`view.go` 的 `messageActions` 循环体是空的），所以"从此处继续"要先补动作渲染。
 
 ## 4. 进度日志
 

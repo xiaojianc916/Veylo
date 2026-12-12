@@ -10,16 +10,9 @@ import (
 // session with more entries than this has no business being opened at once.
 const maxTreeWalk = 1 << 20
 
-// parentOf applies the envelope rule: a parent of zero means the entry before
-// this one, which is how a session written before branches existed is stored.
+// parentOf is the entry this one continues from; zero is the session root.
 func parentOf(events []core.SessionEvent, index int) uint64 {
-	if index <= 0 {
-		return 0
-	}
-	if events[index].Parent != 0 {
-		return events[index].Parent
-	}
-	return events[index-1].Seq
+	return events[index].Parent
 }
 
 // pathTo returns the entries from the root through leaf, oldest first. Entries
@@ -92,4 +85,19 @@ func hasBranchMove(events []core.SessionEvent) bool {
 		}
 	}
 	return false
+}
+
+// abandonedMessages returns the conversation a move to `to` leaves behind: the
+// entries after the two paths diverge, with their tool results attached.
+func abandonedMessages(events []core.SessionEvent, from, to uint64) []core.Message {
+	fromPath, toPath := pathTo(events, from), pathTo(events, to)
+	common := 0
+	for common < len(fromPath) && common < len(toPath) && fromPath[common].Seq == toPath[common].Seq {
+		common++
+	}
+	p := newProjState()
+	for _, e := range fromPath[common:] {
+		p.reduce(e)
+	}
+	return p.snapshot().Messages
 }

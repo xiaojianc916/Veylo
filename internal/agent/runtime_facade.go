@@ -181,13 +181,24 @@ func (r *Runtime) Open(ctx context.Context, id core.SessionID) (*session.Actor, 
 		MicroThreshold: r.cfg.MicroThreshold, SummaryThreshold: r.cfg.SummaryThreshold,
 		Reasoning: r.cfg.Reasoning, Logf: r.deps.Logf,
 	})
+	// A leaf move may leave a summary of the branch it abandoned. It uses the
+	// same summarizer as compaction, so a profile that can compact can also
+	// explain what a branch did.
+	var branchSummary func(ctx context.Context, abandoned []core.Message) (string, core.TokenUsage, error)
+	if r.deps.Summarize != nil {
+		branchSummary = func(ctx context.Context, abandoned []core.Message) (string, core.TokenUsage, error) {
+			return prompt.BranchSummary(ctx, abandoned, r.deps.Summarize)
+		}
+	}
 	actor, err := session.NewActor(ctx, session.ActorDeps{
 		Log: r.deps.Log, Snapshots: r.deps.Snapshots, Drafts: r.deps.Drafts, Runner: runner,
-		Rewinder: r.deps.Rewinder,
-		Model:    r.cfg.Model.ID, Toolset: set.Digest(),
-		ToolMap:      toolMapFor(registry, r),
-		PromptSubmit: r.promptSubmit(),
-		OnClose:      r.sessionEnd(),
+		Rewinder:      r.deps.Rewinder,
+		Model:         r.cfg.Model.ID,
+		Toolset:       set.Digest(),
+		ToolMap:       toolMapFor(registry, r),
+		PromptSubmit:  r.promptSubmit(),
+		OnClose:       r.sessionEnd(),
+		BranchSummary: branchSummary,
 	}, id)
 	if err != nil {
 		return nil, err

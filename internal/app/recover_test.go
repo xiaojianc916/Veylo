@@ -21,14 +21,14 @@ func TestRecoverChildrenRepairsInterruptedSubagents(t *testing.T) {
 	spawned, _ := json.Marshal(core.SubagentSpawnedData{
 		Child: child, Agent: "Explore", Workspace: "/tmp/ws", Mode: "plan",
 	})
-	if err := log.Append(ctx, parent, []core.SessionEvent{{
-		Session: parent, Seq: 1, Type: core.TypeSubagentSpawned, At: time.Now(), Payload: spawned,
-	}}); err != nil {
+	if err := log.Append(ctx, parent, core.Chain([]core.SessionEvent{{
+		Session: parent, Type: core.TypeSubagentSpawned, At: time.Now(), Payload: spawned,
+	}})); err != nil {
 		t.Fatal(err)
 	}
-	if err := log.Append(ctx, child, []core.SessionEvent{{
-		Session: child, Seq: 1, Type: core.TypeTurnStarted, Turn: "turn-1", At: time.Now(), Payload: []byte(`{}`),
-	}}); err != nil {
+	if err := log.Append(ctx, child, core.Chain([]core.SessionEvent{{
+		Session: child, Type: core.TypeTurnStarted, Turn: "turn-1", At: time.Now(), Payload: []byte(`{}`),
+	}})); err != nil {
 		t.Fatal(err)
 	}
 

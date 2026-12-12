@@ -78,6 +78,9 @@ type Session interface {
 	// Rewind restores the files a turn changed; PlanRestore previews it.
 	Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error)
 	PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error)
+	// Navigate continues the session from an earlier entry, leaving the branch
+	// that was abandoned in the log.
+	Navigate(ctx context.Context, to uint64, opts session.NavigateOptions) error
 	Close()
 }
 

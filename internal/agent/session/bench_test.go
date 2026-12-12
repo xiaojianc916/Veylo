@@ -32,7 +32,7 @@ func BenchmarkSessionOpen(b *testing.B) {
 			At: at, Payload: payload,
 		})
 	}
-	if err := log.Append(context.Background(), sid, events); err != nil {
+	if err := log.Append(context.Background(), sid, core.Chain(events)); err != nil {
 		b.Fatal(err)
 	}
 	b.ResetTimer()

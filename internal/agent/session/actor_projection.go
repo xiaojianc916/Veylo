@@ -210,6 +210,14 @@ func (p *projState) reduce(e core.SessionEvent) {
 				}
 			}
 		}
+	case core.TypeBranchSummary:
+		var data core.BranchSummaryData
+		if json.Unmarshal(e.Payload, &data) == nil && strings.TrimSpace(data.Summary) != "" {
+			// The summary sits where the new branch continues, so both the model
+			// and the timeline see what the abandoned branch did.
+			p.base = append(p.base, core.BranchSummaryMessage(data.Summary))
+			p.seqs = append(p.seqs, e.Seq)
+		}
 	case core.TypeCompactBoundary:
 		var data core.CompactBoundaryData
 		if json.Unmarshal(e.Payload, &data) == nil {

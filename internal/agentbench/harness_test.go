@@ -1022,7 +1022,7 @@ func seedConversation(t *testing.T, log *store.Memory, id core.SessionID, toolCa
 	events = append(events, core.SessionEvent{
 		Type: core.TypeTurnEnded, Turn: turn, Payload: rawJSON(core.TurnEndedData{Status: "completed"}),
 	})
-	if err := log.Append(context.Background(), id, events); err != nil {
+	if err := log.Append(context.Background(), id, core.Chain(events)); err != nil {
 		t.Fatalf("seed log: %v", err)
 	}
 	return turn
@@ -1047,7 +1047,7 @@ func seedOpenTurn(t *testing.T, log *store.Memory, id core.SessionID) (startedCa
 		{Type: core.TypeMessageAssistant, Turn: turn, Payload: rawJSON(core.MessageData{Message: assistant})},
 		{Type: core.TypeToolStarted, Turn: turn, Payload: rawJSON(core.ToolStartedData{Call: startedCall, Name: "write"})},
 	}
-	if err := log.Append(context.Background(), id, events); err != nil {
+	if err := log.Append(context.Background(), id, core.Chain(events)); err != nil {
 		t.Fatalf("seed open turn: %v", err)
 	}
 	return startedCall, untouchedCall

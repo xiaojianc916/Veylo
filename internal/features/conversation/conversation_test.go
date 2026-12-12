@@ -40,7 +40,7 @@ func TestEventLogRoundTrip(t *testing.T) {
 		{Session: sid, Seq: 1, Type: core.TypeSessionCreated, At: at, Payload: json.RawMessage(`{"thread":"t"}`)},
 		{Session: sid, Seq: 2, Type: core.TypeMessageUser, Turn: "turn", Step: 0, At: at, Payload: json.RawMessage(`{"message":{}}`)},
 	}
-	if err := log.Append(ctx, sid, events); err != nil {
+	if err := log.Append(ctx, sid, core.Chain(events)); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
 	head, err := log.Head(ctx, sid)
@@ -122,6 +122,9 @@ func (f *fakeSession) Rewind(_ context.Context, _ core.TurnID, _ map[string]bool
 }
 func (f *fakeSession) PlanRestore(_ context.Context, _ core.TurnID) (session.RestorePlan, error) {
 	return session.RestorePlan{}, nil
+}
+func (f *fakeSession) Navigate(_ context.Context, _ uint64, _ session.NavigateOptions) error {
+	return nil
 }
 
 func TestModuleStartsThreadAndSubmits(t *testing.T) {
