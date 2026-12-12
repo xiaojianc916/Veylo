@@ -90,29 +90,3 @@ func abandonedMessages(events []core.SessionEvent, from, to uint64) []core.Messa
 	}
 	return p.snapshot().Messages
 }
-
-// turnStartParent is the entry before the turn's first entry on the path: where
-// a branch that re-asks the turn's question has to continue from.
-func turnStartParent(path []core.SessionEvent, turn core.TurnID) uint64 {
-	for i, e := range path {
-		if e.Turn != turn {
-			continue
-		}
-		if i == 0 {
-			return 0
-		}
-		return path[i-1].Seq
-	}
-	return 0
-}
-
-// messageText is a message's text, for restoring a prompt into the composer.
-func messageText(m core.Message) string {
-	var b []byte
-	for _, part := range m.Parts {
-		if part.Kind == core.PartText {
-			b = append(b, part.Text...)
-		}
-	}
-	return string(b)
-}

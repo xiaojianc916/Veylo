@@ -233,8 +233,7 @@ type Model struct {
 	// OnCopyText writes a turn's answer to the clipboard; the app owns the
 	// clipboard. Copied names the turn that was copied last, so its button
 	// shows the check mark until the frame loop clears it. OnForkReply forks
-	// from a turn, which the app does not offer yet; nil leaves the button
-	// disabled.
+	// the thread from a turn; nil leaves the button disabled.
 	OnCopyText  func(text string)
 	Copied      *ui.Signal[string]
 	OnForkReply func(turn string)
@@ -2534,8 +2533,8 @@ func (m *Model) messageActions(msgID string, role core.Role) {
 // replyActions is Poietica's reply-action row under a finished turn's answer.
 // Its buttons keep their space and hide until the answer is hovered or one of
 // them takes focus; the newest turn shows them at rest. Copy writes the whole
-// answer and shows a check mark for ReplyCopiedHold; fork is drawn, and the
-// app does not wire it yet.
+// answer and shows a check mark for ReplyCopiedHold; fork asks the app for a new
+// thread that ends with this turn.
 func (m *Model) replyActions(b block) {
 	row := ui.Row().Style(
 		style.Height(ReplyActionSize), style.Gap(ReplyActionGap),

@@ -3,7 +3,7 @@ package conversation
 import (
 	"context"
 
-	"veylo/internal/agent/core"
+	"veylo/internal/agent/session"
 	"veylo/internal/base/bus"
 	"veylo/internal/base/db"
 	"veylo/internal/contract"
@@ -32,17 +32,43 @@ func (m *Module) setFlag(ctx context.Context, id contract.ThreadID, column strin
 	return nil
 }
 
-// Fork copies a thread and its event log up to atSeq (0 means the head) into a
-// new thread. The copy is independent; later turns do not affect the source.
+// Fork copies a thread up to atSeq (0 means the head) into a new thread. The
+// copy is independent; later turns do not affect the source.
 func (m *Module) Fork(ctx context.Context, id contract.ThreadID, atSeq uint64, title string) (contract.ThreadID, error) {
 	src, err := m.Session(ctx, id)
 	if err != nil {
 		return "", err
 	}
-	head := src.Seq()
-	if atSeq == 0 || atSeq > head {
+	if head := src.Seq(); atSeq == 0 || atSeq > head {
 		atSeq = head
 	}
+	forked, err := src.Fork(ctx, atSeq)
+	if err != nil {
+		return "", err
+	}
+	return m.adoptFork(ctx, id, forked, title)
+}
+
+// ForkTurn copies a thread through the turn that userMsg opened, so the new
+// thread keeps that question and answer and continues from there.
+func (m *Module) ForkTurn(ctx context.Context, id contract.ThreadID, userMsg, title string) (contract.ThreadID, error) {
+	src, err := m.Session(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	forked, err := src.ForkTurn(ctx, userMsg)
+	if err != nil {
+		return "", err
+	}
+	return m.adoptFork(ctx, id, forked, title)
+}
+
+// adoptFork gives a forked session a thread row that mirrors the source's
+// workspace and mode, copies the session's permission rules and publishes the
+// new thread.
+func (m *Module) adoptFork(ctx context.Context, id contract.ThreadID, forked *session.Actor, title string) (contract.ThreadID, error) {
+	defer forked.Close()
+	newID := contract.ThreadID(forked.ID())
 	if title == "" {
 		thread, err := m.Thread(ctx, id)
 		if err != nil {
@@ -50,32 +76,14 @@ func (m *Module) Fork(ctx context.Context, id contract.ThreadID, atSeq uint64, t
 		}
 		title = thread.Title + " (fork)"
 	}
-	newID := contract.NewThreadID()
 	if _, err := m.deps.DB.Write().ExecContext(ctx,
 		`INSERT INTO threads
 		 (id, title, workspace, folder, pinned, archived, unread, mode, headless, run_state, created_at, updated_at)
 		 SELECT ?, ?, workspace, folder, 0, 0, 0, mode, headless, 'idle', ?, ? FROM threads WHERE id = ?`,
 		string(newID), title, m.deps.Time().Unix(), m.deps.Time().Unix(), string(id)); err != nil {
+		// The copied log has no thread to belong to; drop it.
+		_ = NewEventLog(m.deps.DB).Delete(ctx, forked.ID())
 		return "", db.Classify(err)
-	}
-	events, err := NewEventLog(m.deps.DB).Read(ctx, core.SessionID(id), 0, int(atSeq))
-	if err != nil {
-		return "", err
-	}
-	out := make([]core.SessionEvent, 0, len(events)+1)
-	for _, event := range events {
-		event.Session = core.SessionID(newID)
-		event.Seq = uint64(len(out) + 1)
-		out = append(out, event)
-	}
-	out = append(out, core.SessionEvent{
-		Session: core.SessionID(newID), Type: core.TypeSessionForked,
-		Seq: uint64(len(out) + 1), At: m.deps.Time(),
-		Payload: encode(core.SessionForkedData{From: core.SessionID(id), AtSeq: atSeq}),
-	})
-	if err := NewEventLog(m.deps.DB).Append(ctx, core.SessionID(newID), out); err != nil {
-		_, _ = m.deps.DB.Write().ExecContext(ctx, `DELETE FROM threads WHERE id = ?`, string(newID))
-		return "", err
 	}
 	if err := NewRuleStore(m.deps.DB).copySessionRules(ctx, string(id), string(newID)); err != nil {
 		return "", err

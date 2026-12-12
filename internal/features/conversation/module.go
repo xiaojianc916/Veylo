@@ -78,12 +78,12 @@ type Session interface {
 	// Rewind restores the files a turn changed; PlanRestore previews it.
 	Rewind(ctx context.Context, turn core.TurnID, keep map[string]bool) (session.RestoreResult, error)
 	PlanRestore(ctx context.Context, turn core.TurnID) (session.RestorePlan, error)
-	// Navigate continues the session from an earlier entry, leaving the branch
-	// that was abandoned in the log.
-	Navigate(ctx context.Context, to uint64, opts session.NavigateOptions) error
-	// BranchBefore continues from the entry before the turn that userMsg opened
-	// and returns the message's text, for the composer.
-	BranchBefore(ctx context.Context, userMsg string, opts session.NavigateOptions) (string, error)
+	// ID names the session, which is also its thread id.
+	ID() core.SessionID
+	// Fork copies the path through atSeq into a new, independent session.
+	Fork(ctx context.Context, atSeq uint64) (*session.Actor, error)
+	// ForkTurn copies the path through the turn that userMsg opened.
+	ForkTurn(ctx context.Context, userMsg string) (*session.Actor, error)
 	Close()
 }
 

@@ -697,41 +697,39 @@ func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (co
 	}
 }
 
-// BranchBefore moves the leaf to the entry before the turn that userMsg opened
-// and returns that message's text, so the caller can put it back in the
-// composer. It is the timeline's "continue from here": the branch that was
-// abandoned stays in the log.
-func (a *Actor) BranchBefore(ctx context.Context, userMsg string, opts NavigateOptions) (string, error) {
+// ForkTurn copies the thread through the end of the turn that userMsg opened
+// into a new session and returns it. The fork keeps that turn's question and
+// answer; the source thread is untouched.
+func (a *Actor) ForkTurn(ctx context.Context, userMsg string) (*Actor, error) {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	path := pathTo(events, leafOf(events, 0))
-	var seq uint64
 	var turn core.TurnID
-	var text string
 	for _, e := range path {
 		if e.Type != core.TypeMessageUser {
 			continue
 		}
 		var data core.MessageData
-		if json.Unmarshal(e.Payload, &data) != nil || string(data.Message.ID) != userMsg {
-			continue
+		if json.Unmarshal(e.Payload, &data) == nil && string(data.Message.ID) == userMsg {
+			turn = e.Turn
+			break
 		}
-		seq, turn, text = e.Seq, e.Turn, messageText(data.Message)
-		break
 	}
-	if seq == 0 {
-		return "", errs.Newf(errs.ErrNotFound, "no turn starts with message %q", userMsg)
+	if turn == "" {
+		return nil, errs.Newf(errs.ErrNotFound, "no turn starts with message %q", userMsg)
 	}
-	to := turnStartParent(path, turn)
-	if to == 0 {
-		return text, errs.Newf(errs.ErrInvalid, "this is the first turn; there is nothing before it")
+	var at uint64
+	for _, e := range path {
+		if e.Turn == turn {
+			at = e.Seq
+		}
 	}
-	if err := a.Navigate(ctx, to, opts); err != nil {
-		return "", err
+	if at == 0 {
+		return nil, errs.Newf(errs.ErrNotFound, "turn %s has no entries", turn)
 	}
-	return text, nil
+	return a.Fork(ctx, at)
 }
 
 // NavigateOptions says where a leaf move goes and why.

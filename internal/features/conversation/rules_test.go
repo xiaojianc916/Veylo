@@ -6,6 +6,7 @@ import (
 
 	"veylo/internal/agent/core"
 	"veylo/internal/agent/policy"
+	"veylo/internal/agent/session"
 	"veylo/internal/contract"
 	"veylo/internal/features/conversation"
 )
@@ -68,16 +69,31 @@ func TestRuleStoreRejectsWideningWorkspaceRule(t *testing.T) {
 func TestThreadDeleteAndForkCarrySessionRules(t *testing.T) {
 	h := openDB(t)
 	ctx := context.Background()
-	fake := &fakeSession{}
+	log := conversation.NewEventLog(h.DB)
+	var src *session.Actor
 	m := conversation.New(conversation.Deps{
 		DB: h.DB,
-		Open: func(context.Context, core.SessionID) (conversation.Session, error) {
-			return fake, nil
+		Open: func(ctx context.Context, id core.SessionID) (conversation.Session, error) {
+			if src == nil {
+				actor, err := session.NewActor(ctx, session.ActorDeps{Log: log}, id)
+				if err != nil {
+					return nil, err
+				}
+				src = actor
+				return actor, nil
+			}
+			return src, nil
 		},
 	})
 	id, err := m.StartThread(ctx, contract.StartSpec{Workspace: "w", Title: "rules"})
 	if err != nil {
 		t.Fatalf("StartThread: %v", err)
+	}
+	msg := core.Message{Role: core.RoleUser, ID: "u", Parts: []core.Part{{Kind: core.PartText, Text: "one"}}}
+	if err := src.Append(ctx, core.SessionEvent{
+		Type: core.TypeMessageUser, Payload: mustJSON(core.MessageData{Message: msg}),
+	}); err != nil {
+		t.Fatalf("Append: %v", err)
 	}
 	store := conversation.NewRuleStore(h.DB)
 	if err := store.Add(string(id), "", policy.Rule{ID: "r1", Text: "shell(ls)", Action: policy.ActionAllow}); err != nil {
@@ -89,6 +105,17 @@ func TestThreadDeleteAndForkCarrySessionRules(t *testing.T) {
 	}
 	if rules, _ := store.Rules(string(fork), ""); len(rules) != 1 {
 		t.Fatalf("fork rules = %+v, want the copied rule", rules)
+	}
+	events, err := log.Read(ctx, core.SessionID(fork), 0, 0)
+	if err != nil || len(events) < 2 {
+		t.Fatalf("fork events = %d, %v", len(events), err)
+	}
+	last := events[len(events)-1]
+	if last.Type != core.TypeSessionForked {
+		t.Fatalf("last fork event = %s", last.Type)
+	}
+	if events[len(events)-2].Type != core.TypeMessageUser {
+		t.Fatalf("copy ends with %s, want the turn's message", events[len(events)-2].Type)
 	}
 	if err := m.Delete(ctx, id); err != nil {
 		t.Fatalf("Delete: %v", err)

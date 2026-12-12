@@ -310,7 +310,7 @@ func (a *App) wireChatView(m *chatview.Model) {
 	m.OnCopyText = func(text string) {
 		mygo.Clipboard.WriteText(text)
 	}
-	m.OnForkReply = a.branchFromTurn
+	m.OnForkReply = a.forkFromTurn
 	m.Slot = a.renderSlot
 	m.Toolbar = a.composerToolbar
 	m.Slash = a.slashCommands
@@ -816,23 +816,17 @@ func (a *App) closeChatSubscription() {
 	a.chatLive = nil
 }
 
-// branchFromTurn continues the open thread from the entry before the turn the
-// user picked, and puts that turn's question back in the composer. The branch
-// that is left behind stays in the thread's log.
-func (a *App) branchFromTurn(userMsg string) {
+// forkFromTurn copies the thread through the turn the user picked into a new
+// thread and opens it. The source thread keeps the branch that the fork leaves
+// behind.
+func (a *App) forkFromTurn(userMsg string) {
 	id := a.chat.View.Thread
-	// The projection, not the UI mirror, says whether a turn is running: the
-	// mirror is refreshed by a frame, and a click can arrive before one.
-	if a.conv == nil || id == "" || a.chat.View.Projection.Peek().Running {
+	if a.conv == nil || id == "" {
 		return
 	}
 	go func() {
 		ctx := context.Background()
-		sess, err := a.conv.Session(ctx, id)
-		var text string
-		if err == nil {
-			text, err = sess.BranchBefore(ctx, userMsg, session.NavigateOptions{Reason: "continued from the timeline"})
-		}
+		fork, err := a.conv.ForkTurn(ctx, id, userMsg, "")
 		a.uiPost(func() {
 			if err != nil {
 				a.chat.Err = err.Error()
@@ -840,9 +834,8 @@ func (a *App) branchFromTurn(userMsg string) {
 				return
 			}
 			a.chat.Err = ""
-			a.chat.View.Draft.Set(text)
-			a.chat.View.ComposerFocused.Set(true)
-			a.invalidate()
+			a.reloadConvThreads()
+			a.OpenChat(string(fork), true)
 		})
 	}()
 }

@@ -27,22 +27,27 @@ func appendMessage(t *testing.T, a *Actor, role core.Role, text string) uint64 {
 	return a.Seq()
 }
 
-// appendUserTurn writes turn.started then the user message, the way the actor
-// opens a turn, and returns the message id.
-func appendUserTurn(t *testing.T, a *Actor, text string) string {
+// appendTurn writes a whole turn the way the actor and the loop do: turn.started,
+// the user message and the answer, all carrying the turn id. It returns the user
+// message id and the turn id.
+func appendTurn(t *testing.T, a *Actor, question, answer string) (string, core.TurnID) {
 	t.Helper()
 	turn := core.NewTurnID()
-	msg := core.Message{Role: core.RoleUser, ID: string(core.NewCallID()),
-		Parts: []core.Part{{Kind: core.PartText, Text: text}}}
+	q := core.Message{Role: core.RoleUser, ID: string(core.NewCallID()),
+		Parts: []core.Part{{Kind: core.PartText, Text: question}}}
+	r := core.Message{Role: core.RoleAssistant, ID: string(core.NewCallID()),
+		Parts: []core.Part{{Kind: core.PartText, Text: answer}}}
 	if err := a.Append(context.Background(),
 		core.SessionEvent{Type: core.TypeTurnStarted, Turn: turn,
 			Payload: must(core.TurnStartedData{Model: "m", Mode: "auto"})},
 		core.SessionEvent{Type: core.TypeMessageUser, Turn: turn,
-			Payload: must(core.MessageData{Message: msg})},
+			Payload: must(core.MessageData{Message: q})},
+		core.SessionEvent{Type: core.TypeMessageAssistant, Turn: turn,
+			Payload: must(core.MessageData{Message: r})},
 	); err != nil {
 		t.Fatalf("append turn: %v", err)
 	}
-	return msg.ID
+	return q.ID, turn
 }
 
 func messageTexts(p Projection) []string {
@@ -372,30 +377,29 @@ func TestNavigateSummaryFailureStillMoves(t *testing.T) {
 	}
 }
 
-// TestBranchBeforeMovesToTheTurnStart covers the timeline entry: the leaf goes to
-// the entry before the asks turn, and the question comes back for the composer.
-func TestBranchBeforeMovesToTheTurnStart(t *testing.T) {
+// TestForkTurnCopiesThroughTheTurn covers the timeline's fork action: the new
+// session keeps the chosen turn's question and answer, and the source keeps its
+// own history.
+func TestForkTurnCopiesThroughTheTurn(t *testing.T) {
 	ctx := context.Background()
 	actor, _ := newTestActor(t, ActorDeps{})
-	appendMessage(t, actor, core.RoleUser, "first question")
-	appendMessage(t, actor, core.RoleAssistant, "first answer")
-	second := appendUserTurn(t, actor, "second question")
-	appendMessage(t, actor, core.RoleAssistant, "second answer")
+	appendTurn(t, actor, "first question", "first answer")
+	second, _ := appendTurn(t, actor, "second question", "second answer")
 
-	text, err := actor.BranchBefore(ctx, second, NavigateOptions{})
+	forked, err := actor.ForkTurn(ctx, second)
 	if err != nil {
-		t.Fatalf("BranchBefore: %v", err)
+		t.Fatalf("ForkTurn: %v", err)
 	}
-	if text != "second question" {
-		t.Fatalf("text = %q", text)
+	defer forked.Close()
+	if forked.ID() == actor.ID() {
+		t.Fatal("the fork reused the source session")
 	}
-	got := messageTexts(actor.Snapshot())
-	if len(got) != 2 || got[1] != "first answer" {
-		t.Fatalf("messages = %v", got)
+	got := messageTexts(forked.Snapshot())
+	if len(got) != 4 || got[2] != "second question" || got[3] != "second answer" {
+		t.Fatalf("fork messages = %v", got)
 	}
-	// The first turn has nothing before it.
-	if _, err := actor.BranchBefore(ctx, actor.Snapshot().Messages[0].ID, NavigateOptions{}); err == nil {
-		t.Fatal("branching before the first turn succeeded")
+	if source := messageTexts(actor.Snapshot()); len(source) != 4 {
+		t.Fatalf("source messages = %v", source)
 	}
 }
 

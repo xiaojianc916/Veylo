@@ -654,11 +654,9 @@ func TestHomeKeepsAFailedSendVisible(t *testing.T) {
 	}
 }
 
-// TestForkingFromATurnContinuesBeforeIt drives the timeline's fork action: the
-// second turn's question goes back to the composer and the thread continues from
-// the entry before that turn. No model call is required for the summary; the
-// test app has no credential, and a failed summary must not block the move.
-func TestForkingFromATurnContinuesBeforeIt(t *testing.T) {
+// TestForkingFromATurnOpensANewThread drives the timeline's fork action: the
+// chosen turn moves into a new thread, and the source keeps its own history.
+func TestForkingFromATurnOpensANewThread(t *testing.T) {
 	a := newTestApp(t)
 	provider := &chatProvider{replies: []string{"first answer", "second answer"}}
 	a.chatProviderOverride = func() (llm.Provider, llm.ModelInfo, error) {
@@ -671,27 +669,43 @@ func TestForkingFromATurnContinuesBeforeIt(t *testing.T) {
 	a.sendChat("second question")
 	waitIdle(t, a, 4)
 
+	srcID := a.chat.View.Thread
 	msgs := a.chat.View.Projection.Peek().Messages
 	if len(msgs) != 4 {
 		t.Fatalf("messages before the fork = %d", len(msgs))
 	}
 	second := msgs[2].ID
 
-	a.branchFromTurn(second)
+	a.forkFromTurn(second)
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		a.drainPendingChat()
-		if len(a.chat.View.Projection.Peek().Messages) == 2 {
+		if a.chat.View.Thread != srcID && len(a.chat.View.Projection.Peek().Messages) == 4 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := len(a.chat.View.Projection.Peek().Messages); got != 2 {
-		t.Fatalf("messages after the fork = %d, want the first turn (err=%q thread=%q running=%v)",
-			got, a.chat.Err, a.chat.View.Thread, a.chat.View.Projection.Peek().Running)
+	if a.chat.View.Thread == srcID {
+		t.Fatalf("the fork did not open a thread (err=%q threads=%d)", a.chat.Err, len(a.chat.Threads))
 	}
-	if got := a.chat.View.Draft.Peek(); got != "second question" {
-		t.Fatalf("draft = %q", got)
+	forked := a.chat.View.Projection.Peek().Messages
+	if got := len(forked); got != 4 {
+		t.Fatalf("fork messages = %d", got)
+	}
+	for i, want := range []string{"first question", "first answer", "second question", "second answer"} {
+		if got := messageText(forked[i]); got != want {
+			t.Fatalf("fork message %d = %q, want %q", i, got, want)
+		}
+	}
+	src, err := a.conv.Session(context.Background(), srcID)
+	if err != nil {
+		t.Fatalf("source session: %v", err)
+	}
+	if got := len(src.Snapshot().Messages); got != 4 {
+		t.Fatalf("source messages = %d, want its own history", got)
+	}
+	if len(a.chat.Threads) != 2 {
+		t.Fatalf("threads = %d", len(a.chat.Threads))
 	}
 }
 

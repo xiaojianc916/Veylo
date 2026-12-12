@@ -123,11 +123,12 @@ func (f *fakeSession) Rewind(_ context.Context, _ core.TurnID, _ map[string]bool
 func (f *fakeSession) PlanRestore(_ context.Context, _ core.TurnID) (session.RestorePlan, error) {
 	return session.RestorePlan{}, nil
 }
-func (f *fakeSession) Navigate(_ context.Context, _ uint64, _ session.NavigateOptions) error {
-	return nil
+func (f *fakeSession) ID() core.SessionID { return "" }
+func (f *fakeSession) Fork(_ context.Context, _ uint64) (*session.Actor, error) {
+	return nil, nil
 }
-func (f *fakeSession) BranchBefore(_ context.Context, _ string, _ session.NavigateOptions) (string, error) {
-	return "", nil
+func (f *fakeSession) ForkTurn(_ context.Context, _ string) (*session.Actor, error) {
+	return nil, nil
 }
 
 func TestModuleStartsThreadAndSubmits(t *testing.T) {
