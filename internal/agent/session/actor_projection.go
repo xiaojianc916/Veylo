@@ -10,7 +10,7 @@ import (
 
 // ProjectionVersion changes when the reduce logic changes; snapshots from
 // another version are discarded and the log is replayed instead.
-const ProjectionVersion = 5
+const ProjectionVersion = 6
 
 // Projection is the observable state of a session, rebuilt from the log by a
 // pure reducer. It is immutable once returned.
@@ -48,6 +48,10 @@ type Projection struct {
 	// ToolStatus is the terminal status of each tool call, so the timeline can
 	// tell "interrupted" from "failed" without guessing from IsError.
 	ToolStatus map[core.CallID]string
+	// Leaf is the entry the session continues from. Messages and History are the
+	// path to it, not the whole log: an abandoned branch stays on disk and stays
+	// readable, but it is not what the model or the transcript shows.
+	Leaf uint64
 }
 
 // projState is the reducer's mutable accumulator.
@@ -71,6 +75,10 @@ type projState struct {
 	replaced int
 	compact  string
 	todos    []core.TodoItem
+	// leaf is the entry the next append continues from.
+	leaf uint64
+	// lastSeq is the newest entry the reducer saw, for snapshot bookkeeping.
+	lastSeq uint64
 }
 
 func newProjState() *projState {
@@ -82,6 +90,23 @@ func newProjState() *projState {
 }
 
 func (p *projState) reduce(e core.SessionEvent) {
+	if e.Seq > p.lastSeq {
+		p.lastSeq = e.Seq
+	}
+	// Every entry continues the path it was appended on; a branch move points
+	// the leaf somewhere else without touching history. The leaf only moves
+	// forward here because parallel tool calls can apply out of sequence.
+	switch e.Type {
+	case core.TypeBranchMoved:
+		var data core.BranchMovedData
+		if json.Unmarshal(e.Payload, &data) == nil && data.To > 0 {
+			p.leaf = data.To
+		}
+		return
+	}
+	if e.Seq > p.leaf {
+		p.leaf = e.Seq
+	}
 	switch e.Type {
 	case core.TypeSessionModel:
 		var data core.ModelSetData
@@ -263,5 +288,6 @@ func (p *projState) snapshot() Projection {
 		Compaction: p.carry, CompactionReplaced: p.replaced, CompactionMode: p.compact,
 		Todos:      append([]core.TodoItem(nil), p.todos...),
 		ToolStatus: statuses,
+		Leaf:       p.leaf,
 	}
 }

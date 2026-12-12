@@ -182,9 +182,9 @@ func (l *EventLog) flush() {
 		for _, b := range batches {
 			for _, e := range b.events {
 				if _, err := tx.ExecContext(context.Background(),
-					`INSERT INTO session_events (session, seq, type, turn, step, at, payload)
-					 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-					string(e.Session), int64(e.Seq), string(e.Type), string(e.Turn), e.Step,
+					`INSERT INTO session_events (session, seq, parent, type, turn, step, at, payload)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+					string(e.Session), int64(e.Seq), int64(e.Parent), string(e.Type), string(e.Turn), e.Step,
 					e.At.Format(time.RFC3339Nano), string(e.Payload)); err != nil {
 					return db.Classify(err)
 				}
@@ -199,7 +199,7 @@ func (l *EventLog) flush() {
 
 // Read returns events after afterSeq.
 func (l *EventLog) Read(ctx context.Context, sessionID core.SessionID, afterSeq uint64, limit int) ([]core.SessionEvent, error) {
-	query := `SELECT session, seq, type, turn, step, at, payload
+	query := `SELECT session, seq, parent, type, turn, step, at, payload
 	          FROM session_events WHERE session = ? AND seq > ? ORDER BY seq`
 	args := []any{string(sessionID), int64(afterSeq)}
 	if limit > 0 {
@@ -248,13 +248,14 @@ func (l *EventLog) Delete(ctx context.Context, sessionID core.SessionID) error {
 func scanEvent(s scanner) (core.SessionEvent, error) {
 	var e core.SessionEvent
 	var session, typ, turn, at string
-	var seq int64
+	var seq, parent int64
 	var payload string
-	if err := s.Scan(&session, &seq, &typ, &turn, &e.Step, &at, &payload); err != nil {
+	if err := s.Scan(&session, &seq, &parent, &typ, &turn, &e.Step, &at, &payload); err != nil {
 		return core.SessionEvent{}, err
 	}
 	e.Session = core.SessionID(session)
 	e.Seq = uint64(seq)
+	e.Parent = uint64(parent)
 	e.Type = core.SessionEventType(typ)
 	e.Turn = core.TurnID(turn)
 	e.At, _ = time.Parse(time.RFC3339Nano, at)

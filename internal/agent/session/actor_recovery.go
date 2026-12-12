@@ -12,7 +12,7 @@ import (
 // tool.finished means it may have run. The repair always pairs every call
 // with a result and never retries a call that may have had effects.
 func (a *Actor) recover(ctx context.Context) error {
-	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
+	events, err := a.pathEvents(ctx)
 	if err != nil {
 		return err
 	}

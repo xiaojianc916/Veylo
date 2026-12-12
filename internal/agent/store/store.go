@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"sort"
 	"sync"
 
 	"veylo/internal/agent/core"
@@ -90,27 +91,33 @@ func NewMemory() *Memory {
 func (m *Memory) Append(ctx context.Context, session core.SessionID, events []core.SessionEvent) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	head := uint64(0)
-	if existing := m.logs[session]; len(existing) > 0 {
-		head = existing[len(existing)-1].Seq
-	}
+	log := m.logs[session]
 	for i := range events {
 		ev := events[i]
 		ev.Session = session
 		if ev.Seq == 0 {
-			head++
-			ev.Seq = head
-		} else if ev.Seq <= head {
-			return errs.Newf(errs.ErrConflict, "event sequence %d is not after %d", ev.Seq, head)
-		} else {
-			head = ev.Seq
+			next := uint64(0)
+			if n := len(log); n > 0 {
+				next = log[n-1].Seq
+			}
+			ev.Seq = next + 1
 		}
 		if ev.Payload != nil {
 			ev.Payload = append(json.RawMessage(nil), ev.Payload...)
 		}
-		m.logs[session] = append(m.logs[session], ev)
+		// Keep the log ordered by sequence, the way the durable log reads it:
+		// parallel writers reserve their numbers, so an event can arrive after a
+		// later one.
+		pos := sort.Search(len(log), func(i int) bool { return log[i].Seq >= ev.Seq })
+		if pos < len(log) && log[pos].Seq == ev.Seq {
+			return errs.Newf(errs.ErrConflict, "event sequence %d already exists", ev.Seq)
+		}
+		log = append(log, core.SessionEvent{})
+		copy(log[pos+1:], log[pos:])
+		log[pos] = ev
 		events[i] = ev
 	}
+	m.logs[session] = log
 	return nil
 }
 

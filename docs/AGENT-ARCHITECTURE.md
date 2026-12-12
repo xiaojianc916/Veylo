@@ -26,7 +26,7 @@ UI 交互都通过端口注入。
 | --- | --- |
 | `core` | 品牌 ID、消息/Part、事件词汇与 payload、交互契约、Todo、错误分类 |
 | `store` | `EventLog` / `SnapshotStore` / `DraftStore` / `BlobStore` 端口与内存实现 |
-| `session` | Actor（唯一事件写入者）、纯函数投影、恢复、订阅、fork/rewind、文件检查点 |
+| `session` | Actor（唯一事件写入者）、纯函数投影、恢复、订阅、树与叶指针、fork/rewind、文件检查点 |
 | `loop` | Turn/Step 循环、prompt 组装、流消费、压缩、输出续写、交互记录 |
 | `exec` | 四阶段工具执行：prepare → approve → execute → settle |
 | `tool` | `Spec`/`Plan`/`Run` 契约、注册表、冻结工具集、命名、schema 校验/归一、读状态 |
@@ -78,6 +78,7 @@ session.Actor
 事件只追加。`Actor` 是唯一写入者，`Sequence` 在 actor 内分配。`core` 里的事件族覆盖：
 
 - Session：created / forked / model_set / mode_set
+- Branch：moved（移动叶指针，不重写历史）
 - Turn：started / ended
 - Message：user / assistant / reminder
 - Tool：decided / started / finished / activated（tool_search 激活的工具）
@@ -89,13 +90,24 @@ session.Actor
 - Recovery：applied
 
 `session` 的 reducer 是纯函数：同一日志永远得到同一投影。`History` 是模型可见上下文
-（boundary + summary + 后续消息），`Messages` 是 UI 完整时间线。
+（boundary + summary + 后续消息），`Messages` 是当前分支的时间线。
+
+日志是**追加的树**：每条事件带 `Parent`，`Parent == 0` 表示"文件里的前一条"——
+这条规则让分叉之前的线性日志无需迁移也能读成一条链。Actor 追加时把首条接到当前
+叶子上、其余接在上一条后面；`Navigate(to)` 只追加一条 `branch.moved` 并重放活动
+路径，历史一条不删。投影、恢复和 fork 都只看 root→leaf 的路径，被放弃的分支留在
+日志里可读，但不再是模型或时间线看到的内容。
+
+并行工具调用各自追加事件，所以 Actor 在锁内**先预留**序号区间和 `Parent`，写成功
+后才进投影：后写者接在前一个预留之后，而不是接在投影尚未更新的叶子上。持久化失败
+会把 actor 标记为不可写（fail-closed），重新打开时按日志重放；日志若因此留下空洞，
+路径回溯会跨过它而不是截断历史。
 
 ### 2.2 恢复
 
 `Actor.Open` 读取日志；若最后一个 turn 没有 `turn.ended`，`recover` 会：
 
-- 为缺少结果的 tool call 合成 `interrupted` 结果；
+- 只看活动路径（被放弃的分支不参与），为缺少结果的 tool call 合成 `interrupted` 结果；
 - 不重复执行已经 `tool.started` 的调用；
 - 补写 `turn.ended`；
 - 扫描 `subagent.spawned` 并恢复未完成的子会话；
@@ -325,6 +337,8 @@ provider 的协议不变量。
 14. 压缩边界精确落在最后一条被摘要的消息上；保留段仍留在 History。
 15. 压缩切点不拆 tool 单元：一个 call 与它的结果永远落在同一侧。
 16. 削掉的上下文可寻回：prune 只改模型看到的历史，事件日志保留原文。
+17. 日志是树、投影走路径：`Parent == 0` 表示前一条；移动叶指针不重写、不删除历史。
+18. 序号与 `Parent` 在写之前预留：并行追加成一条链且不重号；写失败 fail-closed。
 
 ---
 

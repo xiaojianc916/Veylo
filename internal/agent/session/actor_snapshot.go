@@ -26,6 +26,7 @@ type projSnapshot struct {
 	Replaced   int                        `json:"replaced,omitempty"`
 	Compact    string                     `json:"compact,omitempty"`
 	Todos      []core.TodoItem            `json:"todos,omitempty"`
+	Leaf       uint64                     `json:"leaf,omitempty"`
 }
 
 type toolResult struct {
@@ -40,6 +41,9 @@ type toolResult struct {
 	Note string `json:"note,omitempty"`
 	// Tainted marks output that is evidence, not instructions.
 	Tainted bool `json:"tainted,omitempty"`
+	// Useless marks a successful result that taught nothing, which pruning may
+	// elide before the recent window ends.
+	Useless bool `json:"useless,omitempty"`
 }
 
 func exportProjection(p *projState) json.RawMessage {
@@ -50,10 +54,14 @@ func exportProjection(p *projState) json.RawMessage {
 		Boundary: p.boundary, Summary: p.summary,
 		Carry: p.carry, Replaced: p.replaced, Compact: p.compact,
 		Todos:   p.todos,
+		Leaf:    p.leaf,
 		Results: map[core.CallID]toolResult{},
 	}
 	for k, v := range p.results {
-		s.Results[k] = toolResult{CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display, Note: v.Note, Tainted: v.Tainted}
+		s.Results[k] = toolResult{
+			CallID: v.CallID, Content: v.Content, IsError: v.IsError,
+			Display: v.Display, Note: v.Note, Tainted: v.Tainted, Useless: v.Useless,
+		}
 	}
 	for _, id := range p.order {
 		if it, ok := p.pending[id]; ok {
@@ -92,12 +100,14 @@ func importProjection(data json.RawMessage) (*projState, bool) {
 	p.replaced = s.Replaced
 	p.compact = s.Compact
 	p.todos = s.Todos
+	p.leaf = s.Leaf
 	for k, v := range s.Status {
 		p.status[k] = v
 	}
 	for k, v := range s.Results {
 		res := &core.ToolResult{
-			CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display, Note: v.Note, Tainted: v.Tainted,
+			CallID: v.CallID, Content: v.Content, IsError: v.IsError, Display: v.Display,
+			Note: v.Note, Tainted: v.Tainted, Useless: v.Useless,
 		}
 		p.results[k] = res
 	}

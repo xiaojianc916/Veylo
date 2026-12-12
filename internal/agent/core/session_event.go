@@ -47,6 +47,12 @@ const (
 
 	TypeRecoveryApplied SessionEventType = "recovery.applied"
 
+	// TypeBranchMoved moves the session's leaf without rewriting history: the
+	// abandoned branch stays in the log, and everything appended afterwards
+	// continues from the target. The payload names both ends, so a reader can
+	// draw the tree without replaying it.
+	TypeBranchMoved SessionEventType = "branch.moved"
+
 	// TypeModelUsage records a model call that is not part of the conversation:
 	// compaction, title generation, a side request. It carries usage and cost
 	// without adding a message or a turn, so the usage page can bill them
@@ -55,10 +61,18 @@ const (
 )
 
 // SessionEvent is one persistent entry. Sequence is assigned by the session
-// actor and is strictly increasing within the session.
+// actor and is strictly increasing within the session, which is also the order
+// a reader replays it in.
+//
+// Parent is the entry this one continues from. Zero means "the entry before it
+// in the log": that single rule is what makes a session written before branches
+// existed read as one chain, and it is why the first entry is the root. A new
+// entry inherits the session's current leaf, so branching is just a different
+// parent — history is never rewritten.
 type SessionEvent struct {
 	Session SessionID        `json:"session"`
 	Seq     uint64           `json:"seq"`
+	Parent  uint64           `json:"parent,omitempty"`
 	Type    SessionEventType `json:"type"`
 	Turn    TurnID           `json:"turn,omitempty"`
 	Step    int              `json:"step,omitempty"`
@@ -242,6 +256,15 @@ type CompactBoundaryData struct {
 	// TokensAfter is the estimated size of the context the boundary left, so a
 	// reader can tell whether a compaction actually made headroom.
 	TokensAfter int `json:"tokens_after,omitempty"`
+}
+
+// BranchMovedData is a leaf move: the session stops continuing from From and
+// continues from To. From is recorded for the tree view and for diagnostics; it
+// is not an ancestor of To.
+type BranchMovedData struct {
+	From   uint64 `json:"from"`
+	To     uint64 `json:"to"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // ModelUsageData is one side call's cost. Purpose names what the call was for

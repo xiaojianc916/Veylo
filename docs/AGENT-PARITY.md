@@ -166,6 +166,22 @@ internal/agent
 
 非目标（本轮不做，见 M2/M3/M4）：会话树、hashline 编辑锚点、按目标授信、子代理复活。
 
+### P-K 会话树（对照 oh-my-pi，M2 第一步）— 完成
+
+只做数据与投影：追加日志加 `Parent`、叶指针、导航与按路径 fork；UI 与分支摘要
+留到下一步（没有 UI 入口前不暴露死 API）。
+
+| # | 交付 | 验收 |
+| --- | --- | --- |
+| K1 | 事件信封加 `Parent`；`Parent == 0` 表示文件里的前一条，旧日志零迁移地读成一条链 | `session.TestLinearLogWithoutParentsReadsAsOneChain`、`TestPathToFollowsParents` |
+| K2 | Actor 追加时把首条接到叶子、其余串成链；`Projection.Leaf` 暴露当前位置 | `TestNavigateSplitsTheTranscript` |
+| K3 | `Navigate(to)` 只追加一条 `branch.moved` 并重放活动路径，历史不删 | 同上（被放弃的分支仍在日志里） |
+| K4 | 打开会话：快照只在 `leaf == seq` 时可用，否则整条日志重放；恢复只看活动路径 | `TestReopenKeepsTheBranch` |
+| K5 | `Fork(at)` 复制以 `at` 结尾的路径（而不是文件前缀），复制后父子按 0 规则重建 | `TestForkCopiesTheActiveBranch` |
+| K6 | `session_events` 增加 `parent` 列（迁移 0005），投影版本升到 6 | 迁移 + 快照导入导出 |
+
+非目标（第二步）：`/tree` UI、分支摘要（LLM）、rewind 与导航的统一入口。
+
 ## 4. 进度日志
 
 ### 2026-12-09

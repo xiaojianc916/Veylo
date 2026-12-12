@@ -135,6 +135,21 @@ type Actor struct {
 	idleTimer *time.Timer
 	// lastToolset is the digest recorded by the previous turn.
 	lastToolset string
+	// broken latches a failed durable write. The projection can no longer be
+	// trusted to match the log, so further appends are refused until reopen.
+	broken error
+	// leaf is the entry the next append continues from. It is set at reservation
+	// time, not when the projection catches up: parallel writers reserve before
+	// they write, and each one has to chain onto the previous reservation.
+	leaf uint64
+	// applied is the newest sequence the projection has seen, contiguous from the
+	// start. waiting holds appends that finished before an earlier one, so the
+	// reducer still sees entries in sequence order.
+	applied uint64
+	waiting map[uint64][]core.SessionEvent
+	// snapAt is the sequence of the newest saved snapshot, so an append knows
+	// when another 500 entries have landed.
+	snapAt uint64
 
 	wg sync.WaitGroup
 }
@@ -186,6 +201,7 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 		id: id, deps: deps, proj: newProjState(), lastToolset: deps.Toolset,
 		subs:    map[*Subscription]struct{}{},
 		pending: map[core.InteractionID]chan core.Response{},
+		waiting: map[uint64][]core.SessionEvent{},
 	}
 	if err := a.load(ctx); err != nil {
 		return nil, err
@@ -199,13 +215,17 @@ func NewActor(ctx context.Context, deps ActorDeps, id core.SessionID) (*Actor, e
 
 func (a *Actor) load(ctx context.Context) error {
 	var from uint64
+	haveSnapshot := false
 	if a.deps.Snapshots != nil {
 		snap, err := a.deps.Snapshots.Load(ctx, a.id, ProjectionVersion)
+		// A snapshot is only a prefix of the active path when its own leaf is the
+		// entry it was taken at; otherwise the session was navigated after it.
 		if err == nil {
-			if p, ok := importProjection(snap.Data); ok {
+			if p, ok := importProjection(snap.Data); ok && p.leaf == snap.Seq {
 				a.proj = p
 				from = snap.Seq
 				a.seq = snap.Seq
+				haveSnapshot = true
 			}
 		}
 	}
@@ -213,9 +233,46 @@ func (a *Actor) load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, e := range events {
-		a.apply(e)
+	if haveSnapshot {
+		a.snapAt = from
 	}
+	if haveSnapshot && !hasBranchMove(events) {
+		// The snapshot sits on the active path and the tail only extends it.
+		for _, e := range events {
+			a.apply(e)
+		}
+		a.applied = a.seq
+		return nil
+	}
+	all := events
+	if haveSnapshot {
+		// A leaf move after the snapshot means the tail is not one path; replay
+		// the log and keep the active branch.
+		all, err = a.deps.Log.Read(ctx, a.id, 0, 0)
+		if err != nil {
+			return err
+		}
+	}
+	head := uint64(0)
+	if n := len(all); n > 0 {
+		head = all[n-1].Seq
+	}
+	if hasBranchMove(all) {
+		for _, e := range pathTo(all, leafOf(all, 0)) {
+			a.apply(e)
+		}
+	} else {
+		for _, e := range all {
+			a.apply(e)
+		}
+	}
+	// A path can end before the log head when another branch is newer; the next
+	// append still has to continue past every assigned sequence.
+	if head > a.seq {
+		a.seq = head
+	}
+	a.leaf = a.proj.leaf
+	a.applied = a.seq
 	return nil
 }
 
@@ -265,31 +322,61 @@ func (a *Actor) Append(ctx context.Context, events ...core.SessionEvent) error {
 		a.mu.Unlock()
 		return errs.ErrClosed
 	}
+	if a.broken != nil {
+		err := a.broken
+		a.mu.Unlock()
+		return err
+	}
 	now := a.deps.Clock.Now()
+	// Topology belongs to the single writer, like the sequence: the first entry
+	// continues from the leaf, and the rest chain onto the entry before them.
+	parent := a.leaf
 	for i := range events {
 		events[i].Session = a.id
 		events[i].Seq = a.seq + uint64(i) + 1
+		events[i].Parent = parent
+		parent = events[i].Seq
 		events[i].At = now
 	}
+	a.leaf = parent
+	// Reserve the range before releasing the lock. Tool calls finish in parallel
+	// and each appends its own event, so a sequence handed out after the write
+	// would be handed out twice.
+	first := a.seq + 1
+	a.seq += uint64(len(events))
 	a.mu.Unlock()
 
 	if err := a.deps.Log.Append(ctx, a.id, events); err != nil {
+		// A hole in the log breaks the parent chain, so the actor fails closed
+		// rather than pretending the in-memory state is still durable.
+		a.mu.Lock()
+		a.broken = err
+		a.mu.Unlock()
 		return err
 	}
 
 	a.mu.Lock()
-	before := a.seq
-	for _, e := range events {
-		a.apply(e)
+	// Apply in sequence order. A parallel call can finish before an earlier one,
+	// so its entries wait until the gap closes; the projection then always sees
+	// one contiguous prefix and a snapshot never claims an entry it skipped.
+	a.waiting[first] = events
+	for {
+		next, ok := a.waiting[a.applied+1]
+		if !ok {
+			break
+		}
+		delete(a.waiting, a.applied+1)
+		for _, e := range next {
+			a.apply(e)
+		}
+		a.applied += uint64(len(next))
 	}
-	// A batch may cross several snapshot intervals; compare the interval
-	// number, not an exact multiple, so an append never skips a snapshot.
-	shouldSnapshot := a.deps.Snapshots != nil && before/500 != a.seq/500
+	shouldSnapshot := a.deps.Snapshots != nil && a.applied-a.snapAt >= 500
 	var data []byte
 	var snapSeq uint64
 	if shouldSnapshot {
 		data = exportProjection(a.proj)
-		snapSeq = a.seq
+		snapSeq, a.snapAt = a.applied, a.applied
 	}
 	a.mu.Unlock()
 	if shouldSnapshot {
@@ -605,21 +692,104 @@ func (a *Actor) RequestInteraction(ctx context.Context, in core.Interaction) (co
 	}
 }
 
-// Fork copies events up to atSeq into a new session. The new session is
-// independent: deletion of either one leaves the other intact.
+// Navigate moves the leaf to an earlier entry, so the next turn continues from
+// there instead of from the newest one. History is not rewritten: the abandoned
+// branch stays in the log and stays readable, it simply is not on the active
+// path any more. It refuses while a turn is running, because moving the leaf
+// mid-turn would let an in-flight tool call land on an abandoned branch.
+func (a *Actor) Navigate(ctx context.Context, to uint64, reason string) error {
+	a.mu.Lock()
+	if a.closed {
+		a.mu.Unlock()
+		return errs.ErrClosed
+	}
+	if a.running {
+		a.mu.Unlock()
+		return errs.Newf(errs.ErrInvalid, "cannot move the branch while a turn is running")
+	}
+	from, head := a.proj.leaf, a.seq
+	a.mu.Unlock()
+	if to == 0 || to > head {
+		return errs.Newf(errs.ErrInvalid, "no entry %d in this session", to)
+	}
+	if to == from {
+		return nil
+	}
+	if err := a.Append(ctx, core.SessionEvent{
+		Type:    core.TypeBranchMoved,
+		Payload: must(core.BranchMovedData{From: from, To: to, Reason: reason}),
+	}); err != nil {
+		return err
+	}
+	// The marker itself chained onto From; from here on the session continues
+	// from the target.
+	a.mu.Lock()
+	a.leaf = to
+	a.mu.Unlock()
+	return a.rebuild(ctx)
+}
+
+// rebuild replays the active path of the whole log into a fresh reducer. It only
+// runs when the leaf moves; appends after that are incremental again.
+func (a *Actor) rebuild(ctx context.Context) error {
+	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
+	if err != nil {
+		return err
+	}
+	head := uint64(0)
+	if n := len(events); n > 0 {
+		head = events[n-1].Seq
+	}
+	p := newProjState()
+	for _, e := range pathTo(events, leafOf(events, 0)) {
+		p.reduce(e)
+	}
+	a.mu.Lock()
+	a.proj = p
+	a.leaf = p.leaf
+	if head > a.seq {
+		a.seq = head
+	}
+	a.mu.Unlock()
+	a.wake()
+	return nil
+}
+
+// pathEvents returns the entries on the active path, oldest first. Repair and
+// diagnostics read the session through this, so an abandoned branch is never
+// mistaken for work in progress.
+func (a *Actor) pathEvents(ctx context.Context) ([]core.SessionEvent, error) {
+	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
+	if err != nil || !hasBranchMove(events) {
+		return events, err
+	}
+	return pathTo(events, leafOf(events, 0)), nil
+}
+
+// Fork copies the path that ends at atSeq into a new session. The new session is
+// independent: deletion of either one leaves the other intact. Copying the path
+// rather than the file prefix means a fork of an abandoned branch starts from
+// that branch, not from whatever happened to be appended last.
 func (a *Actor) Fork(ctx context.Context, atSeq uint64) (*Actor, error) {
 	events, err := a.deps.Log.Read(ctx, a.id, 0, 0)
 	if err != nil {
 		return nil, err
 	}
+	path := pathTo(events, atSeq)
+	if len(path) == 0 {
+		return nil, errs.Newf(errs.ErrNotFound, "no entry %d in this session", atSeq)
+	}
 	newID := core.NewSessionID()
-	var copyEvents []core.SessionEvent
-	for _, e := range events {
-		if e.Seq > atSeq {
-			break
+	copyEvents := make([]core.SessionEvent, 0, len(path))
+	for _, e := range path {
+		// A branch move carries no content; the copied path is linear, and a
+		// parent of zero means exactly "the entry before it".
+		if e.Type == core.TypeBranchMoved {
+			continue
 		}
 		e.Session = newID
 		e.Seq = 0
+		e.Parent = 0
 		copyEvents = append(copyEvents, e)
 	}
 	if err := a.deps.Log.Append(ctx, newID, copyEvents); err != nil {

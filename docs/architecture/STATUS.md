@@ -178,6 +178,15 @@ guard, superseded reads and tool-declared `Useless` results), and side model cal
 (compaction) journal `model.usage` instead of disappearing from the usage page.
 `docs/AGENT-PARITY.md` records the P-J checklist; M2 (session tree) is next.
 
+M2's first step makes the session an append-only tree without touching the event
+vocabulary's meaning: every entry carries `Parent` (zero means "the entry before it",
+so existing logs read as one chain), the actor appends onto the current leaf, and
+`Navigate` moves the leaf with a single `branch.moved` entry. Projection, recovery
+and fork follow the root-to-leaf path; an abandoned branch stays in the log but is no
+longer what the model or the timeline sees. Migration 0005 adds the `parent` column
+and `ProjectionVersion` is 6. The tree view, branch summaries and the rewind entry
+point are the next step.
+
 ## Locales (plan §3.11)
 
 `mygo.json` declares `internal/locales` with `en` as the source; `en.json` and
